@@ -190,7 +190,8 @@ kbd { font: 600 0.82em/1 var(--sans); padding: 2px 6px; border: 1px solid var(--
 
 .split { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: clamp(32px, 6vw, 88px); align-items: start; }
 .split > div:last-child { padding-top: clamp(0px, 4vw, 48px); }
-.shot { border-radius: 14px; overflow: hidden; box-shadow: var(--shadow-card); background: var(--card); }
+.shot { width: 284px; max-width: 100%; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow-card); background: var(--card); } /* à la largeur de la capture */
+.shot picture { display: block; } /* capture claire ou sombre, selon le thème du visiteur */
 
 .code {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
@@ -224,7 +225,7 @@ footer .sig { margin-left: auto; }
   .demo figcaption { text-align: left; }
   .steps { grid-template-columns: minmax(0, 1fr); }
   .split { grid-template-columns: minmax(0, 1fr); }
-  .shot { max-width: 300px; }
+  .shot { max-width: 284px; }
 }
 @media (max-width: 560px) {
   /* Barre d'onglets : une seule rangée, comme dans le navigateur ; les derniers onglets sortent du cadre */
