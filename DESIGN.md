@@ -137,7 +137,7 @@ One self-hosted OFL variable face, **Archivo** (`docs/assets/fonts/`), for every
 - Page width 1120px, gutter `clamp(16px, 4vw, 48px)`, sections spaced `clamp(64px, 9vw, 112px)`.
 - Hero: copy column + popup column (stacked below 860px); the browser strip spans the full width under the hero, inside the first viewport on desktop.
 - Steps in three columns (one column below 860px), numbered because the order is the instruction; no card containers.
-- "Rangées" section: real popup screenshot (same ticked agencies as the demo: 7 tabs, News open, other folders collapsed) + text aligned to its top.
+- "Rangées" section: real popup screenshot (same ticked agencies as the demo: 7 tabs, News open, other folders collapsed) + text aligned to its top. Light and dark captures (`popup-fr.png` / `popup-fr-dark.png`, same for EN), swapped with `<picture>` and `prefers-color-scheme`; the frame is the capture's width (284 px).
 
 ## Elevation & Depth
 
