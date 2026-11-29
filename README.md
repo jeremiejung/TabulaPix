@@ -47,8 +47,10 @@ If you had edited `config.js` (see [`DEVELOPMENT.md`](DEVELOPMENT.md)), note you
 ## Usage
 
 1. Click the TabulaPix icon, or press **Alt + Shift + Y** (shortcut changeable in `chrome://extensions/shortcuts`).
-2. Type your keywords and tick the agencies you want (**All** / **None** buttons to go faster).
+2. Type your keywords and tick the agencies you want (**Tick all** and **Untick all** are in the **More** menu, under the search button).
    **Folders** group agencies, each in its own colour. On installation, the agencies come sorted into six folders: News, Documentary, Aggregators, Celebrity, Stock and Archives (some agencies of News, Documentary and Aggregators are ticked); they are yours to rename, recolour, reorder or delete (as long as they keep their shipped name, they follow the interface language). A folder's checkbox ticks or unticks all its agencies at once; it is half-ticked when only some of them are ticked (the counter shows how many). A click on a folder's title (or on **›**) folds or unfolds it, without ticking anything. Tabs open in the order of the list.
+
+   **Saved selections**: to get a beat's agencies back in one click, tick them, then choose **+ New selection** (or **More › Save the ticked boxes…**) and give it a name (“News”, “Celebrity”…). Each selection becomes a pill under the search button; those that don't fit on the line are in the **More** menu. A click on a pill ticks exactly its agencies; it stays lit as long as the ticked boxes are its own. You can go from one pill to another; clicking the lit pill again brings back the ticks from before the first one. Ticking or unticking a box by hand turns the pill off: your ticks become the new starting point. With the keyboard, **Tab** reaches the row of pills and the arrows move between them.
 
    **Reorder at any time**: hovering over an agency or a folder shows its handle (on the right); drag it between two agencies, or onto a folder's title (highlighted) to put an agency there; near the bottom of the window or over the top of it, the list scrolls by itself. With the keyboard, **Alt + ↑ / ↓** on a checkbox does the same.
 3. Press **Enter** or **Search**, right under the keywords: one tab opens per agency (the button shows how many). The keywords, this button and the buttons above them stay at the top while the list scrolls.
@@ -76,6 +78,7 @@ The **Edit** button at the top (list icon; spelled out in the side panel, like *
     - **Reuters** comes in two versions, depending on your contract: **Reuters (points)** for credit-based accounts (shows your points balance), shown by default, and **Reuters (standard)** for accounts without points (free download), hidden by default: show the one that matches your account with its eye. **AFP (forum)** is also hidden by default.
   - **pencil** (“Configure”): opens the agency's settings (see below);
   - **bin**: deletes any agency, built-in ones included, at once; an **Undo** line takes its place for fifteen seconds (deleted built-in agencies can also be brought back later in ⚙ with **Restore**).
+- **Selections**, at the top of the list: rename a selection in its name (**Esc** cancels); the **Update** icon replaces its agencies with the ticked boxes; the bin deletes it (if it was lit after a click, the earlier ticks come back); update and delete have an **Undo** line for fifteen seconds. Drag them by their handle, or **Alt + ↑ / ↓** in their name, to change the order of the pills. **+ Save the ticked boxes** leaves Edit mode and asks for the name.
 - **+ Add an agency**, at the bottom of the list (also outside Edit mode), opens the add screen (**← Back** returns to the list).
 
 ### Sharing an agency or a folder
@@ -116,7 +119,7 @@ The **⚙** button at the top shows the settings right in the popup; **← Back*
 - **Backup and sharing**: to keep your configuration after a reinstall, or share it with colleagues.
   - **Export** saves it to a `.json` file: agencies and their order, folders, names, addresses, field locations, sign-in pages, ticked, hidden and deleted agencies, language, Pixpalace subdomain, tab groups — never your searches. Its format is described in [`DEVELOPMENT.md`](DEVELOPMENT.md#configuration-file).
   - **Import…** loads such a file. Before anything changes, you choose:
-    - **what** to import: **Agencies** (added agencies, edited or deleted built-in agencies, order), **Ticked boxes and hidden agencies**, **Folders** (with their colours and which agency goes where), **Settings** (language, Pixpalace subdomain and tab groups, each of which can be unticked). Next to each one, TabulaPix shows what it will change in your configuration (e.g. “to add: 2 (Magnum, Myop) · already there: 29”, “Language: English → French”); when nothing would change, the button stays disabled;
+    - **what** to import: **Agencies** (added agencies, edited or deleted built-in agencies, order), **Ticked boxes, selections and hidden agencies** (the file's selections replace yours; an older file, without selections, keeps yours), **Folders** (with their colours and which agency goes where), **Settings** (language, Pixpalace subdomain and tab groups, each of which can be unticked). Next to each one, TabulaPix shows what it will change in your configuration (e.g. “to add: 2 (Magnum, Myop) · already there: 29”, “Language: English → French”); when nothing would change, the button stays disabled;
     - **how**: **Replace** — what you tick replaces yours, the rest of your configuration doesn't change (with **Agencies** ticked, your agencies take the file's settings — address, located field… — and those you changed are named before you confirm) (everything ticked: the file entirely replaces your configuration, e.g. after a reinstall); or **Add** — only what you are missing is added, nothing of yours is removed or changed: the file's added agencies you don't have yet (those you already have, same address or same site and name, are kept as they are), the built-in agencies you deleted and the file still has, its folders you don't have (same name), and your agencies outside any folder go into the folder the file gives them. Handy for getting a colleague's agencies. **Add** is selected by default.
 
     Every agency is checked like an agency added by hand; invalid ones are ignored. From the popup, Import opens TabulaPix in a tab (Chrome closes the popup when a file picker opens).
@@ -130,7 +133,7 @@ These settings stay in Chrome on your computer and are kept across updates.
 
 - No data collection, no passwords, no account.
 - No network calls: the extension only opens tabs (its security policy forbids any request: `connect-src 'none'`).
-- The only data stored: ticked agencies, their order, folders, hidden, edited or added agencies (with their sign-in page), the last search and your settings, stored locally in Chrome (`chrome.storage.local`), never transmitted. Only the last search is kept (no history); it disappears when the extension is uninstalled.
+- The only data stored: ticked agencies, their order, saved selections, folders, hidden, edited or added agencies (with their sign-in page), the last search and your settings, stored locally in Chrome (`chrome.storage.local`), never transmitted. Only the last search is kept (no history); it disappears when the extension is uninstalled.
 - For the browser session only (`chrome.storage.session`, erased when Chrome closes): which tabs belong to which agency, and the search to run again after signing in.
 - Permissions requested:
   - `storage`: remember your ticks and settings;
@@ -155,7 +158,7 @@ See also the [privacy policy](PRIVACY.md).
 
 ## Ideas
 
-Directions considered for future versions (saved selections, an encrypted vault for agency credentials) are listed in [`ROADMAP.md`](ROADMAP.md).
+The direction considered for a future version (an encrypted vault for agency credentials) is described in [`ROADMAP.md`](ROADMAP.md).
 
 ## Development
 

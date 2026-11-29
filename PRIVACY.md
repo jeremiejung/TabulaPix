@@ -16,7 +16,7 @@ TabulaPix est une extension Chrome qui lance une même recherche sur plusieurs s
 
 Les éléments suivants sont enregistrés **uniquement dans Chrome, sur votre ordinateur** (`chrome.storage.local`), pour que TabulaPix se souvienne de vos réglages. Ils ne quittent jamais votre ordinateur :
 
-- les agences cochées, leur ordre, les agences masquées ;
+- les agences cochées, leur ordre, les agences masquées, les sélections enregistrées (un nom et une liste d'agences) ;
 - les agences que vous avez ajoutées ou modifiées (nom, adresse de recherche, emplacement du champ et du bouton de recherche sur leur site) ;
 - votre dernière recherche (une seule, pas d'historique) ;
 - vos réglages (langue, sous-domaine Pixpalace).
@@ -60,7 +60,7 @@ TabulaPix is a Chrome extension that runs the same search on several picture age
 
 The following is stored **only in Chrome, on your computer** (`chrome.storage.local`), so that TabulaPix remembers your settings. It never leaves your computer:
 
-- ticked agencies, their order, hidden agencies;
+- ticked agencies, their order, hidden agencies, saved selections (a name and a list of agencies);
 - agencies you added or edited (name, search address, location of the search field and button on their site);
 - your last search (only one, no history);
 - your preferences (language, Pixpalace subdomain).

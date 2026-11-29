@@ -6,6 +6,9 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- **Saved selections.** Tick a beat's agencies, then **+ New selection**: they become a pill under the search button (“News”, “Celebrity”…). A click ticks exactly its agencies; the pill stays lit as long as the ticked boxes are its own. You can go from one pill to another, and clicking the lit pill again brings back the earlier ticks. Ticking or unticking by hand turns the pill off. Pills that don't fit on the line go into the **More** menu, with **Tick all**, **Untick all** and **Save the ticked boxes…** (the “All” and “None” buttons move there). In Edit mode, a **Selections** block lets you rename them, update them with the ticked boxes, delete them (with **Undo**) and reorder them.
+- The configuration file includes the selections (format 6), imported with “Ticked boxes, selections and hidden agencies”. Share codes don't contain them.
+
 ## 3.7.9 — 29 November 2026 (Chrome Web Store)
 
 - On hover, a folder or agency name stays on one line, shortened with “…”, to make room for the send icon: the row no longer changes height. The 3.7.8 package published on the Chrome Web Store did not include this fix; 3.7.9 brings it.

@@ -6,6 +6,9 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- **Sélections enregistrées.** Cochez les agences d'un sujet, puis **+ Nouvelle sélection** : elles deviennent une pastille sous le bouton de recherche (« Actu », « People »…). Un clic coche exactement ses agences ; la pastille reste allumée tant que les cases cochées sont les siennes. On passe d'une pastille à l'autre, et un nouveau clic sur la pastille allumée revient aux cases d'avant. Cocher ou décocher à la main éteint la pastille. Les pastilles qui ne tiennent pas sur la ligne vont dans le menu **Plus**, avec **Tout cocher**, **Tout décocher** et **Enregistrer les cases cochées…** (les boutons « Tout » et « Aucune » y passent). En mode Modifier, un bloc **Sélections** permet de les renommer, de les mettre à jour avec les cases cochées, de les supprimer (avec **Annuler**) et de les ranger.
+- Le fichier de configuration comprend les sélections (format 6), importées avec « Cases cochées, sélections et agences masquées ». Les codes de partage ne les contiennent pas.
+
 ## 3.7.9 — 29 novembre 2026 (Chrome Web Store)
 
 - Au survol, le nom d'un dossier ou d'une agence reste sur une ligne, raccourci par « … », pour laisser la place à l'avion d'envoi : la ligne ne change plus de hauteur. Le paquet 3.7.8 publié sur le Chrome Web Store n'avait pas ce correctif ; la 3.7.9 l'apporte.

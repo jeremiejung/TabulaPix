@@ -30,7 +30,7 @@ The file created by **Export** is plain JSON, readable and editable:
 ```json
 {
   "format": "tabulapix-config",
-  "formatVersion": 5,
+  "formatVersion": 6,
   "minReaderVersion": 1,
   "exportedAt": "2026-11-06T10:00:00.000Z",
   "app": { "name": "TabulaPix", "version": "3.7.9" },
@@ -40,11 +40,13 @@ The file created by **Export** is plain JSON, readable and editable:
     { "id": "reuters", "builtin": true, "name": "Reuters (points)", "folder": "f-wire", "checked": true, "hidden": false },
     { "id": "custom-abc123", "builtin": false, "name": "Alamy", "url": "https://www.alamy.com/search.html?qt={q}", "checked": true, "hidden": false }
   ],
+  "selections": [{ "id": "s-actu", "name": "Actu", "agencies": ["reuters", "custom-abc123"] }],
   "removedBuiltins": ["afp-forum"]
 }
 ```
 
 - `agencies` is in list order. Built-in agencies only carry `name`, `url`, `payload`, `encode`, `fill` or `login` when they were edited (`login`: sign-in page, `false` when the shipped one was removed); added agencies always carry their address (and `fill` when they fill in a search field, `login` when they have a sign-in page).
+- `selections` (format 6): the saved selections, in the order of the pills; each has a unique name and the list of agencies it ticks (unknown agencies are dropped on import). Imported with the “Ticked boxes, selections and hidden agencies” part in **Replace** mode; a file without `selections` leaves the user's own. Never in a share code.
 - `settings.tabGroups` (format 5): the tab groups option, exported off when Chrome's permission is not granted. A file without it leaves the option as it is.
 - **Share codes** (`TabulaPix:1:…`, `buildShareCode` / `parseShareCode` in `shared.js`): a small configuration file of the same format with `"share": true`, holding only the shared agencies (ticked, never hidden) and, for a folder, the folder itself; gzip-compressed, then base64url. On arrival it goes through `parseConfigImport` like a file (decompression capped at 1 MB) and is always merged in **Add** mode; a built-in agency the receiver hasn't edited takes the code's settings. A code whose number is higher than `SHARE_VERSION` is refused with a message asking for an update.
 - **Import choices** (what and how) are made in TabulaPix, not in the file: the format is the same whatever is imported later.

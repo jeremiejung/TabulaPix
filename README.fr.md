@@ -47,8 +47,10 @@ Si vous aviez modifié `config.js` (voir [`DEVELOPMENT.fr.md`](DEVELOPMENT.fr.md
 ## Utilisation
 
 1. Cliquez sur l'icône TabulaPix, ou appuyez sur **Alt + Maj + Y** (raccourci modifiable dans `chrome://extensions/shortcuts`).
-2. Tapez vos mots-clés, cochez les agences voulues (boutons **Tout** / **Aucune** pour aller vite).
+2. Tapez vos mots-clés, cochez les agences voulues (**Tout cocher** et **Tout décocher** sont dans le menu **Plus**, sous le bouton de recherche).
    Les **dossiers** regroupent les agences, chacun dans sa couleur. À l'installation, les agences arrivent rangées dans six dossiers : Actualité, Reportage & auteurs, Agrégateurs, People, Stock et Archives (une partie des agences d'Actualité, Reportage et Agrégateurs est cochée) ; à vous de les renommer, recolorer, réordonner ou supprimer (tant qu'ils gardent leur nom d'origine, ils suivent la langue de l'interface). La case d'un dossier coche ou décoche toutes ses agences d'un coup ; elle est à moitié cochée quand seules certaines le sont (le compteur indique combien). Un clic sur le titre d'un dossier (ou sur **›**) le replie ou le déplie, sans rien cocher. Les onglets s'ouvrent dans l'ordre de la liste.
+
+   **Sélections enregistrées** : pour retrouver d'un clic les agences d'un sujet, cochez-les puis choisissez **+ Nouvelle sélection** (ou **Plus › Enregistrer les cases cochées…**) et donnez-lui un nom (« Actu », « People »…). Chaque sélection devient une pastille sous le bouton de recherche ; celles qui ne tiennent pas sur la ligne sont dans le menu **Plus**. Un clic sur une pastille coche exactement ses agences ; elle est allumée tant que les cases cochées sont les siennes. On peut passer d'une pastille à l'autre ; un nouveau clic sur la pastille allumée revient aux cases d'avant la première. Cocher ou décocher une case à la main éteint la pastille : vos cases deviennent le nouveau point de départ. Au clavier, **Tab** atteint la ligne de pastilles, les flèches passent de l'une à l'autre.
 
    **Réordonner à tout moment** : au survol d'une agence ou d'un dossier, sa poignée apparaît (à droite) ; faites-la glisser entre deux agences, ou sur le titre d'un dossier (surligné) pour y ranger une agence ; près du bas de la fenêtre ou sur son haut, la liste défile d'elle-même. Au clavier, **Alt + ↑ / ↓** sur une case fait de même.
 3. Appuyez sur **Entrée** ou **Lancer la recherche**, juste sous les mots-clés : un onglet s'ouvre par agence (le bouton indique combien). Les mots-clés, ce bouton et les boutons du dessus restent en haut quand la liste défile.
@@ -76,6 +78,7 @@ Le bouton **Modifier** en haut (icône liste ; écrit en toutes lettres dans la 
     - **Reuters** existe en deux versions, selon votre contrat : **Reuters (points)** pour les comptes au crédit de points (affiche le solde), visible par défaut, et **Reuters (standard)** pour les comptes sans points (téléchargement libre), masquée par défaut : affichez celle qui correspond à votre compte avec son œil. **AFP (forum)** est aussi masquée par défaut.
   - **crayon** (« Réglages ») : ouvre les réglages de l'agence (voir plus bas) ;
   - **corbeille** : supprime n'importe quelle agence, y compris celles fournies, tout de suite ; une ligne **Annuler** prend sa place quinze secondes (les agences fournies supprimées se récupèrent aussi plus tard dans ⚙ avec **Restaurer**).
+- **Sélections**, en tête de la liste : renommez une sélection dans son nom (**Échap** annule) ; l'icône **Mettre à jour** remplace ses agences par les cases cochées ; la corbeille la supprime (si elle était allumée après un clic, les cases d'avant reviennent) ; mise à jour et suppression ont une ligne **Annuler** pendant quinze secondes. Faites-les glisser par leur poignée, ou **Alt + ↑ / ↓** dans leur nom, pour changer l'ordre des pastilles. **+ Enregistrer les cases cochées** quitte le mode Modifier et propose le nom.
 - **+ Ajouter une agence**, en bas de la liste (aussi hors du mode Modifier), ouvre l'écran d'ajout (**← Retour** revient à la liste).
 
 ### Partager une agence ou un dossier
@@ -116,7 +119,7 @@ Le bouton **⚙** en haut affiche les réglages directement dans la popup ; **�
 - **Sauvegarde et partage** : pour retrouver votre configuration après une réinstallation, ou la partager entre collègues.
   - **Exporter** l'enregistre dans un fichier `.json` : agences et leur ordre, dossiers, noms, adresses, repérages, pages de connexion, agences cochées, masquées et supprimées, langue, sous-domaine Pixpalace, groupes d'onglets — jamais vos recherches. Son format est décrit dans [`DEVELOPMENT.fr.md`](DEVELOPMENT.fr.md#fichier-de-configuration).
   - **Importer…** charge un tel fichier. Avant toute modification, vous choisissez :
-    - **quoi** importer : **Agences** (agences ajoutées, agences fournies modifiées ou supprimées, ordre), **Cases cochées et agences masquées**, **Dossiers** (avec leurs couleurs et le rangement des agences), **Réglages** (langue, sous-domaine Pixpalace et groupes d'onglets, chacun décochable). En face de chacun, TabulaPix indique ce qui va changer chez vous (ex. « à ajouter : 2 (Magnum, Myop) · déjà présentes : 29 », « Langue : anglais → français ») ; si rien ne changerait, le bouton reste désactivé ;
+    - **quoi** importer : **Agences** (agences ajoutées, agences fournies modifiées ou supprimées, ordre), **Cases cochées, sélections et agences masquées** (les sélections du fichier remplacent les vôtres ; un fichier plus ancien, sans sélections, garde les vôtres), **Dossiers** (avec leurs couleurs et le rangement des agences), **Réglages** (langue, sous-domaine Pixpalace et groupes d'onglets, chacun décochable). En face de chacun, TabulaPix indique ce qui va changer chez vous (ex. « à ajouter : 2 (Magnum, Myop) · déjà présentes : 29 », « Langue : anglais → français ») ; si rien ne changerait, le bouton reste désactivé ;
     - **comment** : **Remplacer** — ce que vous cochez remplace le vôtre, le reste de votre configuration ne change pas (avec **Agences** coché, vos agences prennent les réglages du fichier — adresse, champ repéré… — et celles que vous aviez modifiées sont nommées avant de confirmer) (tout coché : le fichier remplace entièrement votre configuration, par exemple après une réinstallation) ; ou **Ajouter** — seul ce qui vous manque est ajouté, rien de chez vous n'est retiré ni modifié : les agences ajoutées du fichier que vous n'avez pas encore (celles que vous avez déjà, même adresse ou même site et même nom, restent telles quelles), les agences fournies que vous avez supprimées et que le fichier a encore, ses dossiers que vous n'avez pas (même nom), et vos agences hors dossier vont dans le dossier que leur donne le fichier. Pratique pour récupérer les agences d'une ou d'un collègue. **Ajouter** est choisi par défaut.
 
     Chaque agence est vérifiée comme une agence ajoutée à la main ; les invalides sont ignorées. Depuis la popup, Importer ouvre TabulaPix dans un onglet (Chrome ferme la popup à l'ouverture du sélecteur de fichier).
@@ -130,7 +133,7 @@ Ces réglages restent dans Chrome sur votre ordinateur et sont conservés lors d
 
 - Aucune collecte de données, aucun mot de passe, aucun compte.
 - Aucun appel réseau : l'extension se contente d'ouvrir des onglets (la politique de sécurité de l'extension interdit d'ailleurs toute requête : `connect-src 'none'`).
-- Seules données enregistrées : la liste des agences cochées, leur ordre, les dossiers, les agences masquées, modifiées ou ajoutées (avec leur page de connexion), la dernière recherche lancée et vos options, stockés localement dans Chrome (`chrome.storage.local`), jamais transmis. Seule la dernière recherche est gardée (pas d'historique) ; elle disparaît en désinstallant l'extension.
+- Seules données enregistrées : la liste des agences cochées, leur ordre, les sélections enregistrées, les dossiers, les agences masquées, modifiées ou ajoutées (avec leur page de connexion), la dernière recherche lancée et vos options, stockés localement dans Chrome (`chrome.storage.local`), jamais transmis. Seule la dernière recherche est gardée (pas d'historique) ; elle disparaît en désinstallant l'extension.
 - Pour la seule session du navigateur (`chrome.storage.session`, effacé à la fermeture de Chrome) : quels onglets appartiennent à quelle agence, et la recherche à relancer après une connexion.
 - Permissions demandées :
   - `storage` : mémoriser les cases cochées ;
@@ -155,7 +158,7 @@ Voir aussi la [politique de confidentialité](PRIVACY.md).
 
 ## Idées
 
-Les pistes envisagées pour de futures versions (sélections enregistrées, coffre chiffré des identifiants d'agence) sont listées dans [`ROADMAP.fr.md`](ROADMAP.fr.md).
+La piste envisagée pour une future version (coffre chiffré des identifiants d'agence) est décrite dans [`ROADMAP.fr.md`](ROADMAP.fr.md).
 
 ## Développement
 

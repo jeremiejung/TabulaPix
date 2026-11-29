@@ -25,9 +25,18 @@
         <p id="tgOffer" class="tg-offer" hidden><span data-i18n="tg.offer">Regrouper les onglets par dossier ?</span> <span class="tg-actions"><button type="button" id="tgYes" class="link inline" data-i18n="tg.yes">Activer</button> · <button type="button" id="tgNo" class="link inline" data-i18n="tg.no">Non merci</button></span></p>
       </div>
     </div>
-    <div class="bar quick">
-      <button type="button" id="all" data-i18n="main.all">Tout</button>
-      <button type="button" id="none" data-i18n="main.none">Aucune</button>
+    <div id="selBar" class="sel-bar" role="toolbar" aria-label="Sélections" data-i18n-aria="sel.bar">
+      <div class="sel-pills"></div>
+      <button type="button" id="selMore" class="sel-more" aria-haspopup="menu" aria-expanded="false" aria-controls="selMenu"><span class="lbl" data-i18n="sel.more">Plus</span><svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M2 3.5 5 6.5 8 3.5"/></svg></button>
+      <div id="selMenu" class="sel-menu" role="menu" aria-labelledby="selMore" hidden></div>
+    </div>
+    <div id="selNaming" class="sel-naming" hidden>
+      <input type="text" id="selNameInput" maxlength="40" autocomplete="off" spellcheck="false" aria-describedby="selNameErr" placeholder="Nom de la sélection" aria-label="Nom de la sélection" data-i18n-placeholder="sel.name.label" data-i18n-aria="sel.name.label">
+      <p id="selNameErr" class="sel-name-err" hidden></p>
+      <div class="sel-naming-actions">
+        <button type="button" id="selNameCancel" class="link inline" data-i18n="sel.name.cancel">Annuler</button>
+        <button type="button" id="selNameOk" class="sel-ok" data-i18n="sel.name.ok">Enregistrer</button>
+      </div>
     </div>
     <div id="permBanner" class="perm-banner" role="status" hidden>
       <p id="permText"></p>
@@ -39,6 +48,12 @@
     </details>
     <p id="organizeKbd" class="sr-only" data-i18n="main.organize.kbd">Alt + ↑ / ↓ pour déplacer.</p>
     <p id="live" class="sr-only" aria-live="polite"></p>
+    <section id="selBlock" class="sel-block" aria-labelledby="selBlockTitle" hidden>
+      <h2 id="selBlockTitle" class="group-label" data-i18n="sel.block">Sélections</h2>
+      <ul aria-labelledby="selBlockTitle"></ul>
+      <p class="sel-empty" data-i18n="sel.empty">Cochez des agences, puis enregistrez-les pour les retrouver d'un clic.</p>
+      <button type="button" id="selAdd" class="link sel-add" data-i18n="sel.add">+ Enregistrer les cases cochées</button>
+    </section>
     <ul id="list"></ul>
   </form>
 
