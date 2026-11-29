@@ -8,7 +8,7 @@
 
 Chrome extension for picture editors: type your keywords once and search all your news picture agencies at the same time. TabulaPix opens one tab per agency with the results ready, using your own logged-in accounts. No scraping, no API keys, no passwords stored. Interface in English and French.
 
-Everything is set up from the extension itself (**Organise** mode and **⚙** settings), without editing any file: agencies shown, order, folders, agencies added with automatic detection, editable addresses and field locations, language, Pixpalace subdomain. Ticked agencies and their order are remembered between uses.
+Everything is set up from the extension itself (**Edit** mode and **⚙** settings), without editing any file: agencies shown, order, folders, agencies added with automatic detection, editable addresses and field locations, language, Pixpalace subdomain. Ticked agencies and their order are remembered between uses.
 
 Chrome extension (Manifest V3) in plain HTML/JavaScript: no dependencies, no build step. To work on the code: [`DEVELOPMENT.md`](DEVELOPMENT.md).
 
@@ -65,24 +65,24 @@ If an agency added later has neither an address with `{q}` nor automatic field f
 
 You need to be logged in to your agency accounts in Chrome, as usual: the extension only opens tabs. For agencies with a sign-in page (Sipa as shipped), hovering the agency also shows a **Sign in** icon, next to the handle: it opens the sign-in page in the agency's tab (or a new one), and that tab's last search runs again once you are signed in. Sipa shows a black page when a search arrives without a session: TabulaPix recognises it from the tab's title, opens the sign-in page in its place and runs the search again after you sign in.
 
-## Organise mode
+## Edit mode
 
-The **Organise** button at the top (list icon; spelled out in the side panel, like **Settings**) switches to **Organise** mode, where agencies and folders are arranged, renamed, hidden, edited and deleted, right in the list. **Esc** or **Done** leaves it; searching is paused meanwhile. A row's tools (pencil, bin, eye) appear on hover or when the row has keyboard focus; the crossed-out eye of a hidden agency or folder always stays visible.
+The **Edit** button at the top (list icon; spelled out in the side panel, like **Settings**) switches to **Edit** mode, where agencies and folders are arranged, renamed, hidden, edited and deleted, right in the list. **Esc** or **Done** leaves it; searching is paused meanwhile. A row's tools (pencil, bin, eye) appear on hover or when the row has keyboard focus; the crossed-out eye of a hidden agency or folder always stays visible.
 
 - **Order and folders**: as outside this mode: drag an agency by its handle (on the right) between two agencies, or onto a folder's title (highlighted) to put it there; drag a folder by its handle to reorder folders. A drag cancelled with Esc changes nothing. With the keyboard, **Alt + ↑ / ↓** on an agency's checkbox moves it (and into the next folder at the edge), on a folder's checkbox moves the folder.
-- **Folders**: rename a folder right in its title, change its colour with its dot, hide it with its **eye** (the folder and its agencies disappear from the list and are never searched; their ticks are kept for when you show it again), delete it with the bin (its agencies are kept, outside any folder; **Undo** for fifteen seconds), create one at the bottom of the list. A folder whose agencies are all hidden doesn't show in normal use either; hidden folders appear greyed out in Organise mode only.
+- **Folders**: rename a folder right in its title, change its colour with its dot, hide it with its **eye** (the folder and its agencies disappear from the list and are never searched; their ticks are kept for when you show it again), delete it with the bin (its agencies are kept, outside any folder; **Undo** for fifteen seconds), create one at the bottom of the list. A folder whose agencies are all hidden doesn't show in normal use either; hidden folders appear greyed out in Edit mode only.
 - **Agencies**: rename an agency right in its name (a field frame appears on hover), like a folder: **Enter** or leaving the field saves, **Esc** cancels; for a built-in agency, **Restore the original** in its pencil brings back the shipped name. Then, on each line (from left to right, before the handle: pencil, bin, eye):
-  - **eye**: hides the agency (it disappears from the list, its place is kept) or shows it again; it shows the state (open: shown, crossed out: hidden), its tooltip says what a click does; hidden agencies appear greyed out in Organise mode only.
+  - **eye**: hides the agency (it disappears from the list, its place is kept) or shows it again; it shows the state (open: shown, crossed out: hidden), its tooltip says what a click does; hidden agencies appear greyed out in Edit mode only.
     - **Reuters** comes in two versions, depending on your contract: **Reuters (points)** for credit-based accounts (shows your points balance), shown by default, and **Reuters (standard)** for accounts without points (free download), hidden by default: show the one that matches your account with its eye. **AFP (forum)** is also hidden by default.
   - **pencil**: edits the agency (see below);
   - **bin**: deletes any agency, built-in ones included, at once; an **Undo** line takes its place for fifteen seconds (deleted built-in agencies can also be brought back later in ⚙ with **Restore**).
-- **+ Add an agency**, at the bottom of the list (also outside Organise mode), opens the add screen (**← Back** returns to the list).
+- **+ Add an agency**, at the bottom of the list (also outside Edit mode), opens the add screen (**← Back** returns to the list).
 
 ### Sharing an agency or a folder
 
 To send an agency or a whole folder to a colleague, with no account and no server: the newsroom's messaging (Slack, Teams, e-mail) carries it.
 
-- **Send**: outside Organise mode, hovering an added or edited agency, or a folder's title, shows a paper-plane icon (or, in an agency's pencil, the **Share** button). TabulaPix copies a short code (`TabulaPix:1:…`) holding the agency, or the folder (name, colour) and its agencies shown: address, template, located field, sign-in page — never your ticks, settings or searches. Built-in agencies are only shared when you edited them (otherwise your colleague already has them); in a folder, they are just listed, to be filed there.
+- **Send**: outside Edit mode, hovering an added or edited agency, or a folder's title, shows a paper-plane icon (or, in an agency's pencil, the **Share** button). TabulaPix copies a short code (`TabulaPix:1:…`) holding the agency, or the folder (name, colour) and its agencies shown: address, template, located field, sign-in page — never your ticks, settings or searches. Built-in agencies are only shared when you edited them (otherwise your colleague already has them); in a folder, they are just listed, to be filed there.
 - **Receive**: paste the code into the keywords field (the **Share code** screen then opens by itself), into **+ Add an agency** (“Results page” field, even if already filled in) or into **⚙ › Backup and sharing › Paste a share code**. TabulaPix says what the code contains (e.g. “Folder “Celebrity” and its 4 agencies: …”) and what will happen, with names, with nothing to choose: **Add** or **Cancel**, or a single **Back to the list** button if you already have everything. In detail: what you are missing arrives ticked, a folder of the same name is reused; what you already have stays as it is (a built-in agency you haven't edited takes your colleague's settings). Every agency is checked like one added by hand; if it fills in a field, it arrives ticked with the “to allow” badge and the **Allow** banner (searches skip it until then).
 
 ### Adding an agency

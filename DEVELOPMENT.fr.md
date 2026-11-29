@@ -65,7 +65,7 @@ Tout se trouve dans **`extension/config.js`**. Chaque agence a un nom et une adr
 
 Champs facultatifs :
 
-- `defaultChecked: false` : décochée lors d'une première installation. `defaultHidden: true` : masquée (à réafficher avec son œil en mode Organiser), appliqué la première fois que l'agence apparaît, y compris lors d'une mise à jour (AFP (forum), Reuters (standard)).
+- `defaultChecked: false` : décochée lors d'une première installation. `defaultHidden: true` : masquée (à réafficher avec son œil en mode Modifier), appliqué la première fois que l'agence apparaît, y compris lors d'une mise à jour (AFP (forum), Reuters (standard)).
 - `folder` : son dossier, parmi ceux déclarés dans `FOLDERS` (`id` fixe, noms en français et en anglais, couleur). Les dossiers livrés sont créés à une première installation (ou chez un utilisateur qui n'a encore aucun dossier) ; ensuite, ils appartiennent à l'utilisateur : une mise à jour n'en crée, n'en renomme ni n'en supprime aucun.
 - `login` : sa page de connexion (l'icône **Se connecter**) et, avec elle, `loggedOutTitle` : le titre exact de l'onglet quand une recherche s'affiche sans session (Sipa : `Sipa Press`). TabulaPix ouvre alors la page de connexion dans cet onglet et relance la recherche une fois l'utilisateur connecté.
 

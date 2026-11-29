@@ -65,7 +65,7 @@ Everything is in **`extension/config.js`**. Each agency has a name and an addres
 
 Optional fields:
 
-- `defaultChecked: false`: unticked on a first install. `defaultHidden: true`: hidden (to be shown with its eye in Organise mode), applied the first time the agency appears, including on an update (AFP (forum), Reuters (standard)).
+- `defaultChecked: false`: unticked on a first install. `defaultHidden: true`: hidden (to be shown with its eye in Edit mode), applied the first time the agency appears, including on an update (AFP (forum), Reuters (standard)).
 - `folder`: its folder, among those declared in `FOLDERS` (fixed `id`, French and English names, colour). The shipped folders are created on a first install (or for a user who has no folder yet); after that, folders belong to the user: an update never creates, renames or deletes one.
 - `login`: its sign-in page (the **Sign in** icon) and, with it, `loggedOutTitle`: the exact tab title when a search is shown without a session (Sipa: `Sipa Press`). TabulaPix then opens the sign-in page in that tab and runs the search again once the user is signed in.
 

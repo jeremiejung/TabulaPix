@@ -6,6 +6,9 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- **Organise mode is now called “Edit”** (tooltip: “Edit the list: arrange, rename, hide, delete”).
+- Settings: the **Pixpalace** setting moves down between **Tabs** and **Backup and sharing**; language comes first.
+
 - **Side panel: no message after every search any more.** The opening tabs are enough; a line only appears to name agencies skipped because they still need permission (“Not searched, to allow: Abacapress.”). 3.7.7's reserved-height status line is removed: messages unfold again when they appear, and the tab groups offer comes right after the search.
 - **Missing keywords: the message shows under the button, in red** (“Type at least one keyword.”), like the other search errors, instead of Chrome's bubble; it clears as soon as you type.
 
