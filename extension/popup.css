@@ -206,16 +206,16 @@ html.organizing #go > .go-paused { display: inline; }
 .tg-offer[hidden] { display: none; }
 .tg-actions { white-space: nowrap; } /* « Activer · Non merci » ne se séparent pas */
 /* Lignes d'information sous la recherche : elles se déroulent en arrivant et se replient en partant */
-/* Ligne d'état : dans la colonne, sa hauteur est réservée, la liste ne bouge pas quand le texte change */
+/* Lignes sous la recherche (erreurs, agences sautées, proposition des groupes) : elles se déroulent en arrivant */
 .status-slot { margin-top: 6px; }
 .status-slot #msg, .status-slot .tg-offer { margin: 0; }
-html.panel .status-slot { min-height: 16px; }
 .status-slot .link.inline { min-height: 0; padding: 0; line-height: inherit; vertical-align: baseline; } /* les boutons de la ligne n'ajoutent pas de hauteur */
-html:not(.panel) .status-slot:has(> #msg:empty):has(> .tg-offer[hidden]) { margin-top: 0; } /* popup : rien à dire, pas d'espace */
-.unfold { animation: unfold .22s ease-out; }
-.folding { animation: fold .22s ease-in forwards; }
-@keyframes unfold { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
-@keyframes fold { from { opacity: 1; } to { opacity: 0; } }
+.status-slot:has(> #msg:empty):has(> .tg-offer[hidden]) { margin-top: 0; } /* rien à dire : pas d'espace */
+.status-slot #msg + .tg-offer:not([hidden]) { margin-top: 4px; }
+.unfold { overflow: hidden; animation: unfold .22s ease-out; }
+.folding { overflow: hidden; animation: fold .22s ease-in forwards; }
+@keyframes unfold { from { max-height: 0; opacity: 0; } to { max-height: 4em; opacity: 1; } }
+@keyframes fold { from { max-height: 4em; opacity: 1; } to { max-height: 0; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .unfold, .folding { animation: none; } }
 #msg[data-kind="sweep"] { color: var(--muted); } /* confirmation discrète d'une recherche dans la colonne */
 /* En-tête de la recherche (marque, boutons, mots-clés, Rechercher) : reste en

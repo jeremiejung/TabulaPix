@@ -6,6 +6,9 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- **Colonne : plus de message après chaque recherche.** Les onglets qui s'ouvrent suffisent ; une ligne ne s'affiche que pour nommer les agences sautées parce qu'elles sont encore à autoriser (« Non cherchées, à autoriser : Abacapress. »). La ligne d'état à hauteur réservée de la 3.7.7 est retirée : les messages se déroulent à nouveau en arrivant, et la proposition des groupes d'onglets vient directement après la recherche.
+- **Mots-clés manquants : le message s'affiche sous le bouton, en rouge** (« Tapez au moins un mot-clé. »), comme les autres erreurs de la recherche, au lieu de la bulle de Chrome ; il s'efface dès qu'on tape.
+
 ## 3.7.7 — 28 novembre 2026 (Chrome Web Store)
 
 - **Import d'un code ou d'un fichier : plus de fenêtre de Chrome d'emblée.** Les agences qui remplissent un champ arrivent cochées, avec la pastille « à autoriser » et le bandeau **Autoriser**, comme toute agence à autoriser ; la recherche les saute en attendant. (Seule l'option des groupes d'onglets d'un fichier est encore demandée tout de suite.)

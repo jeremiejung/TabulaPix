@@ -6,6 +6,9 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- **Side panel: no message after every search any more.** The opening tabs are enough; a line only appears to name agencies skipped because they still need permission (“Not searched, to allow: Abacapress.”). 3.7.7's reserved-height status line is removed: messages unfold again when they appear, and the tab groups offer comes right after the search.
+- **Missing keywords: the message shows under the button, in red** (“Type at least one keyword.”), like the other search errors, instead of Chrome's bubble; it clears as soon as you type.
+
 ## 3.7.7 — 28 November 2026 (Chrome Web Store)
 
 - **Importing a code or a file: no Chrome window right away.** Agencies that fill in a field arrive ticked, with the “to allow” badge and the **Allow** banner, like any agency to allow; searches skip them until then. (Only a file's tab groups option is still requested at once.)
