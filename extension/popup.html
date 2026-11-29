@@ -27,7 +27,7 @@
     </div>
     <div id="selBar" class="sel-bar" role="toolbar" aria-label="Sélections" data-i18n-aria="sel.bar">
       <div class="sel-pills"></div>
-      <button type="button" id="selMore" class="sel-more" aria-haspopup="menu" aria-expanded="false" aria-controls="selMenu"><span class="lbl" data-i18n="sel.more">Plus</span><svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M2 3.5 5 6.5 8 3.5"/></svg></button>
+      <button type="button" id="selMore" class="sel-more" hidden aria-haspopup="menu" aria-expanded="false" aria-controls="selMenu"><span class="lbl" data-i18n="sel.more">Plus</span><svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M2 3.5 5 6.5 8 3.5"/></svg></button>
       <div id="selMenu" class="sel-menu" role="menu" aria-labelledby="selMore" hidden></div>
     </div>
     <div id="selNaming" class="sel-naming" hidden>
@@ -51,8 +51,7 @@
     <section id="selBlock" class="sel-block" aria-labelledby="selBlockTitle" hidden>
       <h2 id="selBlockTitle" class="group-label" data-i18n="sel.block">Sélections</h2>
       <ul aria-labelledby="selBlockTitle"></ul>
-      <p class="sel-empty" data-i18n="sel.empty">Cochez des agences, puis enregistrez-les pour les retrouver d'un clic.</p>
-      <button type="button" id="selAdd" class="link sel-add" data-i18n="sel.add">+ Enregistrer les cases cochées</button>
+      <p class="sel-empty" data-i18n="sel.empty">Aucune sélection. Après « Terminé », cochez des agences puis choisissez « + Sélection ».</p>
     </section>
     <ul id="list"></ul>
   </form>

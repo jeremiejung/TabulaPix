@@ -484,6 +484,8 @@ label.with-status { display: flex; align-items: baseline; gap: 8px; }
 .sel-pill:hover, .sel-more:hover, .sel-more[aria-expanded="true"] { background: color-mix(in srgb, CanvasText 7%, Canvas); }
 .sel-pill[aria-pressed="true"] { color: Canvas; background: CanvasText; border-color: CanvasText; }
 .sel-pill.add { border-style: dashed; color: var(--muted); }
+.sel-sep { flex: none; width: 1px; align-self: stretch; margin: 4px 2px; background: color-mix(in srgb, CanvasText 28%, transparent); }
+.sel-more[hidden] { display: none; }
 .sel-more { padding: 0 8px 0 10px; color: var(--muted); }
 .sel-more svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 :is(.sel-pill, .sel-more):disabled { opacity: .4; cursor: not-allowed; }
@@ -529,4 +531,3 @@ label.with-status { display: flex; align-items: baseline; gap: 8px; }
 .sel-row .grip { margin-left: 0; }
 .sel-block .undo-row { margin-left: calc(var(--indent) - 6px); }
 .sel-empty { margin: 0 0 4px var(--indent); font-size: 12px; color: var(--muted); }
-.sel-add { margin-left: var(--indent); }

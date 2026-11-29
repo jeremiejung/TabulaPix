@@ -2475,61 +2475,82 @@ function selKey(el) { return el && el.dataset ? el.dataset.sel : undefined; }
 function drawSelBar() {
   if (!selNaming.hidden) return;
   const focused = selBar.contains(document.activeElement) && !selMenu.contains(document.activeElement) ? selKey(document.activeElement) : undefined;
-  selPills.textContent = "";
   const blocked = organizing ? t("main.organize.blocked") : "";
   const lit = new Set(selections.filter(selLit).map((s) => s.id));
-  if (!selections.length) {
-    const add = document.createElement("button");
-    add.type = "button";
-    add.className = "sel-pill add";
-    add.dataset.sel = "new";
-    add.textContent = t("sel.new");
-    add.title = blocked || t("sel.new.title");
-    add.disabled = organizing;
-    add.addEventListener("click", openNaming);
-    selPills.append(add);
-  }
-  const pills = selections.map((s) => {
+  const button = (cls, key, text, title, onClick) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "sel-pill";
-    b.dataset.sel = "s:" + s.id;
-    b.dir = "auto";
-    b.textContent = s.name;
-    const on = lit.has(s.id);
-    b.setAttribute("aria-pressed", String(on));
-    b.title = blocked || (on ? (selOrigin ? t("sel.back.title") : t("sel.same.title", { name: s.name })) : t("sel.apply.title", { name: s.name, agencies: selCount(selApplicable(s).length) }));
+    b.className = cls;
+    b.dataset.sel = key;
+    b.textContent = text;
+    b.title = blocked || title;
     b.disabled = organizing;
-    b.addEventListener("click", () => clickSelection(s));
-    selPills.append(b);
+    b.addEventListener("click", onClick);
+    return b;
+  };
+  const pill = (s) => {
+    const on = lit.has(s.id);
+    const b = button("sel-pill", "s:" + s.id, s.name,
+      on ? (selOrigin ? t("sel.back.title") : t("sel.same.title", { name: s.name })) : t("sel.apply.title", { name: s.name, agencies: selCount(selApplicable(s).length) }),
+      () => clickSelection(s));
+    b.dir = "auto";
+    b.setAttribute("aria-pressed", String(on));
     return { s, b, on };
-  });
-  // Trop large : on retire d'abord les dernières pastilles éteintes, puis (cas rare) les allumées.
-  const over = [];
-  const setMore = () => { selMore.querySelector(".lbl").textContent = over.length ? t("sel.moreN", { n: over.length }) : t("sel.more"); };
-  setMore();
+  };
+  const addPill = () => {
+    if (!selections.length) return button("sel-pill add", "new", t("sel.new"), t("sel.new.title"), openNaming);
+    const b = button("sel-pill add", "new", "+", t("sel.new.title"), openNaming); // « + » seul : son nom vient du titre
+    b.setAttribute("aria-label", t("sel.new.title"));
+    return b;
+  };
   const fits = () => selPills.scrollWidth <= selPills.clientWidth + 0.5;
-  while (!fits()) {
-    const shown = pills.filter((p) => p.b.isConnected);
-    if (shown.length <= 1) break; // une seule : elle est raccourcie (…)
-    const victim = shown.filter((p) => !p.on).pop() || shown.pop();
-    victim.b.remove();
-    over.push(victim.s);
+
+  // 1. Tout tient sur la ligne : Tout, Aucune | les sélections, puis « + ». Pas de « Plus ».
+  selPills.textContent = "";
+  selMore.hidden = true;
+  const sep = document.createElement("span");
+  sep.className = "sel-sep";
+  sep.setAttribute("aria-hidden", "true");
+  selPills.append(
+    button("sel-pill", "all", t("main.all"), t("sel.all"), () => setAll(true)),
+    button("sel-pill", "none", t("main.none"), t("sel.none"), () => setAll(false)),
+    sep, ...selections.map((s) => pill(s).b), addPill());
+  let over = null;
+  if (!fits()) {
+    // 2. Ligne pleine : les sélections qui tiennent, puis « Plus », qui prend Tout cocher,
+    // Tout décocher, les sélections en trop et l'enregistrement. On retire d'abord les
+    // dernières pastilles éteintes, puis (cas rare) les allumées.
+    selPills.textContent = "";
+    selMore.hidden = false;
+    over = [];
+    const pills = selections.map(pill);
+    if (!selections.length) selPills.append(addPill());
+    selPills.append(...pills.map((p) => p.b));
+    const setMore = () => { selMore.querySelector(".lbl").textContent = over.length ? t("sel.moreN", { n: over.length }) : t("sel.more"); };
     setMore();
+    while (!fits()) {
+      const shown = pills.filter((p) => p.b.isConnected);
+      if (shown.length <= 1) break; // une seule : elle est raccourcie (…)
+      const victim = shown.filter((p) => !p.on).pop() || shown.pop();
+      victim.b.remove();
+      over.push(victim.s);
+      setMore();
+    }
+    over.sort((a, b) => selections.indexOf(a) - selections.indexOf(b));
   }
-  over.sort((a, b) => selections.indexOf(a) - selections.indexOf(b));
+  if (over === null) closeSelMenu(false);
   selMore.disabled = organizing;
   selMore.title = blocked;
   selMore.dataset.sel = "more";
-  selBar.dataset.over = over.length;
-  selMenuItems(over, lit);
+  selBar.dataset.over = over ? over.length : "";
+  selMenuItems(over || [], lit);
   // Clavier : un seul arrêt de Tab dans la barre, les flèches passent d'un élément à l'autre.
   const items = selBarItems();
   const target = items.find((el) => selKey(el) === (focused || selRoving)) || items.find((el) => el.getAttribute("aria-pressed") === "true") || items[0];
   items.forEach((el) => { el.tabIndex = el === target ? 0 : -1; });
-  if (focused) (items.find((el) => selKey(el) === focused) || selMore).focus();
+  if (focused) (items.find((el) => selKey(el) === focused) || (selMore.hidden ? items[0] : selMore)).focus();
 }
-const selBarItems = () => [...selPills.querySelectorAll("button"), selMore];
+const selBarItems = () => [...selPills.querySelectorAll("button")].concat(selMore.hidden ? [] : [selMore]);
 selBar.addEventListener("keydown", (e) => {
   if (selMenu.contains(e.target) || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
   const items = selBarItems(), i = items.indexOf(e.target);
@@ -2826,7 +2847,6 @@ selBlock.addEventListener("dragend", () => {
   saveSelections();
   drawSelBar();
 });
-document.getElementById("selAdd").addEventListener("click", () => setOrganizing(false).then(openNaming));
 
 // Chargées avec la liste ; une pastille allumée hier l'est encore si les cases n'ont pas bougé.
 function loadSelections(data) {
