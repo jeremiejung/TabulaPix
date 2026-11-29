@@ -6,13 +6,16 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.7.9 — 29 November 2026 (Chrome Web Store)
+
+- On hover, a folder or agency name stays on one line, shortened with “…”, to make room for the send icon: the row no longer changes height. The 3.7.8 package published on the Chrome Web Store did not include this fix; 3.7.9 brings it.
+
 ## 3.7.8 — 29 November 2026 (Chrome Web Store)
 
 - **Side panel: no message after every search any more.** The opening tabs are enough; a line only appears to name agencies skipped because they still need permission (“Not searched, to allow: Abacapress.”). 3.7.7's reserved-height status line is removed: messages unfold again when they appear, and the tab groups offer comes right after the search.
 - **Missing keywords: the message shows under the button, in red** (“Type at least one keyword.”), like the other search errors, instead of Chrome's bubble; it clears as soon as you type.
 - **Organise mode is now called “Edit”** (tooltip: “Edit the list: arrange, rename, hide, delete”).
 - **An agency's pencil is now “Configure”** (“Configure “Sipa””), so it isn't confused with Edit mode.
-- On hover, a folder or agency name stays on one line, shortened with “…”, to make room for the send icon: the row no longer changes height.
 - Settings: the **Pixpalace** setting moves down between **Tabs** and **Backup and sharing**; language comes first.
 - Tighter header: less space between the search button and “All / None”.
 
