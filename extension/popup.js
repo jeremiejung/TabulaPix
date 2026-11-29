@@ -1412,6 +1412,7 @@ ed.detQ.addEventListener("input", () => {
 // La confirmation de la recherche précédente s'efface dès qu'on tape la suivante.
 input.addEventListener("input", () => {
   clearSweepMsg();
+  if (msg.classList.contains("err")) { msg.classList.remove("err"); msg.textContent = ""; } // on corrige : l'erreur s'en va
   hideTabGroupsOffer();
 });
 
@@ -2116,7 +2117,20 @@ function render(agencies, checked, folders, folderOf, hidden = new Set(), missin
   if (organizing) list.append(newFolderRow(), addAgencyRow());
   else list.append(addAgencyRow());
   updateFolderStates();
+  measureRestHeights();
 }
+
+// Hauteur de chaque ligne au repos (un nom long peut y passer à la ligne). Au survol,
+// le nom reste sur une ligne, raccourci : la ligne garde cette hauteur, rien ne saute.
+function measureRestHeights() {
+  if (organizing) return;
+  for (const row of list.querySelectorAll("li.agency, .group-head")) {
+    if (row.matches(":hover, .kbd-tools")) continue; // mesurée au repos seulement
+    row.style.setProperty("--rest-h", row.getBoundingClientRect().height + "px");
+  }
+}
+// La largeur change (colonne redimensionnée) : les hauteurs au repos aussi.
+new ResizeObserver(() => measureRestHeights()).observe(list);
 
 // Mode Organiser : création d'un dossier en bas de la liste.
 function newFolderRow() {
@@ -2386,8 +2400,8 @@ document.getElementById("form").addEventListener("submit", async (e) => {
   const q = input.value.trim();
   const ids = readyIds();
   msg.classList.remove("err");
-  if (!q) return input.focus();
-  if (!ids.length) { msg.classList.add("err"); msg.textContent = t(checkedIds().length ? "main.allBlocked" : "main.noAgency"); return; }
+  if (!q) { msg.classList.add("err"); msg.textContent = t("main.noKeywords"); unfold(msg); return input.focus(); }
+  if (!ids.length) { msg.classList.add("err"); msg.textContent = t(checkedIds().length ? "main.allBlocked" : "main.noAgency"); unfold(msg); return; }
 
   const selected = ids.map((id) => AGENCY_BY_ID.get(id)); // dans l'ordre affiché
   // Agences « à coller » : copie tout de suite, pendant le clic (aucune
@@ -2424,16 +2438,21 @@ document.getElementById("form").addEventListener("submit", async (e) => {
     window.close(); // on reste sur l'onglet en cours
   } else {
     input.select(); // panneau : prêt pour la recherche suivante
-    // La colonne reste ouverte : une ligne discrète dit ce qui est parti, et ce qui a été sauté.
+    // Pas de confirmation : les onglets qui s'ouvrent suffisent. Seules les agences sautées
+    // (encore à autoriser) sont nommées, puisque les onglets ne le montrent pas.
     const skipped = checkedIds().filter((id) => blockedIds.has(id)).map((id) => AGENCY_BY_ID.get(id)?.name).filter(Boolean);
     msg.classList.remove("err");
     clearTimeout(sweepMsgTimer);
-    msg.dataset.kind = "sweep";
-    msg.textContent = [t(ids.length === 1 ? "main.started.one" : "main.started.many", { n: ids.length }),
-      skipped.length ? t("main.skipped", { names: skipped.slice(0, 3).join(", ") + (skipped.length > 3 ? ", …" : "") }) : ""].filter(Boolean).join(" ");
-    unfold(msg);
-    // Elle s'efface d'elle-même après 15 s ; la proposition des groupes vient alors à sa place.
-    sweepMsgTimer = setTimeout(() => clearSweepMsg(severalFolders ? showTabGroupsOffer : null), 15000);
+    if (skipped.length) {
+      msg.dataset.kind = "sweep";
+      msg.textContent = t("main.skipped", { names: skipped.slice(0, 3).join(", ") + (skipped.length > 3 ? ", …" : "") });
+      unfold(msg);
+      sweepMsgTimer = setTimeout(() => clearSweepMsg(), 15000); // elle se replie d'elle-même
+    } else {
+      delete msg.dataset.kind;
+      msg.textContent = "";
+    }
+    if (severalFolders) showTabGroupsOffer();
   }
 });
 

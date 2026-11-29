@@ -61,7 +61,7 @@ html.panel #organize, html.panel #settings { padding: 0 9px 0 7px; }
 input[type=search] { width: 100%; box-sizing: border-box; padding: 7px 9px; font-size: 14px; border: 1px solid color-mix(in srgb, CanvasText 35%, transparent); border-radius: var(--r-control); background: Canvas; color: inherit; }
 input[type=search]:focus-visible { outline-offset: 0; }
 .bar { display: flex; gap: 6px; margin: 8px 0 6px; }
-.bar.quick { margin: var(--space-4) 0 var(--space-2); }
+.bar.quick { margin: var(--space-1) 0 var(--space-2); } /* près du bouton de recherche : 12 px en tout avec la marge de l'en-tête */
 .bar button { flex: 1; height: 26px; padding: 0 6px; font: 600 12px system-ui, sans-serif; color: inherit; background: Canvas; border: 1px solid var(--line); border-radius: var(--r-control); cursor: pointer; }
 .bar button:hover { background: color-mix(in srgb, CanvasText 7%, Canvas); }
 
@@ -127,7 +127,12 @@ html:not(.organizing) #list .group-head:is(:hover, :has(:focus-visible)) > .grip
 html:not(.organizing) #list .login-tool { opacity: 0; transition: opacity .12s; }
 html:not(.organizing) #list li.agency:is(:hover, :has(:focus-visible)) > .login-tool { opacity: 1; }
 /* Envoyer (avion), hors Organiser : au survol ou sur une ligne parcourue au clavier (.kbd-tools), comme en mode Organiser */
-html:not(.organizing) #list .row-share { display: none; } /* au repos, il ne prend pas de place : le compteur reste près du bord */
+html:not(.organizing) #list .row-share { display: none; }
+/* Au survol (ou au clavier), le nom reste sur une ligne, raccourci par « … », pour laisser
+   la place à l'avion ; la ligne garde sa hauteur au repos (--rest-h, mesurée par popup.js). */
+html:not(.organizing) #list :is(li.agency, .group-head):is(:hover, .kbd-tools) { height: var(--rest-h, auto); box-sizing: border-box; }
+html:not(.organizing) #list :is(li.agency, .group-head):is(:hover, .kbd-tools) :is(.name, .folder-name) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#list li.agency label .name { min-width: 0; } /* au repos, il ne prend pas de place : le compteur reste près du bord */
 html:not(.organizing) #list :is(li.agency, .group-head):is(:hover, .kbd-tools) > .row-share { display: inline-flex; }
 #list .row-share { flex: none; color: var(--muted); }
 #list .row-share:hover { color: CanvasText; background: var(--line); }
@@ -206,16 +211,16 @@ html.organizing #go > .go-paused { display: inline; }
 .tg-offer[hidden] { display: none; }
 .tg-actions { white-space: nowrap; } /* « Activer · Non merci » ne se séparent pas */
 /* Lignes d'information sous la recherche : elles se déroulent en arrivant et se replient en partant */
-/* Ligne d'état : dans la colonne, sa hauteur est réservée, la liste ne bouge pas quand le texte change */
+/* Lignes sous la recherche (erreurs, agences sautées, proposition des groupes) : elles se déroulent en arrivant */
 .status-slot { margin-top: 6px; }
 .status-slot #msg, .status-slot .tg-offer { margin: 0; }
-html.panel .status-slot { min-height: 16px; }
 .status-slot .link.inline { min-height: 0; padding: 0; line-height: inherit; vertical-align: baseline; } /* les boutons de la ligne n'ajoutent pas de hauteur */
-html:not(.panel) .status-slot:has(> #msg:empty):has(> .tg-offer[hidden]) { margin-top: 0; } /* popup : rien à dire, pas d'espace */
-.unfold { animation: unfold .22s ease-out; }
-.folding { animation: fold .22s ease-in forwards; }
-@keyframes unfold { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
-@keyframes fold { from { opacity: 1; } to { opacity: 0; } }
+.status-slot:has(> #msg:empty):has(> .tg-offer[hidden]) { margin-top: 0; } /* rien à dire : pas d'espace */
+.status-slot #msg + .tg-offer:not([hidden]) { margin-top: 4px; }
+.unfold { overflow: hidden; animation: unfold .22s ease-out; }
+.folding { overflow: hidden; animation: fold .22s ease-in forwards; }
+@keyframes unfold { from { max-height: 0; opacity: 0; } to { max-height: 4em; opacity: 1; } }
+@keyframes fold { from { max-height: 4em; opacity: 1; } to { max-height: 0; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .unfold, .folding { animation: none; } }
 #msg[data-kind="sweep"] { color: var(--muted); } /* confirmation discrète d'une recherche dans la colonne */
 /* En-tête de la recherche (marque, boutons, mots-clés, Rechercher) : reste en
