@@ -12,6 +12,7 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 - **Mots-clés manquants : le message s'affiche sous le bouton, en rouge** (« Tapez au moins un mot-clé. »), comme les autres erreurs de la recherche, au lieu de la bulle de Chrome ; il s'efface dès qu'on tape.
 - **Le crayon d'une agence s'appelle « Réglages »** (« Réglages de « Sipa » »), pour ne pas se confondre avec le mode « Modifier ».
 - **Le mode « Organiser » s'appelle désormais « Modifier »** (infobulle : « Modifier la liste : ranger, renommer, masquer, supprimer »).
+- Au survol, le nom d'un dossier ou d'une agence reste sur une ligne, raccourci par « … », pour laisser la place à l'avion d'envoi : la ligne ne change plus de hauteur.
 - Options : le réglage **Pixpalace** est descendu entre **Onglets** et **Sauvegarde et partage** ; la langue vient en premier.
 - En-tête plus serré : moins d'espace entre le bouton de recherche et « Tout / Aucune ».
 

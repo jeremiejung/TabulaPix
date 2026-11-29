@@ -12,6 +12,7 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 - **Missing keywords: the message shows under the button, in red** (“Type at least one keyword.”), like the other search errors, instead of Chrome's bubble; it clears as soon as you type.
 - **Organise mode is now called “Edit”** (tooltip: “Edit the list: arrange, rename, hide, delete”).
 - **An agency's pencil is now “Configure”** (“Configure “Sipa””), so it isn't confused with Edit mode.
+- On hover, a folder or agency name stays on one line, shortened with “…”, to make room for the send icon: the row no longer changes height.
 - Settings: the **Pixpalace** setting moves down between **Tabs** and **Backup and sharing**; language comes first.
 - Tighter header: less space between the search button and “All / None”.
 

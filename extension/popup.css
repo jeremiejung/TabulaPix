@@ -127,7 +127,12 @@ html:not(.organizing) #list .group-head:is(:hover, :has(:focus-visible)) > .grip
 html:not(.organizing) #list .login-tool { opacity: 0; transition: opacity .12s; }
 html:not(.organizing) #list li.agency:is(:hover, :has(:focus-visible)) > .login-tool { opacity: 1; }
 /* Envoyer (avion), hors Organiser : au survol ou sur une ligne parcourue au clavier (.kbd-tools), comme en mode Organiser */
-html:not(.organizing) #list .row-share { display: none; } /* au repos, il ne prend pas de place : le compteur reste près du bord */
+html:not(.organizing) #list .row-share { display: none; }
+/* Au survol (ou au clavier), le nom reste sur une ligne, raccourci par « … », pour laisser
+   la place à l'avion ; la ligne garde sa hauteur au repos (--rest-h, mesurée par popup.js). */
+html:not(.organizing) #list :is(li.agency, .group-head):is(:hover, .kbd-tools) { height: var(--rest-h, auto); box-sizing: border-box; }
+html:not(.organizing) #list :is(li.agency, .group-head):is(:hover, .kbd-tools) :is(.name, .folder-name) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#list li.agency label .name { min-width: 0; } /* au repos, il ne prend pas de place : le compteur reste près du bord */
 html:not(.organizing) #list :is(li.agency, .group-head):is(:hover, .kbd-tools) > .row-share { display: inline-flex; }
 #list .row-share { flex: none; color: var(--muted); }
 #list .row-share:hover { color: CanvasText; background: var(--line); }

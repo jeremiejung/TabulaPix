@@ -2117,7 +2117,20 @@ function render(agencies, checked, folders, folderOf, hidden = new Set(), missin
   if (organizing) list.append(newFolderRow(), addAgencyRow());
   else list.append(addAgencyRow());
   updateFolderStates();
+  measureRestHeights();
 }
+
+// Hauteur de chaque ligne au repos (un nom long peut y passer à la ligne). Au survol,
+// le nom reste sur une ligne, raccourci : la ligne garde cette hauteur, rien ne saute.
+function measureRestHeights() {
+  if (organizing) return;
+  for (const row of list.querySelectorAll("li.agency, .group-head")) {
+    if (row.matches(":hover, .kbd-tools")) continue; // mesurée au repos seulement
+    row.style.setProperty("--rest-h", row.getBoundingClientRect().height + "px");
+  }
+}
+// La largeur change (colonne redimensionnée) : les hauteurs au repos aussi.
+new ResizeObserver(() => measureRestHeights()).observe(list);
 
 // Mode Organiser : création d'un dossier en bas de la liste.
 function newFolderRow() {
