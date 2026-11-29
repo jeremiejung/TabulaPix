@@ -61,7 +61,7 @@ html.panel #organize, html.panel #settings { padding: 0 9px 0 7px; }
 input[type=search] { width: 100%; box-sizing: border-box; padding: 7px 9px; font-size: 14px; border: 1px solid color-mix(in srgb, CanvasText 35%, transparent); border-radius: var(--r-control); background: Canvas; color: inherit; }
 input[type=search]:focus-visible { outline-offset: 0; }
 .bar { display: flex; gap: 6px; margin: 8px 0 6px; }
-.bar.quick { margin: var(--space-4) 0 var(--space-2); }
+.bar.quick { margin: var(--space-1) 0 var(--space-2); } /* près du bouton de recherche : 12 px en tout avec la marge de l'en-tête */
 .bar button { flex: 1; height: 26px; padding: 0 6px; font: 600 12px system-ui, sans-serif; color: inherit; background: Canvas; border: 1px solid var(--line); border-radius: var(--r-control); cursor: pointer; }
 .bar button:hover { background: color-mix(in srgb, CanvasText 7%, Canvas); }
 

@@ -6,11 +6,14 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
-- **Le mode « Organiser » s'appelle désormais « Modifier »** (infobulle : « Modifier la liste : ranger, renommer, masquer, supprimer »).
-- Options : le réglage **Pixpalace** est descendu entre **Onglets** et **Sauvegarde et partage** ; la langue vient en premier.
+## 3.7.8 — 29 novembre 2026 (Chrome Web Store)
 
 - **Colonne : plus de message après chaque recherche.** Les onglets qui s'ouvrent suffisent ; une ligne ne s'affiche que pour nommer les agences sautées parce qu'elles sont encore à autoriser (« Non cherchées, à autoriser : Abacapress. »). La ligne d'état à hauteur réservée de la 3.7.7 est retirée : les messages se déroulent à nouveau en arrivant, et la proposition des groupes d'onglets vient directement après la recherche.
 - **Mots-clés manquants : le message s'affiche sous le bouton, en rouge** (« Tapez au moins un mot-clé. »), comme les autres erreurs de la recherche, au lieu de la bulle de Chrome ; il s'efface dès qu'on tape.
+- **Le crayon d'une agence s'appelle « Réglages »** (« Réglages de « Sipa » »), pour ne pas se confondre avec le mode « Modifier ».
+- **Le mode « Organiser » s'appelle désormais « Modifier »** (infobulle : « Modifier la liste : ranger, renommer, masquer, supprimer »).
+- Options : le réglage **Pixpalace** est descendu entre **Onglets** et **Sauvegarde et partage** ; la langue vient en premier.
+- En-tête plus serré : moins d'espace entre le bouton de recherche et « Tout / Aucune ».
 
 ## 3.7.7 — 28 novembre 2026 (Chrome Web Store)
 

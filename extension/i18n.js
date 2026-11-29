@@ -90,7 +90,7 @@ const I18N = {
     "folders.err.max": "{max} dossiers au maximum.",
     "ed.folder": "Dossier",
     "ed.folder.none": "Aucun",
-    "opt.edit": "Modifier « {name} »",
+    "opt.edit": "Réglages de « {name} »",
     "opt.delete": "Supprimer « {name} »",
     "opt.removed.title": "Agences retirées de la liste",
     "opt.removed.line": "{names}.",
@@ -225,7 +225,7 @@ const I18N = {
 
     // Ajout / modification d'une agence
     "ed.addTitle": "Ajouter une agence",
-    "ed.editTitle": "Modifier « {name} »",
+    "ed.editTitle": "Réglages de « {name} »",
     "ed.step1.help": "Faites une recherche sur le site de l'agence, puis collez ici l'adresse de la page de résultats et les mots-clés que vous avez tapés.",
     "ed.shareHint": "Code de partage reçu ? Collez-le dans « Page de résultats », même si elle est déjà remplie.",
     "ed.detUrl": "Page de résultats",
@@ -415,7 +415,7 @@ const I18N = {
     "folders.err.max": "{max} folders at most.",
     "ed.folder": "Folder",
     "ed.folder.none": "None",
-    "opt.edit": "Edit “{name}”",
+    "opt.edit": "Configure “{name}”",
     "opt.delete": "Delete “{name}”",
     "opt.removed.title": "Agencies removed from the list",
     "ag.hide": "Hide “{name}” (it disappears from the list)",
@@ -549,7 +549,7 @@ const I18N = {
     "opt.pixpalaceSubdomain.help": "The part before “.pixpalace.com” in your Pixpalace address (e.g. “www” or your newsroom's name).",
 
     "ed.addTitle": "Add an agency",
-    "ed.editTitle": "Edit “{name}”",
+    "ed.editTitle": "Configure “{name}”",
     "ed.step1.help": "Run a search on the agency's website, then paste the address of the results page and the keywords you typed.",
     "ed.shareHint": "Received a share code? Paste it into “Results page”, even if it is already filled in.",
     "ed.detUrl": "Results page",

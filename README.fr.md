@@ -74,7 +74,7 @@ Le bouton **Modifier** en haut (icône liste ; écrit en toutes lettres dans la 
 - **Agences** : renommez une agence directement dans son nom (un cadre de champ apparaît au survol), comme un dossier : **Entrée** ou sortie du champ enregistre, **Échap** annule ; pour une agence fournie, **Rétablir l'original** dans son crayon redonne le nom livré. Puis, sur chaque ligne (de gauche à droite, avant la poignée : crayon, corbeille, œil) :
   - **œil** : masque l'agence (elle disparaît de la liste, sa place est conservée) ou la réaffiche ; il montre l'état (ouvert : affichée, barré : masquée), son infobulle dit ce que fait le clic ; les agences masquées n'apparaissent, grisées, qu'en mode Modifier.
     - **Reuters** existe en deux versions, selon votre contrat : **Reuters (points)** pour les comptes au crédit de points (affiche le solde), visible par défaut, et **Reuters (standard)** pour les comptes sans points (téléchargement libre), masquée par défaut : affichez celle qui correspond à votre compte avec son œil. **AFP (forum)** est aussi masquée par défaut.
-  - **crayon** : modifie l'agence (voir plus bas) ;
+  - **crayon** (« Réglages ») : ouvre les réglages de l'agence (voir plus bas) ;
   - **corbeille** : supprime n'importe quelle agence, y compris celles fournies, tout de suite ; une ligne **Annuler** prend sa place quinze secondes (les agences fournies supprimées se récupèrent aussi plus tard dans ⚙ avec **Restaurer**).
 - **+ Ajouter une agence**, en bas de la liste (aussi hors du mode Modifier), ouvre l'écran d'ajout (**← Retour** revient à la liste).
 
@@ -99,9 +99,9 @@ En trois étapes :
 
   Le repérage ignore les identifiants générés à chaque chargement (ex. `…__bfac60392382`) et s'appuie sur des repères stables (nom du champ, classe, libellé du bouton…) ; si le site a plusieurs formulaires de recherche identiques, TabulaPix utilise le premier visible et le bouton le plus proche du champ. Si le site change sa page, refaites le repérage (crayon de l'agence puis **Refaire le repérage**).
 
-### Modifier une agence
+### Réglages d'une agence
 
-- **Modifier une agence** (son crayon) : même écran, directement sur le formulaire (nom, dossier, adresse), avec **Enregistrer**. Si le site a changé, **Re-détecter l'adresse depuis le site** (replié, en bas) relance la détection à partir d'une page de résultats ; pour une agence ajoutée qui remplit un champ, le repérage est gardé si les mots-clés ne sont toujours pas dans l'adresse. Toutes les agences peuvent être renommées, y compris celles fournies ; pour celles-ci, **Rétablir l'original** revient au nom et aux réglages livrés. **Page de connexion** (facultatif, sous l'adresse de recherche) règle la page ouverte par l'icône **Se connecter** ; vide, l'icône disparaît.
+- **Réglages d'une agence** (son crayon) : même écran, directement sur le formulaire (nom, dossier, adresse), avec **Enregistrer**. Si le site a changé, **Re-détecter l'adresse depuis le site** (replié, en bas) relance la détection à partir d'une page de résultats ; pour une agence ajoutée qui remplit un champ, le repérage est gardé si les mots-clés ne sont toujours pas dans l'adresse. Toutes les agences peuvent être renommées, y compris celles fournies ; pour celles-ci, **Rétablir l'original** revient au nom et aux réglages livrés. **Page de connexion** (facultatif, sous l'adresse de recherche) règle la page ouverte par l'icône **Se connecter** ; vide, l'icône disparaît.
   - **Agences fournies qui remplissent un champ de recherche** (Bloomberg, Abacapress, Pixpalace, Magnum…) : si l'une d'elles change sa page et que la recherche ne part plus, ouvrez son crayon puis **Refaire le repérage** pour lui montrer à nouveau le champ et le bouton (le délai propre à Bloomberg est conservé). Comme toute agence, elles peuvent aussi être re-détectées, passer à une adresse de recherche (**Utiliser plutôt une adresse de recherche**) ou changer de site (le champ est alors repéré sur ce site, avec l'autorisation de Chrome pour celui-ci) ; **Rétablir l'original** revient au fonctionnement livré.
 
 ## Options

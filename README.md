@@ -74,7 +74,7 @@ The **Edit** button at the top (list icon; spelled out in the side panel, like *
 - **Agencies**: rename an agency right in its name (a field frame appears on hover), like a folder: **Enter** or leaving the field saves, **Esc** cancels; for a built-in agency, **Restore the original** in its pencil brings back the shipped name. Then, on each line (from left to right, before the handle: pencil, bin, eye):
   - **eye**: hides the agency (it disappears from the list, its place is kept) or shows it again; it shows the state (open: shown, crossed out: hidden), its tooltip says what a click does; hidden agencies appear greyed out in Edit mode only.
     - **Reuters** comes in two versions, depending on your contract: **Reuters (points)** for credit-based accounts (shows your points balance), shown by default, and **Reuters (standard)** for accounts without points (free download), hidden by default: show the one that matches your account with its eye. **AFP (forum)** is also hidden by default.
-  - **pencil**: edits the agency (see below);
+  - **pencil** (“Configure”): opens the agency's settings (see below);
   - **bin**: deletes any agency, built-in ones included, at once; an **Undo** line takes its place for fifteen seconds (deleted built-in agencies can also be brought back later in ⚙ with **Restore**).
 - **+ Add an agency**, at the bottom of the list (also outside Edit mode), opens the add screen (**← Back** returns to the list).
 
@@ -99,9 +99,9 @@ In three steps:
 
   Locating ignores ids generated on every page load (e.g. `…__bfac60392382`) and relies on stable landmarks (field name, class, button label…); if the site has several identical search forms, TabulaPix uses the first visible one and the button closest to the field. If the site changes its page, locate the field again (pencil then **Locate again**).
 
-### Editing an agency
+### Configuring an agency
 
-- **Edit an agency** (its pencil): the same screen, straight at the form (name, folder, address), with **Save**. If the site has changed, **Detect the address again from the site** (folded, at the bottom) runs the detection again from a results page; for an added agency that fills in a field, its located field is kept if the keywords still aren't in the address. Every agency can be renamed, built-in ones included; for built-in agencies, **Restore the original** goes back to the shipped name and settings. **Sign-in page** (optional, under the search address) sets the page opened by the **Sign in** icon; empty it to remove the icon.
+- **Configure an agency** (its pencil): the same screen, straight at the form (name, folder, address), with **Save**. If the site has changed, **Detect the address again from the site** (folded, at the bottom) runs the detection again from a results page; for an added agency that fills in a field, its located field is kept if the keywords still aren't in the address. Every agency can be renamed, built-in ones included; for built-in agencies, **Restore the original** goes back to the shipped name and settings. **Sign-in page** (optional, under the search address) sets the page opened by the **Sign in** icon; empty it to remove the icon.
   - **Built-in agencies that fill in a search field** (Bloomberg, Abacapress, Pixpalace, Magnum…): if one of them changes its page and the search no longer starts, open its pencil then **Locate again** to show it the field and button again (Bloomberg's specific delay is kept). Like any agency, they can also be detected again, switched to a search address (**Use a search address instead**) or moved to another site (the field is then located again there, with Chrome's permission for that site); **Restore the original** brings back the shipped behaviour.
 
 ## Settings
