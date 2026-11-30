@@ -6,6 +6,9 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- **Messages under the search button** (information and errors): they unfold as they arrive and fold away by themselves after 15 seconds.
+- Shorter message when copying a code: “Code for the “News” folder (7 agencies) copied. Your recipient pastes it into the TabulaPix keywords field.”
+
 ## 3.8.1 — 30 November 2026 (Chrome Web Store)
 
 - **Hide a selection.** In Edit mode, a selection's eye hides it like an agency: its pill no longer shows, on the line or in the **More** menu, and it stays ready to come back. The configuration file keeps it (format 7).

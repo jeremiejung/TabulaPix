@@ -97,10 +97,10 @@ const fields = document.getElementById("fields");
 const addMsg = document.getElementById("addMsg");
 
 function flash(text, el) {
+  // Sous le bouton de recherche : la ligne se déroule, puis se replie après 15 s.
+  if (el === msg) return showMsg(text, { err: true }); // ici, toujours une erreur
   el.textContent = text;
-  // Sous le bouton de recherche, un message (erreur) reste jusqu'à l'action
-  // suivante : s'il s'effaçait tout seul, la liste remonterait d'un coup.
-  if (el === msg || el.classList.contains("field-err")) return;
+  if (el.classList.contains("field-err")) return;
   setTimeout(() => { if (el.textContent === text) el.textContent = ""; }, 3000);
 }
 
@@ -1450,11 +1450,22 @@ function fold(el, done) {
   el.addEventListener("animationend", el._foldEnd);
 }
 let sweepMsgTimer = null;
+// Message sous le bouton de recherche (information ou erreur) : il se déroule en
+// arrivant, reste 15 secondes, puis se replie de lui-même (lu aussi par les lecteurs d'écran).
+const MSG_MS = 15000;
+function showMsg(text, { err = false } = {}) {
+  clearTimeout(sweepMsgTimer);
+  msg.classList.toggle("err", err);
+  msg.dataset.kind = "sweep";
+  msg.textContent = text;
+  unfold(msg);
+  sweepMsgTimer = setTimeout(() => clearSweepMsg(), MSG_MS);
+}
 function clearSweepMsg(then) {
   clearTimeout(sweepMsgTimer);
   if (msg.dataset.kind !== "sweep") return;
   delete msg.dataset.kind;
-  fold(msg, () => { if (!msg.dataset.kind) { msg.textContent = ""; if (then) then(); } });
+  fold(msg, () => { if (!msg.dataset.kind) { msg.textContent = ""; msg.classList.remove("err"); if (then) then(); } });
 }
 function hideTabGroupsOffer() {
   if (tgOffer.hidden) return;
@@ -1502,12 +1513,9 @@ document.getElementById("tgYes").addEventListener("click", async () => {
   const { [TAB_GROUPS_KEY]: pref = {} } = await chrome.storage.local.get(TAB_GROUPS_KEY);
   await chrome.storage.local.set({ [TAB_GROUPS_KEY]: { enabled: true, collapsed: Boolean(pref.collapsed) }, [TG_OFFER_KEY]: "done" });
   tgOffer.hidden = true;
-  clearTimeout(sweepMsgTimer);
-  delete msg.dataset.kind;
-  if (await asked) { msg.classList.remove("err"); msg.textContent = t("tg.on"); return; }
+  if (await asked) { showMsg(t("tg.on")); return; }
   await chrome.storage.local.set({ [TAB_GROUPS_KEY]: { enabled: false, collapsed: Boolean(pref.collapsed) } });
-  msg.classList.add("err");
-  msg.textContent = t("tabs.refused");
+  showMsg(t("tabs.refused"), { err: true });
 });
 document.getElementById("tgNo").addEventListener("click", async () => {
   await chrome.storage.local.set({ [TG_OFFER_KEY]: "done" });
@@ -1548,10 +1556,7 @@ $id("importOk").addEventListener("click", async () => {
   // Code collé dans l'éditeur : retour à la liste, où les agences arrivées apparaissent.
   if (origin === "editor") {
     await leaveEditor();
-    const r = merged.report;
-    msg.classList.remove("err");
-    msg.textContent = addedLines(merged.report).join(" ");
-    flashEl(msg);
+    showMsg(addedLines(merged.report).join(" ")); // 15 s sous le bouton de recherche, puis replié
     return;
   }
   await reloadSettingsView();
@@ -1876,14 +1881,17 @@ async function renameAgency(a, input) {
 async function copyShareCode(what, msgEl) {
   let share = null;
   try { share = await buildShareCode(what); } catch (_) { /* rien */ }
-  msgEl.classList.remove("err");
-  if (!share) { msgEl.textContent = t("share.nothing"); return; }
-  try {
-    await navigator.clipboard.writeText(share.code);
-    msgEl.textContent = t(what.folderId ? "share.copied.folder" : "share.copied", { name: share.name, n: share.agencies });
-  } catch (_) {
-    msgEl.textContent = t("share.copyFailed");
+  let text, err = false;
+  if (!share) text = t("share.nothing");
+  else {
+    try {
+      await navigator.clipboard.writeText(share.code);
+      text = t(what.folderId ? "share.copied.folder" : "share.copied", { name: share.name, agencies: selCount(share.agencies) });
+    } catch (_) { text = t("share.copyFailed"); err = true; }
   }
+  if (msgEl === msg) return showMsg(text, { err }); // sous le bouton de recherche : 15 s, puis replié
+  msgEl.classList.toggle("err", err);
+  msgEl.textContent = text;
   flashEl(msgEl);
 }
 
@@ -2473,14 +2481,7 @@ function clickSelection(s) {
   announce(t(ids.length === 1 ? "sel.applied.one" : "sel.applied", { name: s.name, n: ids.length }));
 }
 // Rien à faire : une ligne sous le bouton de recherche le dit (lue aussi par les lecteurs d'écran).
-function selNote(text) {
-  msg.classList.remove("err");
-  msg.dataset.kind = "sweep";
-  msg.textContent = text;
-  unfold(msg);
-  clearTimeout(sweepMsgTimer);
-  sweepMsgTimer = setTimeout(() => clearSweepMsg(), 5000);
-}
+function selNote(text) { showMsg(text); }
 function hideSweepErr() {
   if (msg.classList.contains("err")) { msg.classList.remove("err"); msg.textContent = ""; }
 }
@@ -2727,15 +2728,11 @@ new ResizeObserver(() => { if (!selMenuOpen) drawSelBar(); }).observe(selBar);
 function openNaming() {
   if (organizing) return;
   if (!checkedIds().length) {
-    msg.classList.add("err");
-    msg.textContent = t("main.noAgency");
-    unfold(msg);
+    showMsg(t("main.noAgency"), { err: true });
     return selMore.focus();
   }
   if (selections.length >= MAX_SELECTIONS) {
-    msg.classList.add("err");
-    msg.textContent = t("sel.err.max", { n: MAX_SELECTIONS });
-    unfold(msg);
+    showMsg(t("sel.err.max", { n: MAX_SELECTIONS }), { err: true });
     return selMore.focus();
   }
   hideSweepErr();
@@ -3113,8 +3110,8 @@ document.getElementById("form").addEventListener("submit", async (e) => {
   const q = input.value.trim();
   const ids = readyIds();
   msg.classList.remove("err");
-  if (!q) { msg.classList.add("err"); msg.textContent = t("main.noKeywords"); unfold(msg); return input.focus(); }
-  if (!ids.length) { msg.classList.add("err"); msg.textContent = t(checkedIds().length ? "main.allBlocked" : "main.noAgency"); unfold(msg); return; }
+  if (!q) { showMsg(t("main.noKeywords"), { err: true }); return input.focus(); }
+  if (!ids.length) { showMsg(t(checkedIds().length ? "main.allBlocked" : "main.noAgency"), { err: true }); return; }
 
   const selected = ids.map((id) => AGENCY_BY_ID.get(id)); // dans l'ordre affiché
   // Agences « à coller » : copie tout de suite, pendant le clic (aucune
@@ -3125,8 +3122,7 @@ document.getElementById("form").addEventListener("submit", async (e) => {
     const options = await loadOptions();
     urls = await Promise.all(selected.map((a) => buildUrl(a, q, options)));
   } catch (err) {
-    msg.classList.add("err");
-    msg.textContent = t("main.configError", { error: err.message });
+    showMsg(t("main.configError", { error: err.message }), { err: true });
     return;
   }
 
@@ -3143,7 +3139,7 @@ document.getElementById("form").addEventListener("submit", async (e) => {
   const severalFolders = new Set(jobs.map((j) => j.folder && j.folder.id).filter(Boolean)).size >= 2;
   sweeping = true;
   try { await chrome.runtime.sendMessage({ type: "sweep", jobs, q }); }
-  catch (_) { msg.classList.add("err"); msg.textContent = t("main.bgError"); return; } // ex. extension en cours de rechargement
+  catch (_) { showMsg(t("main.bgError"), { err: true }); return; } // ex. extension en cours de rechargement
   finally { setTimeout(() => { sweeping = false; }, 800); }
   if (isPopup) {
     // La popup se ferme : la proposition des groupes attendra la prochaine ouverture.
@@ -3154,17 +3150,8 @@ document.getElementById("form").addEventListener("submit", async (e) => {
     // Pas de confirmation : les onglets qui s'ouvrent suffisent. Seules les agences sautées
     // (encore à autoriser) sont nommées, puisque les onglets ne le montrent pas.
     const skipped = checkedIds().filter((id) => blockedIds.has(id)).map((id) => AGENCY_BY_ID.get(id)?.name).filter(Boolean);
-    msg.classList.remove("err");
-    clearTimeout(sweepMsgTimer);
-    if (skipped.length) {
-      msg.dataset.kind = "sweep";
-      msg.textContent = t("main.skipped", { names: skipped.slice(0, 3).join(", ") + (skipped.length > 3 ? ", …" : "") });
-      unfold(msg);
-      sweepMsgTimer = setTimeout(() => clearSweepMsg(), 15000); // elle se replie d'elle-même
-    } else {
-      delete msg.dataset.kind;
-      msg.textContent = "";
-    }
+    if (skipped.length) showMsg(t("main.skipped", { names: skipped.slice(0, 3).join(", ") + (skipped.length > 3 ? ", …" : "") }));
+    else { clearTimeout(sweepMsgTimer); msg.classList.remove("err"); delete msg.dataset.kind; msg.textContent = ""; }
     if (severalFolders) showTabGroupsOffer();
   }
 });
