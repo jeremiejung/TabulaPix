@@ -2894,10 +2894,10 @@ function applySelRestore() {
   if (selOrigin) { const back = selOrigin; setSelOrigin(null); applyTicks(back); announce(t("sel.restored")); }
 }
 
-let selUndo = null; // { id, label, before (liste), timer }
-function offerSelUndo(id, label) {
+let selUndo = null; // { id, label, removed (la sélection supprimée), index, timer }
+function offerSelUndo(s, label, index) {
   if (selUndo) clearTimeout(selUndo.timer);
-  selUndo = { id, label, before: JSON.parse(JSON.stringify(selections)), timer: setTimeout(() => { selUndo = null; renderSelBlock(); }, UNDO_MS) };
+  selUndo = { id: s.id, label, removed: JSON.parse(JSON.stringify(s)), index, timer: setTimeout(() => { selUndo = null; renderSelBlock(); }, UNDO_MS) };
   announce(`${label} ${t("undo.hint")}`);
 }
 const sameSet = (a, b) => a.length === b.length && a.every((id) => b.includes(id));
@@ -2941,7 +2941,7 @@ function renderSelBlock(focusKey) {
     name.setAttribute("aria-describedby", err.id);
     const problem = (n) => (!n ? t("sel.err.empty") : selections.find((x) => x !== s && sameName(x.name, n)) ? t("sel.err.dup", { name: selections.find((x) => x !== s && sameName(x.name, n)).name }) : "");
     const showErr = (text) => { err.textContent = text; err.hidden = !text; name.setAttribute("aria-invalid", String(Boolean(text))); };
-    const commit = () => {
+    const commit = (rebuild = true) => {
       const n = name.value.trim();
       if (n === s.name) { showErr(""); return true; }
       const p = problem(n);
@@ -2949,7 +2949,16 @@ function renderSelBlock(focusKey) {
       showErr("");
       s.name = n;
       saveSelections();
-      renderSelBlock(name.dataset.key);
+      if (rebuild) renderSelBlock(name.dataset.key);
+      else {
+        name.title = n;
+        name.setAttribute("aria-label", t("sel.rename", { name: n }));
+        opener.title = t(open ? "sel.close" : "sel.open", { name: n });
+        opener.setAttribute("aria-label", opener.title);
+        del.title = t("sel.delete", { name: n });
+        del.setAttribute("aria-label", del.title);
+        drawSelStrip();
+      }
       drawSelBar();
       return true;
     };
@@ -2963,7 +2972,7 @@ function renderSelBlock(focusKey) {
     });
     name.addEventListener("input", () => { if (!err.hidden) showErr(""); });
     // En quittant le champ, un nom refusé revient à l'ancien (le message reste un instant).
-    name.addEventListener("blur", () => { if (!open) return; if (!commit()) { name.value = s.name; showErr(""); } });
+    name.addEventListener("blur", () => { if (!open) return; if (!commit(false)) { name.value = s.name; showErr(""); } });
     name.addEventListener("focus", () => { li.draggable = false; });
     const count = document.createElement("span");
     count.className = "sel-n";
@@ -3020,8 +3029,11 @@ function selUndoRow() {
     const u = selUndo;
     clearTimeout(u.timer);
     selUndo = null;
-    selections = u.before;
-    saveSelections();
+    // Elle revient à sa place ; ce qui a changé depuis (autres sélections) est gardé.
+    if (!selections.some((x) => x.id === u.removed.id || sameName(x.name, u.removed.name))) {
+      selections.splice(Math.min(u.index, selections.length), 0, u.removed);
+      saveSelections();
+    }
     renderSelBlock("sel-open:" + u.id);
     drawSelBar();
     announce(t("sel.undone"));
@@ -3030,9 +3042,7 @@ function selUndoRow() {
   return row;
 }
 function deleteSelection(s) {
-  const index = selections.indexOf(s);
-  offerSelUndo(s.id, t("sel.undo.deleted", { name: s.name }));
-  selUndo.index = index;
+  offerSelUndo(s, t("sel.undo.deleted", { name: s.name }), selections.indexOf(s));
   selections = selections.filter((x) => x !== s);
   saveSelections();
   if (selOpen && selOpen.id === s.id) { selOpen = null; showTicks(selNormal); } // la liste revient aux cases normales (barre redessinée plus bas)
@@ -3075,6 +3085,7 @@ selBlock.addEventListener("dragend", () => {
   const order = [...selBlock.querySelectorAll(".sel-row")].map((r) => r.dataset.id);
   selections.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   saveSelections();
+  renderSelBlock();
   drawSelBar();
 });
 

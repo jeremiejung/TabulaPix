@@ -485,14 +485,15 @@ function parseConfigImport(file) {
     } else {
       if (custom.length >= MAX_CUSTOM) { skipped++; continue; }
       let id = String(e.id || "");
-      if (!/^custom-[a-z0-9]{4,20}$/.test(id) || order.includes(id)) {
+      const taken = order.includes(id); // id déjà pris par une agence plus haut dans le fichier
+      if (!/^custom-[a-z0-9]{4,20}$/.test(id) || taken) {
         id = "custom-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       }
       const agency = cleanCustomAgency({ ...e, id });
       if (!agency) { skipped++; continue; }
       const { custom: _c, ...stored } = agency;
       custom.push(stored);
-      if (e.id !== id) renamed.set(String(e.id), id);
+      if (e.id !== id && !taken && !renamed.has(String(e.id))) renamed.set(String(e.id), id); // les sélections suivent l'agence renommée
       e.id = id;
     }
     order.push(e.id);
