@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Une agence (ou un dossier) tout juste ajoutée ne clignote plus en vert à chaque déplacement : le surlignage d'ajout s'arrête à la fin de son animation, et dès qu'on la déplace.
+
 ## 3.8.2 — 30 novembre 2026 (Chrome Web Store)
 
 - **Messages sous le bouton de recherche** (informations et erreurs) : ils se déroulent en arrivant et se replient d'eux-mêmes après 15 secondes.

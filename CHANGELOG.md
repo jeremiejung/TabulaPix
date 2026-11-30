@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- An agency (or a folder) that was just added no longer flashes green each time it is moved: the "added" highlight stops at the end of its animation, and as soon as it is moved.
+
 ## 3.8.2 — 30 November 2026 (Chrome Web Store)
 
 - **Messages under the search button** (information and errors): they unfold as they arrive and fold away by themselves after 15 seconds.

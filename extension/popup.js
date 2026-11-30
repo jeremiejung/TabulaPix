@@ -1010,6 +1010,15 @@ function applyFresh() {
   el.style.animationDelay = `${-Math.round(elapsed)}ms`;
   el.classList.add("fresh");
   if (!fresh.scrolled) { el.scrollIntoView({ block: "nearest" }); fresh.scrolled = true; }
+  // Le surlignage fini, la marque s'en va : sinon, déplacer la ligne (glisser,
+  // Alt + flèches) la réinsère dans la page et relance l'animation à chaque fois.
+  clearTimeout(el._freshEnd);
+  el._freshEnd = setTimeout(() => endFresh(el), FRESH_MS - elapsed);
+}
+function endFresh(el) {
+  clearTimeout(el._freshEnd);
+  el.classList.remove("fresh");
+  el.style.animationDelay = "";
 }
 
 // Crée un dossier ; renvoie son nom, ou null (message affiché dans msgEl).
@@ -1996,6 +2005,7 @@ function grip(title) {
 // dans le dossier voisin (ou parmi les agences sans dossier).
 function moveAgency(li, up) {
   clearNew(li.dataset.id);
+  if (li.classList.contains("fresh")) endFresh(li); // déplacée : plus de surlignage « ajoutée »
   const sib = up ? li.previousElementSibling : li.nextElementSibling;
   if (sib) up ? sib.before(li) : sib.after(li);
   else {
@@ -2051,6 +2061,7 @@ function folderHead(f, color, group) {
   box.addEventListener("keydown", (e) => { // Alt + ↑ / ↓ : déplace le dossier
     if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
     e.preventDefault();
+    group.querySelectorAll(".fresh").forEach(endFresh); // déplacé : plus de surlignage « ajouté »
     const other = e.key === "ArrowUp" ? group.previousElementSibling : group.nextElementSibling;
     if (!other || !other.classList.contains("group") || other.classList.contains("root")) return;
     e.key === "ArrowUp" ? other.before(group) : other.after(group);
@@ -2241,6 +2252,10 @@ list.addEventListener("dragstart", (e) => {
   const head = g.closest(".group-head");
   dragged = head ? head.parentElement : g.closest("li.agency");
   origin = { parent: dragged.parentElement, next: dragged.nextElementSibling };
+  // Plus de surlignage « ajoutée » sur ce qu'on déplace (il se relancerait à chaque place).
+  dragged.querySelectorAll(".fresh").forEach(endFresh);
+  if (dragged.classList.contains("fresh")) endFresh(dragged);
+  if (fresh && dragged.matches(fresh.selector)) fresh = null;
   if (!head) list.classList.add("drag-on"); // agence : « Sans dossier » vide redevient visible, comme zone de dépôt
   e.dataTransfer.effectAllowed = "move";
   e.dataTransfer.setData("text/plain", dragged.dataset.id || dragged.dataset.folder);
