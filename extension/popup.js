@@ -2424,9 +2424,10 @@ const selBlock = document.getElementById("selBlock");
 
 const selCount = (n) => t(n === 1 ? "sel.count.one" : "sel.count.many", { n });
 // Agences de la sélection qu'une recherche ouvrirait ici (affichées, actives).
-function selApplicable(s) {
+function selApplicable(s) { return selApplicableOf(s.agencies); }
+function selApplicableOf(ids) {
   const shown = new Set(boxes().filter((b) => !b.disabled).map((b) => b.value));
-  return s.agencies.filter((id) => shown.has(id));
+  return ids.filter((id) => shown.has(id));
 }
 function selLit(s) {
   const want = selApplicable(s), cur = new Set(checkedIds());
@@ -2558,6 +2559,15 @@ function drawSelBar() {
       setMore();
       evict(false);
       if (!fits()) evict(true);
+      // On a retiré en partant de la fin : une pastille plus courte, retirée trop tôt, peut revenir.
+      for (const p of pills) {
+        if (p.b.isConnected) continue;
+        const next = pills.slice(pills.indexOf(p) + 1).find((q) => q.b.isConnected);
+        selPills.insertBefore(p.b, next ? next.b : (add.isConnected ? add : null));
+        over.splice(over.indexOf(p.s), 1);
+        setMore();
+        if (!fits()) { p.b.remove(); over.push(p.s); setMore(); }
+      }
       return pills.some((p) => p.b.isConnected && fits());
     };
     // « Plus » est là : « + » y passe aussi (l'enregistrement y est déjà), la place va aux sélections.
@@ -2650,7 +2660,7 @@ function selMenuItems(over, lit) {
   };
   const sep = () => { const s = document.createElement("div"); s.setAttribute("role", "separator"); selMenu.append(s); };
   for (const s of over) {
-    const b = item(s.name, "menuitemcheckbox", () => { clickSelection(s); focusSelPill(s); }, String(selApplicable(s).length));
+    const b = item(s.name, "menuitemcheckbox", () => { clickSelection(s); focusSelPill(s); }, selCount(selApplicable(s).length));
     b.setAttribute("aria-checked", String(lit.has(s.id)));
   }
   if (over.length) sep();
@@ -2724,7 +2734,7 @@ function closeNaming(focusId) {
   selBar.hidden = false;
   drawSelBar();
   const s = focusId && selections.find((x) => x.id === focusId);
-  if (s) focusSelPill(s); else (selPills.querySelector("button") || selMore).focus();
+  if (s) focusSelPill(s); else (selPills.querySelector('[data-sel="new"]') || (selMore.hidden ? selPills.querySelector("button") : selMore)).focus();
 }
 function setNameErr(key, params) {
   selNameErr.textContent = key ? t(key, params) : "";
@@ -2777,6 +2787,36 @@ function showTicks(ids) {
   boxes().forEach((b) => { b.checked = want.has(b.value); });
   updateFolderStates();
 }
+// Bandeau en haut (toujours visible) tant qu'une sélection est ouverte : on sait ce qu'on modifie.
+const selStrip = document.getElementById("selStrip");
+function drawSelStrip() {
+  const s = selOpen && selections.find((x) => x.id === selOpen.id);
+  document.documentElement.classList.toggle("sel-editing", Boolean(s));
+  selStrip.hidden = !s;
+  if (!s) return;
+  const changed = !sameSet(s.agencies, selOpen.before);
+  selStrip.querySelector(".txt").textContent = t("sel.strip", { name: s.name, agencies: selCount(selApplicable(s).length).replace(" ", "\u00a0") }); // « 4 agences » d'un tenant
+  selStrip.querySelector(".undo").hidden = !changed;
+}
+document.getElementById("selStripUndo").addEventListener("click", () => {
+  const s = selOpen && selections.find((x) => x.id === selOpen.id);
+  if (s) undoOpenEdit(s);
+});
+document.getElementById("selStripClose").addEventListener("click", () => {
+  const s = selOpen && selections.find((x) => x.id === selOpen.id);
+  if (s) toggleOpenSelection(s);
+});
+function undoOpenEdit(s) {
+  s.agencies = selOpen.before.slice();
+  saveSelections();
+  showTicks(s.agencies);
+  renderSelBlock("sel-open:" + s.id);
+  drawSelBar();
+  announce(t("sel.undone"));
+}
+function selEditedText(s) {
+  return t("sel.edited", { name: s.name, from: selApplicableOf(selOpen.before).length, agencies: selCount(selApplicable(s).length) });
+}
 function toggleOpenSelection(s) {
   if (selOpen && selOpen.id === s.id) {
     selOpen = null;
@@ -2791,7 +2831,8 @@ function toggleOpenSelection(s) {
   showTicks(s.agencies);
   renderSelBlock("sel-open:" + s.id);
   drawSelBar(); // sa pastille s'allume : c'est elle qu'on modifie
-  announce(t("sel.opened", { name: s.name, agencies: selCount(selApplicable(s).length) }));
+  const n = selApplicable(s).length;
+  announce(t(n === 1 ? "sel.opened.one" : "sel.opened", { name: s.name, n }));
 }
 // Case cochée ou décochée pendant qu'une sélection est ouverte : c'est elle qui change.
 function editOpenSelection() {
@@ -2805,6 +2846,7 @@ function editOpenSelection() {
   updateFolderStates();
   renderSelBlock();
   drawSelBar();
+  announce(selEditedText(s));
 }
 // Après « Terminé », la liste normale réaffichée : retour à la pastille d'avant, s'il y en avait une.
 function applySelRestore() {
@@ -2825,6 +2867,7 @@ function offerSelUndo(id, label) {
 }
 const sameSet = (a, b) => a.length === b.length && a.every((id) => b.includes(id));
 function renderSelBlock(focusKey) {
+  drawSelStrip();
   selBlock.hidden = !organizing;
   if (!organizing) { if (selUndo) { clearTimeout(selUndo.timer); selUndo = null; } return; }
   const key = focusKey || (selBlock.contains(document.activeElement) ? document.activeElement.dataset.key : undefined);
@@ -2841,7 +2884,7 @@ function renderSelBlock(focusKey) {
     opener.dataset.key = "sel-open:" + s.id;
     opener.setAttribute("aria-pressed", String(open));
     opener.title = t(open ? "sel.close" : "sel.open", { name: s.name });
-    opener.setAttribute("aria-label", t("sel.open", { name: s.name }));
+    opener.setAttribute("aria-label", opener.title);
     opener.addEventListener("click", () => toggleOpenSelection(s));
     const name = document.createElement("input");
     name.className = "sel-input";
@@ -2853,6 +2896,8 @@ function renderSelBlock(focusKey) {
     name.title = s.name;
     name.dataset.key = "sel-name:" + s.id;
     name.setAttribute("aria-label", t("sel.rename", { name: s.name }));
+    // Le nom ne se renomme qu'une fois la sélection ouverte : fermée, un clic dessus l'ouvre.
+    if (!open) { name.readOnly = true; name.tabIndex = -1; }
     const err = document.createElement("p");
     err.className = "sel-name-err sel-row-err";
     err.id = "sel-err-" + s.id;
@@ -2883,7 +2928,7 @@ function renderSelBlock(focusKey) {
     });
     name.addEventListener("input", () => { if (!err.hidden) showErr(""); });
     // En quittant le champ, un nom refusé revient à l'ancien (le message reste un instant).
-    name.addEventListener("blur", () => { if (!commit()) { name.value = s.name; name.setAttribute("aria-invalid", "false"); setTimeout(() => { err.hidden = true; }, 4000); } });
+    name.addEventListener("blur", () => { if (!open) return; if (!commit()) { name.value = s.name; showErr(""); } });
     name.addEventListener("focus", () => { li.draggable = false; });
     const count = document.createElement("span");
     count.className = "sel-n";
@@ -2894,18 +2939,16 @@ function renderSelBlock(focusKey) {
     const g = grip(t("sel.handle"));
     li.draggable = true;
     // Un clic ailleurs que sur le nom, la corbeille ou la poignée ouvre (ou referme) la sélection.
-    li.addEventListener("click", (e) => { if (!e.target.closest("input, button, .grip")) toggleOpenSelection(s); });
-    li.append(opener, name, count, del, g);
-    ul.append(li, err);
+    li.addEventListener("click", (e) => { if (!e.target.closest("button, .grip") && !(open && e.target === name)) toggleOpenSelection(s); });
+    li.append(opener, name, count, del, g, err); // le message d'erreur passe sous la ligne (retour à la ligne)
+    ul.append(li);
     if (open) {
       // Sous la ligne ouverte : ce que font les cases, puis ce qui a changé (avec Annuler).
       const note = document.createElement("li");
       note.className = "sel-edit-note";
       const text = document.createElement("span");
       const changed = !sameSet(s.agencies, selOpen.before);
-      text.textContent = changed
-        ? t("sel.edited", { name: s.name, from: selOpen.before.filter((id) => AGENCY_BY_ID.has(id)).length, to: selApplicable(s).length })
-        : t("sel.editHint", { name: s.name });
+      text.textContent = changed ? selEditedText(s) : t("sel.editHint", { name: s.name });
       note.append(text);
       if (changed) {
         note.append(" ");
@@ -2914,14 +2957,7 @@ function renderSelBlock(focusKey) {
         undoBtn.className = "link inline";
         undoBtn.dataset.key = "sel-edit-undo";
         undoBtn.textContent = t("undo.action");
-        undoBtn.addEventListener("click", () => {
-          s.agencies = selOpen.before.slice();
-          saveSelections();
-          showTicks(s.agencies);
-          renderSelBlock("sel-open:" + s.id);
-          drawSelBar();
-          announce(t("sel.undone"));
-        });
+        undoBtn.addEventListener("click", () => undoOpenEdit(s));
         note.append(undoBtn);
       }
       ul.append(note);

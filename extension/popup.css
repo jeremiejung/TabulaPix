@@ -530,9 +530,20 @@ html:not(.panel) .sel-sep { margin-inline: 1px; }
 .sel-block > .group-label { margin-top: 0; padding: 0; border: 0; }
 .sel-block ul { margin: 0; padding: 0; list-style: none; }
 .sel-row { display: flex; align-items: center; gap: 4px; min-height: 30px; padding-left: 2px; border-radius: var(--r-control); cursor: pointer; }
-.sel-row.open { background: color-mix(in srgb, CanvasText 7%, Canvas); }
+.sel-row { flex-wrap: wrap; }
+.sel-row.open { background: color-mix(in srgb, CanvasText 7%, Canvas); box-shadow: inset 2px 0 0 CanvasText; } /* filet à gauche : repérable sans la teinte */
+.sel-row .sel-row-err { flex-basis: 100%; margin: 0 0 4px var(--indent); }
+.sel-row:not(.open) .sel-input { cursor: pointer; pointer-events: none; } /* fermée : un clic sur le nom ouvre la ligne */
+.sel-row:not(.open):hover .sel-input { border-color: transparent; }
+/* Bandeau du mode Modifier, à la place de « Recherche en pause » : la sélection qu'on modifie */
+.sel-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; box-sizing: border-box; min-height: 34px; margin-top: 8px; padding: 4px 10px; font-size: 13px; font-weight: 600; border: 1px solid CanvasText; border-radius: var(--r-control); background: color-mix(in srgb, CanvasText 7%, Canvas); }
+.sel-strip[hidden] { display: none; }
+.sel-strip .txt { min-width: 0; overflow-wrap: anywhere; }
+.sel-strip .acts { flex: none; font-weight: 400; }
+.sel-strip .undo[hidden] { display: none; }
+html.sel-editing #go { display: none; }
 /* Rond à gauche : plein quand la sélection est ouverte (la liste montre ses cases) */
-.sel-open { flex: none; display: grid; place-items: center; width: 22px; height: 24px; padding: 0; background: none; border: 0; border-radius: var(--r-control); color: var(--muted); cursor: pointer; }
+.sel-open { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; background: none; border: 0; border-radius: var(--r-control); color: var(--muted); cursor: pointer; }
 .sel-open::before { content: ""; width: 10px; height: 10px; box-sizing: border-box; border: 1.5px solid currentColor; border-radius: 50%; }
 .sel-open:hover { color: CanvasText; }
 .sel-open[aria-pressed="true"] { color: CanvasText; }
@@ -554,4 +565,3 @@ html:not(.panel) .sel-sep { margin-inline: 1px; }
 .sel-block .undo-row { margin-left: calc(var(--indent) - 6px); }
 .sel-row .sel-input { cursor: text; }
 .sel-empty { margin: 0 0 4px var(--indent); font-size: 12px; color: var(--muted); }
-.sel-row-err { margin: 0 0 4px var(--indent); }

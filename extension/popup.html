@@ -19,6 +19,8 @@
       <p id="headMsg" class="status err" role="alert"></p>
       <input id="q" type="search" placeholder="Mots-clés… ou code de partage" data-i18n-placeholder="main.keywords" autocomplete="off" autofocus>
       <button type="submit" id="go"><span data-i18n="main.go">Lancer la recherche</span> <span id="goCount" class="go-count"></span><span class="go-paused" data-i18n="main.paused">Recherche en pause</span></button>
+      <!-- Mode Modifier, sélection ouverte : ce qu'on modifie, à la place de « Recherche en pause » -->
+      <div id="selStrip" class="sel-strip" hidden><span class="txt"></span><span class="acts"><span class="undo"><button type="button" id="selStripUndo" class="link inline" data-i18n="undo.action">Annuler</button> ·</span> <button type="button" id="selStripClose" class="link inline" data-i18n="sel.stripClose">Refermer</button></span></div>
       <!-- Ligne d'état : confirmation de recherche, puis proposition des groupes (hauteur réservée dans la colonne) -->
       <div id="statusSlot" class="status-slot">
         <p id="msg" role="status"></p>
