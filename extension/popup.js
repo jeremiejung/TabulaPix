@@ -1687,7 +1687,7 @@ const ICONS = {
   eye: '<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
   login: '<path d="M9.5 2.5h3.5v11H9.5"/><path d="M2.5 8h7.5M7 5l3 3-3 3"/>',
   share: '<path d="M14.2 1.8 1.8 6.9l5 2.3 2.3 5z"/><path d="M14.2 1.8 6.8 9.2"/>', // avion en papier : envoyer
-  update: '<path d="M8 2.5v7M5 6.5l3 3 3-3"/><path d="M2.5 10v3.5h11V10"/>', // ranger les cases cochées dans la sélection
+  update: '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5 8.2l2 2 4-4.5"/>', // une case cochée : « avec les cases cochées »
   eyeOff: '<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><path d="M2.5 13.5l11-11"/>',
 };
 function icon(name) {
@@ -2426,8 +2426,6 @@ function selApplicable(s) {
   const shown = new Set(boxes().filter((b) => !b.disabled).map((b) => b.value));
   return s.agencies.filter((id) => shown.has(id));
 }
-// Agences de la sélection qui existent encore (masquées comprises), pour le compte.
-const selExisting = (s) => s.agencies.filter((id) => AGENCY_BY_ID.has(id));
 function selLit(s) {
   const want = selApplicable(s), cur = new Set(checkedIds());
   return want.length > 0 && want.length === cur.size && want.every((id) => cur.has(id));
@@ -2451,7 +2449,7 @@ function clickSelection(s) {
   hideSweepErr();
   if (selLit(s)) {
     // Re-clic : retour aux cases d'avant (rien à défaire si on n'en vient pas).
-    if (!selOrigin) { announce(t("sel.same.title", { name: s.name })); return; }
+    if (!selOrigin) { selNote(t("sel.same.title", { name: s.name })); return; }
     const back = selOrigin;
     setSelOrigin(null);
     applyTicks(back);
@@ -2459,10 +2457,19 @@ function clickSelection(s) {
     return;
   }
   const ids = selApplicable(s);
-  if (!ids.length) { announce(t("sel.unavailable", { name: s.name })); return; }
+  if (!ids.length) { selNote(t("sel.unavailable", { name: s.name })); return; }
   if (!selOrigin) setSelOrigin(checkedIds());
   applyTicks(ids);
-  announce(t("sel.applied", { name: s.name, agencies: selCount(ids.length) }));
+  announce(t(ids.length === 1 ? "sel.applied.one" : "sel.applied", { name: s.name, n: ids.length }));
+}
+// Rien à faire : une ligne sous le bouton de recherche le dit (lue aussi par les lecteurs d'écran).
+function selNote(text) {
+  msg.classList.remove("err");
+  msg.dataset.kind = "sweep";
+  msg.textContent = text;
+  unfold(msg);
+  clearTimeout(sweepMsgTimer);
+  sweepMsgTimer = setTimeout(() => clearSweepMsg(), 5000);
 }
 function hideSweepErr() {
   if (msg.classList.contains("err")) { msg.classList.remove("err"); msg.textContent = ""; }
@@ -2476,7 +2483,7 @@ function drawSelBar() {
   if (!selNaming.hidden) return;
   hidePeek();
   const focused = selBar.contains(document.activeElement) && !selMenu.contains(document.activeElement) ? selKey(document.activeElement) : undefined;
-  const blocked = organizing ? t("main.organize.blocked") : "";
+  const blocked = organizing ? t("sel.blocked") : "";
   const lit = new Set(selections.filter(selLit).map((s) => s.id));
   const button = (cls, key, text, title, onClick) => {
     const b = document.createElement("button");
@@ -2489,66 +2496,76 @@ function drawSelBar() {
     b.addEventListener("click", onClick);
     return b;
   };
-  const pill = (s) => {
+  const pills = selections.map((s) => {
     const on = lit.has(s.id);
-    const b = button("sel-pill", "s:" + s.id, s.name,
+    const b = button("sel-pill sel-set", "s:" + s.id, s.name,
       on ? (selOrigin ? t("sel.back.title") : t("sel.same.title", { name: s.name })) : t("sel.apply.title", { name: s.name, agencies: selCount(selApplicable(s).length) }),
       () => clickSelection(s));
     b.dir = "auto";
     b.setAttribute("aria-pressed", String(on));
     return { s, b, on };
-  };
-  const addPill = () => {
-    if (!selections.length) return button("sel-pill add", "new", t("sel.new"), t("sel.new.title"), openNaming);
-    const b = button("sel-pill add", "new", "+", t("sel.new.title"), openNaming); // « + » seul : son nom vient du titre
-    b.setAttribute("aria-label", t("sel.new.title"));
-    return b;
-  };
-  const fits = () => selPills.scrollWidth <= selPills.clientWidth + 0.5;
-
-  // 1. Tout tient sur la ligne : Tout, Aucune | les sélections, puis « + ». Pas de « Plus ».
-  selPills.textContent = "";
-  selMore.hidden = true;
+  });
+  let add;
+  if (!selections.length) add = button("sel-pill add", "new", t("sel.new"), t("sel.new.title"), openNaming);
+  else {
+    add = button("sel-pill add", "new", "+", t("sel.new.title"), openNaming); // « + » seul : son nom vient du titre
+    add.setAttribute("aria-label", t("sel.new.title"));
+  }
   const sep = document.createElement("span");
   sep.className = "sel-sep";
   sep.setAttribute("aria-hidden", "true");
+  const fits = () => selPills.scrollWidth <= selPills.clientWidth + 0.5;
+
+  // Tout, Aucune et « + » restent sur la ligne ; ce sont les sélections qui cèdent la place :
+  // 1. noms entiers ; 2. noms longs raccourcis (une douzaine de caractères) ;
+  // 3. les dernières pastilles éteintes passent dans « Plus (n) » (puis, cas rare, les allumées) ;
+  // 4. popup étroite : « + » rejoint aussi le menu, et la pastille allumée se raccourcit s'il le faut.
+  selBar.classList.remove("capped", "squeeze");
+  selPills.textContent = "";
+  selMore.hidden = true;
   selPills.append(
-    button("sel-pill", "all", t("main.all"), t("sel.all"), () => setAll(true)),
-    button("sel-pill", "none", t("main.none"), t("sel.none"), () => setAll(false)),
-    sep, ...selections.map((s) => pill(s).b), addPill());
-  // Noms longs raccourcis (une douzaine de caractères) seulement si la ligne ne tient pas autrement.
-  const capIfNeeded = () => { selBar.classList.remove("capped"); if (!fits()) selBar.classList.add("capped"); };
-  capIfNeeded();
-  let over = null;
+    button("sel-pill", "all", t("main.all"), t("sel.all"), () => { setAll(true); announce(t("sel.allDone")); }),
+    button("sel-pill", "none", t("main.none"), t("sel.none"), () => { setAll(false); announce(t("sel.noneDone")); }),
+    sep, ...pills.map((p) => p.b), add);
+  if (!fits()) selBar.classList.add("capped");
+  const over = [];
+  let addInMenu = false;
   if (!fits()) {
-    // 2. Ligne pleine : les sélections qui tiennent, puis « Plus », qui prend Tout cocher,
-    // Tout décocher, les sélections en trop et l'enregistrement. On retire d'abord les
-    // dernières pastilles éteintes, puis (cas rare) les allumées.
-    selPills.textContent = "";
     selMore.hidden = false;
-    over = [];
-    const pills = selections.map(pill);
-    if (!selections.length) selPills.append(addPill());
-    selPills.append(...pills.map((p) => p.b));
     const setMore = () => { selMore.querySelector(".lbl").textContent = over.length ? t("sel.moreN", { n: over.length }) : t("sel.more"); };
-    setMore();
-    capIfNeeded();
-    while (!fits()) {
-      const shown = pills.filter((p) => p.b.isConnected);
-      if (shown.length <= 1) break; // une seule : elle est raccourcie (…)
-      const victim = shown.filter((p) => !p.on).pop() || shown.pop();
-      victim.b.remove();
-      over.push(victim.s);
+    const withAddNow = () => add.isConnected;
+    const evict = (litToo) => {
+      while (!fits()) {
+        const shown = pills.filter((p) => p.b.isConnected && (litToo || !p.on));
+        if (!shown.length) return;
+        const victim = shown.pop();
+        if (pills.filter((p) => p.b.isConnected).length <= 1 && (victim.on || !withAddNow())) return; // une pastille au moins reste
+        victim.b.remove();
+        over.push(victim.s);
+        setMore();
+      }
+    };
+    // Essai avec « + » sur la ligne ; s'il ne reste alors aucune sélection visible, « + » passe dans le menu.
+    const attempt = (withAdd) => {
+      pills.forEach((p) => p.b.remove());
+      add.remove();
+      over.length = 0;
+      selPills.append(...pills.map((p) => p.b));
+      if (withAdd) selPills.append(add);
       setMore();
-    }
+      evict(false);
+      if (!fits()) evict(true);
+      return pills.some((p) => p.b.isConnected && fits());
+    };
+    if (!attempt(true) && pills.length) { attempt(false); addInMenu = true; }
+    if (!fits()) selBar.classList.add("squeeze"); // une seule pastille, raccourcie à la place qui reste
     over.sort((a, b) => selections.indexOf(a) - selections.indexOf(b));
-  }
-  if (over === null) closeSelMenu(false);
+  } else closeSelMenu(false);
   selMore.disabled = organizing;
   selMore.title = blocked;
   selMore.dataset.sel = "more";
-  selBar.dataset.over = over ? over.length : "";
-  selMenuItems(over || [], lit);
+  selBar.dataset.over = over.length;
+  selMenuItems(over, lit, addInMenu);
   // Clavier : un seul arrêt de Tab dans la barre, les flèches passent d'un élément à l'autre.
   const items = selBarItems();
   const target = items.find((el) => selKey(el) === (focused || selRoving)) || items.find((el) => el.getAttribute("aria-pressed") === "true") || items[0];
@@ -2600,13 +2617,14 @@ selBar.addEventListener("keydown", (e) => {
   const rtl = getComputedStyle(selBar).direction === "rtl";
   const step = (e.key === "ArrowRight") !== rtl ? 1 : -1;
   const next = e.key === "Home" ? items[0] : e.key === "End" ? items[items.length - 1] : items[(i + (e.key.startsWith("Arrow") ? step : 0) + items.length) % items.length];
+  hidePeek(); // l'étiquette du nom entier masque les voisines : on la retire avant de bouger
   items.forEach((el) => { el.tabIndex = el === next ? 0 : -1; });
   selRoving = selKey(next);
   next.focus();
 });
 selBar.addEventListener("focusin", (e) => { if (!selMenu.contains(e.target) && selKey(e.target)) selRoving = selKey(e.target); });
 
-// Menu « Plus » : sélections qui ne tiennent pas, Tout cocher, Tout décocher, Enregistrer.
+// Menu « Plus » : les sélections qui ne tiennent pas sur la ligne, puis l'enregistrement.
 let selOverflow = [];
 function selMenuItems(over, lit) {
   selOverflow = over;
@@ -2631,14 +2649,14 @@ function selMenuItems(over, lit) {
     b.setAttribute("aria-checked", String(lit.has(s.id)));
   }
   if (over.length) sep();
-  item(t("sel.all"), "menuitem", () => { setAll(true); selMore.focus(); });
-  item(t("sel.none"), "menuitem", () => { setAll(false); selMore.focus(); });
-  sep();
   item(t("sel.save"), "menuitem", openNaming);
 }
 function focusSelPill(s) {
-  const b = selPills.querySelector(`[data-sel="${CSS.escape("s:" + s.id)}"]`);
-  (b || selMore).focus();
+  const b = selPills.querySelector(`[data-sel="${CSS.escape("s:" + s.id)}"]`) || (selMore.hidden ? null : selMore);
+  if (!b) return;
+  selBarItems().forEach((el) => { el.tabIndex = el === b ? 0 : -1; }); // Tab y revient
+  selRoving = selKey(b);
+  b.focus();
 }
 function openSelMenu(focusLast) {
   if (organizing) return;
@@ -2712,7 +2730,8 @@ const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 function submitNaming() {
   const name = selNameInput.value.trim();
   if (!name) { setNameErr("sel.err.empty"); return selNameInput.focus(); }
-  if (selections.some((s) => sameName(s.name, name))) { setNameErr("sel.err.dup", { name }); return selNameInput.focus(); }
+  const dup = selections.find((s) => sameName(s.name, name));
+  if (dup) { setNameErr("sel.err.dup", { name: dup.name }); return selNameInput.focus(); }
   const s = { id: newSelectionId(), name, agencies: checkedIds() };
   selections.push(s);
   saveSelections();
@@ -2759,29 +2778,41 @@ function renderSelBlock(focusKey) {
     name.title = s.name;
     name.dataset.key = "sel-name:" + s.id;
     name.setAttribute("aria-label", t("sel.rename", { name: s.name }));
-    name.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); name.blur(); }
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); name.value = s.name; name.blur(); }
-      if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); moveSelection(s, e.key === "ArrowUp" ? -1 : 1); }
-    });
-    name.addEventListener("change", () => {
+    const err = document.createElement("p");
+    err.className = "sel-name-err sel-row-err";
+    err.id = "sel-err-" + s.id;
+    err.setAttribute("role", "alert");
+    err.hidden = true;
+    name.setAttribute("aria-describedby", err.id);
+    const problem = (n) => (!n ? t("sel.err.empty") : selections.find((x) => x !== s && sameName(x.name, n)) ? t("sel.err.dup", { name: selections.find((x) => x !== s && sameName(x.name, n)).name }) : "");
+    const showErr = (text) => { err.textContent = text; err.hidden = !text; name.setAttribute("aria-invalid", String(Boolean(text))); };
+    const commit = () => {
       const n = name.value.trim();
-      if (n === s.name) return;
-      if (!n || selections.some((x) => x !== s && sameName(x.name, n))) {
-        name.value = s.name;
-        if (n) announce(t("sel.err.dup", { name: n }));
-        flash(n ? t("sel.err.dup", { name: n }) : t("sel.err.empty"), msg);
-        return;
-      }
+      if (n === s.name) { showErr(""); return true; }
+      const p = problem(n);
+      if (p) { showErr(p); return false; }
+      showErr("");
       s.name = n;
       saveSelections();
       renderSelBlock(name.dataset.key);
       drawSelBar();
+      return true;
+    };
+    name.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); commit(); } // le focus reste dans le champ
+      if (e.key === "Escape") {
+        // Nom modifié : on le rétablit, le focus reste ; déjà intact : Échap quitte le mode Modifier.
+        if (name.value !== s.name || !err.hidden) { e.preventDefault(); e.stopPropagation(); name.value = s.name; showErr(""); }
+      }
+      if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); moveSelection(s, e.key === "ArrowUp" ? -1 : 1); }
     });
+    name.addEventListener("input", () => { if (!err.hidden) showErr(""); });
+    // En quittant le champ, un nom refusé revient à l'ancien (le message reste un instant).
+    name.addEventListener("blur", () => { if (!commit()) { name.value = s.name; name.setAttribute("aria-invalid", "false"); setTimeout(() => { err.hidden = true; }, 4000); } });
     name.addEventListener("focus", () => { li.draggable = false; });
     const count = document.createElement("span");
     count.className = "sel-n";
-    count.textContent = selCount(selExisting(s).length);
+    count.textContent = selCount(selApplicable(s).length);
     const same = cur.length === s.agencies.length && cur.every((id) => s.agencies.includes(id));
     const upd = toolButton("update", same ? t("sel.update.same", { name: s.name }) : t("sel.update", { name: s.name }), () => updateSelection(s));
     upd.dataset.key = "sel-upd:" + s.id;
@@ -2792,7 +2823,7 @@ function renderSelBlock(focusKey) {
     const g = grip(t("sel.handle"));
     li.draggable = true;
     li.append(name, count, upd, del, g);
-    ul.append(li);
+    ul.append(li, err);
     if (selUndo && selUndo.id === s.id && selUndo.kind === "update") ul.append(selUndoRow());
   }
   if (selUndo && selUndo.kind === "delete") {
@@ -2830,7 +2861,7 @@ function updateSelection(s) {
   const cur = checkedIds();
   if (!cur.length) { flash(t("main.noAgency"), msg); return; }
   if (cur.length === s.agencies.length && cur.every((id) => s.agencies.includes(id))) return; // déjà à jour
-  const from = selExisting(s).length;
+  const from = selApplicable(s).length;
   offerSelUndo(s.id, t("sel.undo.updated", { name: s.name, from, to: cur.length }), null);
   selUndo.kind = "update";
   s.agencies = cur;

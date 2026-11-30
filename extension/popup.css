@@ -481,7 +481,8 @@ label.with-status { display: flex; align-items: baseline; gap: 8px; }
 .sel-pills { display: flex; gap: 6px; flex: 0 1 auto; min-width: 0; overflow: hidden; padding: 3px; margin: -3px; } /* marge pour l'anneau de focus */
 .sel-pill, .sel-more { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; box-sizing: border-box; font: 600 12px system-ui, sans-serif; color: inherit; background: Canvas; border: 1px solid color-mix(in srgb, CanvasText 28%, transparent); border-radius: var(--r-pill); cursor: pointer; white-space: nowrap; }
 .sel-pill { display: block; max-width: 100%; line-height: 24px; overflow: hidden; text-overflow: ellipsis; }
-.sel-bar.capped .sel-pill { max-width: calc(12ch + 22px); } /* ligne pleine : nom long raccourci à une douzaine de caractères, puis « … » */
+.sel-bar.capped .sel-pill { max-width: calc(12ch + 22px); }
+.sel-bar.squeeze .sel-set { flex-shrink: 1; min-width: 3em; } /* popup étroite : la pastille allumée prend la place qui reste */ /* ligne pleine : nom long raccourci à une douzaine de caractères, puis « … » */
 /* Nom entier au survol ou au focus : une étiquette posée par-dessus la pastille et
    ses voisines, qui ne bougent pas (elles sont seulement recouvertes un instant). */
 .sel-peek { position: absolute; z-index: 25; top: 0; display: block; max-width: 100%; height: 26px; padding: 0 10px; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px/24px system-ui, sans-serif; color: inherit; background: color-mix(in srgb, CanvasText 7%, Canvas); border: 1px solid color-mix(in srgb, CanvasText 28%, transparent); border-radius: var(--r-pill); box-shadow: 0 4px 12px -6px color-mix(in srgb, CanvasText 45%, transparent); pointer-events: none; }
@@ -494,6 +495,11 @@ label.with-status { display: flex; align-items: baseline; gap: 8px; }
 .sel-pill.add { border-style: dashed; color: var(--muted); }
 .sel-sep { flex: none; width: 1px; align-self: stretch; margin: 4px 2px; background: color-mix(in srgb, CanvasText 28%, transparent); }
 .sel-more[hidden] { display: none; }
+/* Popup (300 px) : pastilles un peu plus serrées, pour garder Tout, Aucune et au moins une sélection */
+html:not(.panel) :is(.sel-bar, .sel-pills) { gap: 4px; }
+html:not(.panel) :is(.sel-pill, .sel-more) { padding-inline: 8px; }
+html:not(.panel) .sel-more { padding-inline: 8px 6px; }
+html:not(.panel) .sel-sep { margin-inline: 1px; }
 .sel-more { padding: 0 8px 0 10px; color: var(--muted); }
 .sel-more svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 :is(.sel-pill, .sel-more):disabled { opacity: .4; cursor: not-allowed; }
@@ -513,7 +519,7 @@ label.with-status { display: flex; align-items: baseline; gap: 8px; }
 .sel-naming { margin: var(--space-1) 0 var(--space-2); }
 .sel-naming input { width: 100%; height: 28px; box-sizing: border-box; padding: 0 9px; font: 13px system-ui, sans-serif; color: inherit; background: Canvas; border: 1px solid color-mix(in srgb, CanvasText 35%, transparent); border-radius: var(--r-control); }
 .sel-naming input:focus-visible { outline-offset: 0; }
-.sel-naming input[aria-invalid="true"] { border-color: var(--err); }
+.sel-naming input[aria-invalid="true"], .sel-input[aria-invalid="true"] { border: 2px solid var(--err); } /* plus épais : distinct de l'anneau de focus, rouge lui aussi */
 .sel-naming input[aria-invalid="true"]:focus-visible { outline-color: var(--err); }
 .sel-name-err { margin: 4px 0 0; font-size: 12px; color: var(--err); }
 .sel-naming-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 6px; }
@@ -539,3 +545,4 @@ label.with-status { display: flex; align-items: baseline; gap: 8px; }
 .sel-row .grip { margin-left: 0; }
 .sel-block .undo-row { margin-left: calc(var(--indent) - 6px); }
 .sel-empty { margin: 0 0 4px var(--indent); font-size: 12px; color: var(--muted); }
+.sel-row-err { margin: 0 0 4px var(--indent); }

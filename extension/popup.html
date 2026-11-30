@@ -32,7 +32,7 @@
     </div>
     <div id="selNaming" class="sel-naming" hidden>
       <input type="text" id="selNameInput" maxlength="40" autocomplete="off" spellcheck="false" aria-describedby="selNameErr" placeholder="Nom de la sélection" aria-label="Nom de la sélection" data-i18n-placeholder="sel.name.label" data-i18n-aria="sel.name.label">
-      <p id="selNameErr" class="sel-name-err" hidden></p>
+      <p id="selNameErr" class="sel-name-err" role="alert" hidden></p>
       <div class="sel-naming-actions">
         <button type="button" id="selNameCancel" class="link inline" data-i18n="sel.name.cancel">Annuler</button>
         <button type="button" id="selNameOk" class="sel-ok" data-i18n="sel.name.ok">Enregistrer</button>
@@ -51,7 +51,7 @@
     <section id="selBlock" class="sel-block" aria-labelledby="selBlockTitle" hidden>
       <h2 id="selBlockTitle" class="group-label" data-i18n="sel.block">Sélections</h2>
       <ul aria-labelledby="selBlockTitle"></ul>
-      <p class="sel-empty" data-i18n="sel.empty">Aucune sélection. Après « Terminé », cochez des agences puis choisissez « + Sélection ».</p>
+      <p class="sel-empty" data-i18n="sel.empty">Aucune sélection. Après « Terminé », cochez des agences puis choisissez « + Sélection ».</p>
     </section>
     <ul id="list"></ul>
   </form>
