@@ -6,6 +6,12 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.8.2 — 30 novembre 2026 (Chrome Web Store)
+
+- **Messages sous le bouton de recherche** (informations et erreurs) : ils se déroulent en arrivant et se replient d'eux-mêmes après 15 secondes.
+- **Même allure pour tous les messages**, sous la recherche, dans l'éditeur d'agence et dans les options : rouge pour une erreur, vert pour une action réussie, gris pour une information. Les messages brefs se déroulent et se replient partout de la même façon ; une erreur de champ reste jusqu'à sa correction, un bilan d'import jusqu'à l'action suivante. Dans l'éditeur, les erreurs (autorisation refusée, adresse invalide…) s'affichent bien en rouge.
+- Message de copie d'un code plus court : « Code du dossier « Actualité » (7 agences) copié. Votre destinataire le colle dans le champ des mots-clés de TabulaPix. »
+
 ## 3.8.1 — 30 novembre 2026 (Chrome Web Store)
 
 - **Masquer une sélection.** En mode Modifier, l'œil d'une sélection la masque comme une agence : sa pastille n'apparaît plus, ni sur la ligne ni dans le menu **Plus**, et elle reste prête à revenir. Le fichier de configuration le garde (format 7).
