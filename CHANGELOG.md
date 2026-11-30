@@ -6,8 +6,12 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
-- **Saved selections.** Tick a beat's agencies, then **+ Selection**: they become a pill under the search button, after **All** and **None** (“News”, “Celebrity”…). A click ticks exactly its agencies; the pill stays lit as long as the ticked boxes are its own. You can go from one pill to another, and clicking the lit pill again brings back the earlier ticks. Ticking or unticking by hand turns the pill off. When the line is full, a long name is shortened (“…”) beyond a dozen characters; on hover or keyboard focus, it shows in full over the neighbouring pills, which don't move. **All** and **None** stay on the line (as icons, ticked and empty box, when room is short); when it is full, the selections go into the **More (n)** menu, with **Save the ticked boxes…** (**+** joins them). In Edit mode, a **Selections** block lets you open them one by one (the list shows their boxes, ticking or unticking edits them, and a strip at the top says which one, with **Undo** and **Close**), rename, delete (with **Undo**) and reorder them; on **Done**, you get back the pill that was lit (edited if need be) or your earlier boxes.
-- The configuration file includes the selections (format 6), imported with “Ticked boxes, selections and hidden agencies”. Share codes don't contain them.
+## 3.8.0 — 30 November 2026 (Chrome Web Store)
+
+- **Saved selections.** Tick a beat's agencies, then **+ Selection** and give it a name (“News”, “Celebrity”…): it becomes a pill under the search button, after **All** and **None**. A click ticks exactly its agencies; the pill stays lit as long as the ticked boxes are its own. Clicking the lit pill again brings back the earlier ticks, even after going from one pill to another. Ticking or unticking by hand turns the pill off.
+- **Room on the line.** When room is short, **All** and **None** become icons (ticked box, empty box), then long names are shortened (full name on hover or keyboard focus), then the extra selections go into the **More (n)** menu, with **Save the ticked boxes…**. The “All” and “None” buttons become these pills.
+- **Edit mode.** A **Selections** block at the top of the list: a click on a selection opens it, the list shows its boxes, and ticking or unticking edits it; a strip at the top says which one, with **Undo** and **Close**. Rename it once open, delete it (with **Undo**) and reorder it (handle, or Alt + ↑ / ↓). On **Done**, you get back the pill that was lit, edited if need be, or your earlier boxes.
+- The configuration file includes the selections (format 6), imported with “Ticked boxes, selections and hidden agencies” in Replace mode. Share codes don't contain them.
 
 ## 3.7.9 — 29 November 2026 (Chrome Web Store)
 

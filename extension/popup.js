@@ -2414,9 +2414,10 @@ function setAll(state) {
    coche ses agences et retient les cases d'avant ; passer d'une pastille à
    l'autre garde ces cases d'avant ; un re-clic sur la pastille allumée y
    revient. Cocher ou décocher à la main (Tout cocher compris) fait des cases
-   le nouvel état normal : les cases d'avant sont oubliées. Les pastilles qui
-   ne tiennent pas sur la ligne passent dans le menu « Plus », avec Tout
-   cocher, Tout décocher et l'enregistrement. On les gère en mode Modifier. */
+   le nouvel état normal : les cases d'avant sont oubliées. Tout et Aucune
+   restent sur la ligne (en icônes si la place manque) ; les pastilles qui ne
+   tiennent pas passent dans le menu « Plus (n) », avec l'enregistrement.
+   On les modifie en mode Modifier. */
 let selections = [];
 let selOrigin = null; // [ids] : cases d'avant la sélection appliquée
 const selBar = document.getElementById("selBar");
@@ -2548,7 +2549,6 @@ function drawSelBar() {
   }
   if (!fits()) selBar.classList.add("capped");
   const over = [];
-  let addInMenu = false;
   if (!fits()) {
     selMore.hidden = false;
     const setMore = () => { selMore.querySelector(".lbl").textContent = over.length ? t("sel.moreN", { n: over.length }) : t("sel.more"); };
@@ -2588,7 +2588,6 @@ function drawSelBar() {
     };
     // « Plus » est là : « + » y passe aussi (l'enregistrement y est déjà), la place va aux sélections.
     attempt(false);
-    addInMenu = true;
     if (!fits()) selBar.classList.add("squeeze"); // une seule pastille, raccourcie à la place qui reste
     over.sort((a, b) => selections.indexOf(a) - selections.indexOf(b));
   } else closeSelMenu(false);
@@ -2610,7 +2609,7 @@ function drawSelBar() {
   selMore.title = blocked;
   selMore.dataset.sel = "more";
   selBar.dataset.over = over.length;
-  selMenuItems(over, lit, addInMenu);
+  selMenuItems(over, lit);
   // Clavier : un seul arrêt de Tab dans la barre, les flèches passent d'un élément à l'autre.
   const items = selBarItems();
   const target = items.find((el) => selKey(el) === (focused || selRoving)) || items.find((el) => el.getAttribute("aria-pressed") === "true") || items[0];
