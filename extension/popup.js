@@ -2494,7 +2494,8 @@ function drawSelBar() {
   hidePeek();
   const focused = selBar.contains(document.activeElement) && !selMenu.contains(document.activeElement) ? selKey(document.activeElement) : undefined;
   const blocked = organizing ? t("sel.blocked") : "";
-  const lit = new Set(selections.filter(selLit).map((s) => s.id));
+  const shownSels = selections.filter((s) => !s.hidden); // une sélection masquée (œil) n'a pas de pastille
+  const lit = new Set(shownSels.filter(selLit).map((s) => s.id));
   const button = (cls, key, text, title, onClick) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -2506,7 +2507,7 @@ function drawSelBar() {
     b.addEventListener("click", onClick);
     return b;
   };
-  const pills = selections.map((s) => {
+  const pills = shownSels.map((s) => {
     const on = lit.has(s.id);
     const b = button("sel-pill sel-set", "s:" + s.id, s.name,
       on ? (selOrigin ? t("sel.back.title") : t("sel.same.title", { name: s.name })) : t("sel.apply.title", { name: s.name, agencies: selCount(selApplicable(s).length) }),
@@ -2516,7 +2517,7 @@ function drawSelBar() {
     return { s, b, on };
   });
   let add;
-  if (!selections.length) add = button("sel-pill add", "new", t("sel.new"), t("sel.new.title"), openNaming);
+  if (!shownSels.length) add = button("sel-pill add", "new", t("sel.new"), t("sel.new.title"), openNaming);
   else {
     add = button("sel-pill add", "new", "+", t("sel.new.title"), openNaming); // « + » seul : son nom vient du titre
     add.setAttribute("aria-label", t("sel.new.title"));
@@ -2591,20 +2592,6 @@ function drawSelBar() {
     if (!fits()) selBar.classList.add("squeeze"); // une seule pastille, raccourcie à la place qui reste
     over.sort((a, b) => selections.indexOf(a) - selections.indexOf(b));
   } else closeSelMenu(false);
-  // Les sélections placées : si Tout et Aucune tiennent en toutes lettres, ils le redeviennent.
-  if (all.classList.contains("icon")) {
-    const asText = (b, text) => { b.textContent = text; b.classList.remove("icon"); b.removeAttribute("aria-label"); };
-    asText(all, t("main.all"));
-    asText(none, t("main.none"));
-    if (!fits()) {
-      for (const [b, ic, label] of [[all, "boxOn", t("sel.all")], [none, "boxOff", t("sel.none")]]) {
-        b.textContent = "";
-        b.append(icon(ic));
-        b.classList.add("icon");
-        b.setAttribute("aria-label", label);
-      }
-    }
-  }
   selMore.disabled = organizing;
   selMore.title = blocked;
   selMore.dataset.sel = "more";
@@ -2805,7 +2792,7 @@ let selOpen = null;    // { id, before } : sélection ouverte, et son contenu à
 let selNormal = [];    // cases normales, pendant qu'une sélection est ouverte
 let selRestore = null; // selEdit, à appliquer une fois la liste normale réaffichée
 function enterSelEdit(on) {
-  if (on) { selEdit = { litId: selections.find(selLit)?.id || null, normalChanged: false }; selOpen = null; return; }
+  if (on) { selEdit = { litId: selections.find((s) => !s.hidden && selLit(s))?.id || null, normalChanged: false }; selOpen = null; return; }
   selOpen = null;
   selRestore = selEdit;
   selEdit = null;
@@ -2984,7 +2971,12 @@ function renderSelBlock(focusKey) {
     li.draggable = true;
     // Un clic ailleurs que sur le nom, la corbeille ou la poignée ouvre (ou referme) la sélection.
     li.addEventListener("click", (e) => { if (!e.target.closest("button, .grip") && !(open && e.target === name)) toggleOpenSelection(s); });
-    li.append(opener, name, count, del, g, err); // le message d'erreur passe sous la ligne (retour à la ligne)
+    const eye = toolButton(s.hidden ? "eyeOff" : "eye", t(s.hidden ? "sel.show" : "sel.hide", { name: s.name }), () => toggleSelHidden(s));
+    eye.classList.add("sel-eye");
+    eye.dataset.key = "sel-eye:" + s.id;
+    eye.setAttribute("aria-pressed", String(Boolean(s.hidden))); // un état : barré = masquée
+    if (s.hidden) li.classList.add("is-hidden");
+    li.append(opener, name, count, del, eye, g, err); // le message d'erreur passe sous la ligne (retour à la ligne)
     ul.append(li);
     if (open) {
       // Sous la ligne ouverte : ce que font les cases, puis ce qui a changé (avec Annuler).
@@ -3040,6 +3032,14 @@ function selUndoRow() {
   });
   row.append(text, btn);
   return row;
+}
+// Masquer une sélection : sa pastille disparaît (ligne et menu), elle reste ici, prête à revenir.
+function toggleSelHidden(s) {
+  if (s.hidden) delete s.hidden; else s.hidden = true;
+  saveSelections();
+  renderSelBlock("sel-eye:" + s.id);
+  drawSelBar();
+  announce(t(s.hidden ? "sel.hidden" : "sel.shown", { name: s.name }));
 }
 function deleteSelection(s) {
   offerSelUndo(s, t("sel.undo.deleted", { name: s.name }), selections.indexOf(s));
@@ -3100,7 +3100,7 @@ function loadSelections(data) {
   }
   if (!organizing && selRestore) applySelRestore();
   // Cases changées ailleurs (import, autre fenêtre) : plus de pastille allumée, plus de retour.
-  if (selOrigin && !organizing && !selections.some(selLit)) setSelOrigin(null);
+  if (selOrigin && !organizing && !selections.some((s) => !s.hidden && selLit(s))) setSelOrigin(null);
   drawSelBar();
   renderSelBlock();
 }

@@ -6,6 +6,11 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.8.1 — 30 November 2026 (Chrome Web Store)
+
+- **Hide a selection.** In Edit mode, a selection's eye hides it like an agency: its pill no longer shows, on the line or in the **More** menu, and it stays ready to come back. The configuration file keeps it (format 7).
+- Popup: as soon as the line is full (**More** menu shown), **All** and **None** stay as icons, to leave room for selections.
+
 ## 3.8.0 — 30 November 2026 (Chrome Web Store)
 
 - **Saved selections.** Tick a beat's agencies, then **+ Selection** and give it a name (“News”, “Celebrity”…): it becomes a pill under the search button, after **All** and **None**. A click ticks exactly its agencies; the pill stays lit as long as the ticked boxes are its own. Clicking the lit pill again brings back the earlier ticks, even after going from one pill to another. Ticking or unticking by hand turns the pill off.

@@ -6,6 +6,11 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.8.1 — 30 novembre 2026 (Chrome Web Store)
+
+- **Masquer une sélection.** En mode Modifier, l'œil d'une sélection la masque comme une agence : sa pastille n'apparaît plus, ni sur la ligne ni dans le menu **Plus**, et elle reste prête à revenir. Le fichier de configuration le garde (format 7).
+- Popup : dès que la ligne est pleine (menu **Plus** visible), **Tout** et **Aucune** restent en icônes, pour laisser la place aux sélections.
+
 ## 3.8.0 — 30 novembre 2026 (Chrome Web Store)
 
 - **Sélections enregistrées.** Cochez les agences d'un sujet, puis **+ Sélection** et donnez-lui un nom (« Actu », « People »…) : elle devient une pastille sous le bouton de recherche, après **Tout** et **Aucune**. Un clic coche exactement ses agences ; la pastille reste allumée tant que les cases cochées sont les siennes. Un nouveau clic sur la pastille allumée revient aux cases d'avant, même après être passé d'une pastille à l'autre. Cocher ou décocher à la main éteint la pastille.

@@ -297,7 +297,7 @@ function sameAgencySite(builtin, custom, options) {
  *   { format: "tabulapix-config", formatVersion, minReaderVersion,
  *     exportedAt, app, settings: { language, options, tabGroups? },
  *     folders: [ { id, name, color?, collapsed?, hidden? } ], // dossiers d'agences
- *     selections: [ { id, name, agencies: [ids] } ], // sélections enregistrées (format 6)
+ *     selections: [ { id, name, agencies: [ids], hidden? } ], // sélections enregistrées (format 6 ; hidden : format 7)
  *     agencies: [ … dans l'ordre de la liste … ],
  *     removedBuiltins: [ … agences fournies supprimées … ] }
  * Chaque agence : { id, builtin, name, checked, hidden, folder? } et, si
@@ -319,7 +319,7 @@ function sameAgencySite(builtin, custom, options) {
  * agences (toutes cochées, aucune, ou certaines = à moitié coché).
  */
 const CONFIG_FORMAT = "tabulapix-config";
-const CONFIG_FORMAT_VERSION = 6; // version du format écrit par cette extension (2 : dossiers repliés ; 3 : dossiers masqués ; 4 : page de connexion ; 5 : groupes d'onglets ; 6 : sélections)
+const CONFIG_FORMAT_VERSION = 7; // version du format écrit par cette extension (2 : dossiers repliés ; 3 : dossiers masqués ; 4 : page de connexion ; 5 : groupes d'onglets ; 6 : sélections ; 7 : sélections masquées)
 const CONFIG_READER_VERSION = 1; // plus haut minReaderVersion que cette extension sait lire
 const CONFIG_MAX_BYTES = 1024 * 1024;
 const FOLDERS_KEY = "agencyFolders";     // [ { id, name, color?, collapsed?, hidden? } ]
@@ -363,7 +363,7 @@ function cleanSelections(list, known) {
     if (!agencies.length) continue;
     ids.add(id);
     names.add(name.toLowerCase());
-    out.push({ id, name, agencies });
+    out.push(s.hidden === true ? { id, name, agencies, hidden: true } : { id, name, agencies });
   }
   return out;
 }

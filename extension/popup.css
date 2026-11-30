@@ -560,6 +560,8 @@ html.sel-editing #go { display: none; }
 .sel-row:is(:hover, .kbd-tools) .tool { visibility: visible; }
 .sel-row .tool:hover { color: CanvasText; background: var(--line); }
 .sel-row .sel-del:hover { color: var(--err); }
+.sel-row .sel-eye[aria-pressed="true"] { visibility: visible; } /* barré : toujours visible, c'est un état */
+.sel-row.is-hidden .sel-input, .sel-row.is-hidden .sel-n { color: var(--muted); font-style: italic; }
 .sel-row .tool[aria-disabled="true"] { opacity: .4; cursor: default; }
 .sel-row .tool[aria-disabled="true"]:hover { color: var(--muted); background: none; }
 .sel-row .tool svg { width: 15px; height: 15px; }
