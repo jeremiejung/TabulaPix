@@ -2516,6 +2516,9 @@ function drawSelBar() {
     button("sel-pill", "all", t("main.all"), t("sel.all"), () => setAll(true)),
     button("sel-pill", "none", t("main.none"), t("sel.none"), () => setAll(false)),
     sep, ...selections.map((s) => pill(s).b), addPill());
+  // Noms longs raccourcis (une douzaine de caractères) seulement si la ligne ne tient pas autrement.
+  const capIfNeeded = () => { selBar.classList.remove("capped"); if (!fits()) selBar.classList.add("capped"); };
+  capIfNeeded();
   let over = null;
   if (!fits()) {
     // 2. Ligne pleine : les sélections qui tiennent, puis « Plus », qui prend Tout cocher,
@@ -2529,6 +2532,7 @@ function drawSelBar() {
     selPills.append(...pills.map((p) => p.b));
     const setMore = () => { selMore.querySelector(".lbl").textContent = over.length ? t("sel.moreN", { n: over.length }) : t("sel.more"); };
     setMore();
+    capIfNeeded();
     while (!fits()) {
       const shown = pills.filter((p) => p.b.isConnected);
       if (shown.length <= 1) break; // une seule : elle est raccourcie (…)
