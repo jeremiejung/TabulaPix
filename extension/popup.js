@@ -96,12 +96,19 @@ const editorView = document.getElementById("editorView");
 const fields = document.getElementById("fields");
 const addMsg = document.getElementById("addMsg");
 
-function flash(text, el) {
-  // Sous le bouton de recherche : la ligne se déroule, puis se replie après 15 s.
-  if (el === msg) return showMsg(text, { err: true }); // ici, toujours une erreur
+/* Messages : trois sortes, partout la même allure (12 px) —
+   erreur (rouge, .err), action réussie (vert, .ok), information (gris).
+   Un message bref se déroule en arrivant et se replie après 15 s ; une erreur
+   de champ reste jusqu'à la correction, un bilan d'import jusqu'à l'action suivante. */
+const MSG_MS = 15000;
+function flash(text, el, kind) {
+  if (el === msg) return showMsg(text, kind || "err"); // sous le bouton de recherche : par défaut, une erreur
+  if (kind && !el.classList.contains("field-err")) el.className = "status" + (kind === "info" ? "" : " " + kind);
   el.textContent = text;
-  if (el.classList.contains("field-err")) return;
-  setTimeout(() => { if (el.textContent === text) el.textContent = ""; }, 3000);
+  if (el.classList.contains("field-err")) return; // reste jusqu'à la correction
+  clearTimeout(el._msgTimer);
+  unfold(el);
+  el._msgTimer = setTimeout(() => fold(el, () => { if (el.textContent === text) el.textContent = ""; }), MSG_MS);
 }
 
 // Supprime une agence (mode Organiser). Une agence fournie est seulement
@@ -806,7 +813,7 @@ const pickMsg = $id("pickMsg"); // messages du repérage, sous son bouton
 ed.pickBtn.addEventListener("click", () => {
   const builtin = draft.builtin ? ORIGINAL_BY_ID.get(draft.id) : null;
   const { spec, error } = checkSpec({ url: ed.url.value }, { allowOptions: Boolean(builtin) });
-  if (error) return flash(error, pickMsg);
+  if (error) return flash(error, pickMsg, "err");
   const pageUrl = builtin ? applyOptions(spec.url, cachedOptions) : spec.url;
   const host = hostOf(pageUrl, {});
   draft.pageHost = host;
@@ -817,10 +824,11 @@ ed.pickBtn.addEventListener("click", () => {
   chrome.permissions.request({ origins: [originPattern(host)] }).then(async (granted) => {
     if (!granted) {
       chrome.storage.session.remove("fillDraft");
-      return flash(t("ed.permRefused", { host }), pickMsg);
+      return flash(t("ed.permRefused", { host }), pickMsg, "err");
     }
     const res = await chrome.runtime.sendMessage({ type: "pick", draft: pick }).catch(() => null);
-    if (!res || !res.ok) return flash((res && res.error) || t("ed.pickFailed"), pickMsg);
+    if (!res || !res.ok) return flash((res && res.error) || t("ed.pickFailed"), pickMsg, "err");
+    pickMsg.className = "status";
     pickMsg.textContent = t("ed.siteOpening");
     if (isPopup) window.close();
   });
@@ -833,7 +841,7 @@ ed.tryBtn.addEventListener("click", async () => {
     { url: ed.url.value, payload: draft.mode === "url" ? ed.payload.value : "", encode: draft.mode === "url" ? ed.encode.value : "" },
     { allowOptions: Boolean(builtin) }
   );
-  if (error) return flash(error, addMsg);
+  if (error) return flash(error, addMsg, "err");
   const q = ed.detQ.value.trim() || input.value.trim() || t("ed.sampleQuery");
   const url = await buildUrl(spec, q, await loadOptions());
   const fill = draft.mode === "fill" ? draft.fill : null;
@@ -843,11 +851,11 @@ ed.tryBtn.addEventListener("click", async () => {
     const host = hostOf(url, {});
     if (host && !(await chrome.permissions.contains({ origins: [originPattern(host)] }))) {
       const granted = await chrome.permissions.request({ origins: [originPattern(host)] }).catch(() => false);
-      if (!granted) return flash(t("ed.permRefused", { host }), addMsg);
+      if (!granted) return flash(t("ed.permRefused", { host }), addMsg, "err");
     }
   }
   const res = await chrome.runtime.sendMessage({ type: "try", url, q, fill, builtinId: builtin ? builtin.id : null }).catch(() => null);
-  flash(res && res.ok ? t("ed.tryStarted", { q }) : (res && res.error) || t("ed.tryFailed"), addMsg);
+  flash(res && res.ok ? t("ed.tryStarted", { q }) : (res && res.error) || t("ed.tryFailed"), addMsg, res && res.ok ? "ok" : "err");
 });
 
 // Annuler : pendant un ajout, revient à l'étape « détecter » ; sinon, à la liste.
@@ -856,7 +864,7 @@ ed.cancel.addEventListener("click", () => {
   else leaveEditor();
 });
 
-ed.share.addEventListener("click", () => { addMsg.className = "status ok"; copyShareCode({ agencyIds: [draft.id] }, addMsg); });
+ed.share.addEventListener("click", () => copyShareCode({ agencyIds: [draft.id] }, addMsg));
 
 ed.reset.addEventListener("click", async () => {
   const id = draft.id;
@@ -872,7 +880,7 @@ addForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   ["name", "url", "payload", "encode", "login"].forEach((k) => touched.add(k));
   const error = validate();
-  if (error) return flash(error, addMsg);
+  if (error) return flash(error, addMsg, "err");
   const id = draft.id;
   const name = ed.name.value.trim();
   const raw = { url: ed.url.value, payload: draft.mode === "url" ? ed.payload.value : "", encode: draft.mode === "url" ? ed.encode.value : "" };
@@ -910,7 +918,7 @@ addForm.addEventListener("submit", async (e) => {
 
   } else {
     const agency = cleanCustomAgency({ id, name, ...raw, fill: draft.mode === "fill" ? draft.fill : undefined, login: ed.login.value });
-    if (!agency) return flash(t("ed.err.invalid"), addMsg);
+    if (!agency) return flash(t("ed.err.invalid"), addMsg, "err");
     const data = await chrome.storage.local.get({ [CUSTOM_KEY]: [], [STORAGE_KEY]: DEFAULT_CHECKED });
     const before = data[CUSTOM_KEY].find((c) => c && c.id === id);
     if (before) {
@@ -918,7 +926,7 @@ addForm.addEventListener("submit", async (e) => {
       await chrome.storage.local.set({ [CUSTOM_KEY]: after });
 
     } else {
-      if (data[CUSTOM_KEY].length >= MAX_CUSTOM) return flash(t("ed.err.max", { max: MAX_CUSTOM }), addMsg);
+      if (data[CUSTOM_KEY].length >= MAX_CUSTOM) return flash(t("ed.err.max", { max: MAX_CUSTOM }), addMsg, "err");
       await chrome.storage.local.set({
         [CUSTOM_KEY]: data[CUSTOM_KEY].concat(agency),
         [STORAGE_KEY]: data[STORAGE_KEY].concat(id) // cochée d'office
@@ -1007,9 +1015,9 @@ function applyFresh() {
 // Crée un dossier ; renvoie son nom, ou null (message affiché dans msgEl).
 async function createFolder(rawName, msgEl) {
   const name = String(rawName || "").trim();
-  if (!name || name.length > 60) { flash(t("folders.err.name"), msgEl); return null; }
+  if (!name || name.length > 60) { flash(t("folders.err.name"), msgEl, "err"); return null; }
   const { folders } = await loadFolders();
-  if (folders.length >= MAX_FOLDERS) { flash(t("folders.err.max", { max: MAX_FOLDERS }), msgEl); return null; }
+  if (folders.length >= MAX_FOLDERS) { flash(t("folders.err.max", { max: MAX_FOLDERS }), msgEl, "err"); return null; }
   const used = new Set(folders.map(folderColor));
   const color = FOLDER_COLORS.find((c) => !used.has(c)) || FOLDER_COLORS[folders.length % FOLDER_COLORS.length];
   const id = newFolderId();
@@ -1156,8 +1164,7 @@ document.getElementById("exportBtn").addEventListener("click", async () => {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
-  backupMsg.className = "status ok";
-  flash(t("backup.exported", { file: name }), backupMsg);
+  flash(t("backup.exported", { file: name }), backupMsg, "ok");
 });
 
 // Import : dans la popup, Chrome la ferme à l'ouverture du sélecteur de
@@ -1450,12 +1457,12 @@ function fold(el, done) {
   el.addEventListener("animationend", el._foldEnd);
 }
 let sweepMsgTimer = null;
-// Message sous le bouton de recherche (information ou erreur) : il se déroule en
-// arrivant, reste 15 secondes, puis se replie de lui-même (lu aussi par les lecteurs d'écran).
-const MSG_MS = 15000;
-function showMsg(text, { err = false } = {}) {
+// Message sous le bouton de recherche : kind = "err" (rouge), "ok" (vert) ou "info" (gris).
+// Il se déroule en arrivant, reste 15 secondes, puis se replie (lu aussi par les lecteurs d'écran).
+function showMsg(text, kind = "info") {
   clearTimeout(sweepMsgTimer);
-  msg.classList.toggle("err", err);
+  msg.classList.toggle("err", kind === "err");
+  msg.classList.toggle("ok", kind === "ok");
   msg.dataset.kind = "sweep";
   msg.textContent = text;
   unfold(msg);
@@ -1465,7 +1472,7 @@ function clearSweepMsg(then) {
   clearTimeout(sweepMsgTimer);
   if (msg.dataset.kind !== "sweep") return;
   delete msg.dataset.kind;
-  fold(msg, () => { if (!msg.dataset.kind) { msg.textContent = ""; msg.classList.remove("err"); if (then) then(); } });
+  fold(msg, () => { if (!msg.dataset.kind) { msg.textContent = ""; msg.classList.remove("err", "ok"); if (then) then(); } });
 }
 function hideTabGroupsOffer() {
   if (tgOffer.hidden) return;
@@ -1513,9 +1520,9 @@ document.getElementById("tgYes").addEventListener("click", async () => {
   const { [TAB_GROUPS_KEY]: pref = {} } = await chrome.storage.local.get(TAB_GROUPS_KEY);
   await chrome.storage.local.set({ [TAB_GROUPS_KEY]: { enabled: true, collapsed: Boolean(pref.collapsed) }, [TG_OFFER_KEY]: "done" });
   tgOffer.hidden = true;
-  if (await asked) { showMsg(t("tg.on")); return; }
+  if (await asked) { showMsg(t("tg.on"), "ok"); return; }
   await chrome.storage.local.set({ [TAB_GROUPS_KEY]: { enabled: false, collapsed: Boolean(pref.collapsed) } });
-  showMsg(t("tabs.refused"), { err: true });
+  showMsg(t("tabs.refused"), "err");
 });
 document.getElementById("tgNo").addEventListener("click", async () => {
   await chrome.storage.local.set({ [TG_OFFER_KEY]: "done" });
@@ -1556,7 +1563,7 @@ $id("importOk").addEventListener("click", async () => {
   // Code collé dans l'éditeur : retour à la liste, où les agences arrivées apparaissent.
   if (origin === "editor") {
     await leaveEditor();
-    showMsg(addedLines(merged.report).join(" ")); // 15 s sous le bouton de recherche, puis replié
+    showMsg(addedLines(merged.report).join(" "), "ok"); // 15 s sous le bouton de recherche, puis replié
     return;
   }
   await reloadSettingsView();
@@ -1889,10 +1896,8 @@ async function copyShareCode(what, msgEl) {
       text = t(what.folderId ? "share.copied.folder" : "share.copied", { name: share.name, agencies: selCount(share.agencies) });
     } catch (_) { text = t("share.copyFailed"); err = true; }
   }
-  if (msgEl === msg) return showMsg(text, { err }); // sous le bouton de recherche : 15 s, puis replié
-  msgEl.classList.toggle("err", err);
-  msgEl.textContent = text;
-  flashEl(msgEl);
+  if (msgEl === msg) return showMsg(text, err ? "err" : share ? "ok" : "info"); // sous le bouton de recherche : 15 s, puis replié
+  flash(text, msgEl, err ? "err" : share ? "ok" : "info");
 }
 
 function toolButton(name, title, onClick) {
@@ -2728,11 +2733,11 @@ new ResizeObserver(() => { if (!selMenuOpen) drawSelBar(); }).observe(selBar);
 function openNaming() {
   if (organizing) return;
   if (!checkedIds().length) {
-    showMsg(t("main.noAgency"), { err: true });
+    showMsg(t("main.noAgency"), "err");
     return selMore.focus();
   }
   if (selections.length >= MAX_SELECTIONS) {
-    showMsg(t("sel.err.max", { n: MAX_SELECTIONS }), { err: true });
+    showMsg(t("sel.err.max", { n: MAX_SELECTIONS }), "err");
     return selMore.focus();
   }
   hideSweepErr();
@@ -3110,8 +3115,8 @@ document.getElementById("form").addEventListener("submit", async (e) => {
   const q = input.value.trim();
   const ids = readyIds();
   msg.classList.remove("err");
-  if (!q) { showMsg(t("main.noKeywords"), { err: true }); return input.focus(); }
-  if (!ids.length) { showMsg(t(checkedIds().length ? "main.allBlocked" : "main.noAgency"), { err: true }); return; }
+  if (!q) { showMsg(t("main.noKeywords"), "err"); return input.focus(); }
+  if (!ids.length) { showMsg(t(checkedIds().length ? "main.allBlocked" : "main.noAgency"), "err"); return; }
 
   const selected = ids.map((id) => AGENCY_BY_ID.get(id)); // dans l'ordre affiché
   // Agences « à coller » : copie tout de suite, pendant le clic (aucune
@@ -3122,7 +3127,7 @@ document.getElementById("form").addEventListener("submit", async (e) => {
     const options = await loadOptions();
     urls = await Promise.all(selected.map((a) => buildUrl(a, q, options)));
   } catch (err) {
-    showMsg(t("main.configError", { error: err.message }), { err: true });
+    showMsg(t("main.configError", { error: err.message }), "err");
     return;
   }
 
@@ -3139,7 +3144,7 @@ document.getElementById("form").addEventListener("submit", async (e) => {
   const severalFolders = new Set(jobs.map((j) => j.folder && j.folder.id).filter(Boolean)).size >= 2;
   sweeping = true;
   try { await chrome.runtime.sendMessage({ type: "sweep", jobs, q }); }
-  catch (_) { showMsg(t("main.bgError"), { err: true }); return; } // ex. extension en cours de rechargement
+  catch (_) { showMsg(t("main.bgError"), "err"); return; } // ex. extension en cours de rechargement
   finally { setTimeout(() => { sweeping = false; }, 800); }
   if (isPopup) {
     // La popup se ferme : la proposition des groupes attendra la prochaine ouverture.

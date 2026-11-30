@@ -6,7 +6,10 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.8.2 — 30 November 2026 (Chrome Web Store)
+
 - **Messages under the search button** (information and errors): they unfold as they arrive and fold away by themselves after 15 seconds.
+- **One look for all messages**, under the search, in the agency editor and in the settings: red for an error, green for a completed action, grey for information. Short messages unfold and fold the same way everywhere; a field error stays until it is fixed, an import summary until the next action. In the editor, errors (permission refused, invalid address…) now show in red.
 - Shorter message when copying a code: “Code for the “News” folder (7 agencies) copied. Your recipient pastes it into the TabulaPix keywords field.”
 
 ## 3.8.1 — 30 November 2026 (Chrome Web Store)

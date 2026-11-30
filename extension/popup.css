@@ -203,8 +203,9 @@ html.organizing #go > :not(.go-paused), .go-paused { display: none; }
 html.organizing #go > .go-paused { display: inline; }
 .go-count { font-weight: 400; }
 .go-count:not(:empty)::before { content: "· "; }
-#msg { margin: 6px 0 0; font-size: 12px; }
-#msg.err { color: var(--err); }
+#msg { margin: 6px 0 0; font-size: 12px; color: var(--muted); } /* information : gris */
+#msg.ok { color: var(--ok); }   /* action réussie */
+#msg.err { color: var(--err); } /* erreur */
 .tg-offer { margin: 6px 0 0; font-size: 12px; color: var(--muted); } /* proposition des groupes d'onglets, discrète */
 .tg-offer[hidden] { display: none; }
 .tg-actions { white-space: nowrap; } /* « Activer · Non merci » ne se séparent pas */
@@ -220,7 +221,6 @@ html.organizing #go > .go-paused { display: inline; }
 @keyframes unfold { from { max-height: 0; opacity: 0; } to { max-height: 4em; opacity: 1; } }
 @keyframes fold { from { max-height: 4em; opacity: 1; } to { max-height: 0; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .unfold, .folding { animation: none; } }
-#msg[data-kind="sweep"] { color: var(--muted); } /* confirmation discrète d'une recherche dans la colonne */
 /* En-tête de la recherche (marque, boutons, mots-clés, Rechercher) : reste en
    haut quand la liste défile. Il couvre la marge du haut du corps de page ;
    un filet apparaît dessous dès que la liste passe derrière. */
@@ -262,7 +262,7 @@ summary:hover { color: color-mix(in srgb, CanvasText 80%, var(--focus)); }
 h2 { font-size: 13px; margin: 16px 0 4px; padding-top: 12px; border-top: 1px solid var(--line); }
 #settingsView > h2:first-of-type { border-top: 0; padding-top: 0; }
 code { font-size: 12px; }
-.status { margin: 6px 0 0; font-size: 12px; min-height: 1em; }
+.status { margin: 6px 0 0; font-size: 12px; min-height: 1em; color: var(--muted); } /* information : gris ; .ok vert ; .err rouge (comme sous la recherche) */
 .status:empty { min-height: 0; margin: 0; } /* pas de trou quand il n'y a rien à dire */
 
 
