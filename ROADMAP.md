@@ -25,12 +25,6 @@ Directions considered for future versions, with what has already been decided. N
 
 **To plan for.**
 - Declare the handling of “authentication information” to the Chrome Web Store; update the listing (“no password stored **in plain text**, nor sent”) and the privacy policy.
-- A dedicated security audit before release; a dedicated version (e.g. 3.8.0).
+- A dedicated security audit before release; a dedicated version.
 
 **Proven alternative to mention to users.** KeePassXC (free, audited) with a `.kdbx` file on the desk's Drive: same principle, if the newsroom accepts installing software.
-
-## 2. Usability: leads from the 3.7.1 critique
-
-Found during the interface critique (November 2026), too broad for a fix release.
-
-- **Saved selections.** Sets of agencies or folders per beat (e.g. “News only”, “Celebrity + Aggregators”), recalled in one click instead of re-ticking.

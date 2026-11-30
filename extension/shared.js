@@ -170,6 +170,9 @@ const NEW_KEY = "newAgencies"; // { id: ouvertures restantes } : pastille « Nou
 const NEW_OPENS = 5;
 const TAB_GROUPS_KEY = "tabGroups"; // { enabled, collapsed } : onglets regroupés par dossier (désactivé par défaut)
 const TAB_GROUPS_PERMISSION = { permissions: ["tabGroups"] }; // facultative : demandée en cochant l'option
+const SELECTIONS_KEY = "selections"; // [ { id, name, agencies: [ids] } ] : sélections enregistrées, dans l'ordre affiché
+const SEL_ORIGIN_KEY = "selectionOrigin"; // cases d'avant la sélection appliquée (un re-clic y revient), ou absent
+const MAX_SELECTIONS = 50;
 const TG_OFFER_KEY = "tabGroupsOffer"; // proposition des groupes d'onglets : { shown, pending } ou "done"
 // Cochées par défaut jusqu'à la 3.7.1, décochées ensuite (autorisation de site).
 const PREVIOUSLY_DEFAULT_CHECKED = ["abacapress", "bloomberg", "pixpalace"];
@@ -294,6 +297,7 @@ function sameAgencySite(builtin, custom, options) {
  *   { format: "tabulapix-config", formatVersion, minReaderVersion,
  *     exportedAt, app, settings: { language, options, tabGroups? },
  *     folders: [ { id, name, color?, collapsed?, hidden? } ], // dossiers d'agences
+ *     selections: [ { id, name, agencies: [ids] } ], // sélections enregistrées (format 6)
  *     agencies: [ … dans l'ordre de la liste … ],
  *     removedBuiltins: [ … agences fournies supprimées … ] }
  * Chaque agence : { id, builtin, name, checked, hidden, folder? } et, si
@@ -315,7 +319,7 @@ function sameAgencySite(builtin, custom, options) {
  * agences (toutes cochées, aucune, ou certaines = à moitié coché).
  */
 const CONFIG_FORMAT = "tabulapix-config";
-const CONFIG_FORMAT_VERSION = 5; // version du format écrit par cette extension (2 : dossiers repliés ; 3 : dossiers masqués ; 4 : page de connexion ; 5 : groupes d'onglets)
+const CONFIG_FORMAT_VERSION = 6; // version du format écrit par cette extension (2 : dossiers repliés ; 3 : dossiers masqués ; 4 : page de connexion ; 5 : groupes d'onglets ; 6 : sélections)
 const CONFIG_READER_VERSION = 1; // plus haut minReaderVersion que cette extension sait lire
 const CONFIG_MAX_BYTES = 1024 * 1024;
 const FOLDERS_KEY = "agencyFolders";     // [ { id, name, color?, collapsed?, hidden? } ]
@@ -345,11 +349,31 @@ function cleanFolders(list) {
   return out;
 }
 
+// Sélections : liste propre (id court, nom de 40 caractères au plus, unique, au moins
+// une agence). known : agences qui existent (les autres sont retirées), facultatif.
+function cleanSelections(list, known) {
+  const out = [], ids = new Set(), names = new Set();
+  for (const s of Array.isArray(list) ? list.slice(0, MAX_SELECTIONS) : []) {
+    if (!s || typeof s !== "object") continue;
+    const id = String(s.id || "");
+    const name = String(s.name || "").trim();
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(id) || ids.has(id) || !name || name.length > 40 || names.has(name.toLowerCase())) continue;
+    const agencies = [...new Set((Array.isArray(s.agencies) ? s.agencies : []).map(String))]
+      .filter((a) => a && a.length <= 60 && (!known || known.has(a))).slice(0, 200);
+    if (!agencies.length) continue;
+    ids.add(id);
+    names.add(name.toLowerCase());
+    out.push({ id, name, agencies });
+  }
+  return out;
+}
+const newSelectionId = () => "s-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+
 async function buildConfigExport() {
   const data = await chrome.storage.local.get({
     [STORAGE_KEYS.checked]: null, [STORAGE_KEYS.order]: [], [CUSTOM_KEY]: [], [OVERRIDES_KEY]: {},
     [HIDDEN_KEY]: [], [REMOVED_KEY]: [], [OPTIONS_KEY]: {}, [LANG_KEY]: "auto",
-    [FOLDERS_KEY]: [], [FOLDER_OF_KEY]: {}, [TAB_GROUPS_KEY]: {}
+    [FOLDERS_KEY]: [], [FOLDER_OF_KEY]: {}, [TAB_GROUPS_KEY]: {}, [SELECTIONS_KEY]: []
   });
   const folders = cleanFolders(data[FOLDERS_KEY]);
   const folderIds = new Set(folders.map((f) => f.id));
@@ -390,6 +414,7 @@ async function buildConfigExport() {
     settings: { language: data[LANG_KEY], options: data[OPTIONS_KEY] || {}, tabGroups: await exportedTabGroups(data[TAB_GROUPS_KEY]) },
     folders,
     agencies,
+    selections: cleanSelections(data[SELECTIONS_KEY], new Set(order)),
     removedBuiltins: AGENCIES.filter((a) => removed.has(a.id)).map((a) => a.id)
   };
 }
@@ -431,6 +456,7 @@ function parseConfigImport(file) {
   const folderIds = new Set(folders.map((f) => f.id));
   const folderOf = {};
   let skipped = 0, unknown = 0;
+  const renamed = new Map(); // id d'agence ajoutée dans le fichier → id gardé ici
   for (const e of file.agencies.slice(0, 200)) {
     if (!e || typeof e !== "object") { skipped++; continue; }
     if (e.builtin === true) {
@@ -459,13 +485,15 @@ function parseConfigImport(file) {
     } else {
       if (custom.length >= MAX_CUSTOM) { skipped++; continue; }
       let id = String(e.id || "");
-      if (!/^custom-[a-z0-9]{4,20}$/.test(id) || order.includes(id)) {
+      const taken = order.includes(id); // id déjà pris par une agence plus haut dans le fichier
+      if (!/^custom-[a-z0-9]{4,20}$/.test(id) || taken) {
         id = "custom-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       }
       const agency = cleanCustomAgency({ ...e, id });
       if (!agency) { skipped++; continue; }
       const { custom: _c, ...stored } = agency;
       custom.push(stored);
+      if (e.id !== id && !taken && !renamed.has(String(e.id))) renamed.set(String(e.id), id); // les sélections suivent l'agence renommée
       e.id = id;
     }
     order.push(e.id);
@@ -483,12 +511,18 @@ function parseConfigImport(file) {
   const fillHosts = custom.filter((a) => a.fill).map((a) => hostOf(a.url, {}))
     .concat(Object.values(overrides).filter((ov) => ov.fill && typeof ov.fill === "object").map((ov) => hostOf(ov.url, options)));
   const hosts = [...new Set(fillHosts.filter(Boolean))];
+  // Sélections (format 6) : absentes d'un fichier plus ancien.
+  const selections = Array.isArray(file.selections)
+    ? cleanSelections(file.selections.map((s) => (s && typeof s === "object" && Array.isArray(s.agencies)
+      ? { ...s, agencies: s.agencies.map((id) => renamed.get(String(id)) || id) } : s)), new Set(order))
+    : null;
   return {
     storage: {
       [STORAGE_KEYS.checked]: checked, [STORAGE_KEYS.order]: order, [HIDDEN_KEY]: hidden,
       [REMOVED_KEY]: [...removed], [CUSTOM_KEY]: custom, [OVERRIDES_KEY]: overrides,
       [OPTIONS_KEY]: options, [LANG_KEY]: lang, [STORAGE_KEYS.seen]: [...seen],
-      [FOLDERS_KEY]: folders, [FOLDER_OF_KEY]: folderOf, ...(tabGroups ? { [TAB_GROUPS_KEY]: tabGroups } : {})
+      [FOLDERS_KEY]: folders, [FOLDER_OF_KEY]: folderOf, ...(tabGroups ? { [TAB_GROUPS_KEY]: tabGroups } : {}),
+      ...(selections ? { [SELECTIONS_KEY]: selections } : {})
     },
     // Retirées « pour de vrai » : sans compter les doublons d'une agence ajoutée du fichier.
     summary: { agencies: order.length, custom: custom.length, folders: folders.length, removed: AGENCIES.filter((a) => removed.has(a.id) && !custom.some((c) => sameAgencySite(a, c, options))).length, modified: Object.keys(overrides).length, checked: checked.length, hidden: hidden.length, skipped, unknown, newer },
@@ -509,8 +543,8 @@ async function exportedTabGroups(pref) {
 /*
  * L'utilisateur choisit ce qu'il importe (parts) et comment (mode) :
  *   parts : agencies (agences ajoutées, modifications et suppressions des
- *           agences fournies, ordre), selection (cases cochées et agences
- *           masquées), folders (dossiers, couleurs, rangement), settings
+ *           agences fournies, ordre), selection (cases cochées, sélections
+ *           enregistrées et agences masquées), folders (dossiers, couleurs, rangement), settings
  *           (langue, options, groupes d'onglets) ;
  *   mode  : "replace" — chaque partie choisie remplace la sienne, le reste
  *           ne change pas ; "add" — seul ce qui manque est ajouté (agences
@@ -543,6 +577,7 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
   let hidden = arr(current[HIDDEN_KEY]);
   let folders = cleanFolders(current[FOLDERS_KEY]);
   let folderOf = { ...obj(current[FOLDER_OF_KEY]) };
+  let selections = cleanSelections(current[SELECTIONS_KEY]);
   const idsOf = (rem, cus) => AGENCIES.filter((a) => !rem.includes(a.id)).map((a) => a.id).concat(cus.map((a) => a.id));
   const before = new Set(idsOf(removed, custom));
   // Ordre affiché : celui de l'utilisateur, puis les agences qu'il ne contient pas.
@@ -666,6 +701,11 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
     const pick = (mineList, fileSet) => [...after].filter((id) => (takeFromFile.has(id) ? fileSet.has(id) : mineList.includes(id)));
     checked = pick(checked, fileChecked);
     hidden = pick(hidden, fileHidden);
+    // Sélections du fichier à la place des vôtres (un fichier plus ancien n'en a pas : les vôtres restent).
+    if (want.has("selection") && Array.isArray(F[SELECTIONS_KEY])) {
+      selections = F[SELECTIONS_KEY];
+      out[SEL_ORIGIN_KEY] = null; // plus de « cases d'avant » qui ne correspondraient à rien
+    }
 
     if (want.has("folders")) {
       const previous = folderOf;
@@ -700,6 +740,9 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
     [STORAGE_KEYS.order]: order, [STORAGE_KEYS.checked]: [...new Set(checked)], [HIDDEN_KEY]: [...new Set(hidden)],
     [FOLDERS_KEY]: folders, [FOLDER_OF_KEY]: folderOf
   });
+  // Sélections : seulement les agences qui existent après l'import.
+  const finalIds = new Set(idsOf(removed, custom));
+  out[SELECTIONS_KEY] = cleanSelections(selections, finalIds);
   return { storage: out, hosts: [...new Set(hosts)], report };
 }
 
@@ -740,7 +783,8 @@ function importEffects(current, parsed, { mode, settings = IMPORT_SETTINGS }) {
       };
     } else if (part === "selection") {
       const on = (st, key, id) => (st[key] || []).includes(id);
-      e = { changed: [...after].filter((id) => on(base, STORAGE_KEYS.checked, id) !== on(st, STORAGE_KEYS.checked, id) || on(base, HIDDEN_KEY, id) !== on(st, HIDDEN_KEY, id)).length };
+      e = { changed: [...after].filter((id) => on(base, STORAGE_KEYS.checked, id) !== on(st, STORAGE_KEYS.checked, id) || on(base, HIDDEN_KEY, id) !== on(st, HIDDEN_KEY, id)).length,
+        sets: same(base[SELECTIONS_KEY], st[SELECTIONS_KEY]) ? -1 : (st[SELECTIONS_KEY] || []).length };
     } else if (part === "folders") {
       const f0 = new Map(base[FOLDERS_KEY].map((f) => [f.id, f])), f1 = new Map(st[FOLDERS_KEY].map((f) => [f.id, f]));
       e = {

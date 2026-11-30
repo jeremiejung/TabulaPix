@@ -2,7 +2,7 @@
 
 Tout ce qu'il faut pour remplir le tableau de bord du Chrome Web Store (https://chrome.google.com/webstore/devconsole), dans l'ordre des onglets. Chaque texte est dans un bloc à copier-coller.
 
-Paquet à envoyer : `TabulaPix-3.7.9.zip` (ou plus récent).
+Paquet à envoyer : `TabulaPix-3.8.0.zip` (ou plus récent).
 
 ---
 
@@ -26,6 +26,7 @@ Une recherche, toutes vos agences photo.
 Tapez vos mots-clés une fois : TabulaPix ouvre chaque agence dans son onglet, avec vos propres comptes.
 
 • Près de trente agences de presse et banques d'images déjà réglées, rangées en dossiers
+• Vos sélections d'agences par sujet, enregistrées et rappelées d'un clic
 • Une autre agence s'ajoute en collant l'adresse d'une de ses pages de résultats
 • La configuration s'exporte dans un fichier ; une agence ou un dossier se partage avec un code à coller
 • Interface en français et en anglais
@@ -45,6 +46,7 @@ One search, all your picture agencies.
 Type your keywords once: TabulaPix opens each agency in its own tab, with your own accounts.
 
 • Nearly thirty news picture agencies and stock libraries already set up, sorted into folders
+• Your agency selections per beat, saved and recalled in one click
 • Another agency is added by pasting the address of one of its results pages
 • The configuration exports to a file; an agency or a folder is shared with a code to paste
 • Interface in English and French
@@ -90,7 +92,7 @@ TabulaPix lets picture editors run the same keyword search on several news pictu
 **storage**
 
 ```text
-Stores the user's settings locally (chrome.storage.local): ticked agencies and their order, hidden, added or edited agencies, the last search, the interface language and the Pixpalace subdomain. Nothing is transmitted.
+Stores the user's settings locally (chrome.storage.local): ticked agencies and their order, saved selections, hidden, added or edited agencies, the last search, the interface language and the Pixpalace subdomain. Nothing is transmitted.
 ```
 
 **tabs**
