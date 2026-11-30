@@ -188,9 +188,9 @@ section.block { padding: clamp(64px, 9vw, 112px) 0 0; }
 .steps span { color: var(--ink-2); }
 kbd { font: 600 0.82em/1 var(--sans); padding: 2px 6px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; background: var(--card); color: var(--ink); }
 
-.split { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: clamp(32px, 6vw, 88px); align-items: start; }
+.split { display: grid; grid-template-columns: minmax(0, 376px) minmax(0, 1fr); gap: clamp(32px, 6vw, 88px); align-items: start; }
 .split > div:last-child { padding-top: clamp(0px, 4vw, 48px); }
-.shot { width: 284px; max-width: 100%; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow-card); background: var(--card); } /* à la largeur de la capture */
+.shot { width: 360px; max-width: 100%; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow-card); background: var(--card); } /* à la largeur de la capture */
 .shot picture { display: block; } /* capture claire ou sombre, selon le thème du visiteur */
 
 .code {
@@ -225,7 +225,7 @@ footer .sig { margin-left: auto; }
   .demo figcaption { text-align: left; }
   .steps { grid-template-columns: minmax(0, 1fr); }
   .split { grid-template-columns: minmax(0, 1fr); }
-  .shot { max-width: 284px; }
+  .shot { max-width: 360px; }
 }
 @media (max-width: 560px) {
   /* Barre d'onglets : une seule rangée, comme dans le navigateur ; les derniers onglets sortent du cadre */
