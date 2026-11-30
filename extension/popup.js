@@ -1687,6 +1687,8 @@ const ICONS = {
   eye: '<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
   login: '<path d="M9.5 2.5h3.5v11H9.5"/><path d="M2.5 8h7.5M7 5l3 3-3 3"/>',
   share: '<path d="M14.2 1.8 1.8 6.9l5 2.3 2.3 5z"/><path d="M14.2 1.8 6.8 9.2"/>', // avion en papier : envoyer
+  boxOn: '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5 8.2l2 2 4-4.5"/>', // Tout cocher
+  boxOff: '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/>', // Tout décocher
   eyeOff: '<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><path d="M2.5 13.5l11-11"/>',
 };
 function icon(name) {
@@ -2519,18 +2521,27 @@ function drawSelBar() {
   sep.setAttribute("aria-hidden", "true");
   const fits = () => selPills.scrollWidth <= selPills.clientWidth + 0.5;
 
-  // Tout, Aucune et « + » restent sur la ligne ; ce sont les sélections qui cèdent la place :
-  // 1. noms entiers ; 2. noms longs raccourcis (une douzaine de caractères) ;
+  // Tout et Aucune restent sur la ligne ; ce sont les sélections qui cèdent la place :
+  // 1. noms entiers (Tout et Aucune en icônes s'il le faut) ; 2. noms longs raccourcis (une douzaine de caractères) ;
   // 3. les dernières pastilles éteintes passent dans « Plus (n) » (puis, cas rare, les allumées),
   //    et « + » aussi : le menu a déjà « Enregistrer les cases cochées… » ;
   // 4. la dernière pastille se raccourcit s'il le faut.
   selBar.classList.remove("capped", "squeeze");
   selPills.textContent = "";
   selMore.hidden = true;
-  selPills.append(
-    button("sel-pill", "all", t("main.all"), t("sel.all"), () => { setAll(true); announce(t("sel.allDone")); }),
-    button("sel-pill", "none", t("main.none"), t("sel.none"), () => { setAll(false); announce(t("sel.noneDone")); }),
-    sep, ...pills.map((p) => p.b), add);
+  const all = button("sel-pill bulk", "all", t("main.all"), t("sel.all"), () => { setAll(true); announce(t("sel.allDone")); });
+  const none = button("sel-pill bulk", "none", t("main.none"), t("sel.none"), () => { setAll(false); announce(t("sel.noneDone")); });
+  selPills.append(all, none, sep, ...pills.map((p) => p.b), add);
+  // Ligne trop courte : Tout et Aucune deviennent deux icônes (case cochée, case vide),
+  // comme « + Sélection » devient « + » ; leur nom reste dans l'infobulle et pour les lecteurs d'écran.
+  if (!fits()) {
+    for (const [b, ic, label] of [[all, "boxOn", t("sel.all")], [none, "boxOff", t("sel.none")]]) {
+      b.textContent = "";
+      b.append(icon(ic));
+      b.classList.add("icon");
+      b.setAttribute("aria-label", label);
+    }
+  }
   if (!fits()) selBar.classList.add("capped");
   const over = [];
   let addInMenu = false;

@@ -493,6 +493,8 @@ label.with-status { display: flex; align-items: baseline; gap: 8px; }
 .sel-pill:hover, .sel-more:hover, .sel-more[aria-expanded="true"] { background: color-mix(in srgb, CanvasText 7%, Canvas); }
 .sel-pill[aria-pressed="true"] { color: Canvas; background: CanvasText; border-color: CanvasText; }
 .sel-pill.add { border-style: dashed; color: var(--muted); }
+.sel-pill.icon { display: inline-flex; align-items: center; justify-content: center; padding: 0 7px; } /* Tout / Aucune en icônes */
+.sel-pill.icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .sel-sep { flex: none; width: 1px; align-self: stretch; margin: 4px 2px; background: color-mix(in srgb, CanvasText 28%, transparent); }
 .sel-more[hidden] { display: none; }
 /* Popup (300 px) : pastilles un peu plus serrées, pour garder Tout, Aucune et au moins une sélection */
