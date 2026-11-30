@@ -480,7 +480,14 @@ label.with-status { display: flex; align-items: baseline; gap: 8px; }
 .sel-bar { position: relative; display: flex; align-items: center; gap: 6px; margin: var(--space-1) 0 var(--space-2); }
 .sel-pills { display: flex; gap: 6px; flex: 0 1 auto; min-width: 0; overflow: hidden; padding: 3px; margin: -3px; } /* marge pour l'anneau de focus */
 .sel-pill, .sel-more { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; box-sizing: border-box; font: 600 12px system-ui, sans-serif; color: inherit; background: Canvas; border: 1px solid color-mix(in srgb, CanvasText 28%, transparent); border-radius: var(--r-pill); cursor: pointer; white-space: nowrap; }
-.sel-pill { display: block; max-width: 100%; line-height: 24px; overflow: hidden; text-overflow: ellipsis; } /* nom long : raccourci (…), complet dans l'infobulle */
+.sel-pill { display: block; max-width: min(100%, calc(12ch + 22px)); line-height: 24px; overflow: hidden; text-overflow: ellipsis; } /* nom long : 12 caractères environ, puis « … » */
+/* Nom entier au survol ou au focus : une étiquette posée par-dessus la pastille et
+   ses voisines, qui ne bougent pas (elles sont seulement recouvertes un instant). */
+.sel-peek { position: absolute; z-index: 25; top: 0; display: block; max-width: 100%; height: 26px; padding: 0 10px; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px/24px system-ui, sans-serif; color: inherit; background: color-mix(in srgb, CanvasText 7%, Canvas); border: 1px solid color-mix(in srgb, CanvasText 28%, transparent); border-radius: var(--r-pill); box-shadow: 0 4px 12px -6px color-mix(in srgb, CanvasText 45%, transparent); pointer-events: none; }
+.sel-peek.on { color: Canvas; background: CanvasText; border-color: CanvasText; }
+.sel-peek.focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+.sel-pill.peeked:focus-visible { outline-color: transparent; } /* l'étiquette porte l'anneau */
+.peek-under { visibility: hidden; } /* recouverte par l'étiquette : cachée, à sa place */
 .sel-pill:hover, .sel-more:hover, .sel-more[aria-expanded="true"] { background: color-mix(in srgb, CanvasText 7%, Canvas); }
 .sel-pill[aria-pressed="true"] { color: Canvas; background: CanvasText; border-color: CanvasText; }
 .sel-pill.add { border-style: dashed; color: var(--muted); }

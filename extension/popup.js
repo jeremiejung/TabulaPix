@@ -2474,6 +2474,7 @@ let selRoving = null; // clé de l'élément de la barre atteint au clavier (Tab
 function selKey(el) { return el && el.dataset ? el.dataset.sel : undefined; }
 function drawSelBar() {
   if (!selNaming.hidden) return;
+  hidePeek();
   const focused = selBar.contains(document.activeElement) && !selMenu.contains(document.activeElement) ? selKey(document.activeElement) : undefined;
   const blocked = organizing ? t("main.organize.blocked") : "";
   const lit = new Set(selections.filter(selLit).map((s) => s.id));
@@ -2551,6 +2552,42 @@ function drawSelBar() {
   if (focused) (items.find((el) => selKey(el) === focused) || (selMore.hidden ? items[0] : selMore)).focus();
 }
 const selBarItems = () => [...selPills.querySelectorAll("button")].concat(selMore.hidden ? [] : [selMore]);
+// Pastille au nom raccourci (…) : au survol ou au focus, son nom entier s'affiche
+// par-dessus, sans déplacer les autres ; la souris passe au travers (clic inchangé).
+let selPeek = null;
+function showPeek(b, focus = false) {
+  hidePeek();
+  if (!b || b.disabled || b.scrollWidth <= b.clientWidth) return;
+  selPeek = document.createElement("span");
+  selPeek.className = "sel-peek" + (b.getAttribute("aria-pressed") === "true" ? " on" : "") + (focus ? " focus" : "");
+  selPeek.setAttribute("aria-hidden", "true"); // le nom est déjà celui du bouton
+  selPeek.dir = "auto";
+  selPeek.textContent = b.textContent;
+  selBar.append(selPeek);
+  b.classList.add("peeked");
+  const bar = selBar.getBoundingClientRect(), r = b.getBoundingClientRect();
+  const w = selPeek.offsetWidth;
+  // Vers la droite depuis la pastille ; près du bord, vers la gauche.
+  const left = Math.max(0, Math.min(r.left - bar.left, bar.width - w));
+  selPeek.style.left = left + "px";
+  selPeek.style.top = (r.top - bar.top) + "px";
+  // Les pastilles qu'elle recouvre, même en partie, s'effacent (sans bouger).
+  const p = selPeek.getBoundingClientRect();
+  for (const el of [...selPills.children, selMore]) {
+    if (el === b) continue;
+    const q = el.getBoundingClientRect();
+    if (q.width && q.right > p.left - 4 && q.left < p.right + 4) el.classList.add("peek-under");
+  }
+}
+function hidePeek() {
+  selPeek?.remove();
+  selPeek = null;
+  selBar.querySelectorAll(".peek-under, .peeked").forEach((el) => el.classList.remove("peek-under", "peeked"));
+}
+selPills.addEventListener("pointerover", (e) => { const b = e.target.closest(".sel-pill"); if (b && b.textContent !== selPeek?.textContent) showPeek(b); });
+selPills.addEventListener("pointerout", (e) => { if (!e.relatedTarget || !e.target.closest(".sel-pill")?.contains(e.relatedTarget)) hidePeek(); });
+selPills.addEventListener("focusin", (e) => { if (keyboardNav) showPeek(e.target.closest(".sel-pill"), true); });
+selPills.addEventListener("focusout", hidePeek);
 selBar.addEventListener("keydown", (e) => {
   if (selMenu.contains(e.target) || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
   const items = selBarItems(), i = items.indexOf(e.target);
