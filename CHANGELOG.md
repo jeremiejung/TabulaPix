@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.8.1 — 30 November 2026 (Chrome Web Store)
+
 - **Hide a selection.** In Edit mode, a selection's eye hides it like an agency: its pill no longer shows, on the line or in the **More** menu, and it stays ready to come back. The configuration file keeps it (format 7).
 - Popup: as soon as the line is full (**More** menu shown), **All** and **None** stay as icons, to leave room for selections.
 

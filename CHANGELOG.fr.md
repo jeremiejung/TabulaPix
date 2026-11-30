@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.8.1 — 30 novembre 2026 (Chrome Web Store)
+
 - **Masquer une sélection.** En mode Modifier, l'œil d'une sélection la masque comme une agence : sa pastille n'apparaît plus, ni sur la ligne ni dans le menu **Plus**, et elle reste prête à revenir. Le fichier de configuration le garde (format 7).
 - Popup : dès que la ligne est pleine (menu **Plus** visible), **Tout** et **Aucune** restent en icônes, pour laisser la place aux sélections.
 
