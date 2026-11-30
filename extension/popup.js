@@ -2782,6 +2782,7 @@ function toggleOpenSelection(s) {
     selOpen = null;
     showTicks(selNormal);
     renderSelBlock("sel-open:" + s.id);
+    drawSelBar(); // la pastille suit les cases affichées
     announce(t("sel.closed"));
     return;
   }
@@ -2789,6 +2790,7 @@ function toggleOpenSelection(s) {
   selOpen = { id: s.id, before: s.agencies.slice() };
   showTicks(s.agencies);
   renderSelBlock("sel-open:" + s.id);
+  drawSelBar(); // sa pastille s'allume : c'est elle qu'on modifie
   announce(t("sel.opened", { name: s.name, agencies: selCount(selApplicable(s).length) }));
 }
 // Case cochée ou décochée pendant qu'une sélection est ouverte : c'est elle qui change.
@@ -2796,7 +2798,7 @@ function editOpenSelection() {
   const s = selections.find((x) => x.id === selOpen.id);
   if (!s) return;
   const cur = checkedIds();
-  if (!cur.length) { showTicks(s.agencies); selNote(t("sel.lastOne")); return; } // au moins une agence
+  if (!cur.length) { showTicks(s.agencies); drawSelBar(); selNote(t("sel.lastOne")); return; } // au moins une agence
   const shown = new Set(boxes().filter((b) => !b.disabled).map((b) => b.value));
   s.agencies = s.agencies.filter((id) => !shown.has(id)).concat(cur); // les agences masquées restent
   saveSelections();
@@ -2962,7 +2964,7 @@ function deleteSelection(s) {
   selUndo.index = index;
   selections = selections.filter((x) => x !== s);
   saveSelections();
-  if (selOpen && selOpen.id === s.id) { selOpen = null; showTicks(selNormal); } // la liste revient aux cases normales
+  if (selOpen && selOpen.id === s.id) { selOpen = null; showTicks(selNormal); } // la liste revient aux cases normales (barre redessinée plus bas)
   renderSelBlock("sel-undo");
   drawSelBar();
 }
