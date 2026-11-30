@@ -1719,7 +1719,11 @@ function setOrganizing(on) {
 organizeBtn.addEventListener("click", () => setOrganizing(!organizing));
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || e.defaultPrevented) return;
-  if (organizing && !dragged && !mainForm.hidden) { e.preventDefault(); setOrganizing(false); }
+  if (organizing && !dragged && !mainForm.hidden && selOpen) {
+    e.preventDefault();
+    const s = selections.find((x) => x.id === selOpen.id);
+    if (s) toggleOpenSelection(s); // Échap referme d'abord la sélection ouverte
+  } else if (organizing && !dragged && !mainForm.hidden) { e.preventDefault(); setOrganizing(false); }
   // Éditeur, options : Échap revient d'un cran (au lieu de fermer la popup).
   else if (!editorView.hidden) { e.preventDefault(); leaveEditor(); }
   else if (!settingsView.hidden) { e.preventDefault(); showMain(); }
@@ -2570,14 +2574,15 @@ function drawSelBar() {
       setMore();
       evict(false);
       if (!fits()) evict(true);
-      // On a retiré en partant de la fin : une pastille plus courte, retirée trop tôt, peut revenir.
+      // On a retiré en partant de la fin : une pastille retirée trop tôt revient si elle tient,
+      // dans l'ordre de la liste et sans trou (pas « Actu | Sport » avec « People » dans le menu).
       for (const p of pills) {
         if (p.b.isConnected) continue;
         const next = pills.slice(pills.indexOf(p) + 1).find((q) => q.b.isConnected);
         selPills.insertBefore(p.b, next ? next.b : (add.isConnected ? add : null));
         over.splice(over.indexOf(p.s), 1);
         setMore();
-        if (!fits()) { p.b.remove(); over.push(p.s); setMore(); }
+        if (!fits()) { p.b.remove(); over.push(p.s); setMore(); break; }
       }
       return pills.some((p) => p.b.isConnected && fits());
     };
@@ -2587,6 +2592,20 @@ function drawSelBar() {
     if (!fits()) selBar.classList.add("squeeze"); // une seule pastille, raccourcie à la place qui reste
     over.sort((a, b) => selections.indexOf(a) - selections.indexOf(b));
   } else closeSelMenu(false);
+  // Les sélections placées : si Tout et Aucune tiennent en toutes lettres, ils le redeviennent.
+  if (all.classList.contains("icon")) {
+    const asText = (b, text) => { b.textContent = text; b.classList.remove("icon"); b.removeAttribute("aria-label"); };
+    asText(all, t("main.all"));
+    asText(none, t("main.none"));
+    if (!fits()) {
+      for (const [b, ic, label] of [[all, "boxOn", t("sel.all")], [none, "boxOff", t("sel.none")]]) {
+        b.textContent = "";
+        b.append(icon(ic));
+        b.classList.add("icon");
+        b.setAttribute("aria-label", label);
+      }
+    }
+  }
   selMore.disabled = organizing;
   selMore.title = blocked;
   selMore.dataset.sel = "more";
@@ -2806,33 +2825,39 @@ function drawSelStrip() {
   selStrip.hidden = !s;
   if (!s) return;
   const changed = !sameSet(s.agencies, selOpen.before);
-  selStrip.querySelector(".txt").textContent = t("sel.strip", { name: s.name, agencies: selCount(selApplicable(s).length).replace(" ", "\u00a0") }); // « 4 agences » d'un tenant
+  const txt = selStrip.querySelector(".txt");
+  txt.textContent = t("sel.strip", { name: s.name, agencies: selCount(selApplicable(s).length).replace(" ", "\u00a0") }); // « 4 agences » d'un tenant
+  txt.title = txt.textContent;
   selStrip.querySelector(".undo").hidden = !changed;
 }
+// Depuis le bandeau, le focus reste en haut : la page ne remonte pas vers le bloc.
 document.getElementById("selStripUndo").addEventListener("click", () => {
   const s = selOpen && selections.find((x) => x.id === selOpen.id);
-  if (s) undoOpenEdit(s);
+  if (s) { undoOpenEdit(s, true); document.getElementById("selStripClose").focus({ preventScroll: true }); }
 });
 document.getElementById("selStripClose").addEventListener("click", () => {
   const s = selOpen && selections.find((x) => x.id === selOpen.id);
-  if (s) toggleOpenSelection(s);
+  if (s) { toggleOpenSelection(s, true); organizeBtn.focus({ preventScroll: true }); }
 });
-function undoOpenEdit(s) {
+function undoOpenEdit(s, fromStrip = false) {
   s.agencies = selOpen.before.slice();
   saveSelections();
   showTicks(s.agencies);
-  renderSelBlock("sel-open:" + s.id);
+  renderSelBlock(fromStrip ? undefined : "sel-open:" + s.id);
   drawSelBar();
   announce(t("sel.undone"));
 }
 function selEditedText(s) {
-  return t("sel.edited", { name: s.name, from: selApplicableOf(selOpen.before).length, agencies: selCount(selApplicable(s).length) });
+  const before = selApplicableOf(selOpen.before), after = selApplicable(s);
+  if (before.length !== after.length) return t("sel.edited", { name: s.name, from: before.length, agencies: selCount(after.length) });
+  // Même nombre, autres agences : on dit ce qui a bougé.
+  return t("sel.swapped", { name: s.name, added: after.filter((id) => !before.includes(id)).length, removed: before.filter((id) => !after.includes(id)).length, agencies: selCount(after.length) });
 }
-function toggleOpenSelection(s) {
+function toggleOpenSelection(s, fromStrip = false) {
   if (selOpen && selOpen.id === s.id) {
     selOpen = null;
     showTicks(selNormal);
-    renderSelBlock("sel-open:" + s.id);
+    renderSelBlock(fromStrip ? undefined : "sel-open:" + s.id);
     drawSelBar(); // la pastille suit les cases affichées
     announce(t("sel.closed"));
     return;
@@ -2865,9 +2890,9 @@ function applySelRestore() {
   selRestore = null;
   if (!r || !r.litId || r.normalChanged) return;
   const s = selections.find((x) => x.id === r.litId);
-  if (s) { const ids = selApplicable(s); if (ids.length) applyTicks(ids); return; }
+  if (s) { const ids = selApplicable(s); if (ids.length) { applyTicks(ids); announce(t("sel.back", { name: s.name })); } return; }
   // Supprimée pendant le mode Modifier : retour aux cases d'avant son clic.
-  if (selOrigin) { const back = selOrigin; setSelOrigin(null); applyTicks(back); }
+  if (selOrigin) { const back = selOrigin; setSelOrigin(null); applyTicks(back); announce(t("sel.restored")); }
 }
 
 let selUndo = null; // { id, label, before (liste), timer }
@@ -2998,7 +3023,7 @@ function selUndoRow() {
     selUndo = null;
     selections = u.before;
     saveSelections();
-    renderSelBlock("sel-name:" + u.id);
+    renderSelBlock("sel-open:" + u.id);
     drawSelBar();
     announce(t("sel.undone"));
   });
