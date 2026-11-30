@@ -1687,7 +1687,6 @@ const ICONS = {
   eye: '<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
   login: '<path d="M9.5 2.5h3.5v11H9.5"/><path d="M2.5 8h7.5M7 5l3 3-3 3"/>',
   share: '<path d="M14.2 1.8 1.8 6.9l5 2.3 2.3 5z"/><path d="M14.2 1.8 6.8 9.2"/>', // avion en papier : envoyer
-  update: '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5 8.2l2 2 4-4.5"/>', // une case cochée : « avec les cases cochées »
   eyeOff: '<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><path d="M2.5 13.5l11-11"/>',
 };
 function icon(name) {
@@ -1712,6 +1711,7 @@ function setOrganizing(on) {
   go.title = input.title = on ? t("main.organize.blocked") : "";
   closeSelMenu(false);
   if (on && !selNaming.hidden) { selNaming.hidden = true; selBar.hidden = false; }
+  enterSelEdit(on);
   return refreshList().then(() => { if (!on) input.focus(); });
 }
 organizeBtn.addEventListener("click", () => setOrganizing(!organizing));
@@ -2326,6 +2326,8 @@ const readyIds = () => checkedIds().filter((id) => !blockedIds.has(id));
 // keepOrigin : cases changées par une sélection (et non à la main) ; sinon les
 // cases d'avant la sélection sont oubliées, ces cases-ci sont le nouvel état normal.
 function save({ keepOrigin = false } = {}) {
+  if (organizing && selOpen) return editOpenSelection();
+  if (organizing && selEdit) selEdit.normalChanged = true;
   msg.textContent = "";
   for (const id of checkedIds()) clearNew(id); // cochée : plus besoin de la signaler
   updateFolderStates();
@@ -2518,8 +2520,9 @@ function drawSelBar() {
 
   // Tout, Aucune et « + » restent sur la ligne ; ce sont les sélections qui cèdent la place :
   // 1. noms entiers ; 2. noms longs raccourcis (une douzaine de caractères) ;
-  // 3. les dernières pastilles éteintes passent dans « Plus (n) » (puis, cas rare, les allumées) ;
-  // 4. popup étroite : « + » rejoint aussi le menu, et la pastille allumée se raccourcit s'il le faut.
+  // 3. les dernières pastilles éteintes passent dans « Plus (n) » (puis, cas rare, les allumées),
+  //    et « + » aussi : le menu a déjà « Enregistrer les cases cochées… » ;
+  // 4. la dernière pastille se raccourcit s'il le faut.
   selBar.classList.remove("capped", "squeeze");
   selPills.textContent = "";
   selMore.hidden = true;
@@ -2557,7 +2560,9 @@ function drawSelBar() {
       if (!fits()) evict(true);
       return pills.some((p) => p.b.isConnected && fits());
     };
-    if (!attempt(true) && pills.length) { attempt(false); addInMenu = true; }
+    // « Plus » est là : « + » y passe aussi (l'enregistrement y est déjà), la place va aux sélections.
+    attempt(false);
+    addInMenu = true;
     if (!fits()) selBar.classList.add("squeeze"); // une seule pastille, raccourcie à la place qui reste
     over.sort((a, b) => selections.indexOf(a) - selections.indexOf(b));
   } else closeSelMenu(false);
@@ -2748,26 +2753,94 @@ selNameInput.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeNaming(); }
 });
 
-/* Mode Modifier : bloc « Sélections » au-dessus de la liste (renommer, mettre
-   à jour avec les cases cochées, supprimer, ranger). Mise à jour et suppression
-   s'annulent pendant 15 secondes, comme pour les agences. */
-let selUndo = null; // { id, label, before (liste), origin, timer }
-function offerSelUndo(id, label, origin) {
+/* Mode Modifier : bloc « Sélections » au-dessus de la liste. Un clic sur une
+   ligne l'ouvre : la liste montre ses cases, et cocher ou décocher la modifie
+   (« Annuler » sous la ligne lui rend son contenu d'avant). On passe d'une
+   sélection à l'autre ; un nouveau clic referme, la liste revient aux cases
+   normales (qui se cochent comme d'habitude, et sont gardées). À « Terminé » :
+   si une pastille était allumée en entrant, on y revient (avec son contenu
+   modifié) ; sinon les cases sont celles d'avant, retouches comprises.
+   Renommer, supprimer (Annuler 15 s), ranger : comme les agences. */
+let selEdit = null;    // { litId, normalChanged } : état à l'entrée du mode Modifier
+let selOpen = null;    // { id, before } : sélection ouverte, et son contenu à l'ouverture
+let selNormal = [];    // cases normales, pendant qu'une sélection est ouverte
+let selRestore = null; // selEdit, à appliquer une fois la liste normale réaffichée
+function enterSelEdit(on) {
+  if (on) { selEdit = { litId: selections.find(selLit)?.id || null, normalChanged: false }; selOpen = null; return; }
+  selOpen = null;
+  selRestore = selEdit;
+  selEdit = null;
+}
+// Affiche ces cases dans la liste, sans rien enregistrer.
+function showTicks(ids) {
+  const want = new Set(ids);
+  boxes().forEach((b) => { b.checked = want.has(b.value); });
+  updateFolderStates();
+}
+function toggleOpenSelection(s) {
+  if (selOpen && selOpen.id === s.id) {
+    selOpen = null;
+    showTicks(selNormal);
+    renderSelBlock("sel-open:" + s.id);
+    announce(t("sel.closed"));
+    return;
+  }
+  if (!selOpen) selNormal = savedIds();
+  selOpen = { id: s.id, before: s.agencies.slice() };
+  showTicks(s.agencies);
+  renderSelBlock("sel-open:" + s.id);
+  announce(t("sel.opened", { name: s.name, agencies: selCount(selApplicable(s).length) }));
+}
+// Case cochée ou décochée pendant qu'une sélection est ouverte : c'est elle qui change.
+function editOpenSelection() {
+  const s = selections.find((x) => x.id === selOpen.id);
+  if (!s) return;
+  const cur = checkedIds();
+  if (!cur.length) { showTicks(s.agencies); selNote(t("sel.lastOne")); return; } // au moins une agence
+  const shown = new Set(boxes().filter((b) => !b.disabled).map((b) => b.value));
+  s.agencies = s.agencies.filter((id) => !shown.has(id)).concat(cur); // les agences masquées restent
+  saveSelections();
+  updateFolderStates();
+  renderSelBlock();
+  drawSelBar();
+}
+// Après « Terminé », la liste normale réaffichée : retour à la pastille d'avant, s'il y en avait une.
+function applySelRestore() {
+  const r = selRestore;
+  selRestore = null;
+  if (!r || !r.litId || r.normalChanged) return;
+  const s = selections.find((x) => x.id === r.litId);
+  if (s) { const ids = selApplicable(s); if (ids.length) applyTicks(ids); return; }
+  // Supprimée pendant le mode Modifier : retour aux cases d'avant son clic.
+  if (selOrigin) { const back = selOrigin; setSelOrigin(null); applyTicks(back); }
+}
+
+let selUndo = null; // { id, label, before (liste), timer }
+function offerSelUndo(id, label) {
   if (selUndo) clearTimeout(selUndo.timer);
-  selUndo = { id, label, before: JSON.parse(JSON.stringify(selections)), origin, timer: setTimeout(() => { selUndo = null; renderSelBlock(); }, UNDO_MS) };
+  selUndo = { id, label, before: JSON.parse(JSON.stringify(selections)), timer: setTimeout(() => { selUndo = null; renderSelBlock(); }, UNDO_MS) };
   announce(`${label} ${t("undo.hint")}`);
 }
+const sameSet = (a, b) => a.length === b.length && a.every((id) => b.includes(id));
 function renderSelBlock(focusKey) {
   selBlock.hidden = !organizing;
   if (!organizing) { if (selUndo) { clearTimeout(selUndo.timer); selUndo = null; } return; }
   const key = focusKey || (selBlock.contains(document.activeElement) ? document.activeElement.dataset.key : undefined);
   const ul = selBlock.querySelector("ul");
   ul.textContent = "";
-  const cur = checkedIds();
   for (const s of selections) {
+    const open = Boolean(selOpen && selOpen.id === s.id);
     const li = document.createElement("li");
-    li.className = "sel-row";
+    li.className = "sel-row" + (open ? " open" : "");
     li.dataset.id = s.id;
+    const opener = document.createElement("button");
+    opener.type = "button";
+    opener.className = "sel-open";
+    opener.dataset.key = "sel-open:" + s.id;
+    opener.setAttribute("aria-pressed", String(open));
+    opener.title = t(open ? "sel.close" : "sel.open", { name: s.name });
+    opener.setAttribute("aria-label", t("sel.open", { name: s.name }));
+    opener.addEventListener("click", () => toggleOpenSelection(s));
     const name = document.createElement("input");
     name.className = "sel-input";
     name.value = s.name;
@@ -2813,22 +2886,49 @@ function renderSelBlock(focusKey) {
     const count = document.createElement("span");
     count.className = "sel-n";
     count.textContent = selCount(selApplicable(s).length);
-    const same = cur.length === s.agencies.length && cur.every((id) => s.agencies.includes(id));
-    const upd = toolButton("update", same ? t("sel.update.same", { name: s.name }) : t("sel.update", { name: s.name }), () => updateSelection(s));
-    upd.dataset.key = "sel-upd:" + s.id;
-    upd.setAttribute("aria-disabled", String(same || !cur.length));
     const del = toolButton("trash", t("sel.delete", { name: s.name }), () => deleteSelection(s));
     del.dataset.key = "sel-del:" + s.id;
     del.classList.add("sel-del");
     const g = grip(t("sel.handle"));
     li.draggable = true;
-    li.append(name, count, upd, del, g);
+    // Un clic ailleurs que sur le nom, la corbeille ou la poignée ouvre (ou referme) la sélection.
+    li.addEventListener("click", (e) => { if (!e.target.closest("input, button, .grip")) toggleOpenSelection(s); });
+    li.append(opener, name, count, del, g);
     ul.append(li, err);
-    if (selUndo && selUndo.id === s.id && selUndo.kind === "update") ul.append(selUndoRow());
+    if (open) {
+      // Sous la ligne ouverte : ce que font les cases, puis ce qui a changé (avec Annuler).
+      const note = document.createElement("li");
+      note.className = "sel-edit-note";
+      const text = document.createElement("span");
+      const changed = !sameSet(s.agencies, selOpen.before);
+      text.textContent = changed
+        ? t("sel.edited", { name: s.name, from: selOpen.before.filter((id) => AGENCY_BY_ID.has(id)).length, to: selApplicable(s).length })
+        : t("sel.editHint", { name: s.name });
+      note.append(text);
+      if (changed) {
+        note.append(" ");
+        const undoBtn = document.createElement("button");
+        undoBtn.type = "button";
+        undoBtn.className = "link inline";
+        undoBtn.dataset.key = "sel-edit-undo";
+        undoBtn.textContent = t("undo.action");
+        undoBtn.addEventListener("click", () => {
+          s.agencies = selOpen.before.slice();
+          saveSelections();
+          showTicks(s.agencies);
+          renderSelBlock("sel-open:" + s.id);
+          drawSelBar();
+          announce(t("sel.undone"));
+        });
+        note.append(undoBtn);
+      }
+      ul.append(note);
+    }
   }
-  if (selUndo && selUndo.kind === "delete") {
+  if (selUndo) {
     const at = selUndo.index;
-    ul.insertBefore(selUndoRow(), ul.children[at] || null);
+    const rows = [...ul.querySelectorAll(".sel-row")];
+    ul.insertBefore(selUndoRow(), rows[at] || null);
   }
   selBlock.querySelector(".sel-empty").hidden = selections.length > 0 || Boolean(selUndo);
   if (key) restoreFocus(selBlock, key);
@@ -2849,35 +2949,20 @@ function selUndoRow() {
     selUndo = null;
     selections = u.before;
     saveSelections();
-    if (u.origin) setSelOrigin(u.origin);
-    renderSelBlock(u.kind === "delete" ? "sel-name:" + u.id : "sel-upd:" + u.id);
+    renderSelBlock("sel-name:" + u.id);
     drawSelBar();
     announce(t("sel.undone"));
   });
   row.append(text, btn);
   return row;
 }
-function updateSelection(s) {
-  const cur = checkedIds();
-  if (!cur.length) { flash(t("main.noAgency"), msg); return; }
-  if (cur.length === s.agencies.length && cur.every((id) => s.agencies.includes(id))) return; // déjà à jour
-  const from = selApplicable(s).length;
-  offerSelUndo(s.id, t("sel.undo.updated", { name: s.name, from, to: cur.length }), null);
-  selUndo.kind = "update";
-  s.agencies = cur;
-  saveSelections();
-  renderSelBlock("sel-undo");
-  drawSelBar();
-}
 function deleteSelection(s) {
   const index = selections.indexOf(s);
-  // Sélection allumée, appliquée par un clic : on revient aux cases d'avant.
-  const origin = selLit(s) && selOrigin ? selOrigin : null;
-  offerSelUndo(s.id, t("sel.undo.deleted", { name: s.name }), origin);
-  Object.assign(selUndo, { kind: "delete", index });
+  offerSelUndo(s.id, t("sel.undo.deleted", { name: s.name }));
+  selUndo.index = index;
   selections = selections.filter((x) => x !== s);
   saveSelections();
-  if (origin) { setSelOrigin(null); applyTicks(origin); }
+  if (selOpen && selOpen.id === s.id) { selOpen = null; showTicks(selNormal); } // la liste revient aux cases normales
   renderSelBlock("sel-undo");
   drawSelBar();
 }
@@ -2924,6 +3009,12 @@ selBlock.addEventListener("dragend", () => {
 function loadSelections(data) {
   selections = cleanSelections(data[SELECTIONS_KEY]);
   selOrigin = Array.isArray(data[SEL_ORIGIN_KEY]) ? data[SEL_ORIGIN_KEY] : null;
+  if (organizing && selOpen) {
+    selNormal = savedIds();
+    const s = selections.find((x) => x.id === selOpen.id);
+    if (s) showTicks(s.agencies); else selOpen = null;
+  }
+  if (!organizing && selRestore) applySelRestore();
   // Cases changées ailleurs (import, autre fenêtre) : plus de pastille allumée, plus de retour.
   if (selOrigin && !organizing && !selections.some(selLit)) setSelOrigin(null);
   drawSelBar();

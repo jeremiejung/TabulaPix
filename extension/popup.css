@@ -529,7 +529,15 @@ html:not(.panel) .sel-sep { margin-inline: 1px; }
 .sel-block[hidden] { display: none; }
 .sel-block > .group-label { margin-top: 0; padding: 0; border: 0; }
 .sel-block ul { margin: 0; padding: 0; list-style: none; }
-.sel-row { display: flex; align-items: center; gap: 4px; min-height: 30px; padding-left: calc(var(--indent) - 6px); border-radius: var(--r-control); }
+.sel-row { display: flex; align-items: center; gap: 4px; min-height: 30px; padding-left: 2px; border-radius: var(--r-control); cursor: pointer; }
+.sel-row.open { background: color-mix(in srgb, CanvasText 7%, Canvas); }
+/* Rond à gauche : plein quand la sélection est ouverte (la liste montre ses cases) */
+.sel-open { flex: none; display: grid; place-items: center; width: 22px; height: 24px; padding: 0; background: none; border: 0; border-radius: var(--r-control); color: var(--muted); cursor: pointer; }
+.sel-open::before { content: ""; width: 10px; height: 10px; box-sizing: border-box; border: 1.5px solid currentColor; border-radius: 50%; }
+.sel-open:hover { color: CanvasText; }
+.sel-open[aria-pressed="true"] { color: CanvasText; }
+.sel-open[aria-pressed="true"]::before { background: currentColor; }
+.sel-edit-note { margin: 2px 0 6px var(--indent); font-size: 12px; color: var(--muted); }
 .sel-row.dragging { opacity: .4; }
 .sel-input { flex: 1; min-width: 0; height: 24px; padding: 0 5px; font: 600 13px system-ui, sans-serif; color: inherit; background: none; border: 1px solid transparent; border-radius: var(--r-control); text-overflow: ellipsis; }
 .sel-row:hover .sel-input { border-color: var(--line); }
@@ -544,5 +552,6 @@ html:not(.panel) .sel-sep { margin-inline: 1px; }
 .sel-row .tool svg { width: 15px; height: 15px; }
 .sel-row .grip { margin-left: 0; }
 .sel-block .undo-row { margin-left: calc(var(--indent) - 6px); }
+.sel-row .sel-input { cursor: text; }
 .sel-empty { margin: 0 0 4px var(--indent); font-size: 12px; color: var(--muted); }
 .sel-row-err { margin: 0 0 4px var(--indent); }
