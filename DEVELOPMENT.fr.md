@@ -30,7 +30,7 @@ Le fichier créé par **Exporter** est du JSON lisible et modifiable :
 ```json
 {
   "format": "tabulapix-config",
-  "formatVersion": 6,
+  "formatVersion": 7,
   "minReaderVersion": 1,
   "exportedAt": "2026-11-06T10:00:00.000Z",
   "app": { "name": "TabulaPix", "version": "3.8.0" },
@@ -46,7 +46,7 @@ Le fichier créé par **Exporter** est du JSON lisible et modifiable :
 ```
 
 - `agencies` suit l'ordre de la liste. Les agences fournies ne portent `name`, `url`, `payload`, `encode`, `fill` ou `login` que si elles ont été modifiées (`login` : page de connexion, `false` si celle livrée a été retirée) ; les agences ajoutées portent toujours leur adresse (et `fill` quand elles remplissent un champ de recherche, `login` quand elles ont une page de connexion).
-- `selections` (format 6) : les sélections enregistrées, dans l'ordre des pastilles ; chacune a un nom unique et la liste des agences qu'elle coche (les agences inconnues sont retirées à l'import). Importées avec la partie « Cases cochées, sélections et agences masquées » en mode **Remplacer** ; un fichier sans `selections` laisse celles de l'utilisateur. Jamais dans un code de partage.
+- `selections` (format 6) : chacune peut porter `"hidden": true` (format 7 : masquée, sans pastille) ; les sélections enregistrées, dans l'ordre des pastilles ; chacune a un nom unique et la liste des agences qu'elle coche (les agences inconnues sont retirées à l'import). Importées avec la partie « Cases cochées, sélections et agences masquées » en mode **Remplacer** ; un fichier sans `selections` laisse celles de l'utilisateur. Jamais dans un code de partage.
 - `settings.tabGroups` (format 5) : l'option des groupes d'onglets, exportée désactivée quand l'autorisation de Chrome n'est pas accordée. Un fichier qui ne l'a pas laisse l'option telle quelle.
 - **Codes de partage** (`TabulaPix:1:…`, `buildShareCode` / `parseShareCode` dans `shared.js`) : un petit fichier de configuration du même format avec `"share": true`, qui ne contient que les agences partagées (cochées, jamais masquées) et, pour un dossier, le dossier lui-même ; compressé en gzip, puis en base64 « URL ». À l'arrivée, il passe par `parseConfigImport` comme un fichier (décompression limitée à 1 Mo) et il est toujours fusionné en mode **Ajouter** ; une agence fournie que le destinataire n'a pas modifiée prend les réglages du code. Un code dont le numéro dépasse `SHARE_VERSION` est refusé, avec un message demandant une mise à jour.
 - Les **choix d'import** (quoi et comment) se font dans TabulaPix, pas dans le fichier : le format est le même quoi qu'on importe ensuite.
