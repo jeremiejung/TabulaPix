@@ -111,12 +111,24 @@ async function detectSearchUrl(pageUrl, keywords) {
   const rest = url.startsWith(origin) ? url.slice(origin.length) : url.slice(url.indexOf(parsed.host) + parsed.host.length);
   const base = url.slice(0, url.length - rest.length);
 
-  // 1. Mots-clés en clair dans l'adresse.
+  // 1. Mots-clés en clair dans l'adresse. S'ils y sont plusieurs fois (« /news/search?
+  // section=news&q=news »), seule la valeur du paramètre de recherche devient {q} :
+  // un paramètre au nom connu (q, query, search…), sinon le seul paramètre qui les contient.
+  const SEARCH_KEYS = ["q", "query", "search", "searchterm", "searchtext", "keywords", "keyword", "text", "phrase", "term", "terms", "qt", "k", "kw", "s", "words"];
   for (const form of plainForms(q)) {
     const re = new RegExp(escapeRe(form), "gi");
-    const n = (rest.match(re) || []).length;
+    let n = (rest.match(re) || []).length;
     if (n) {
-      const out = base + rest.replace(re, "{q}");
+      let out = base + rest.replace(re, "{q}");
+      if (n > 1) {
+        const params = [...rest.matchAll(new RegExp("([?&;])([^=&#;]+)=(" + escapeRe(form) + ")(?=[&#;]|$)", "gi"))];
+        const pick = params.find((m) => SEARCH_KEYS.includes(m[2].toLowerCase())) || (params.length === 1 ? params[0] : null);
+        if (pick) {
+          const at = pick.index + pick[1].length + pick[2].length + 1; // début de la valeur
+          out = base + rest.slice(0, at) + "{q}" + rest.slice(at + pick[3].length);
+          n = 1;
+        }
+      }
       if (/q=[^&#]*_\d/.test(out) || /search=\d{6,}/.test(out)) {
         warnings.push(t("det.warn.savedSearch"));
       } else if (/[?&=/]\d{10,}(?=[&#/]|$)/.test(out)) {

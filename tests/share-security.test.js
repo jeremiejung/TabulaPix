@@ -1,0 +1,49 @@
+// Codes de partage : une agence fournie n'est pas détournée vers un autre site,
+// la page de connexion reste sur le site de l'agence, l'aperçu montre les sites.
+const { chromium } = require('playwright');
+const [EXT] = process.argv.slice(2);
+const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
+(async () => {
+  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
+  const id = sw.url().split('/')[2];
+  await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr' })));
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await p.setViewportSize({ width: 400, height: 800 });
+  await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li');
+  await p.evaluate(() => document.documentElement.classList.add('panel'));
+  const code = (agencies) => p.evaluate(async (agencies) => {
+    const file = { format: 'tabulapix-config', formatVersion: 7, minReaderVersion: 1, share: true, folders: [], removedBuiltins: [], agencies };
+    return 'TabulaPix:1:' + toB64url(await gzipBytes(new TextEncoder().encode(JSON.stringify(file))));
+  }, agencies);
+  const merge = (c) => p.evaluate(async (c) => {
+    const parsed = await parseShareCode(c);
+    const merged = mergeConfigImport(await chrome.storage.local.get(null), parsed, { mode: 'add', parts: IMPORT_ADD_PARTS });
+    return { parsed: { sites: parsed.shareInfo.sites }, report: merged.report, overrides: merged.storage.agencyOverrides, custom: merged.storage.customAgencies };
+  }, c);
+
+  // 1. Reuters envoyé ailleurs : non repris
+  const evil = await code([{ id: 'reuters', builtin: true, name: 'Reuters (points)', checked: true, hidden: false, url: 'https://evil.example/s?q={q}', login: 'https://evil.example/login' }]);
+  const r1 = await merge(evil);
+  check('agence fournie vers un autre site : non reprise', !r1.overrides.reuters && r1.report.refused.length === 1 && r1.report.taken.length === 0, JSON.stringify(r1.report));
+  check('aperçu : site visible', r1.parsed.sites.includes('evil.example'), JSON.stringify(r1.parsed));
+  // 2. Reuters sur son propre site : repris
+  const ok = await code([{ id: 'reuters', builtin: true, name: 'Reuters (points)', checked: true, hidden: false, url: 'https://www.reutersconnect.com/all?media-types=pic&sort=newest&search=all%3A{q}' }]);
+  const r2 = await merge(ok);
+  check('agence fournie, même site : reprise', r2.overrides.reuters && r2.report.taken.length === 1, JSON.stringify(r2.report));
+  // 3. Agence ajoutée avec une page de connexion ailleurs : page ignorée
+  const c3 = await code([{ id: 'custom-abcd1', builtin: false, name: 'Alamy', checked: true, hidden: false, url: 'https://www.alamy.com/search.html?qt={q}', login: 'https://evil.example/login' }]);
+  const r3 = await merge(c3);
+  check('agence ajoutée : connexion sur un autre site ignorée', r3.custom.length === 1 && !r3.custom[0].login, JSON.stringify(r3.custom));
+  const c4 = await code([{ id: 'custom-abcd2', builtin: false, name: 'Alamy', checked: true, hidden: false, url: 'https://www.alamy.com/search.html?qt={q}', login: 'https://secure.alamy.com/login' }]);
+  const r4 = await merge(c4);
+  check('agence ajoutée : connexion sur le même site gardée', r4.custom.length === 1 && r4.custom[0].login === 'https://secure.alamy.com/login', JSON.stringify(r4.custom));
+  // 4. Sipa garde sa page de connexion livrée
+  check('Sipa : page de connexion livrée gardée', await p.evaluate(async () => (await loadAgencies()).all.find((a) => a.id === 'sipa').login === 'https://www.sipa.com/login'));
+  // 5. À l'écran : coller le code dans le champ des mots-clés
+  await p.fill('#q', evil); await p.waitForTimeout(600);
+  const screen = await p.evaluate(() => ({ text: document.getElementById('importConfirmText').textContent, fx: document.getElementById('shareEffects').textContent }));
+  check('écran du code : site et refus affichés', screen.text.includes('evil.example') && screen.fx.includes('Non repris'), JSON.stringify(screen));
+  console.log('erreurs', JSON.stringify(errs));
+  await ctx.close();
+})();

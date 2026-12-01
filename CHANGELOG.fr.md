@@ -6,6 +6,10 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- **Sécurité des codes de partage.** L'écran d'un code collé indique les sites où partiront les recherches. Un code ne peut plus envoyer une agence fournie (Reuters…) sur un autre site sous son nom : ce réglage n'est pas repris, et l'écran le dit. Une page de connexion doit être sur le site de l'agence (l'éditeur le vérifie, et une page ailleurs venue d'un code ou d'un fichier est ignorée).
+- Détection d'une adresse de recherche : quand les mots-clés apparaissent à plusieurs endroits (« /news/search?section=news&q=news »), seul le paramètre de recherche est remplacé.
+- Un message n'est plus replié par le minuteur d'un message précédent ; l'erreur du bouton colonne se replie comme les autres ; un nom contenant « {name} » ne déforme plus les textes.
+
 - Une agence (ou un dossier) tout juste ajoutée ne clignote plus en vert à chaque déplacement : le surlignage d'ajout s'arrête à la fin de son animation, et dès qu'on la déplace.
 
 ## 3.8.2 — 30 novembre 2026 (Chrome Web Store)

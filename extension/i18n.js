@@ -235,6 +235,9 @@ const I18N = {
     "share.has.one": "Agence « {name} »",
     "share.has.many": "{n} agences",
     "share.list": " : {names}",
+    "share.site.one": "Les recherches iront sur : {sites}.",
+    "share.sites": "Les recherches iront sur : {sites}.",
+    "share.refused": "Non repris, car le code les envoie sur un autre site que l'agence d'origine : {names}.",
     "share.will.add": "À ajouter, cochées : {n}",
     "share.will.folder": "Le dossier « {name} » sera créé.",
     "share.will.filed": "{n} de vos agences y seront rangées.",
@@ -365,6 +368,7 @@ const I18N = {
     "spec.invalid": "Adresse invalide.",
     "spec.https": "L'adresse doit commencer par https://",
     "spec.login": "Page de connexion : une adresse complète, commençant par https://",
+    "spec.loginSite": "Page de connexion : elle doit être sur le site de l'agence ({site}).",
     "spec.step": "Étape d'encodage inconnue : {step}",
 
     // Script d'arrière-plan et bandeau de repérage
@@ -612,6 +616,9 @@ const I18N = {
     "share.has.one": "Agency “{name}”",
     "share.has.many": "{n} agencies",
     "share.list": ": {names}",
+    "share.site.one": "Searches will go to: {sites}.",
+    "share.sites": "Searches will go to: {sites}.",
+    "share.refused": "Not taken, because the code sends them to another site than the original agency: {names}.",
     "share.will.add": "To add, ticked: {n}",
     "share.will.folder": "The folder “{name}” will be created.",
     "share.will.filed": "{n} of your agencies will be filed in it.",
@@ -739,6 +746,7 @@ const I18N = {
     "spec.invalid": "Invalid address.",
     "spec.https": "The address must start with https://",
     "spec.login": "Sign-in page: a full address, starting with https://",
+    "spec.loginSite": "Sign-in page: it must be on the agency's site ({site}).",
     "spec.step": "Unknown encoding step: {step}",
 
     "bg.invalidAgency": "Invalid agency.",
@@ -772,9 +780,9 @@ let LANG = browserLang();
 // Texte traduit ; {nom} est remplacé par vars.nom ({{nom}} donne {valeur}).
 function t(key, vars) {
   let s = (I18N[LANG] && I18N[LANG][key]) ?? I18N.fr[key] ?? key;
-  if (vars) {
-    for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
-  }
+  // Une seule passe : une valeur insérée (un nom choisi par l'utilisateur, ex. « {name} »)
+  // n'est jamais relue comme une variable.
+  if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m));
   return s;
 }
 

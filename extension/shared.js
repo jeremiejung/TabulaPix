@@ -80,11 +80,28 @@ function cleanFill(f) {
   return out;
 }
 
-// Page de connexion d'une agence : adresse https complète, ou null.
-function cleanLogin(v) {
+// Site d'un nom de domaine (approché, sans liste publique des suffixes) :
+// « www.sipa.com » et « login.sipa.com » → « sipa.com » ; « shop.example.co.uk » → « example.co.uk ».
+function siteOfHost(host) {
+  const parts = String(host || "").toLowerCase().replace(/\.$/, "").split(".");
+  if (parts.length <= 2) return parts.join(".");
+  const short2 = parts[parts.length - 1].length === 2 && /^(co|com|org|net|gov|ac|edu|ne|or|go)$/.test(parts[parts.length - 2]);
+  return parts.slice(short2 ? -3 : -2).join(".");
+}
+const sameSiteHost = (a, b) => Boolean(a && b) && siteOfHost(a) === siteOfHost(b);
+
+// Page de connexion d'une agence : adresse https complète, ou null. Avec siteHost
+// (le site de l'agence), elle doit être sur ce même site : un code de partage ou
+// un fichier ne peut pas faire ouvrir une page de connexion ailleurs.
+function cleanLogin(v, siteHost) {
   const url = String(v || "").trim();
   if (!url || url.length > 2000 || /[{}]/.test(url)) return null;
-  try { const u = new URL(url); return u.protocol === "https:" && u.hostname ? u.href : null; } catch (_) { return null; }
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:" || !u.hostname) return null;
+    if (siteHost && !sameSiteHost(u.hostname, siteHost)) return null;
+    return u.href;
+  } catch (_) { return null; }
 }
 
 // Agence ajoutée par l'utilisateur : copie propre, ou null.
@@ -97,7 +114,7 @@ function cleanCustomAgency(a) {
   if (a.fill && !fill) return null;
   const { spec } = checkSpec(a);
   if (!spec) return null;
-  const login = cleanLogin(a.login); // page de connexion invalide : simplement ignorée
+  const login = cleanLogin(a.login, hostOf(spec.url, {})); // invalide ou sur un autre site : simplement ignorée
   return { id, name, ...spec, ...(fill ? { fill } : {}), ...(login ? { login } : {}), custom: true };
 }
 
@@ -130,7 +147,7 @@ function applyOverride(agency, override, options) {
   delete out.payload; delete out.encode;
   if (spec.payload !== undefined) { out.payload = spec.payload; out.encode = spec.encode; }
   if (!sameHost) { delete out.login; delete out.loggedOutTitle; }
-  const login = cleanLogin(override.login);
+  const login = cleanLogin(override.login, hostOf(spec.url, options)); // sur le site de l'agence seulement
   if (override.login === false) { delete out.login; delete out.loggedOutTitle; }
   else if (login && (login !== agency.login || !sameHost)) { out.login = login; delete out.loggedOutTitle; }
   if (override.fill === false) delete out.fill;
@@ -586,7 +603,14 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
   for (const id of before) if (!order.includes(id)) order.push(id);
 
   const out = { [FOLDERS_DONE_KEY]: true };
-  const report = { mode, parts: [...want], agenciesAdded: 0, restored: 0, present: 0, dupes: 0, full: 0, foldersAdded: 0, foldersPresent: 0, filed: 0, added: [], taken: [], folderNames: [] };
+  const report = { mode, parts: [...want], agenciesAdded: 0, restored: 0, present: 0, dupes: 0, full: 0, foldersAdded: 0, foldersPresent: 0, filed: 0, added: [], taken: [], refused: [], folderNames: [] };
+  // Code de partage : les réglages d'une agence fournie ne sont repris que sur son
+  // propre site (jamais « Reuters » envoyé vers un autre site sous son nom).
+  const otherSite = (a, ov) => {
+    const { spec } = checkSpec(ov || {}, { allowOptions: true });
+    const h = spec && hostOf(spec.url, options);
+    return h && !sameSiteHost(h, hostOf(a.url, options)) ? h : null;
+  };
   let hosts = [];
   const fileKnows = new Set(arr(F[STORAGE_KEYS.order]));
   const fileChecked = new Set(arr(F[STORAGE_KEYS.checked]));
@@ -641,6 +665,8 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
           // Code de partage : les réglages d'une agence fournie que l'utilisateur
           // n'a pas modifiée sont repris (c'est ce que le collègue voulait transmettre).
           if (parsed.share && fileOverrides[a.id] && !overrides[a.id]) {
+            const elsewhere = otherSite(a, fileOverrides[a.id]);
+            if (elsewhere) { report.refused.push(`${a.name} (${elsewhere})`); report.present++; continue; }
             overrides = { ...overrides, [a.id]: fileOverrides[a.id] };
             const effective = applyOverride(a, overrides[a.id], options);
             if (effective.fill) { const h = hostOf(effective.url, options); if (h) hosts.push(h); }
@@ -649,7 +675,9 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
           continue;
         }
         removed = removed.filter((id) => id !== a.id);
-        if (fileOverrides[a.id]) overrides = { ...overrides, [a.id]: fileOverrides[a.id] };
+        const elsewhere = parsed.share && fileOverrides[a.id] ? otherSite(a, fileOverrides[a.id]) : null;
+        if (elsewhere) report.refused.push(`${a.name} (${elsewhere})`); // revient avec ses réglages d'origine
+        else if (fileOverrides[a.id]) overrides = { ...overrides, [a.id]: fileOverrides[a.id] };
         const effective = applyOverride(a, overrides[a.id], options);
         mine.push(effective);
         ids.add(a.id);
@@ -769,7 +797,7 @@ function importEffects(current, parsed, { mode, settings = IMPORT_SETTINGS }) {
     let e;
     if (mode === "add") {
       e = part === "agencies"
-        ? { added: report.added, taken: report.taken, present: report.present, full: report.full }
+        ? { added: report.added, taken: report.taken, refused: report.refused, present: report.present, full: report.full }
         : { added: report.foldersAdded, present: report.foldersPresent, filed: report.filed };
     } else if (part === "agencies") {
       const ov0 = base[OVERRIDES_KEY] || {}, ov1 = st[OVERRIDES_KEY] || {};
@@ -890,6 +918,13 @@ async function parseShareCode(text) {
   const shareInfo = {
     folder: Array.isArray(file.folders) && file.folders[0] ? String(file.folders[0].name || "").slice(0, 60) : null,
     agencies: file.agencies.map((a) => String((a && a.name) || "").slice(0, 60)).filter(Boolean).slice(0, 200),
+    // Sites où partiront les recherches (adresse du code, sinon celle de l'agence fournie).
+    sites: [...new Set(file.agencies.map((a) => {
+      if (!a || typeof a !== "object") return null;
+      const builtin = a.builtin === true ? AGENCIES.find((x) => x.id === a.id) : null;
+      const url = typeof a.url === "string" ? a.url : builtin ? builtin.url : "";
+      return hostOf(url, {});
+    }).filter(Boolean))].slice(0, 50),
   };
   return { ...result, share: true, shareInfo };
 }

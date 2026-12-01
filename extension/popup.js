@@ -72,11 +72,11 @@ chrome.windows.getCurrent().then(async (w) => {
 const headMsg = document.getElementById("headMsg"); // erreurs du bouton colonne, juste sous l'en-tête
 document.getElementById("pin").addEventListener("click", () => {
   if (windowId === null || !chrome.sidePanel) {
-    headMsg.textContent = t("main.panelUnavailable");
+    flash(t("main.panelUnavailable"), headMsg, "err"); // se replie après 15 s, comme les autres messages
     return;
   }
   chrome.sidePanel.open({ windowId }).then(() => window.close(), () => {
-    headMsg.textContent = t("main.panelError");
+    flash(t("main.panelError"), headMsg, "err");
   });
 });
 
@@ -108,7 +108,8 @@ function flash(text, el, kind) {
   if (el.classList.contains("field-err")) return; // reste jusqu'à la correction
   clearTimeout(el._msgTimer);
   unfold(el);
-  el._msgTimer = setTimeout(() => fold(el, () => { if (el.textContent === text) el.textContent = ""; }), MSG_MS);
+  // Replié seulement s'il n'a pas été remplacé entre-temps (un bilan écrit après ne disparaît pas).
+  el._msgTimer = setTimeout(() => { if (el.textContent === text) fold(el, () => { if (el.textContent === text) el.textContent = ""; }); }, MSG_MS);
 }
 
 // Supprime une agence (mode Organiser). Une agence fournie est seulement
@@ -565,7 +566,12 @@ function validate() {
   showFieldErrors(nameError, specError);
   if (!error && specError) error = specError;
   // Page de connexion : facultative, mais une adresse complète si elle est remplie.
-  const loginError = ed.login.value.trim() && !cleanLogin(ed.login.value) ? t("spec.login") : "";
+  // …et sur le même site que l'agence (une page de connexion ailleurs serait un piège possible).
+  const loginRaw = ed.login.value.trim();
+  const agencySite = spec ? hostOf(spec.url, cachedOptions) : null;
+  const loginError = !loginRaw ? ""
+    : !cleanLogin(loginRaw) ? t("spec.login")
+    : agencySite && !cleanLogin(loginRaw, agencySite) ? t("spec.loginSite", { site: siteOfHost(agencySite) }) : "";
   const showLogin = Boolean(loginError && touched.has("login"));
   ed.loginErr.textContent = showLogin ? loginError : "";
   if (showLogin) ed.login.setAttribute("aria-invalid", "true"); else ed.login.removeAttribute("aria-invalid");
@@ -1308,10 +1314,13 @@ function renderShareView(fx, nothing) {
     : n === 1 ? t("share.has.one", { name: info.agencies[0] }) : t("share.has.many", { n });
   // Tous les noms (un code en contient peu) ; au-delà de 12, la fin est résumée.
   const names = info.agencies.length > 12 ? info.agencies.slice(0, 12).concat("…") : info.agencies;
-  $id("importConfirmText").textContent = has + (info.folder || n > 1 ? t("share.list", { names: names.join(", ") }) : "") + ".";
-  const a = fx.agencies || { added: [], taken: [], present: 0, full: 0 };
+  const sites = (info.sites || []).map((h) => h.replace(/^www\./, ""));
+  $id("importConfirmText").textContent = has + (info.folder || n > 1 ? t("share.list", { names: names.join(", ") }) : "") + "."
+    + (sites.length ? " " + t(sites.length === 1 ? "share.site.one" : "share.sites", { sites: sites.join(", ") }) : "");
+  const a = fx.agencies || { added: [], taken: [], refused: [], present: 0, full: 0 };
+  const refused = a.refused && a.refused.length ? t("share.refused", { names: a.refused.join(", ") }) : "";
   const f = fx.folders || { added: 0, present: 0, filed: 0 };
-  const will = nothing ? [t("share.add.nothing")] : [
+  const will = nothing ? [t("share.add.nothing"), refused] : [refused,
     a.added.length ? t("share.will.add", { n: a.added.length }) + fxNames(a.added) + "." : "",
     f.added && info.folder ? t("share.will.folder", { name: info.folder }) : "",
     f.filed ? t("share.will.filed", { n: f.filed }) : "",
@@ -1459,7 +1468,8 @@ function unfold(el) {
 function fold(el, done) {
   if (el._foldEnd) { el.removeEventListener("animationend", el._foldEnd); el._foldEnd = null; }
   const finish = () => { el._foldEnd = null; el.classList.remove("folding", "unfold"); done(); };
-  if (reduceMotion.matches || el.hidden || !el.textContent) return finish();
+  // Pas d'animation possible (élément vide, masqué, ou dans une vue cachée) : fini tout de suite.
+  if (reduceMotion.matches || el.hidden || !el.textContent || !el.getClientRects().length) return finish();
   el.classList.remove("unfold");
   el.classList.add("folding");
   el._foldEnd = (e) => { if (e.animationName === "fold") { el.removeEventListener("animationend", el._foldEnd); finish(); } };
