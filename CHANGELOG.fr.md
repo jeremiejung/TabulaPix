@@ -10,6 +10,7 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 - Détection d'une adresse de recherche : quand les mots-clés apparaissent à plusieurs endroits (« /news/search?section=news&q=news »), seul le paramètre de recherche est remplacé.
 - **Agences qui remplissent le champ :** les mots-clés sont notés avant que la page puisse finir de charger (une page en cache ne les manque plus) ; un site qui passe de « www. » au domaine nu, ou l'inverse, est accepté (l'autorisation demandée couvre les deux) ; si le bouton repéré a disparu, un vrai bouton de validation est cherché avant la touche Entrée simulée, et un formulaire qui refuse de partir compte comme un échec.
 - **« Essayer »**, dans l'éditeur d'agence, ouvre toujours son propre onglet : il ne prend plus un onglet déjà ouvert sur le même site.
+- Détection d'une adresse « emballée » en gzip puis base64 : elle est maintenant reconnue même quand le base64 contient « / » ou se termine par « = ».
 - Un message n'est plus replié par le minuteur d'un message précédent ; l'erreur du bouton colonne se replie comme les autres ; un nom contenant « {name} » ne déforme plus les textes.
 
 - Une agence (ou un dossier) tout juste ajoutée ne clignote plus en vert à chaque déplacement : le surlignage d'ajout s'arrête à la fin de son animation, et dès qu'on la déplace.

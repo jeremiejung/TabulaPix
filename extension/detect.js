@@ -24,30 +24,7 @@ function hexToBytes(h) {
   return out;
 }
 
-function base64ToBytes(s) {
-  const bin = atob(s);
-  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
-}
-
-// Décompression plafonnée à 1 Mo (une adresse ne contient pas plus ; évite de
-// bloquer la popup sur des données qui gonfleraient démesurément).
-const MAX_INFLATE = 1024 * 1024;
-async function gunzip(bytes) {
-  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
-  const chunks = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > MAX_INFLATE) { reader.cancel(); throw new Error("trop gros"); }
-    chunks.push(value);
-  }
-  const out = new Uint8Array(size);
-  let offset = 0;
-  for (const c of chunks) { out.set(c, offset); offset += c.length; }
-  return out;
-}
+// base64ToBytes et gunzipBytes (décompression bornée à 1 Mo) : shared.js.
 
 const printable = (s) => !/[\u0000-\u0008\u000E-\u001F]/.test(s);
 
@@ -57,7 +34,7 @@ async function unwrap(value, q, steps = [], depth = 0) {
   if (depth > 6) return null;
   if (typeof value !== "string") {
     if (value[0] === 0x1f && value[1] === 0x8b) {
-      try { return await unwrap(await gunzip(value), q, steps.concat("gzip"), depth + 1); } catch (_) { return null; }
+      try { return await unwrap(await gunzipBytes(value), q, steps.concat("gzip"), depth + 1); } catch (_) { return null; }
     }
     let text;
     try { text = textDecoder.decode(value); } catch (_) { return null; }
@@ -154,10 +131,19 @@ async function detectSearchUrl(pageUrl, keywords) {
 
   // 2. Mots-clés emballés dans un morceau de l'adresse.
   const pieces = new Set();
-  for (const part of rest.split(/[\/?&=#]/)) {
-    if (part.length < 8) continue;
+  // Morceaux candidats : ceux entre / ? & = #, et aussi la fin d'un segment à partir
+  // de chaque « / » ou du premier « = », pour garder entier un base64 qui contient
+  // des « / » ou finit par « = » (« …/H4sI…tyDsC4/CyX…AAA== »).
+  const add = (part) => {
+    if (part.length < 8) return;
     pieces.add(part);
     if (/^0x/i.test(part)) pieces.add(part.slice(2));
+  };
+  for (const part of rest.split(/[\/?&=#]/)) add(part);
+  for (const seg of rest.split(/[?&#]/)) {
+    const eq = seg.indexOf("=");
+    if (eq > 0) add(seg.slice(eq + 1));
+    for (let i = seg.indexOf("/"); i >= 0; i = seg.indexOf("/", i + 1)) add(seg.slice(i + 1));
   }
   for (const piece of [...pieces].sort((a, b) => b.length - a.length)) {
     const found = await unwrap(piece, q);

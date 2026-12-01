@@ -10,7 +10,7 @@ TabulaPix est une extension Chrome (Manifest V3) en HTML/JavaScript simple : auc
 
 - `extension/manifest.json` : nom, version, autorisations.
 - `extension/config.js` : agences fournies (`AGENCIES`), dossiers livrés (`FOLDERS`) et options propres à une rédaction (`OPTIONS`) ; les champs sont décrits dans les commentaires en tête du fichier.
-- `extension/popup.html`, `popup.js`, `popup.css` : l'interface (popup et colonne latérale), éditeur et options compris.
+- `extension/popup.html`, `popup.css` et les scripts `popup-*.js` : l'interface (popup et colonne latérale), éditeur et options compris. Les scripts se partagent les mêmes variables globales et sont chargés dans l'ordre de `popup.html` : `popup-base.js` (éléments communs, langue, vue Options, messages, suppression annulable), `popup-editor.js` (éditeur d'agence), `popup-folders.js` (dossiers), `popup-backup.js` (sauvegarde, import, codes de partage), `popup-status.js` (lignes sous la recherche, groupes d'onglets), `popup-list.js` (liste, mode Modifier, autorisations, adresses de recherche), `popup-selections.js` (sélections enregistrées), `popup-main.js` (recherche et démarrage, en dernier). Un fichier ne doit rien exécuter au chargement qui dépende d'un fichier chargé après lui.
 - `extension/background.js` : ouverture des onglets, remplissage des champs de recherche, bandeau de repérage, connexion aux agences, groupes d'onglets.
 - `extension/shared.js` : partagé par les deux (vérification des agences, modifications appliquées aux agences fournies, fichier de configuration).
 - `extension/detect.js` : détection d'une adresse de recherche à partir d'une page de résultats, faite localement.

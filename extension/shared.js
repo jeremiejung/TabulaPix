@@ -865,10 +865,12 @@ const SHARE_RE = /TabulaPix:(\d+):([A-Za-z0-9_-]{8,})/;
 // (une agence fournie telle quelle, le collègue l'a déjà).
 const isShareable = (a) => Boolean(a && (a.custom || a.modified));
 
+/* Octets : compression gzip et base64, une seule fois pour toute l'extension
+   (codes de partage, adresses « emballées », détection d'adresse). */
 async function gzipBytes(bytes) {
   return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
 }
-// Décompression bornée : un code piégé ne peut pas gonfler au-delà de CONFIG_MAX_BYTES.
+// Décompression bornée : des données piégées ne peuvent pas gonfler au-delà de 1 Mo.
 async function gunzipBytes(bytes) {
   const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
   const parts = [];
@@ -885,8 +887,15 @@ async function gunzipBytes(bytes) {
   for (const p of parts) { out.set(p, at); at += p.length; }
   return out;
 }
-const toB64url = (bytes) => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
-const fromB64url = (s) => { const t = s.replace(/-/g, "+").replace(/_/g, "/"); const bin = atob(t + "===".slice((t.length + 3) % 4)); return Uint8Array.from(bin, (c) => c.charCodeAt(0)); };
+function bytesToBase64(bytes) {
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+const base64ToBytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+// Base64 « URL » (lettres, chiffres, - et _, sans =) : pour les codes de partage.
+const toB64url = (bytes) => bytesToBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const fromB64url = (s) => { const t = s.replace(/-/g, "+").replace(/_/g, "/"); return base64ToBytes(t + "===".slice((t.length + 3) % 4)); };
 
 // Code d'une ou plusieurs agences (agencyIds), ou d'un dossier et de ses agences
 // visibles (folderId). Renvoie { code, agencies, name } ou null (rien à partager).

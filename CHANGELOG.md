@@ -10,6 +10,7 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 - Search address detection: when the keywords appear in several places (“/news/search?section=news&q=news”), only the search parameter is replaced.
 - **Agencies that fill in the field:** the keywords are recorded before the page can finish loading (a cached page no longer misses them); a site that switches between “www.” and the bare domain is accepted (the permission asked covers both); if the picked button is gone, a real submit button is looked for before the simulated Enter key, and a form that refuses to submit counts as a failure.
 - **“Try”**, in the agency editor, always opens its own tab: it no longer takes a tab already open on the same site.
+- Detection of an address wrapped in gzip then base64: it is now recognised even when the base64 contains “/” or ends with “=”.
 - A message is no longer folded by an earlier message's timer; the side-panel button error folds like the others; a name containing “{name}” no longer garbles texts.
 
 - An agency (or a folder) that was just added no longer flashes green each time it is moved: the "added" highlight stops at the end of its animation, and as soon as it is moved.

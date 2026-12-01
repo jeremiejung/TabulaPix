@@ -1,0 +1,309 @@
+"use strict";
+// TabulaPix — fenêtre (popup ou colonne). Sauvegarde, import, codes de partage et configuration d'usine.
+// Les fichiers popup-*.js se partagent les mêmes variables globales ; ils sont chargés dans l'ordre de popup.html.
+
+/* ---------- Sauvegarde, partage et configuration d'usine ---------- */
+
+const backupMsg = document.getElementById("backupMsg");
+const importFile = document.getElementById("importFile");
+const authorizeBtn = document.getElementById("authorizeBtn");
+let missingOrigins = [];
+
+document.getElementById("restoreRemoved").addEventListener("click", async () => {
+  // Seulement celles qui sont listées : les doublons d'une agence ajoutée restent de côté.
+  const restorable = new Set((await restorableRemoved()).map((a) => a.id));
+  const n = restorable.size;
+  const { [REMOVED_KEY]: removed = [] } = await chrome.storage.local.get(REMOVED_KEY);
+  await chrome.storage.local.set({ [REMOVED_KEY]: removed.filter((id) => !restorable.has(id)) });
+  await renderRemoved();
+  const done = document.getElementById("restoreMsg");
+  done.textContent = t(n === 1 ? "opt.removed.restored.one" : "opt.removed.restored.many", { n });
+  flashEl(done); // reste affiché jusqu'à la sortie des options
+
+});
+
+// Export : un fichier JSON téléchargé (aucun envoi nulle part).
+document.getElementById("exportBtn").addEventListener("click", async () => {
+  const config = await buildConfigExport();
+  const name = `tabulapix-config-${new Date().toISOString().slice(0, 10)}.json`;
+  const url = URL.createObjectURL(new Blob([JSON.stringify(config, null, 2) + "\n"], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  flash(t("backup.exported", { file: name }), backupMsg, "ok");
+});
+
+// Import : dans la popup, Chrome la ferme à l'ouverture du sélecteur de
+// fichier ; on ouvre donc TabulaPix dans un onglet pour choisir le fichier.
+document.getElementById("importBtn").addEventListener("click", () => {
+  if (isPopup) {
+    chrome.tabs.create({ url: chrome.runtime.getURL("popup.html#import") });
+    window.close();
+    return;
+  }
+  hideImportConfirm(); // une confirmation précédente laissée ouverte
+  importFile.click();
+});
+
+importFile.addEventListener("change", async () => {
+  const file = importFile.files && importFile.files[0];
+  if (!file) return;
+  backupMsg.className = "status err";
+  if (file.size > CONFIG_MAX_BYTES) { backupMsg.textContent = t("backup.err.size"); return; }
+  let parsed;
+  try { parsed = JSON.parse(await file.text()); } catch (_) { backupMsg.textContent = t("backup.err.json"); return; }
+  const result = parseConfigImport(parsed);
+  if (result.error) { backupMsg.textContent = t(result.error); return; }
+  backupMsg.textContent = "";
+  showImportConfirm(result);
+});
+
+/* Confirmation de l'import, dans la page (et non une fenêtre du navigateur) :
+   bien visible, avec le détail de ce qui sera importé, dossiers compris. */
+const importConfirm = $id("importConfirm");
+let pendingImport = null; // résultat de l'analyse du fichier, en attente de confirmation
+let importChoice = null;  // { mode, parts } choisis dans la boîte (gardés si on change de langue)
+const importMode = () => importConfirm.querySelector('input[name="importMode"]:checked').value;
+// Effets de l'import, calculés d'après la configuration actuelle (importCurrent).
+let importCurrent = {};
+const fxNames = (list) => (list.length ? " (" + list.slice(0, 3).join(", ") + (list.length > 3 ? ", …" : "") + ")" : "");
+const fxJoin = (items) => items.filter(Boolean).join(" · ") || t("backup.fx.none");
+// Bilan d'un ajout (fichier ou code), en phrases avec les noms ; rien à zéro.
+function addedLines(r) {
+  const lines = [
+    r.added.length ? t("backup.done.agencies", { n: r.added.length }) + fxNames(r.added) + "." : "",
+    r.foldersAdded ? t("backup.done.folders", { n: r.foldersAdded }) + fxNames(r.folderNames || []) + "." : "",
+    r.filed ? t("backup.done.filed", { n: r.filed }) : "",
+    r.taken.length ? t("backup.added.taken", { n: r.taken.length }) + fxNames(r.taken) + "." : "",
+    r.present ? t("backup.added.dupes", { n: r.present }) : "",
+    r.full ? t("backup.added.full", { n: r.full, max: MAX_CUSTOM }) : "",
+  ].filter(Boolean);
+  return lines.length ? lines : [t("backup.done.nothing")];
+}
+function settingValue(id, v) {
+  if (v === null || v === undefined) return t("backup.fx.absent");
+  if (id === "language") return t("backup.lang." + v);
+  if (id === "tabGroups") return t(v.enabled ? "backup.tg.on" : "backup.tg.off") + (v.enabled && v.collapsed ? t("backup.tg.collapsed") : "");
+  return v;
+}
+const settingLabel = (id) => (id === "language" ? t("backup.set.language") : id === "tabGroups" ? t("backup.set.tabGroups") : t("backup.set." + id.slice(4)));
+// Texte de chaque partie et nombre de changements qu'elle apporte.
+function importPartFx(part, e, add, pick) {
+  if (add && part === "agencies") return { n: e.added.length + e.taken.length, text: fxJoin([e.added.length || !e.taken.length ? t("backup.fx.toAdd", { n: e.added.length }) + fxNames(e.added) : "", e.taken.length ? t("backup.fx.taken", { n: e.taken.length }) + fxNames(e.taken) : "", e.present ? t("backup.fx.present", { n: e.present }) : "", e.full ? t("backup.fx.full", { n: e.full }) : ""]) };
+  if (add) return { n: e.added + e.filed, text: fxJoin([t("backup.fx.toAdd", { n: e.added }), e.present ? t("backup.fx.presentF", { n: e.present }) : "", e.filed ? t("backup.fx.filed", { n: e.filed }) : ""]) };
+  if (part === "agencies") return { n: e.arrive.length + e.leave.length + e.edited.length, text: fxJoin([e.arrive.length ? t("backup.fx.arrive", { n: e.arrive.length }) + fxNames(e.arrive) : "", e.edited.length ? t("backup.fx.edited", { n: e.edited.length }) + fxNames(e.edited) : "", e.leave.length ? t("backup.fx.leave", { n: e.leave.length }) + fxNames(e.leave) : ""]) };
+  if (part === "selection") {
+    const sets = e.sets >= 0 ? t("backup.fx.sets", { n: e.sets }) : "";
+    return { n: e.changed + (sets ? 1 : 0), text: e.changed || sets ? fxJoin([e.changed ? t("backup.fx.boxes", { n: e.changed }) : "", sets]) : t("backup.fx.none") };
+  }
+  if (part === "folders") return { n: e.created + e.removed + e.edited + e.moved, text: fxJoin([e.created ? t("backup.fx.fCreated", { n: e.created }) : "", e.removed ? t("backup.fx.fRemoved", { n: e.removed }) : "", e.edited ? t("backup.fx.fEdited", { n: e.edited }) : "", e.moved ? t("backup.fx.moved", { n: e.moved }) : ""]) };
+  const changes = e.items.filter((x) => !x.same && pick.includes(x.id)).length;
+  return { n: changes, text: changes ? t("backup.fx.settings", { n: changes }) : t("backup.fx.none") };
+}
+// Titre, texte, bouton, cases et effets selon le mode et les parties cochées.
+function renderImportChoice() {
+  const mode = importMode();
+  const add = mode === "add";
+  importConfirm.classList.toggle("adding", add);
+  importConfirm.setAttribute("role", add ? "dialog" : "alertdialog");
+  $id("importTitleText").textContent = pendingImport.share ? t("share.add.title") : t(add ? "backup.add.title" : "backup.replace.title");
+  const settingsOn = $id("importParts").querySelector('.import-part input[value="settings"]');
+  // Réglages choisis : cochés, et présents dans le fichier (un fichier ancien n'a pas les groupes d'onglets).
+  const F = pendingImport.storage;
+  const inFile = (id) => (id === "language" ? true : id === "tabGroups" ? Boolean(F[TAB_GROUPS_KEY]) : (F[OPTIONS_KEY] || {})[id.slice(4)] !== undefined);
+  const pick = [...$id("importSettings").querySelectorAll("input")].filter((b) => b.checked && inFile(b.value)).map((b) => b.value);
+  const fx = importEffects(importCurrent, pendingImport, { mode, settings: pick });
+  const parts = [];
+  let changes = 0;
+  for (const box of $id("importParts").querySelectorAll(".import-part input")) {
+    const usable = !add || IMPORT_ADD_PARTS.includes(box.value);
+    // Partie sans objet en mode Ajouter : décochée à l'écran, son choix est retrouvé en revenant à Remplacer.
+    if (!usable && !box.disabled) { box.dataset.wanted = String(box.checked); box.checked = false; }
+    if (usable && box.disabled) box.checked = box.dataset.wanted !== "false";
+    box.disabled = !usable;
+    const row = box.closest(".import-part");
+    row.classList.toggle("is-off", !usable);
+    // Code d'une agence seule : pas de ligne « Dossiers ».
+    row.hidden = Boolean(pendingImport.share && box.value === "folders" && !(F[FOLDERS_KEY] || []).length);
+    if (row.hidden) continue;
+    const r = usable ? importPartFx(box.value, fx[box.value], add, pick) : { n: 0, text: "" };
+    row.querySelector(".detail").textContent = r.text;
+    row.classList.toggle("no-change", usable && !r.n);
+    const include = usable && box.checked && (box.value !== "settings" || pick.length);
+    if (include) { parts.push(box.value); changes += r.n; }
+  }
+  // Réglages un par un (mode Remplacer, partie « Réglages » cochée).
+  const subs = $id("importSettings");
+  subs.hidden = add;
+  for (const b of subs.querySelectorAll("input")) {
+    const item = fx.settings ? fx.settings.items.find((x) => x.id === b.value) : null;
+    b.disabled = add || !settingsOn.checked || !inFile(b.value);
+    const row = b.closest(".import-sub");
+    row.classList.toggle("is-off", b.disabled);
+    row.querySelector(".detail").textContent = !item ? "" : !inFile(b.value) ? t("backup.fx.absent")
+      : item.same ? t("backup.fx.unchanged", { v: settingValue(item.id, item.from) })
+      : settingValue(item.id, item.from) + " → " + settingValue(item.id, item.to);
+  }
+  importChoice = { mode, parts, settings: pick };
+  const nothing = !parts.length ? t("backup.nothing") : !changes ? t(pendingImport.share ? "share.add.nothing" : add ? "backup.add.nothing" : "backup.replace.nothing") : "";
+  $id("importConfirmText").textContent = nothing || t(pendingImport.share ? "share.add.text" : add ? "backup.add.text" : "backup.replace.text");
+  const ok = $id("importOk");
+  ok.textContent = t(add ? "backup.add.ok" : "backup.replace.ok");
+  ok.className = add ? "primary" : "danger";
+  ok.disabled = Boolean(nothing);
+  ok.hidden = false;
+  $id("importCancel").textContent = t("backup.replace.cancel");
+  if (pendingImport.share) renderShareView(fx, Boolean(nothing));
+}
+// Code de partage : ce qu'il contient et ce qui va se passer, en phrases avec les noms ;
+// rien à choisir. Rien à ajouter : un seul bouton pour revenir, sans bouton grisé.
+function renderShareView(fx, nothing) {
+  const info = pendingImport.shareInfo || { folder: null, agencies: [] };
+  const n = info.agencies.length;
+  $id("importTitleText").textContent = t("share.view.title");
+  const has = info.folder ? t(n === 1 ? "share.has.folder.one" : "share.has.folder.many", { name: info.folder, n })
+    : n === 1 ? t("share.has.one", { name: info.agencies[0] }) : t("share.has.many", { n });
+  // Tous les noms (un code en contient peu) ; au-delà de 12, la fin est résumée.
+  const names = info.agencies.length > 12 ? info.agencies.slice(0, 12).concat("…") : info.agencies;
+  const sites = (info.sites || []).map((h) => h.replace(/^www\./, ""));
+  $id("importConfirmText").textContent = has + (info.folder || n > 1 ? t("share.list", { names: names.join(", ") }) : "") + "."
+    + (sites.length ? " " + t(sites.length === 1 ? "share.site.one" : "share.sites", { sites: sites.join(", ") }) : "");
+  const a = fx.agencies || { added: [], taken: [], refused: [], present: 0, full: 0 };
+  const refused = a.refused && a.refused.length ? t("share.refused", { names: a.refused.join(", ") }) : "";
+  const f = fx.folders || { added: 0, present: 0, filed: 0 };
+  const will = nothing ? [t("share.add.nothing"), refused] : [refused,
+    a.added.length ? t("share.will.add", { n: a.added.length }) + fxNames(a.added) + "." : "",
+    f.added && info.folder ? t("share.will.folder", { name: info.folder }) : "",
+    f.filed ? t("share.will.filed", { n: f.filed }) : "",
+    a.taken.length ? t("backup.added.taken", { n: a.taken.length }) + fxNames(a.taken) + "." : "",
+    a.present ? t(a.present === 1 ? "share.will.present.one" : "share.will.present", { n: a.present }) : "",
+    a.full ? t("backup.added.full", { n: a.full, max: MAX_CUSTOM }) : "",
+  ];
+  $id("shareEffects").textContent = will.filter(Boolean).join(" ");
+  $id("importOk").hidden = nothing;
+  $id("importCancel").textContent = t(!nothing ? "backup.replace.cancel" : importOrigin === "editor" ? "share.backToList" : "share.close");
+}
+async function showImportConfirm(result, { focus = true } = {}) {
+  pendingImport = result;
+  importCurrent = await chrome.storage.local.get(null);
+  if (pendingImport !== result) return; // un autre fichier choisi entre-temps
+  const s = result.summary;
+  // Code de partage : toujours « Ajouter » (rien n'est retiré ni modifié chez l'utilisateur).
+  const previous = result.share ? { mode: "add", parts: IMPORT_ADD_PARTS, settings: IMPORT_SETTINGS }
+    : importChoice || { mode: "add", parts: IMPORT_ADD_PARTS, settings: IMPORT_SETTINGS }; // le mode sans risque d'abord
+  importConfirm.classList.toggle("share-mode", Boolean(result.share));
+  for (const r of importConfirm.querySelectorAll('input[name="importMode"]')) r.checked = r.value === previous.mode;
+  const checkbox = (value, checked, onChange) => {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = value;
+    box.checked = checked;
+    box.dataset.wanted = String(checked);
+    box.addEventListener("change", onChange);
+    return box;
+  };
+  const row = (cls, box, label) => {
+    const el = document.createElement("label");
+    el.className = cls;
+    const text = document.createElement("span");
+    const name = document.createElement("strong");
+    name.textContent = label;
+    const detail = document.createElement("span");
+    detail.className = "help detail";
+    const off = document.createElement("span");
+    off.className = "help only-replace";
+    off.textContent = t("backup.part.replaceOnly");
+    text.append(name, " ", detail, off);
+    el.append(box, text);
+    return el;
+  };
+  const labels = { agencies: t("backup.part.agencies"), selection: t("backup.part.selection"), folders: t("backup.part.folders"), settings: t("backup.part.settings") };
+  $id("importParts").replaceChildren(...IMPORT_PARTS.map((id) =>
+    row("import-part", checkbox(id, previous.parts.includes(id) || (previous.mode === "add" && !IMPORT_ADD_PARTS.includes(id)), renderImportChoice), labels[id])));
+  $id("importSettings").replaceChildren(...IMPORT_SETTINGS.map((id) =>
+    row("import-sub", checkbox(id, previous.settings.includes(id), renderImportChoice), settingLabel(id))));
+  renderImportChoice();
+  const notes = [s.skipped ? t("backup.skipped", { n: s.skipped }) : "", s.unknown ? t("backup.unknown", { n: s.unknown }) : "", s.newer ? t("backup.newer") : ""].filter(Boolean).join(" ");
+  $id("importNotes").textContent = notes;
+  $id("importNotes").hidden = !notes;
+  importConfirm.hidden = false;
+  if (!focus) return; // simple retraduction (changement de langue)
+  importConfirm.scrollIntoView({ block: "nearest" });
+  // Le choix sans risque d'abord : « Ajouter » pour un code (rien n'est retiré), sinon Annuler.
+  (result.share && !$id("importOk").hidden ? $id("importOk") : $id("importCancel")).focus();
+}
+for (const r of importConfirm.querySelectorAll('input[name="importMode"]')) r.addEventListener("change", renderImportChoice);
+// La boîte vit dans les options ; pour un code collé dans l'éditeur, elle y est déplacée le temps du choix.
+const importHome = { parent: importConfirm.parentElement, next: importConfirm.nextSibling };
+let importOrigin = "settings"; // "settings" | "editor"
+function hideImportConfirm() {
+  pendingImport = null;
+  importChoice = null;
+  importConfirm.hidden = true;
+  importConfirm.classList.remove("share-mode");
+  if (editorView.classList.contains("share-code")) { editorView.classList.remove("share-code"); ed.title.textContent = t("ed.addTitle"); }
+  importFile.value = ""; // le même fichier pourra être choisi à nouveau
+  importHome.parent.insertBefore(importConfirm, importHome.next);
+  importOrigin = "settings";
+}
+const importReturnFocus = () => (importOrigin === "editor" ? ed.detUrl : pendingImport && pendingImport.share ? $id("shareCodeInput") : $id("importBtn"));
+// Code collé dans l'écran d'ajout : on vient de la liste, on y retourne.
+const leavingShareScreen = () => importOrigin === "editor" && pendingImport && pendingImport.share;
+$id("importCancel").addEventListener("click", () => {
+  if (leavingShareScreen()) { hideImportConfirm(); leaveEditor(); return; }
+  const back = importReturnFocus(); hideImportConfirm(); back.focus();
+});
+importConfirm.addEventListener("keydown", (e) => { // Échap : annule l'import (sans quitter les options)
+  if (e.key !== "Escape") return;
+  e.preventDefault();
+  if (leavingShareScreen()) { e.stopPropagation(); hideImportConfirm(); leaveEditor(); return; }
+  const back = importReturnFocus();
+  hideImportConfirm();
+  back.focus();
+});
+
+/* Code de partage collé : dans « + Ajouter une agence » (champ de la page de
+   résultats) ou dans les options. La boîte d'import s'ouvre sous le champ. */
+async function checkShareCode(field, origin) {
+  if (!/TabulaPix:\d+:/.test(field.value)) return false;
+  const msgEl = origin === "editor" ? ed.detectMsg : backupMsg;
+  if (origin === "editor" && draft && draft.editing) { msgEl.className = "status err"; msgEl.textContent = t("share.err.editing"); return true; }
+  const result = (await parseShareCode(field.value)) || { error: "share.err.broken" }; // trop court ou tronqué
+  if (result.error) { msgEl.className = "status err"; msgEl.textContent = t(result.error); return true; }
+  msgEl.textContent = "";
+  field.value = "";
+  hideImportConfirm(); // une boîte précédente laissée ouverte
+  importOrigin = origin;
+  field.closest(".field").after(importConfirm);
+  if (origin === "editor") { editorView.classList.add("share-code"); ed.title.textContent = t("share.view.title"); }
+  await showImportConfirm(result);
+  return true;
+}
+ed.detUrl.addEventListener("input", () => checkShareCode(ed.detUrl, "editor"));
+// Un code collé par erreur dans « Mots-clés cherchés » est reconnu aussi.
+ed.detQ.addEventListener("input", () => {
+  if (!/TabulaPix:\d+:/.test(ed.detQ.value)) return;
+  ed.detUrl.value = ed.detQ.value;
+  ed.detQ.value = "";
+  checkShareCode(ed.detUrl, "editor");
+});
+// Code de partage collé dans les mots-clés : on le passe à « + Ajouter une agence ».
+// La confirmation de la recherche précédente s'efface dès qu'on tape la suivante.
+input.addEventListener("input", () => {
+  clearSweepMsg();
+  if (msg.classList.contains("err")) { msg.classList.remove("err"); msg.textContent = ""; } // on corrige : l'erreur s'en va
+  hideTabGroupsOffer();
+});
+
+// Consigne clavier (Alt + ↑ / ↓) annoncée une seule fois, au premier focus d'une case
+// de la liste : liée à chaque case, elle était relue sur toutes.
+let kbdHintSaid = false;
+list.addEventListener("focusin", (e) => {
+  if (kbdHintSaid || !e.target.matches?.("input.agency-box, input.folder-box")) return;
+  kbdHintSaid = true;
+  announce(t("main.organize.kbd"));
+});

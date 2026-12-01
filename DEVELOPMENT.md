@@ -10,7 +10,7 @@ TabulaPix is a Chrome extension (Manifest V3) in plain HTML/JavaScript: no depen
 
 - `extension/manifest.json`: name, version, permissions.
 - `extension/config.js`: built-in agencies (`AGENCIES`), shipped folders (`FOLDERS`) and newsroom options (`OPTIONS`); the fields are described in the comments at the top.
-- `extension/popup.html`, `popup.js`, `popup.css`: the interface (popup and side panel), editor and settings included.
+- `extension/popup.html`, `popup.css` and the `popup-*.js` scripts: the interface (popup and side panel), editor and settings included. The scripts share the same global variables and load in the order of `popup.html`: `popup-base.js` (shared elements, language, Settings view, messages, undoable deletion), `popup-editor.js` (agency editor), `popup-folders.js` (folders), `popup-backup.js` (backup, import, share codes), `popup-status.js` (lines under the search, tab groups), `popup-list.js` (list, Edit mode, permissions, search addresses), `popup-selections.js` (saved selections), `popup-main.js` (search and start-up, last). A file must not run anything at load time that depends on a file loaded after it.
 - `extension/background.js`: opens the tabs, fills in search fields, locating banner, agency sign-in, tab groups.
 - `extension/shared.js`: shared by both (agency checks, edits applied to built-in agencies, configuration file).
 - `extension/detect.js`: detection of a search address from a results page, done locally.
