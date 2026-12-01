@@ -98,7 +98,7 @@ function importPartFx(part, e, add, pick) {
   // Agences fournies que le fichier envoie sur un autre site : non reprises, et dit.
   const refused = e.refused && e.refused.length ? t("backup.fx.refused", { n: e.refused.length }) + " (" + e.refused.slice(0, 3).join(", ") + (e.refused.length > 3 ? ", …" : "") + ")" : "";
   if (add && part === "agencies") return { n: e.added.length + e.taken.length, text: fxJoin([e.added.length || !e.taken.length ? t("backup.fx.toAdd", { n: e.added.length }) + fxNames(e.added) : "", e.taken.length ? t("backup.fx.taken", { n: e.taken.length }) + fxNames(e.taken) : "", e.present ? t("backup.fx.present", { n: e.present }) : "", e.full ? t("backup.fx.full", { n: e.full }) : "", refused]) };
-  if (add && part === "selection") return { n: e.added.length, text: fxJoin([t("backup.fx.toAdd", { n: e.added.length }) + fxNames(e.added), e.present ? t("backup.fx.selPresent", { n: e.present }) : "", e.skipped ? t("backup.fx.selSkipped", { n: e.skipped }) : ""]) };
+  if (add && part === "selection") return { n: e.added.length, text: fxJoin([t("backup.fx.toAdd", { n: e.added.length }) + fxNames(e.added), e.present ? t("backup.fx.selPresent", { n: e.present }) : "", e.skipped.length ? t("backup.fx.selSkipped", { n: e.skipped.length }) + fxNames(e.skipped) : ""]) };
   if (add) return { n: e.added + e.filed, text: fxJoin([t("backup.fx.toAdd", { n: e.added }), e.present ? t("backup.fx.presentF", { n: e.present }) : "", e.filed ? t("backup.fx.filed", { n: e.filed }) : ""]) };
   if (part === "agencies") return { n: e.arrive.length + e.leave.length + e.edited.length, text: fxJoin([e.arrive.length ? t("backup.fx.arrive", { n: e.arrive.length }) + fxNames(e.arrive) : "", e.edited.length ? t("backup.fx.edited", { n: e.edited.length }) + fxNames(e.edited) : "", e.leave.length ? t("backup.fx.leave", { n: e.leave.length }) + fxNames(e.leave) : "", refused]) };
   if (part === "selection") {
@@ -121,10 +121,8 @@ function renderImportChoice() {
   const F = pendingImport.storage;
   const inFile = (id) => (id === "language" ? true : id === "tabGroups" ? Boolean(F[TAB_GROUPS_KEY]) : (F[OPTIONS_KEY] || {})[id.slice(4)] !== undefined);
   const pick = [...$id("importSettings").querySelectorAll("input")].filter((b) => b.checked && inFile(b.value)).map((b) => b.value);
-  const fx = importEffects(importCurrent, pendingImport, { mode, settings: pick });
-  const parts = [];
-  let changes = 0;
-  for (const box of $id("importParts").querySelectorAll(".import-part input")) {
+  const boxes = [...$id("importParts").querySelectorAll(".import-part input")];
+  for (const box of boxes) {
     const usable = !add || IMPORT_ADD_PARTS.includes(box.value);
     // Chaque mode garde ses propres cases : passer de l'un à l'autre retrouve le choix
     // fait dans chacun (les sélections, cochées en Remplacer, ne le sont pas en Ajouter).
@@ -133,6 +131,13 @@ function renderImportChoice() {
       box.checked = usable && box.dataset[mode] === "true";
       box.dataset.mode = mode;
     }
+  }
+  // Effets selon les cases cochées (les sélections tiennent compte des agences qui arrivent).
+  const fx = importEffects(importCurrent, pendingImport, { mode, settings: pick, parts: boxes.filter((b) => b.checked).map((b) => b.value) });
+  const parts = [];
+  let changes = 0;
+  for (const box of boxes) {
+    const usable = !add || IMPORT_ADD_PARTS.includes(box.value);
     box.disabled = !usable;
     const row = box.closest(".import-part");
     // En mode Ajouter, la partie « sélection » n'apporte que les sélections enregistrées.

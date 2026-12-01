@@ -27,6 +27,9 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
     // Sans la partie « Agences », une sélection faite seulement de l'agence du fichier n'a rien chez vous
     const f2 = { ...f, selections: [{ id: 's-4', name: 'Test seul', agencies: ['custom-abcd'] }] };
     const alone = mergeConfigImport(cur, parseConfigImport(f2), { mode: 'add', parts: ['selection'] }).report;
+    const p2 = parseConfigImport(f2);
+    const fxAlone = importEffects(cur, p2, { mode: 'add', parts: ['selection'] }).selection;
+    const fxWith = importEffects(cur, p2, { mode: 'add', parts: ['agencies', 'selection'] }).selection;
     const st = withSel.storage, rep = withSel.report;
     const added = st.customAgencies.find((x) => x.name === 'Photos Test');
     const matin = st.selections.find((s) => s.name === 'Matin');
@@ -36,15 +39,17 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
       matinOk: Boolean(matin && added && matin.id !== 's-1' && matin.agencies.includes(a) && matin.agencies.includes(added.id) && !matin.agencies.includes('custom-abcd')),
       mineKept: st.selections[0].name === 'sport' && st.selections[0].agencies[0] === c,
       fx: importEffects(cur, parsed, { mode: 'add' }).selection,
-      msg: addedLines(rep).join(' '), alone: { n: alone.selectionNames.length, skipped: alone.selectionsSkipped },
+      msg: addedLines(rep).join(' '), alone: { n: alone.selectionNames.length, skipped: alone.selectionsSkipped }, fxAlone, fxWith,
     };
   }, ids);
   check('Ajouter sans l’option : vos sélections inchangées', r.untouched, JSON.stringify(r));
   check('Ajouter avec l’option : seule la sélection manquante est ajoutée', JSON.stringify(r.names) === '["sport","Matin"]' && r.rep.present === 1, JSON.stringify(r));
   check('sélection ajoutée : nouvel id, agence ajoutée renumérotée suivie, pas la vôtre', r.matinOk, JSON.stringify(r));
   check('votre sélection du même nom gardée telle quelle', r.mineKept, JSON.stringify(r));
-  check('aperçu : 1 à ajouter, 1 déjà là', r.fx.added.length === 1 && r.fx.present === 1 && r.fx.skipped === 0, JSON.stringify(r.fx));
+  check('aperçu : 1 à ajouter, 1 déjà là', r.fx.added.length === 1 && r.fx.present === 1 && r.fx.skipped.length === 0, JSON.stringify(r.fx));
   check('sélection sans aucune de vos agences : non ajoutée, comptée', r.alone.n === 0 && r.alone.skipped === 1, JSON.stringify(r.alone));
+  check('aperçu sans « Agences » : sélection ignorée, nommée', r.fxAlone.added.length === 0 && r.fxAlone.skipped.join() === 'Test seul', JSON.stringify(r.fxAlone));
+  check('aperçu avec « Agences » : l’agence qui arrive la rend utile', r.fxWith.added.join() === 'Test seul' && r.fxWith.skipped.length === 0, JSON.stringify(r.fxWith));
   check('bilan : sélections ajoutées citées', /Sélections ajoutées : 1 \(Matin\)/.test(r.msg), r.msg);
   // Boîte d'import : la case « Sélections enregistrées » existe en Ajouter, non cochée
   await p.click('#settings'); await p.waitForTimeout(300);

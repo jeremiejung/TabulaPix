@@ -6,6 +6,7 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- Import in Add mode: the selections preview takes into account the agencies arriving with the file (a selection made of those agencies is no longer announced as “with none of your agencies”); a skipped selection is named, with the reason.
 ## 3.9.0 — 1 December 2026 (Chrome Web Store)
 
 - **Signatures**: searches now go through a search address, without filling in the field or asking for site permission. The search page opened on its own showed the session's previous search again, and the site sometimes answered with a “PDO … Base table or view not found” error.

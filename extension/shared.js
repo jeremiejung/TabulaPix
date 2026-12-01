@@ -627,7 +627,7 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
   for (const id of before) if (!order.includes(id)) order.push(id);
 
   const out = { [FOLDERS_DONE_KEY]: true };
-  const report = { mode, parts: [...want], agenciesAdded: 0, restored: 0, present: 0, dupes: 0, full: 0, foldersAdded: 0, foldersPresent: 0, filed: 0, added: [], taken: [], refused: [], folderNames: [], selectionNames: [], selectionsPresent: 0, selectionsSkipped: 0 };
+  const report = { mode, parts: [...want], agenciesAdded: 0, restored: 0, present: 0, dupes: 0, full: 0, foldersAdded: 0, foldersPresent: 0, filed: 0, added: [], taken: [], refused: [], folderNames: [], selectionNames: [], selectionsPresent: 0, selectionsSkipped: 0, skippedNames: [] };
   // Code de partage ou fichier : les réglages d'une agence fournie ne sont repris que
   // sur son propre site (jamais « Reuters » envoyé vers un autre site sous son nom).
   // Exception : l'utilisateur l'a déjà déplacée sur ce site-là (sa propre sauvegarde).
@@ -761,7 +761,7 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
       for (const s of cleanSelections(F[SELECTIONS_KEY])) {
         if (names.has(s.name.toLowerCase())) { report.selectionsPresent++; continue; }
         const agencies = [...new Set(s.agencies.map(toMine))].filter((id) => id && finalIds.has(id));
-        if (!agencies.length || selections.length >= MAX_SELECTIONS) { report.selectionsSkipped++; continue; }
+        if (!agencies.length || selections.length >= MAX_SELECTIONS) { report.selectionsSkipped++; report.skippedNames.push(s.name); continue; }
         let id = s.id;
         while (selIds.has(id)) id = newSelectionId();
         selIds.add(id);
@@ -837,7 +837,9 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
 
 /* Effet de chaque partie, calculé avant l'import (même fusion, sans rien
    écrire), pour afficher ce qui va réellement changer chez l'utilisateur. */
-function importEffects(current, parsed, { mode, settings = IMPORT_SETTINGS }) {
+// parts : parties cochées. En mode Ajouter, les sélections sont calculées avec les
+// agences qui arrivent si « Agences » est cochée (elles peuvent en faire partie).
+function importEffects(current, parsed, { mode, settings = IMPORT_SETTINGS, parts = [] }) {
   const base = mergeConfigImport(current, parsed, { mode: "replace", parts: [] }).storage; // configuration actuelle, mise en forme
   const nameOf = (st, id) => {
     const c = (st[CUSTOM_KEY] || []).find((a) => a.id === id);
@@ -853,13 +855,14 @@ function importEffects(current, parsed, { mode, settings = IMPORT_SETTINGS }) {
   const same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
   const effects = {};
   for (const part of mode === "add" ? IMPORT_ADD_PARTS : IMPORT_PARTS) {
-    const { storage: st, report } = mergeConfigImport(current, parsed, { mode, parts: [part], settings });
+    const with_ = mode === "add" && part === "selection" && parts.includes("agencies") ? ["agencies", part] : [part];
+    const { storage: st, report } = mergeConfigImport(current, parsed, { mode, parts: with_, settings });
     const before = new Set(idsOf(base)), after = new Set(idsOf(st));
     let e;
     if (mode === "add") {
       e = part === "agencies"
         ? { added: report.added, taken: report.taken, refused: report.refused, present: report.present, full: report.full }
-        : part === "selection" ? { added: report.selectionNames, present: report.selectionsPresent, skipped: report.selectionsSkipped }
+        : part === "selection" ? { added: report.selectionNames, present: report.selectionsPresent, skipped: report.skippedNames }
         : { added: report.foldersAdded, present: report.foldersPresent, filed: report.filed };
     } else if (part === "agencies") {
       const ov0 = base[OVERRIDES_KEY] || {}, ov1 = st[OVERRIDES_KEY] || {};
