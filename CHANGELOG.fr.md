@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- **Signatures** : icône **Se connecter** au survol de l'agence. Elle ouvre la page d'accueil du site, où la connexion se fait dans une fenêtre ; relancez ensuite la recherche.
+
 ## 3.9.1 — 1er décembre 2026 (Chrome Web Store)
 
 - Import en mode Ajouter : l'aperçu des sélections tient compte des agences qui arrivent avec le fichier (une sélection faite de ces agences n'est plus annoncée comme « sans aucune de vos agences ») ; une sélection ignorée est nommée, avec la raison.

@@ -65,7 +65,7 @@ For some agencies (Bloomberg, Abacapress, Pixpalace, Hans Lucas, Magnum, Myop, V
 
 If an agency added later has neither an address with `{q}` nor automatic field filling, it is marked **“paste”**: the page opens and your keywords are copied to the clipboard; just press **Ctrl+V** (or **Cmd+V**) in the search field.
 
-You need to be logged in to your agency accounts in Chrome, as usual: the extension only opens tabs. For agencies with a sign-in page (Sipa as shipped), hovering the agency also shows a **Sign in** icon, next to the handle: it opens the sign-in page in the agency's tab (or a new one), and that tab's last search runs again once you are signed in. Sipa shows a black page when a search arrives without a session: TabulaPix recognises it from the tab's title, opens the sign-in page in its place and runs the search again after you sign in.
+You need to be logged in to your agency accounts in Chrome, as usual: the extension only opens tabs. For agencies with a sign-in page (Sipa and Signatures as shipped), hovering the agency also shows a **Sign in** icon, next to the handle: it opens the sign-in page in the agency's tab (or a new one), and that tab's last search runs again once you are signed in. Sipa shows a black page when a search arrives without a session: TabulaPix recognises it from the tab's title, opens the sign-in page in its place and runs the search again after you sign in. On Signatures, signing in happens in a window over the home page: the icon opens that home page, and you run the search again afterwards.
 
 ## Edit mode
 

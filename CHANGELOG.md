@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- **Signatures**: **Sign in** icon when hovering the agency. It opens the site's home page, where you sign in through a window; then run the search again.
+
 ## 3.9.1 — 1 December 2026 (Chrome Web Store)
 
 - Import in Add mode: the selections preview takes into account the agencies arriving with the file (a selection made of those agencies is no longer announced as “with none of your agencies”); a skipped selection is named, with the reason.

@@ -61,6 +61,20 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   const s3 = await sw.evaluate(() => [sameSiteHost('a.s3.amazonaws.com', 'b.s3.amazonaws.com'), sameSiteHost('a.s3.eu-west-1.amazonaws.com', 'b.s3.eu-west-1.amazonaws.com'), sameSiteHost('www.sipa.com', 'login.sipa.com')]);
   check('Amazon S3 : chaque compartiment est un site à part', !s3[0] && !s3[1] && s3[2], JSON.stringify(s3));
   check('onglet réutilisé : la fin de la page d’avant ne consomme pas la saisie', pend.attendLaNavigation, JSON.stringify(pend));
+  // 6. Signatures : page de connexion = accueil ; pas de relance surprise pendant la navigation sur le site
+  const sig = await sw.evaluate(async () => {
+    const a = (await loadAgencies(await loadOptions())).all.find((x) => x.id === 'signatures');
+    const search = a.url.replace('{q}', 'paris');
+    await updateOwners((o) => { o[999100] = { id: 'signatures', hosts: ['recherche.signatures-photographies.com'], at: Date.now(), login: { search, page: a.login, title: null, state: 'signin', since: Date.now() } }; return true; });
+    let threw = false;
+    try { await watchLogin(999100, { url: 'https://recherche.signatures-photographies.com/recherche' }); } catch (_) { threw = true; }
+    const st = (await chrome.storage.session.get(OWNERS))[OWNERS];
+    const o = Object.values(st || {}).length ? (st[999100] || null) : null;
+    await updateOwners((all) => { delete all[999100]; return true; });
+    return { login: a.login, fill: Boolean(a.fill), state: o && o.login ? o.login.state : null, threw };
+  });
+  check('Signatures : connexion par l’accueil, recherche par adresse', sig.login === 'https://recherche.signatures-photographies.com/' && !sig.fill, JSON.stringify(sig));
+  check('Signatures : naviguer sur le site ne relance pas la recherche', !sig.threw && sig.state !== 'done', JSON.stringify(sig));
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
 })();
