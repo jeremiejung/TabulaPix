@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.9.0 — 1er décembre 2026 (Chrome Web Store)
+
 - **Signatures** : la recherche passe désormais par une adresse de recherche, sans remplir le champ ni demander d'autorisation de site. La page de recherche ouverte seule réaffichait la recherche précédente de la session, et le site répondait parfois par une erreur « PDO … Base table or view not found ».
 - **Importer les sélections en mode Ajouter.** Une nouvelle case « Sélections enregistrées », non cochée d'emblée, ajoute les sélections du fichier qui vous manquent. Une sélection du même nom que l'une des vôtres n'est pas touchée, et seules les agences que vous avez y entrent. L'aperçu et le bilan de l'import les citent.
 - **Sécurité des codes de partage.** L'écran d'un code collé indique les sites où partiront les recherches. Un code ne peut plus envoyer une agence fournie (Reuters…) sur un autre site sous son nom : ce réglage n'est pas repris, et l'écran le dit. Une page de connexion doit être sur le site de l'agence (l'éditeur le vérifie, et une page ailleurs venue d'un code ou d'un fichier est ignorée).
@@ -16,7 +18,6 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 - **« Essayer »**, dans l'éditeur d'agence, ouvre toujours son propre onglet : il ne prend plus un onglet déjà ouvert sur le même site.
 - Détection d'une adresse « emballée » en gzip puis base64 : elle est maintenant reconnue même quand le base64 contient « / » ou se termine par « = ».
 - Un message n'est plus replié par le minuteur d'un message précédent ; l'erreur du bouton colonne se replie comme les autres ; un nom contenant « {name} » ne déforme plus les textes.
-
 - Une agence (ou un dossier) tout juste ajoutée ne clignote plus en vert à chaque déplacement : le surlignage d'ajout s'arrête à la fin de son animation, et dès qu'on la déplace.
 
 ## 3.8.2 — 30 novembre 2026 (Chrome Web Store)

@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.9.0 — 1 December 2026 (Chrome Web Store)
+
 - **Signatures**: searches now go through a search address, without filling in the field or asking for site permission. The search page opened on its own showed the session's previous search again, and the site sometimes answered with a “PDO … Base table or view not found” error.
 - **Import selections in Add mode.** A new “Saved selections” box, unticked by default, adds the file's selections you don't have. A selection with the same name as one of yours is left alone, and only agencies you have go into it. The import preview and summary name them.
 - **Share code security.** The screen for a pasted code shows the sites searches will go to. A code can no longer send a built-in agency (Reuters…) to another site under its name: that setting is not taken, and the screen says so. A sign-in page must be on the agency's site (the editor checks it, and one elsewhere coming from a code or file is ignored).
@@ -16,7 +18,6 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 - **“Try”**, in the agency editor, always opens its own tab: it no longer takes a tab already open on the same site.
 - Detection of an address wrapped in gzip then base64: it is now recognised even when the base64 contains “/” or ends with “=”.
 - A message is no longer folded by an earlier message's timer; the side-panel button error folds like the others; a name containing “{name}” no longer garbles texts.
-
 - An agency (or a folder) that was just added no longer flashes green each time it is moved: the "added" highlight stops at the end of its animation, and as soon as it is moved.
 
 ## 3.8.2 — 30 November 2026 (Chrome Web Store)
