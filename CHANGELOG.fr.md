@@ -8,6 +8,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 - **Sécurité des codes de partage.** L'écran d'un code collé indique les sites où partiront les recherches. Un code ne peut plus envoyer une agence fournie (Reuters…) sur un autre site sous son nom : ce réglage n'est pas repris, et l'écran le dit. Une page de connexion doit être sur le site de l'agence (l'éditeur le vérifie, et une page ailleurs venue d'un code ou d'un fichier est ignorée).
 - Détection d'une adresse de recherche : quand les mots-clés apparaissent à plusieurs endroits (« /news/search?section=news&q=news »), seul le paramètre de recherche est remplacé.
+- **Agences qui remplissent le champ :** les mots-clés sont notés avant que la page puisse finir de charger (une page en cache ne les manque plus) ; un site qui passe de « www. » au domaine nu, ou l'inverse, est accepté (l'autorisation demandée couvre les deux) ; si le bouton repéré a disparu, un vrai bouton de validation est cherché avant la touche Entrée simulée, et un formulaire qui refuse de partir compte comme un échec.
+- **« Essayer »**, dans l'éditeur d'agence, ouvre toujours son propre onglet : il ne prend plus un onglet déjà ouvert sur le même site.
 - Un message n'est plus replié par le minuteur d'un message précédent ; l'erreur du bouton colonne se replie comme les autres ; un nom contenant « {name} » ne déforme plus les textes.
 
 - Une agence (ou un dossier) tout juste ajoutée ne clignote plus en vert à chaque déplacement : le surlignage d'ajout s'arrête à la fin de son animation, et dès qu'on la déplace.

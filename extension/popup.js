@@ -462,7 +462,7 @@ let draft = null;
 async function releaseUnusedOrigins() {
   const options = await loadOptions();
   const keep = new Set((await loadAgencies(options)).all.filter((a) => a.fill)
-    .map((a) => hostOf(a.url, options)).filter(Boolean).map(originPattern));
+    .map((a) => hostOf(a.url, options)).filter(Boolean).flatMap(fillOriginPatterns)); // avec ou sans « www. »
   const { fillDraft, [AGENCY_DRAFT_KEY]: agencyDraft } = await chrome.storage.session.get(["fillDraft", AGENCY_DRAFT_KEY]);
   const pickHost = fillDraft && hostOf(String(fillDraft.url || ""), {});
   if (pickHost) keep.add(originPattern(pickHost));
@@ -827,7 +827,7 @@ ed.pickBtn.addEventListener("click", () => {
   saveDraft();
   chrome.storage.session.set({ fillDraft: pick }); // relu si la popup se ferme pendant la demande
   // La demande d'autorisation doit partir directement du clic.
-  chrome.permissions.request({ origins: [originPattern(host)] }).then(async (granted) => {
+  chrome.permissions.request({ origins: fillOriginPatterns(host) }).then(async (granted) => {
     if (!granted) {
       chrome.storage.session.remove("fillDraft");
       return flash(t("ed.permRefused", { host }), pickMsg, "err");
@@ -856,7 +856,7 @@ ed.tryBtn.addEventListener("click", async () => {
     // le demande ici, le clic sur « Essayer » le permet.
     const host = hostOf(url, {});
     if (host && !(await chrome.permissions.contains({ origins: [originPattern(host)] }))) {
-      const granted = await chrome.permissions.request({ origins: [originPattern(host)] }).catch(() => false);
+      const granted = await chrome.permissions.request({ origins: fillOriginPatterns(host) }).catch(() => false);
       if (!granted) return flash(t("ed.permRefused", { host }), addMsg, "err");
     }
   }
@@ -1954,7 +1954,9 @@ async function missingFillOrigins(agencies) {
 // La demande doit partir directement du clic (aucune attente avant).
 function askPermission(origins) {
   // Accordée : le bandeau et la pastille disparaissent ; refusée : ils restent.
-  chrome.permissions.request({ origins }).then(() => refreshList()).catch(() => {});
+  // Le site avec et sans « www. » : la page peut rediriger de l'un à l'autre.
+  const both = [...new Set(origins.flatMap((o) => fillOriginPatterns(o.replace(/^https:\/\/|\/\*$/g, ""))))];
+  chrome.permissions.request({ origins: both }).then(() => refreshList()).catch(() => {});
 }
 
 let pendingOrigins = [];

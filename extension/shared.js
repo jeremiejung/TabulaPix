@@ -120,6 +120,16 @@ function cleanCustomAgency(a) {
 
 // Origine (pour l'autorisation Chrome) d'une agence à remplissage.
 const originPattern = (host) => `https://${host}/*`;
+// Le même site avec ou sans « www. » : beaucoup de sites redirigent de l'un à l'autre.
+// Seulement « www.site.com » ↔ « site.com » (pas « photo.site.com »).
+function twinHost(host) {
+  const h = String(host || "");
+  if (h.startsWith("www.")) return h.slice(4);
+  return siteOfHost(h) === h && h.includes(".") ? "www." + h : null;
+}
+const sameOrTwinHost = (a, b) => Boolean(a && b) && (a === b || a === twinHost(b));
+// Origines à demander pour un site : lui et, s'il existe, son jumeau (www / sans www).
+const fillOriginPatterns = (host) => [host, twinHost(host)].filter(Boolean).map(originPattern);
 
 // Nom de domaine d'une adresse (marqueurs neutralisés, options appliquées).
 function hostOf(url, options) {
