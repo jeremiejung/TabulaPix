@@ -81,6 +81,7 @@ function addedLines(r) {
     r.taken.length ? t("backup.added.taken", { n: r.taken.length }) + fxNames(r.taken) + "." : "",
     r.present ? t("backup.added.dupes", { n: r.present }) : "",
     r.full ? t("backup.added.full", { n: r.full, max: MAX_CUSTOM }) : "",
+    r.refused && r.refused.length ? t("backup.added.refused", { names: r.refused.join(", ") }) : "",
   ].filter(Boolean);
   return lines.length ? lines : [t("backup.done.nothing")];
 }
@@ -357,7 +358,8 @@ $id("importOk").addEventListener("click", async () => {
     const r = merged.report, s = result.summary;
     const lines = r.mode === "add"
       ? addedLines(r)
-      : [t("backup.replaced", { parts: r.parts.map((p) => t("backup.part." + p).toLowerCase()).join(", ") })];
+      : [t("backup.replaced", { parts: r.parts.map((p) => t("backup.part." + p).toLowerCase()).join(", ") }),
+        r.refused.length ? t("backup.added.refused", { names: r.refused.join(", ") }) : ""];
     lines.push(s.skipped ? t("backup.skipped", { n: s.skipped }) : "", s.unknown ? t("backup.unknown", { n: s.unknown }) : "", s.newer ? t("backup.newer") : "");
     backupMsg.textContent = t("backup.imported") + " " + lines.filter(Boolean).join(" ") + (toAllow ? "\n" + t("backup.needPerm") : "");
   };

@@ -21,8 +21,13 @@ const AGENCY_BY_ID = new Map(AGENCIES.map((a) => [a.id, a]));
 const agencyHost = (agency, options) => hostOf(agency.url, options);
 const MAX_ATTEMPTS = 5; // ex. page de connexion ou d'erreur avant la vraie page
 // Au-delà, une saisie en attente est oubliée : elle ne doit jamais partir plus tard
-// sur une page que l'utilisateur ouvre lui-même sur le site de l'agence.
-const PENDING_MS = 2 * 60 * 1000;
+// sur une page que l'utilisateur ouvre lui-même sur le site de l'agence. Assez long
+// pour une connexion lente (code reçu par SMS, mot de passe à retrouver).
+const PENDING_MS = 10 * 60 * 1000;
+// Même page demandée (sans le fragment « #… »).
+function sameNavUrl(a, b) {
+  try { const x = new URL(a), y = new URL(b); x.hash = ""; y.hash = ""; return x.href === y.href; } catch (_) { return false; }
+}
 
 async function getPending() {
   return (await chrome.storage.session.get({ [PENDING]: {} }))[PENDING];
@@ -197,7 +202,7 @@ async function sweep(jobs, q) {
     // Onglet réutilisé : la recherche à taper est notée AVANT de le recharger (une
     // page en cache peut finir de charger avant tout le reste), mais elle attend le
     // début de cette navigation-ci : la fin du chargement de la page d'avant ne compte pas.
-    if (fillJob && reuse[i]) await updatePending((pending) => { pending[reuse[i].id] = { ...fillJob, waitLoading: true }; });
+    if (fillJob && reuse[i]) await updatePending((pending) => { pending[reuse[i].id] = { ...fillJob, waitLoading: true, waitUrl: job.url }; });
     try {
       tab = reuse[i]
         ? await chrome.tabs.update(reuse[i].id, { url: job.url })
@@ -298,15 +303,23 @@ function findTab(tabs, url, claimed, minScore) {
 }
 
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
-  // Une navigation commence : la saisie notée pour cet onglet réutilisé l'attendait.
   if (info.status === "loading") {
-    updatePending((pending) => { if (pending[tabId] && pending[tabId].waitLoading) delete pending[tabId].waitLoading; });
+    navigationStarted(tabId, [info.url, tab && tab.pendingUrl, tab && tab.url]);
     return;
   }
   if (info.status !== "complete") return;
   injectPickerIfNeeded(tabId, tab);
   runPendingFill(tabId, tab);
 });
+
+// Une navigation commence : si c'est celle demandée pour cet onglet réutilisé, la
+// saisie notée l'attendait. Celle d'avant (redirection en cours) ne compte pas.
+function navigationStarted(tabId, urls) {
+  return updatePending((pending) => {
+    const j = pending[tabId];
+    if (j && j.waitLoading && urls.some((u) => u && sameNavUrl(u, j.waitUrl))) { delete j.waitLoading; delete j.waitUrl; }
+  });
+}
 
 async function runPendingFill(tabId, tab) {
   let host = null;
@@ -320,7 +333,8 @@ async function runPendingFill(tabId, tab) {
     const j = pending[tabId];
     if (!j) return null;
     if (!j.at || Date.now() - j.at > PENDING_MS) { delete pending[tabId]; return null; } // trop ancienne : oubliée
-    if (j.waitLoading) return null; // fin du chargement de la page d'avant
+    // Fin du chargement de la page d'avant (sauf si c'est déjà la page demandée).
+    if (j.waitLoading && !(tab && sameNavUrl(tab.url, j.waitUrl))) return null;
     if (!sameOrTwinHost(host, j.host)) { // avec ou sans « www. » : même site
       if (j.attempts + 1 < MAX_ATTEMPTS) pending[tabId] = { ...j, attempts: j.attempts + 1 };
       else delete pending[tabId];

@@ -84,12 +84,15 @@ function cleanFill(f) {
 // (« photos.github.io » et « phish.github.io » ne sont pas le même site).
 const SHARED_HOSTING = ["github.io", "gitlab.io", "bitbucket.io", "blogspot.com", "wordpress.com", "wixsite.com", "squarespace.com",
   "netlify.app", "vercel.app", "pages.dev", "workers.dev", "web.app", "firebaseapp.com", "appspot.com", "herokuapp.com",
-  "azurewebsites.net", "cloudfront.net", "amazonaws.com", "onrender.com", "glitch.me", "ngrok.io", "ngrok-free.app", "myshopify.com"];
+  "azurewebsites.net", "cloudfront.net", "onrender.com", "glitch.me", "ngrok.io", "ngrok-free.app", "myshopify.com"];
 // Site d'un nom de domaine (approché, sans la liste publique des suffixes) :
 // « www.sipa.com » et « login.sipa.com » → « sipa.com » ; « shop.example.co.uk » → « example.co.uk » ;
 // « photos.github.io » → lui-même.
 function siteOfHost(host) {
   const h = String(host || "").toLowerCase().replace(/\.$/, "");
+  // Amazon (S3 et autres) : « a.s3.amazonaws.com », « b.s3.eu-west-1.amazonaws.com »…
+  // chaque nom complet est un site à part.
+  if (h.endsWith(".amazonaws.com")) return h;
   const shared = SHARED_HOSTING.find((s) => h === s || h.endsWith("." + s));
   const parts = h.split(".");
   if (shared) return parts.slice(-(shared.split(".").length + 1)).join(".");
@@ -632,12 +635,17 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
     return h && !sameSiteHost(h, hostOf(a.url, options)) ? h : null;
   };
   const mineOv = obj(current[OVERRIDES_KEY]);
+  // Signalé seulement pour une agence que l'import reprendrait (listée, pas supprimée).
+  const fileLists = new Set(arr(F[STORAGE_KEYS.order])), fileDrops = new Set(arr(F[REMOVED_KEY]));
   const fileOv = {};
   for (const [id, ov] of Object.entries(obj(F[OVERRIDES_KEY]))) {
     const a = AGENCIES.find((x) => x.id === id);
     if (!a) continue;
     const elsewhere = otherSite(a, ov);
-    if (elsewhere && !sameSiteHost(siteOfOverride(mineOv[id]), elsewhere)) { report.refused.push(`${a.name} (${elsewhere})`); continue; }
+    if (elsewhere && !sameSiteHost(siteOfOverride(mineOv[id]), elsewhere)) {
+      if (want.has("agencies") && fileLists.has(id) && !fileDrops.has(id)) report.refused.push(`${a.name} (${elsewhere})`);
+      continue;
+    }
     fileOv[id] = ov;
   }
   let hosts = [];

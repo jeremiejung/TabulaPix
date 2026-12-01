@@ -38,13 +38,28 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   check('bouton repéré disparu, champ hors formulaire : aucun autre bouton cliqué', !(await p.evaluate(() => window.__logout)));
   // 5. Saisie en attente : expirée, ou en attente du début de la navigation
   const pend = await sw.evaluate(async () => {
-    await updatePending((pp) => { pp[999001] = { q: 'x', id: 'a', host: 'site.test', fill: { input: '#kw' }, attempts: 0, at: Date.now() - 3 * 60 * 1000 }; pp[999002] = { q: 'x', id: 'a', host: 'site.test', fill: { input: '#kw' }, attempts: 0, at: Date.now(), waitLoading: true }; });
+    await updatePending((pp) => { pp[999001] = { q: 'x', id: 'a', host: 'site.test', fill: { input: '#kw' }, attempts: 0, at: Date.now() - 11 * 60 * 1000 }; pp[999002] = { q: 'x', id: 'a', host: 'site.test', fill: { input: '#kw' }, attempts: 0, at: Date.now(), waitLoading: true }; });
     await runPendingFill(999001, { url: 'https://site.test/' });
     await runPendingFill(999002, { url: 'https://site.test/' });
     const after = await getPending();
-    return { expiree: !after[999001], attendLaNavigation: Boolean(after[999002] && after[999002].waitLoading) };
+    // Connexion lente (3 min) : la saisie attend toujours
+    await updatePending((pp) => { pp[999003] = { q: 'x', id: 'a', host: 'site.test', fill: { input: '#kw' }, attempts: 0, at: Date.now() - 3 * 60 * 1000 }; });
+    await runPendingFill(999003, { url: 'https://login.test/' });
+    const slow = Boolean((await getPending())[999003]);
+    // Onglet réutilisé : seule la navigation demandée libère la saisie
+    await updatePending((pp) => { pp[999004] = { q: 'x', id: 'a', host: 'site.test', fill: { input: '#kw' }, attempts: 0, at: Date.now(), waitLoading: true, waitUrl: 'https://site.test/search?q=1' }; });
+    await navigationStarted(999004, ['https://site.test/autre']);
+    const old = Boolean((await getPending())[999004].waitLoading);
+    await navigationStarted(999004, [undefined, 'https://site.test/search?q=1#top']);
+    const freed = !(await getPending())[999004].waitLoading;
+    await updatePending((pp) => { delete pp[999002]; delete pp[999003]; delete pp[999004]; });
+    return { expiree: !after[999001], attendLaNavigation: Boolean(after[999002] && after[999002].waitLoading), slow, old, freed };
   });
-  check('saisie en attente : oubliée après 2 minutes', pend.expiree, JSON.stringify(pend));
+  check('saisie en attente : oubliée après 10 minutes', pend.expiree, JSON.stringify(pend));
+  check('connexion de 3 minutes : la saisie attend toujours', pend.slow, JSON.stringify(pend));
+  check('onglet réutilisé : la navigation d’avant ne libère pas la saisie', pend.old && pend.freed, JSON.stringify(pend));
+  const s3 = await sw.evaluate(() => [sameSiteHost('a.s3.amazonaws.com', 'b.s3.amazonaws.com'), sameSiteHost('a.s3.eu-west-1.amazonaws.com', 'b.s3.eu-west-1.amazonaws.com'), sameSiteHost('www.sipa.com', 'login.sipa.com')]);
+  check('Amazon S3 : chaque compartiment est un site à part', !s3[0] && !s3[1] && s3[2], JSON.stringify(s3));
   check('onglet réutilisé : la fin de la page d’avant ne consomme pas la saisie', pend.attendLaNavigation, JSON.stringify(pend));
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();

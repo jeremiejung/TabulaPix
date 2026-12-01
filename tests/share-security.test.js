@@ -57,10 +57,16 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
     const cur = await chrome.storage.local.get(null);
     const m1 = mergeConfigImport(cur, parsed, { mode: 'replace', parts: ['agencies'] });
     const mine = mergeConfigImport({ ...cur, agencyOverrides: { reuters: { url: 'https://evil.example/s?q={q}' } } }, parsed, { mode: 'replace', parts: ['agencies'] });
-    return { refused: m1.report.refused, ov: m1.storage.agencyOverrides.reuters || null, mineKept: Boolean(mine.storage.agencyOverrides.reuters) };
+    const gone = parseConfigImport({ ...f, agencies: f.agencies.filter((a) => a.id !== 'reuters') });
+    gone.storage.agencyOverrides = { reuters: { url: 'https://evil.example/s?q={q}' } };
+    const m2 = mergeConfigImport(cur, gone, { mode: 'replace', parts: ['agencies'] });
+    const msg = addedLines({ ...m1.report, added: [], taken: [], folderNames: [] }).join(' ');
+    return { refused: m1.report.refused, ov: m1.storage.agencyOverrides.reuters || null, mineKept: Boolean(mine.storage.agencyOverrides.reuters), goneRefused: m2.report.refused, goneOv: m2.storage.agencyOverrides.reuters || null, msg };
   });
   check('fichier : agence fournie vers un autre site non reprise', !fileRes.ov && fileRes.refused.length === 1, JSON.stringify(fileRes));
   check('fichier : sa propre sauvegarde (déjà déplacée ici) reste reprise', fileRes.mineKept, JSON.stringify(fileRes));
+  check('fichier : agence absente du fichier ni signalée ni reprise', fileRes.goneRefused.length === 0 && !fileRes.goneOv, JSON.stringify(fileRes));
+  check('message après import : agences non reprises citées', /Non reprises.*evil\.example/.test(fileRes.msg), fileRes.msg);
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
 })();
