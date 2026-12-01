@@ -1,0 +1,17 @@
+// Refait les visuels du Chrome Web Store (store/images/) en FR et EN : node store/visuels/make.js
+// Captures de l'extension réelle (Playwright), puis mise en page avec la police du site.
+const fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process');
+const ROOT = path.resolve(__dirname, '..', '..');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tabulapix-visuels-'));
+const ext = path.join(tmp, 'ext'), raw = path.join(tmp, 'raw');
+fs.cpSync(path.join(ROOT, 'extension'), ext, { recursive: true });
+fs.mkdirSync(raw);
+const m = JSON.parse(fs.readFileSync(path.join(ext, 'manifest.json'), 'utf8'));
+m.host_permissions = ['https://*/*']; // copie de travail seulement : sites autorisés d'avance
+fs.writeFileSync(path.join(ext, 'manifest.json'), JSON.stringify(m));
+fs.copyFileSync(path.join(ROOT, 'docs/assets/fonts/archivo.woff2'), path.join(tmp, 'archivo.woff2'));
+fs.copyFileSync(path.join(ROOT, 'extension/icons/icon-128.png'), path.join(tmp, 'icon.png'));
+execFileSync('node', [path.join(__dirname, 'capture.js'), ext, raw], { stdio: 'inherit' });
+execFileSync('node', [path.join(__dirname, 'compose.js'), path.join(ROOT, 'store/images'), tmp], { stdio: 'inherit' });
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log('Visuels refaits dans store/images/');
