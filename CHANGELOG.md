@@ -6,6 +6,7 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- **Settings reordered**: Tabs, Quick access, Backup and sharing, Agencies (Pixpalace subdomain and removed agencies), Language, then Factory settings last.
 - **Factory settings**: instead of Chrome's dialog, a box says what will be erased (added, edited, removed agencies, selections, site permissions), with **Export first**, **Erase everything** and **Cancel** (or Esc).
 - **Import in Replace mode**: **Export first** button in the box; from the settings, the box shows on its own, at the top, and the summary then appears in its place.
 - **Edit** is spelled out in the popup too; button icons no longer get squashed in a narrow side panel.

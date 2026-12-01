@@ -6,6 +6,7 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- **Options réordonnées** : Onglets, Accès rapide, Sauvegarde et partage, Agences (sous-domaine Pixpalace et agences retirées), Langue, puis Configuration d'usine en dernier.
 - **Configuration d'usine** : au lieu de la fenêtre de Chrome, une boîte dit ce qui sera effacé (agences ajoutées, modifiées, retirées, sélections, autorisations de sites), avec **Exporter d'abord**, **Tout effacer** et **Annuler** (ou Échap).
 - **Importer en mode Remplacer** : bouton **Exporter d'abord** dans la boîte ; depuis les options, la boîte s'affiche seule, en haut, et le bilan apparaît ensuite à sa place.
 - **Modifier** est écrit en toutes lettres dans le popup aussi ; les icônes des boutons ne s'écrasent plus dans une colonne étroite.

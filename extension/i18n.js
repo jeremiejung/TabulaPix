@@ -101,7 +101,7 @@ const I18N = {
     "main.paste.title": "Mots-clés copiés dans le presse-papiers : collez-les (Ctrl/Cmd+V) dans le champ de recherche du site.",
 
     // Options
-    "opt.pixpalace": "Pixpalace",
+    "opt.agencies": "Agences",
     "opt.lang.label": "Langue de l'interface",
     "opt.pixpalaceSubdomain.invalid": "Lettres minuscules, chiffres et tirets seulement (ex. www ou lesechos).",
     "attention.title": "À régler",
@@ -290,7 +290,7 @@ const I18N = {
     "opt.lang.auto": "Automatique (langue du navigateur)",
     "footer.version": "Version {v}",
     "footer.source": "Code source sur GitHub",
-    "opt.pixpalaceSubdomain.label": "Sous-domaine",
+    "opt.pixpalaceSubdomain.label": "Sous-domaine Pixpalace",
     "opt.pixpalaceSubdomain.help": "La partie avant « .pixpalace.com » dans l'adresse de votre espace Pixpalace (ex. « www » ou le nom de votre rédaction).",
 
     // Ajout / modification d'une agence
@@ -497,7 +497,7 @@ const I18N = {
     "main.new.title": "Arrived with the latest TabulaPix update",
     "main.paste.title": "Keywords copied to the clipboard: paste them (Ctrl/Cmd+V) into the site's search field.",
 
-    "opt.pixpalace": "Pixpalace",
+    "opt.agencies": "Agencies",
     "opt.lang.label": "Interface language",
     "opt.pixpalaceSubdomain.invalid": "Lowercase letters, digits and hyphens only (e.g. www or mynewsroom).",
     "attention.title": "Needs attention",
@@ -686,7 +686,7 @@ const I18N = {
     "opt.lang.auto": "Automatic (browser language)",
     "footer.version": "Version {v}",
     "footer.source": "Source code on GitHub",
-    "opt.pixpalaceSubdomain.label": "Subdomain",
+    "opt.pixpalaceSubdomain.label": "Pixpalace subdomain",
     "opt.pixpalaceSubdomain.help": "The part before “.pixpalace.com” in your Pixpalace address (e.g. “www” or your newsroom's name).",
 
     "ed.addTitle": "Add an agency",
