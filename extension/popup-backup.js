@@ -77,6 +77,7 @@ function addedLines(r) {
   const lines = [
     r.added.length ? t("backup.done.agencies", { n: r.added.length }) + fxNames(r.added) + "." : "",
     r.foldersAdded ? t("backup.done.folders", { n: r.foldersAdded }) + fxNames(r.folderNames || []) + "." : "",
+    r.selectionNames && r.selectionNames.length ? t("backup.done.selections", { n: r.selectionNames.length }) + fxNames(r.selectionNames) + "." : "",
     r.filed ? t("backup.done.filed", { n: r.filed }) : "",
     r.taken.length ? t("backup.added.taken", { n: r.taken.length }) + fxNames(r.taken) + "." : "",
     r.present ? t("backup.added.dupes", { n: r.present }) : "",
@@ -97,6 +98,7 @@ function importPartFx(part, e, add, pick) {
   // Agences fournies que le fichier envoie sur un autre site : non reprises, et dit.
   const refused = e.refused && e.refused.length ? t("backup.fx.refused", { n: e.refused.length }) + " (" + e.refused.slice(0, 3).join(", ") + (e.refused.length > 3 ? ", …" : "") + ")" : "";
   if (add && part === "agencies") return { n: e.added.length + e.taken.length, text: fxJoin([e.added.length || !e.taken.length ? t("backup.fx.toAdd", { n: e.added.length }) + fxNames(e.added) : "", e.taken.length ? t("backup.fx.taken", { n: e.taken.length }) + fxNames(e.taken) : "", e.present ? t("backup.fx.present", { n: e.present }) : "", e.full ? t("backup.fx.full", { n: e.full }) : "", refused]) };
+  if (add && part === "selection") return { n: e.added.length, text: fxJoin([t("backup.fx.toAdd", { n: e.added.length }) + fxNames(e.added), e.present ? t("backup.fx.selPresent", { n: e.present }) : "", e.skipped ? t("backup.fx.selSkipped", { n: e.skipped }) : ""]) };
   if (add) return { n: e.added + e.filed, text: fxJoin([t("backup.fx.toAdd", { n: e.added }), e.present ? t("backup.fx.presentF", { n: e.present }) : "", e.filed ? t("backup.fx.filed", { n: e.filed }) : ""]) };
   if (part === "agencies") return { n: e.arrive.length + e.leave.length + e.edited.length, text: fxJoin([e.arrive.length ? t("backup.fx.arrive", { n: e.arrive.length }) + fxNames(e.arrive) : "", e.edited.length ? t("backup.fx.edited", { n: e.edited.length }) + fxNames(e.edited) : "", e.leave.length ? t("backup.fx.leave", { n: e.leave.length }) + fxNames(e.leave) : "", refused]) };
   if (part === "selection") {
@@ -124,14 +126,20 @@ function renderImportChoice() {
   let changes = 0;
   for (const box of $id("importParts").querySelectorAll(".import-part input")) {
     const usable = !add || IMPORT_ADD_PARTS.includes(box.value);
-    // Partie sans objet en mode Ajouter : décochée à l'écran, son choix est retrouvé en revenant à Remplacer.
-    if (!usable && !box.disabled) { box.dataset.wanted = String(box.checked); box.checked = false; }
-    if (usable && box.disabled) box.checked = box.dataset.wanted !== "false";
+    // Chaque mode garde ses propres cases : passer de l'un à l'autre retrouve le choix
+    // fait dans chacun (les sélections, cochées en Remplacer, ne le sont pas en Ajouter).
+    if (box.dataset.mode !== mode) {
+      if (box.dataset.mode) box.dataset[box.dataset.mode] = String(box.checked);
+      box.checked = usable && box.dataset[mode] === "true";
+      box.dataset.mode = mode;
+    }
     box.disabled = !usable;
     const row = box.closest(".import-part");
+    // En mode Ajouter, la partie « sélection » n'apporte que les sélections enregistrées.
+    row.querySelector("strong").textContent = t(add && box.value === "selection" ? "backup.part.selections" : "backup.part." + box.value);
     row.classList.toggle("is-off", !usable);
-    // Code d'une agence seule : pas de ligne « Dossiers ».
-    row.hidden = Boolean(pendingImport.share && box.value === "folders" && !(F[FOLDERS_KEY] || []).length);
+    // Code d'une agence seule : pas de ligne « Dossiers » ; un code n'a jamais de sélections.
+    row.hidden = Boolean(pendingImport.share && ((box.value === "folders" && !(F[FOLDERS_KEY] || []).length) || box.value === "selection"));
     if (row.hidden) continue;
     const r = usable ? importPartFx(box.value, fx[box.value], add, pick) : { n: 0, text: "" };
     row.querySelector(".detail").textContent = r.text;
@@ -196,8 +204,8 @@ async function showImportConfirm(result, { focus = true } = {}) {
   if (pendingImport !== result) return; // un autre fichier choisi entre-temps
   const s = result.summary;
   // Code de partage : toujours « Ajouter » (rien n'est retiré ni modifié chez l'utilisateur).
-  const previous = result.share ? { mode: "add", parts: IMPORT_ADD_PARTS, settings: IMPORT_SETTINGS }
-    : importChoice || { mode: "add", parts: IMPORT_ADD_PARTS, settings: IMPORT_SETTINGS }; // le mode sans risque d'abord
+  const previous = result.share ? { mode: "add", parts: IMPORT_ADD_DEFAULT, settings: IMPORT_SETTINGS }
+    : importChoice || { mode: "add", parts: IMPORT_ADD_DEFAULT, settings: IMPORT_SETTINGS }; // le mode sans risque d'abord
   importConfirm.classList.toggle("share-mode", Boolean(result.share));
   for (const r of importConfirm.querySelectorAll('input[name="importMode"]')) r.checked = r.value === previous.mode;
   const checkbox = (value, checked, onChange) => {
@@ -225,8 +233,15 @@ async function showImportConfirm(result, { focus = true } = {}) {
     return el;
   };
   const labels = { agencies: t("backup.part.agencies"), selection: t("backup.part.selection"), folders: t("backup.part.folders"), settings: t("backup.part.settings") };
-  $id("importParts").replaceChildren(...IMPORT_PARTS.map((id) =>
-    row("import-part", checkbox(id, previous.parts.includes(id) || (previous.mode === "add" && !IMPORT_ADD_PARTS.includes(id)), renderImportChoice), labels[id])));
+  // Cases de chaque mode : celles du choix précédent ; sinon, en Ajouter, agences et
+  // dossiers (pas les sélections) ; en Remplacer, tout.
+  const partBox = (id) => {
+    const box = checkbox(id, false, renderImportChoice);
+    box.dataset.add = String(previous.mode === "add" ? previous.parts.includes(id) : IMPORT_ADD_DEFAULT.includes(id));
+    box.dataset.replace = String(previous.mode === "replace" ? previous.parts.includes(id) : true);
+    return box;
+  };
+  $id("importParts").replaceChildren(...IMPORT_PARTS.map((id) => row("import-part", partBox(id), labels[id])));
   $id("importSettings").replaceChildren(...IMPORT_SETTINGS.map((id) =>
     row("import-sub", checkbox(id, previous.settings.includes(id), renderImportChoice), settingLabel(id))));
   renderImportChoice();

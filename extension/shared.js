@@ -595,7 +595,9 @@ async function exportedTabGroups(pref) {
  * autoriser), report }.
  */
 const IMPORT_PARTS = ["agencies", "selection", "folders", "settings"];
-const IMPORT_ADD_PARTS = ["agencies", "folders"]; // seules parties qui ont un sens en mode « ajouter »
+const IMPORT_ADD_PARTS = ["agencies", "folders", "selection"]; // parties qui ont un sens en mode « ajouter »
+// Cochées d'emblée en mode « ajouter » : les sélections du fichier seulement si on le demande.
+const IMPORT_ADD_DEFAULT = ["agencies", "folders"];
 // Réglages qu'on peut remplacer un par un : langue, chaque option, groupes d'onglets.
 const IMPORT_SETTINGS = ["language", ...OPTIONS.map((o) => "opt:" + o.id), "tabGroups"];
 
@@ -625,7 +627,7 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
   for (const id of before) if (!order.includes(id)) order.push(id);
 
   const out = { [FOLDERS_DONE_KEY]: true };
-  const report = { mode, parts: [...want], agenciesAdded: 0, restored: 0, present: 0, dupes: 0, full: 0, foldersAdded: 0, foldersPresent: 0, filed: 0, added: [], taken: [], refused: [], folderNames: [] };
+  const report = { mode, parts: [...want], agenciesAdded: 0, restored: 0, present: 0, dupes: 0, full: 0, foldersAdded: 0, foldersPresent: 0, filed: 0, added: [], taken: [], refused: [], folderNames: [], selectionNames: [], selectionsPresent: 0, selectionsSkipped: 0 };
   // Code de partage ou fichier : les réglages d'une agence fournie ne sont repris que
   // sur son propre site (jamais « Reuters » envoyé vers un autre site sous son nom).
   // Exception : l'utilisateur l'a déjà déplacée sur ce site-là (sa propre sauvegarde).
@@ -742,6 +744,32 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
         report.added.push(agency.name);
       }
     }
+    // Sélections du fichier qui vous manquent : une sélection du même nom que l'une
+    // des vôtres n'est pas touchée ; seules les agences que vous avez y entrent
+    // (une agence ajoutée du fichier, même renumérotée, garde sa place).
+    if (want.has("selection") && Array.isArray(F[SELECTIONS_KEY])) {
+      const finalIds = new Set(idsOf(removed, custom));
+      const effective = AGENCIES.filter((a) => !removed.includes(a.id)).map((a) => applyOverride(a, overrides[a.id], options)).concat(custom);
+      const mapId = new Map();
+      for (const f of arr(F[CUSTOM_KEY])) {
+        const m = effective.find((x) => sameAgencySite(x, f, options));
+        if (m) mapId.set(f.id, m.id);
+      }
+      const toMine = (id) => (mapId.has(id) ? mapId.get(id) : AGENCIES.some((a) => a.id === id) ? id : null);
+      const names = new Set(selections.map((s) => s.name.toLowerCase()));
+      const selIds = new Set(selections.map((s) => s.id));
+      for (const s of cleanSelections(F[SELECTIONS_KEY])) {
+        if (names.has(s.name.toLowerCase())) { report.selectionsPresent++; continue; }
+        const agencies = [...new Set(s.agencies.map(toMine))].filter((id) => id && finalIds.has(id));
+        if (!agencies.length || selections.length >= MAX_SELECTIONS) { report.selectionsSkipped++; continue; }
+        let id = s.id;
+        while (selIds.has(id)) id = newSelectionId();
+        selIds.add(id);
+        names.add(s.name.toLowerCase());
+        selections.push({ ...s, id, agencies });
+        report.selectionNames.push(s.name);
+      }
+    }
   } else {
     if (want.has("agencies")) {
       custom = arr(F[CUSTOM_KEY]);
@@ -831,6 +859,7 @@ function importEffects(current, parsed, { mode, settings = IMPORT_SETTINGS }) {
     if (mode === "add") {
       e = part === "agencies"
         ? { added: report.added, taken: report.taken, refused: report.refused, present: report.present, full: report.full }
+        : part === "selection" ? { added: report.selectionNames, present: report.selectionsPresent, skipped: report.selectionsSkipped }
         : { added: report.foldersAdded, present: report.foldersPresent, filed: report.filed };
     } else if (part === "agencies") {
       const ov0 = base[OVERRIDES_KEY] || {}, ov1 = st[OVERRIDES_KEY] || {};

@@ -6,6 +6,7 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- **Importer les sélections en mode Ajouter.** Une nouvelle case « Sélections enregistrées », non cochée d'emblée, ajoute les sélections du fichier qui vous manquent. Une sélection du même nom que l'une des vôtres n'est pas touchée, et seules les agences que vous avez y entrent. L'aperçu et le bilan de l'import les citent.
 - **Sécurité des codes de partage.** L'écran d'un code collé indique les sites où partiront les recherches. Un code ne peut plus envoyer une agence fournie (Reuters…) sur un autre site sous son nom : ce réglage n'est pas repris, et l'écran le dit. Une page de connexion doit être sur le site de l'agence (l'éditeur le vérifie, et une page ailleurs venue d'un code ou d'un fichier est ignorée).
 - Détection d'une adresse de recherche : quand les mots-clés apparaissent à plusieurs endroits (« /news/search?section=news&q=news »), seul le paramètre de recherche est remplacé.
 - **Agences qui remplissent le champ :** les mots-clés sont notés avant que la page puisse finir de charger (une page en cache ne les manque plus) ; un site qui passe de « www. » au domaine nu, ou l'inverse, est accepté (l'autorisation demandée couvre les deux) ; si le bouton repéré a disparu, un vrai bouton de validation est cherché avant la touche Entrée simulée, et un formulaire qui refuse de partir compte comme un échec.
