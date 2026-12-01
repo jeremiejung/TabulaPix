@@ -6,6 +6,7 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- **Signatures**: searches now go through a search address, without filling in the field or asking for site permission. The search page opened on its own showed the session's previous search again, and the site sometimes answered with a “PDO … Base table or view not found” error.
 - **Import selections in Add mode.** A new “Saved selections” box, unticked by default, adds the file's selections you don't have. A selection with the same name as one of yours is left alone, and only agencies you have go into it. The import preview and summary name them.
 - **Share code security.** The screen for a pasted code shows the sites searches will go to. A code can no longer send a built-in agency (Reuters…) to another site under its name: that setting is not taken, and the screen says so. A sign-in page must be on the agency's site (the editor checks it, and one elsewhere coming from a code or file is ignored).
 - Search address detection: when the keywords appear in several places (“/news/search?section=news&q=news”), only the search parameter is replaced.
