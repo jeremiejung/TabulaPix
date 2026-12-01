@@ -6,6 +6,10 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- **Configuration d'usine** : au lieu de la fenêtre de Chrome, une boîte dit ce qui sera effacé (agences ajoutées, modifiées, retirées, sélections, autorisations de sites), avec **Exporter d'abord**, **Tout effacer** et **Annuler** (ou Échap).
+- **Importer en mode Remplacer** : bouton **Exporter d'abord** dans la boîte ; depuis les options, la boîte s'affiche seule, en haut, et le bilan apparaît ensuite à sa place.
+- **Modifier** est écrit en toutes lettres dans le popup aussi ; les icônes des boutons ne s'écrasent plus dans une colonne étroite.
+- Le contour du focus clavier est à la couleur du texte (le rouge reste réservé au bouton de recherche) ; les messages d'erreur ont une icône.
 - **Signatures** : icône **Se connecter** au survol de l'agence. Elle ouvre la page d'accueil du site, où la connexion se fait dans une fenêtre ; relancez ensuite la recherche.
 
 ## 3.9.1 — 1er décembre 2026 (Chrome Web Store)

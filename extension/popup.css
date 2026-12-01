@@ -12,7 +12,7 @@
   --accent: var(--brand);
   --accent-hover: #b51016;
   --on-accent: #fff;
-  --focus: var(--brand);
+  --focus: CanvasText;         /* focus clavier : l'encre, pas le rouge (le rouge reste à l'action) */
   --ink: CanvasText;           /* cases hors dossier : encre, pas le bleu du navigateur */
   --line: color-mix(in srgb, CanvasText 16%, transparent);
   --muted: color-mix(in srgb, CanvasText 64%, Canvas);
@@ -27,7 +27,7 @@
   /* Thème sombre composé, pas inversé : le rouge du bouton reste celui de la
      marque, mais le focus et les textes d'état s'éclaircissent pour rester
      lisibles sur fond sombre. */
-  :root { --ok: #81c784; --err: #ff8a80; --focus: #ff6b70; --accent-hover: #e8353b; --warn: #e0b437; }
+  :root { --ok: #81c784; --err: #ff8a80; --accent-hover: #e8353b; --warn: #e0b437; }
 }
 ::placeholder { color: var(--muted); opacity: 1; }
 body { width: 260px; margin: 0; padding: 12px; font: 13px/1.35 system-ui, sans-serif; background: Canvas; color: CanvasText; }
@@ -53,8 +53,10 @@ html.panel #pin { display: none; }
 .icon-btn:hover { background: color-mix(in srgb, CanvasText 7%, Canvas); }
 .icon-btn.bare { border-color: transparent; background: none; min-width: 24px; height: 24px; padding: 0; }
 #organize .done, .icon-btn .lbl { display: none; }
-html.panel #organize:not([aria-pressed="true"]) .lbl, html.panel #settings .lbl { display: inline; }
-html.panel #organize, html.panel #settings { padding: 0 9px 0 7px; }
+.icon-btn svg { flex: none; } /* colonne étroite : l'icône ne s'écrase pas */
+/* « Modifier » toujours écrit (popup comme colonne) ; « Options » aussi dans la colonne, la roue suffit dans le popup */
+#organize:not([aria-pressed="true"]) .lbl, html.panel #settings .lbl { display: inline; }
+#organize, html.panel #settings { padding: 0 9px 0 7px; }
 #organize[aria-pressed="true"] { background: CanvasText; color: Canvas; border-color: CanvasText; padding: 0 9px 0 7px; }
 #organize[aria-pressed="true"] .done { display: inline; }
 
@@ -206,6 +208,9 @@ html.organizing #go > .go-paused { display: inline; }
 #msg { margin: 6px 0 0; font-size: 12px; color: var(--muted); } /* information : gris */
 #msg.ok { color: var(--ok); }   /* action réussie */
 #msg.err { color: var(--err); } /* erreur */
+/* Erreur : une icône en plus de la couleur (le rouge seul se confondrait avec le bouton) */
+#msg.err::before, .status.err:not(:empty)::before { content: ""; display: inline-block; width: 13px; height: 13px; margin-right: 5px; vertical-align: -2px; background: currentColor; -webkit-mask: var(--err-icon) center / contain no-repeat; mask: var(--err-icon) center / contain no-repeat; }
+:root { --err-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.5' fill='none' stroke='black' stroke-width='1.6'/%3E%3Cpath d='M8 4.6v4.2' stroke='black' stroke-width='1.7' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='11.3' r='1' fill='black'/%3E%3C/svg%3E"); }
 .tg-offer { margin: 6px 0 0; font-size: 12px; color: var(--muted); } /* proposition des groupes d'onglets, discrète */
 .tg-offer[hidden] { display: none; }
 .tg-actions { white-space: nowrap; } /* « Activer · Non merci » ne se séparent pas */
@@ -471,6 +476,12 @@ label.with-status { display: flex; align-items: baseline; gap: 8px; }
 .replace-box .help:empty, .replace-box .help[hidden] { display: none; }
 .replace-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
 .replace-actions button { width: 100%; }
+.replace-box .status:empty { display: none; }
+.factory-list { margin: 0 0 8px; padding-left: 18px; list-style: disc; }
+.factory-list li { margin: 2px 0; }
+/* Import depuis les options : la boîte seule, en haut, comme un écran à part */
+#settingsView.importing > :not(header, #importConfirm) { display: none; }
+#settingsView.importing #back { visibility: hidden; }
 
 /* Œil : il montre toujours l'état (ouvert : affiché, barré : masqué) ; l'action est dans son infobulle. */
 

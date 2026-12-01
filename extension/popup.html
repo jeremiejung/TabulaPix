@@ -226,7 +226,9 @@
       <p id="importConfirmText"></p>
       <p id="shareEffects" class="share-only"></p>
       <p id="importNotes" class="help"></p>
+      <p id="importExportMsg" class="status ok" role="status"></p>
       <div class="replace-actions">
+        <button type="button" id="importExport" class="secondary" data-i18n="backup.exportFirst" hidden>Exporter d'abord</button>
         <button type="button" id="importOk" class="danger">Remplacer</button>
         <button type="button" id="importCancel" class="secondary" data-i18n="backup.replace.cancel">Annuler</button>
       </div>
@@ -242,6 +244,17 @@
     <h2 data-i18n="factory.title">Configuration d'usine</h2>
     <p class="help" data-i18n="factory.help">Efface vos réglages, vos agences ajoutées ou modifiées et les autorisations de sites, et revient à la configuration livrée.</p>
     <button type="button" id="factoryBtn" class="danger" data-i18n="factory.button">Rétablir la configuration d'usine</button>
+    <div id="factoryConfirm" class="replace-box" role="alertdialog" aria-labelledby="factoryConfirmTitle" aria-describedby="factoryConfirmLead" hidden>
+      <p id="factoryConfirmTitle" class="replace-title"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.5l6 11H2z"/><path d="M8 6.5v3.2M8 11.6v.1"/></svg><span data-i18n="factory.confirm.title">Tout effacer et revenir à la configuration d'usine ?</span></p>
+      <p id="factoryConfirmLead" data-i18n="factory.confirm.lead">Seront effacés, sans retour possible :</p>
+      <ul id="factoryList" class="factory-list"></ul>
+      <p id="factoryMsg" class="status ok" role="status"></p>
+      <div class="replace-actions">
+        <button type="button" id="factoryExport" class="secondary" data-i18n="backup.exportFirst">Exporter d'abord</button>
+        <button type="button" id="factoryOk" class="danger" data-i18n="factory.confirm.ok">Tout effacer</button>
+        <button type="button" id="factoryCancel" class="secondary" data-i18n="backup.replace.cancel">Annuler</button>
+      </div>
+    </div>
   </section>
   </main>
   <footer class="credit">

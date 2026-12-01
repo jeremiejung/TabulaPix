@@ -6,6 +6,10 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- **Factory settings**: instead of Chrome's dialog, a box says what will be erased (added, edited, removed agencies, selections, site permissions), with **Export first**, **Erase everything** and **Cancel** (or Esc).
+- **Import in Replace mode**: **Export first** button in the box; from the settings, the box shows on its own, at the top, and the summary then appears in its place.
+- **Edit** is spelled out in the popup too; button icons no longer get squashed in a narrow side panel.
+- The keyboard focus outline uses the text colour (red stays for the search button); error messages have an icon.
 - **Signatures**: **Sign in** icon when hovering the agency. It opens the site's home page, where you sign in through a window; then run the search again.
 
 ## 3.9.1 — 1 December 2026 (Chrome Web Store)
