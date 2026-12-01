@@ -18,6 +18,7 @@ TabulaPix is a Chrome extension (Manifest V3) in plain HTML/JavaScript: no depen
 - `extension/icons/`: icons (SVG sources and PNG exports).
 - `store/`: Chrome Web Store listing materials.
 - `docs/`: the website [tabulapix.com](https://tabulapix.com), plain static HTML/CSS served by GitHub Pages (French at `/`, English at `/en/`, self-hosted fonts, no analytics or cookies). Its design system is in `DESIGN.md`, product facts in `PRODUCT.md`. Also there: `robots.txt`, `sitemap.xml` (both pages, with their language alternates) and `404.html`.
+- `tests/`: Playwright tests of the extension (see “Tests” below).
 - `tools/og-image.html`: template of the link-preview images `docs/assets/og-fr.png` and `og-en.png` (1200 × 630). Not published. To regenerate them, open it in Chrome at 1200 × 630 (add `?lang=en` for English) and take a screenshot, for instance with Playwright.
 - Documentation, in English and French: `README`, `CHANGELOG` (an **[Unreleased]** heading always at the top), `ROADMAP`, this file; privacy policy in `PRIVACY.md`.
 
@@ -86,6 +87,17 @@ After any change: `chrome://extensions` → **↻** (reload) button on TabulaPix
 ## Icon
 
 A text cursor in a rounded frame with a white background (readable in dark mode), with a red magnifying glass at the bottom right. Sources in `extension/icons/`: `icon.svg` (32 to 128 px) and `icon-16.svg`, a simplified version drawn for 16 px. The PNGs `icon-16/32/48/128.png` are their actual-size exports. To change the icon, edit the SVGs and export them again at the same sizes, on a transparent background.
+
+## Tests
+
+The tests load the extension (`extension/` folder) in Chromium with [Playwright](https://playwright.dev/), in a fresh profile, and check behaviour in the real popup or side panel:
+
+```bash
+node tests/run.js              # all tests
+node tests/run.js selections   # only files whose name contains "selections"
+```
+
+You need Node.js and Playwright with its Chromium (`npm i -g playwright && npx playwright install chromium`). A test fails if it prints a "ÉCHEC" (failure) line or if the page has errors. The older ones (first run, reopen, import…) are mostly regression checks: they replay a path and check that no error shows up. Run them before each release.
 
 ## Version numbers
 

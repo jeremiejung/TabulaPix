@@ -18,6 +18,7 @@ TabulaPix est une extension Chrome (Manifest V3) en HTML/JavaScript simple : auc
 - `extension/icons/` : icônes (sources SVG et exports PNG).
 - `store/` : éléments de la fiche du Chrome Web Store.
 - `docs/` : le site [tabulapix.com](https://tabulapix.com), en HTML/CSS statique servi par GitHub Pages (français à `/`, anglais à `/en/`, polices hébergées avec le site, ni statistiques ni cookies). Son système visuel est décrit dans `DESIGN.md`, les faits produit dans `PRODUCT.md`. On y trouve aussi `robots.txt`, `sitemap.xml` (les deux pages, avec leurs équivalents dans l'autre langue) et `404.html`.
+- `tests/` : tests Playwright de l'extension (voir « Tests » plus bas).
 - `tools/og-image.html` : gabarit des images d'aperçu de lien `docs/assets/og-fr.png` et `og-en.png` (1200 × 630). Il n'est pas publié. Pour les refaire, ouvrez-le dans Chrome en 1200 × 630 (ajoutez `?lang=en` pour l'anglais) et faites une capture d'écran, par exemple avec Playwright.
 - Documentation, en anglais et en français : `README`, `CHANGELOG` (toujours un titre **[Non publié]** en tête), `ROADMAP`, ce fichier ; politique de confidentialité dans `PRIVACY.md`.
 
@@ -86,6 +87,17 @@ Après toute modification : `chrome://extensions` → bouton **↻** (recharger)
 ## Icône
 
 Un curseur de texte dans un cadre arrondi à fond blanc (lisible en thème sombre), avec une loupe rouge en bas à droite. Sources dans `extension/icons/` : `icon.svg` (32 à 128 px) et `icon-16.svg`, une version simplifiée dessinée pour 16 px. Les PNG `icon-16/32/48/128.png` en sont l'export à taille réelle. Pour modifier l'icône, éditez les SVG puis réexportez-les aux mêmes tailles, sur fond transparent.
+
+## Tests
+
+Les tests chargent l'extension (dossier `extension/`) dans Chromium avec [Playwright](https://playwright.dev/), dans un profil neuf, et vérifient le comportement dans la vraie popup ou la vraie colonne :
+
+```bash
+node tests/run.js              # tous les tests
+node tests/run.js selections   # seulement les fichiers dont le nom contient « selections »
+```
+
+Il faut Node.js et Playwright avec son Chromium (`npm i -g playwright && npx playwright install chromium`). Un test échoue s'il affiche une ligne « ÉCHEC » ou si la page a des erreurs. Les plus anciens (premier lancement, réouverture, import…) servent surtout de non-régression : ils rejouent un parcours et vérifient qu'aucune erreur n'apparaît. À lancer avant chaque version.
 
 ## Numéros de version
 
