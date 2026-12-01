@@ -6,7 +6,10 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.9.1 — 1er décembre 2026 (Chrome Web Store)
+
 - Import en mode Ajouter : l'aperçu des sélections tient compte des agences qui arrivent avec le fichier (une sélection faite de ces agences n'est plus annoncée comme « sans aucune de vos agences ») ; une sélection ignorée est nommée, avec la raison.
+
 ## 3.9.0 — 1er décembre 2026 (Chrome Web Store)
 
 - **Signatures** : la recherche passe désormais par une adresse de recherche, sans remplir le champ ni demander d'autorisation de site. La page de recherche ouverte seule réaffichait la recherche précédente de la session, et le site répondait parfois par une erreur « PDO … Base table or view not found ».
