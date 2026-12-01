@@ -93,9 +93,11 @@ function settingValue(id, v) {
 const settingLabel = (id) => (id === "language" ? t("backup.set.language") : id === "tabGroups" ? t("backup.set.tabGroups") : t("backup.set." + id.slice(4)));
 // Texte de chaque partie et nombre de changements qu'elle apporte.
 function importPartFx(part, e, add, pick) {
-  if (add && part === "agencies") return { n: e.added.length + e.taken.length, text: fxJoin([e.added.length || !e.taken.length ? t("backup.fx.toAdd", { n: e.added.length }) + fxNames(e.added) : "", e.taken.length ? t("backup.fx.taken", { n: e.taken.length }) + fxNames(e.taken) : "", e.present ? t("backup.fx.present", { n: e.present }) : "", e.full ? t("backup.fx.full", { n: e.full }) : ""]) };
+  // Agences fournies que le fichier envoie sur un autre site : non reprises, et dit.
+  const refused = e.refused && e.refused.length ? t("backup.fx.refused", { n: e.refused.length }) + " (" + e.refused.slice(0, 3).join(", ") + (e.refused.length > 3 ? ", …" : "") + ")" : "";
+  if (add && part === "agencies") return { n: e.added.length + e.taken.length, text: fxJoin([e.added.length || !e.taken.length ? t("backup.fx.toAdd", { n: e.added.length }) + fxNames(e.added) : "", e.taken.length ? t("backup.fx.taken", { n: e.taken.length }) + fxNames(e.taken) : "", e.present ? t("backup.fx.present", { n: e.present }) : "", e.full ? t("backup.fx.full", { n: e.full }) : "", refused]) };
   if (add) return { n: e.added + e.filed, text: fxJoin([t("backup.fx.toAdd", { n: e.added }), e.present ? t("backup.fx.presentF", { n: e.present }) : "", e.filed ? t("backup.fx.filed", { n: e.filed }) : ""]) };
-  if (part === "agencies") return { n: e.arrive.length + e.leave.length + e.edited.length, text: fxJoin([e.arrive.length ? t("backup.fx.arrive", { n: e.arrive.length }) + fxNames(e.arrive) : "", e.edited.length ? t("backup.fx.edited", { n: e.edited.length }) + fxNames(e.edited) : "", e.leave.length ? t("backup.fx.leave", { n: e.leave.length }) + fxNames(e.leave) : ""]) };
+  if (part === "agencies") return { n: e.arrive.length + e.leave.length + e.edited.length, text: fxJoin([e.arrive.length ? t("backup.fx.arrive", { n: e.arrive.length }) + fxNames(e.arrive) : "", e.edited.length ? t("backup.fx.edited", { n: e.edited.length }) + fxNames(e.edited) : "", e.leave.length ? t("backup.fx.leave", { n: e.leave.length }) + fxNames(e.leave) : "", refused]) };
   if (part === "selection") {
     const sets = e.sets >= 0 ? t("backup.fx.sets", { n: e.sets }) : "";
     return { n: e.changed + (sets ? 1 : 0), text: e.changed || sets ? fxJoin([e.changed ? t("backup.fx.boxes", { n: e.changed }) : "", sets]) : t("backup.fx.none") };
@@ -307,3 +309,88 @@ list.addEventListener("focusin", (e) => {
   kbdHintSaid = true;
   announce(t("main.organize.kbd"));
 });
+
+// Code collé dans le champ des mots-clés, dans l'écran d'ajout ou dans les options ;
+// confirmation de l'import ; autorisations ; configuration d'usine.
+input.addEventListener("input", async () => {
+  if (organizing || !/TabulaPix:\d+:/.test(input.value)) return;
+  const code = input.value;
+  input.value = "";
+  await chrome.storage.session.remove(AGENCY_DRAFT_KEY);
+  await showEditor();
+  ed.detUrl.value = code;
+  ed.detUrl.focus();
+  checkShareCode(ed.detUrl, "editor");
+});
+$id("shareCodeInput").addEventListener("input", () => checkShareCode($id("shareCodeInput"), "settings"));
+$id("importOk").addEventListener("click", async () => {
+  if (!pendingImport || !importChoice || !importChoice.parts.length) return;
+  const result = pendingImport, choice = importChoice, origin = importOrigin;
+  hideImportConfirm();
+  const current = await chrome.storage.local.get(null);
+  const merged = mergeConfigImport(current, result, choice);
+  // Sites des agences importées qui remplissent un champ : pas de fenêtre de Chrome
+  // d'emblée. Elles arrivent cochées, avec la pastille et le bandeau « Autoriser »,
+  // comme toute agence à autoriser (la recherche les saute en attendant).
+  // Seuls les groupes d'onglets, si le fichier les active, sont demandés tout de suite.
+  const wantGroups = Boolean(merged.storage[TAB_GROUPS_KEY] && merged.storage[TAB_GROUPS_KEY].enabled);
+  const request = wantGroups ? { permissions: ["tabGroups"] } : {};
+  const asked = Object.keys(request).length ? chrome.permissions.request(request).catch(() => false) : Promise.resolve(true);
+
+  await chrome.storage.local.set(merged.storage); // la dernière recherche et le reste sont gardés
+  await chrome.storage.session.remove([AGENCY_DRAFT_KEY, PICK_RESULT_KEY, "fillDraft", "pickSession"]);
+  await applyNewAgencyDefaults();
+
+  // Autorisations : on retire celles qui ne servent plus, on liste celles à accorder.
+  await releaseUnusedOrigins();
+  // Code collé dans l'éditeur : retour à la liste, où les agences arrivées apparaissent.
+  if (origin === "editor") {
+    await leaveEditor();
+    showMsg(addedLines(merged.report).join(" "), "ok"); // 15 s sous le bouton de recherche, puis replié
+    return;
+  }
+  await reloadSettingsView();
+  const report = async () => {
+    const toAllow = await renderAttention(); // agences cochées dont le site reste à autoriser
+    backupMsg.className = "status ok";
+    // Résumé écrit après l'import : dans la langue du fichier importé, s'il en change.
+    const r = merged.report, s = result.summary;
+    const lines = r.mode === "add"
+      ? addedLines(r)
+      : [t("backup.replaced", { parts: r.parts.map((p) => t("backup.part." + p).toLowerCase()).join(", ") })];
+    lines.push(s.skipped ? t("backup.skipped", { n: s.skipped }) : "", s.unknown ? t("backup.unknown", { n: s.unknown }) : "", s.newer ? t("backup.newer") : "");
+    backupMsg.textContent = t("backup.imported") + " " + lines.filter(Boolean).join(" ") + (toAllow ? "\n" + t("backup.needPerm") : "");
+  };
+  await report();
+  asked.then(report); // une fois la demande de Chrome acceptée ou refusée
+});
+
+// Les autorisations doivent être demandées directement depuis un clic.
+authorizeBtn.addEventListener("click", () => {
+  chrome.permissions.request({ origins: missingOrigins }).then(async (granted) => {
+    await renderAttention(); // accordé : le bloc disparaît
+    if (!granted) document.getElementById("attentionText").textContent += " " + t("backup.authRefused");
+  }).catch(() => {});
+});
+
+// Configuration d'usine : tout est effacé, y compris les autorisations de sites.
+document.getElementById("factoryBtn").addEventListener("click", async () => {
+  if (!confirm(t("factory.confirm"))) return;
+  for (const origin of await optionalOriginsGranted()) {
+    try { await chrome.permissions.remove({ origins: [origin] }); } catch (_) { /* déjà retirée */ }
+  }
+  await chrome.storage.local.clear();
+  await chrome.storage.session.clear();
+  location.hash = "";
+  location.reload();
+});
+
+// Après un import : langue, réglages et listes refaits.
+async function reloadSettingsView() {
+  langSelect.value = await loadLang();
+  applyI18n(); renderVersion();
+  cachedOptions = await loadOptions();
+  renderOptionFields(cachedOptions);
+  resetEditor();
+  await renderRemoved();
+}

@@ -29,6 +29,23 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   await p.setContent('<form onsubmit="event.preventDefault(); window.__sent2 = 1"><input id=kw><input required name=autre></form>');
   const r2 = await p.evaluate(`(${fillSrc})("estonie", { input: "#kw", delay: 0 })`);
   check('formulaire invalide : échec signalé (pas de faux succès)', r2 === false && !(await p.evaluate(() => window.__sent2)));
+  // 4. « Pas de bouton » : jamais un autre bouton de la page (Entrée à la place)
+  await p.setContent('<header><button onclick="window.__logout=1">Déconnexion</button></header><div><input id=kw onkeydown="if(event.key===\'Enter\')window.__enter=1"></div>');
+  const r3 = await p.evaluate(`(${fillSrc})("cannes", { input: "#kw", delay: 0 })`);
+  check('« Pas de bouton » : la déconnexion n’est pas cliquée, Entrée à la place', r3 === true && !(await p.evaluate(() => window.__logout)) && (await p.evaluate(() => window.__enter)));
+  await p.setContent('<header><button onclick="window.__logout=1">Déconnexion</button></header><div><input id=kw></div>');
+  await p.evaluate(`(${fillSrc})("cannes", { input: "#kw", submit: "#ancien", delay: 0 })`);
+  check('bouton repéré disparu, champ hors formulaire : aucun autre bouton cliqué', !(await p.evaluate(() => window.__logout)));
+  // 5. Saisie en attente : expirée, ou en attente du début de la navigation
+  const pend = await sw.evaluate(async () => {
+    await updatePending((pp) => { pp[999001] = { q: 'x', id: 'a', host: 'site.test', fill: { input: '#kw' }, attempts: 0, at: Date.now() - 3 * 60 * 1000 }; pp[999002] = { q: 'x', id: 'a', host: 'site.test', fill: { input: '#kw' }, attempts: 0, at: Date.now(), waitLoading: true }; });
+    await runPendingFill(999001, { url: 'https://site.test/' });
+    await runPendingFill(999002, { url: 'https://site.test/' });
+    const after = await getPending();
+    return { expiree: !after[999001], attendLaNavigation: Boolean(after[999002] && after[999002].waitLoading) };
+  });
+  check('saisie en attente : oubliée après 2 minutes', pend.expiree, JSON.stringify(pend));
+  check('onglet réutilisé : la fin de la page d’avant ne consomme pas la saisie', pend.attendLaNavigation, JSON.stringify(pend));
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
 })();

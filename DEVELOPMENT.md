@@ -10,7 +10,7 @@ TabulaPix is a Chrome extension (Manifest V3) in plain HTML/JavaScript: no depen
 
 - `extension/manifest.json`: name, version, permissions.
 - `extension/config.js`: built-in agencies (`AGENCIES`), shipped folders (`FOLDERS`) and newsroom options (`OPTIONS`); the fields are described in the comments at the top.
-- `extension/popup.html`, `popup.css` and the `popup-*.js` scripts: the interface (popup and side panel), editor and settings included. The scripts share the same global variables and load in the order of `popup.html`: `popup-base.js` (shared elements, language, Settings view, messages, undoable deletion), `popup-editor.js` (agency editor), `popup-folders.js` (folders), `popup-backup.js` (backup, import, share codes), `popup-status.js` (lines under the search, tab groups), `popup-list.js` (list, Edit mode, permissions, search addresses), `popup-selections.js` (saved selections), `popup-main.js` (search and start-up, last). A file must not run anything at load time that depends on a file loaded after it.
+- `extension/popup.html`, `popup.css` and the `popup-*.js` scripts: the interface (popup and side panel), editor and settings included. The scripts share the same global variables and load in the order of `popup.html`: `popup-base.js` (shared elements, language, Settings view, messages, undoable deletion), `popup-editor.js` (agency editor), `popup-folders.js` (folders), `popup-backup.js` (backup, import and its confirmation, share codes, factory settings), `popup-status.js` (lines under the search, tab groups), `popup-urls.js` (search addresses, order, icons), `popup-rows.js` (Edit mode, an agency's row), `popup-permissions.js` (site permissions), `popup-list.js` (folders, list rendering, drag and drop, boxes), `popup-selections.js` (saved selections), `popup-main.js` (search and start-up, last). A file must not run anything at load time that depends on a file loaded after it.
 - `extension/background.js`: opens the tabs, fills in search fields, locating banner, agency sign-in, tab groups.
 - `extension/shared.js`: shared by both (agency checks, edits applied to built-in agencies, configuration file).
 - `extension/detect.js`: detection of a search address from a results page, done locally.
@@ -120,7 +120,7 @@ The listing materials (descriptions, permission justifications, review instructi
 1. Choose the number (see “Version numbers”) and set it in `extension/manifest.json`.
 2. In `CHANGELOG.md` and `CHANGELOG.fr.md`, add the version heading (number, date, “Chrome Web Store”) under **[Unreleased]**, which stays at the top, empty.
 3. Update the version in the configuration file example (“Configuration file” above), the package name in `store/fiche-chrome-web-store.md`, and, in `docs/index.html` and `docs/en/index.html`, the version shown in the footer and `softwareVersion` in the structured data (`application/ld+json`) at the end of `<head>`.
-4. Build the package from the `extension` folder, without the SVG sources (15 files):
+4. Build the package from the `extension` folder, without the SVG sources (25 files):
 
    ```bash
    cd extension && zip -q -X -D -r ../TabulaPix-X.Y.Z.zip . -x '*.svg'

@@ -10,7 +10,7 @@ TabulaPix est une extension Chrome (Manifest V3) en HTML/JavaScript simple : auc
 
 - `extension/manifest.json` : nom, version, autorisations.
 - `extension/config.js` : agences fournies (`AGENCIES`), dossiers livrés (`FOLDERS`) et options propres à une rédaction (`OPTIONS`) ; les champs sont décrits dans les commentaires en tête du fichier.
-- `extension/popup.html`, `popup.css` et les scripts `popup-*.js` : l'interface (popup et colonne latérale), éditeur et options compris. Les scripts se partagent les mêmes variables globales et sont chargés dans l'ordre de `popup.html` : `popup-base.js` (éléments communs, langue, vue Options, messages, suppression annulable), `popup-editor.js` (éditeur d'agence), `popup-folders.js` (dossiers), `popup-backup.js` (sauvegarde, import, codes de partage), `popup-status.js` (lignes sous la recherche, groupes d'onglets), `popup-list.js` (liste, mode Modifier, autorisations, adresses de recherche), `popup-selections.js` (sélections enregistrées), `popup-main.js` (recherche et démarrage, en dernier). Un fichier ne doit rien exécuter au chargement qui dépende d'un fichier chargé après lui.
+- `extension/popup.html`, `popup.css` et les scripts `popup-*.js` : l'interface (popup et colonne latérale), éditeur et options compris. Les scripts se partagent les mêmes variables globales et sont chargés dans l'ordre de `popup.html` : `popup-base.js` (éléments communs, langue, vue Options, messages, suppression annulable), `popup-editor.js` (éditeur d'agence), `popup-folders.js` (dossiers), `popup-backup.js` (sauvegarde, import et sa confirmation, codes de partage, configuration d'usine), `popup-status.js` (lignes sous la recherche, groupes d'onglets), `popup-urls.js` (adresses de recherche, ordre, icônes), `popup-rows.js` (mode Modifier, ligne d'une agence), `popup-permissions.js` (autorisations de sites), `popup-list.js` (dossiers, rendu de la liste, glisser-déposer, cases), `popup-selections.js` (sélections enregistrées), `popup-main.js` (recherche et démarrage, en dernier). Un fichier ne doit rien exécuter au chargement qui dépende d'un fichier chargé après lui.
 - `extension/background.js` : ouverture des onglets, remplissage des champs de recherche, bandeau de repérage, connexion aux agences, groupes d'onglets.
 - `extension/shared.js` : partagé par les deux (vérification des agences, modifications appliquées aux agences fournies, fichier de configuration).
 - `extension/detect.js` : détection d'une adresse de recherche à partir d'une page de résultats, faite localement.
@@ -120,7 +120,7 @@ Les éléments de la fiche (descriptions, justifications des autorisations, inst
 1. Choisissez le numéro (voir « Numéros de version ») et inscrivez-le dans `extension/manifest.json`.
 2. Dans `CHANGELOG.md` et `CHANGELOG.fr.md`, ajoutez le titre de la version (numéro, date, « Chrome Web Store ») sous **[Non publié]**, qui reste en tête, vide.
 3. Mettez à jour la version dans l'exemple de fichier de configuration (« Fichier de configuration » plus haut), le nom du paquet dans `store/fiche-chrome-web-store.md`, et, dans `docs/index.html` et `docs/en/index.html`, la version affichée en pied de page et `softwareVersion` dans les données structurées (`application/ld+json`) à la fin du `<head>`.
-4. Fabriquez le paquet depuis le dossier `extension`, sans les sources SVG (15 fichiers) :
+4. Fabriquez le paquet depuis le dossier `extension`, sans les sources SVG (25 fichiers) :
 
    ```bash
    cd extension && zip -q -X -D -r ../TabulaPix-X.Y.Z.zip . -x '*.svg'

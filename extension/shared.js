@@ -80,10 +80,19 @@ function cleanFill(f) {
   return out;
 }
 
-// Site d'un nom de domaine (approché, sans liste publique des suffixes) :
-// « www.sipa.com » et « login.sipa.com » → « sipa.com » ; « shop.example.co.uk » → « example.co.uk ».
+// Hébergements partagés : chaque sous-domaine y appartient à quelqu'un d'autre
+// (« photos.github.io » et « phish.github.io » ne sont pas le même site).
+const SHARED_HOSTING = ["github.io", "gitlab.io", "bitbucket.io", "blogspot.com", "wordpress.com", "wixsite.com", "squarespace.com",
+  "netlify.app", "vercel.app", "pages.dev", "workers.dev", "web.app", "firebaseapp.com", "appspot.com", "herokuapp.com",
+  "azurewebsites.net", "cloudfront.net", "amazonaws.com", "onrender.com", "glitch.me", "ngrok.io", "ngrok-free.app", "myshopify.com"];
+// Site d'un nom de domaine (approché, sans la liste publique des suffixes) :
+// « www.sipa.com » et « login.sipa.com » → « sipa.com » ; « shop.example.co.uk » → « example.co.uk » ;
+// « photos.github.io » → lui-même.
 function siteOfHost(host) {
-  const parts = String(host || "").toLowerCase().replace(/\.$/, "").split(".");
+  const h = String(host || "").toLowerCase().replace(/\.$/, "");
+  const shared = SHARED_HOSTING.find((s) => h === s || h.endsWith("." + s));
+  const parts = h.split(".");
+  if (shared) return parts.slice(-(shared.split(".").length + 1)).join(".");
   if (parts.length <= 2) return parts.join(".");
   const short2 = parts[parts.length - 1].length === 2 && /^(co|com|org|net|gov|ac|edu|ne|or|go)$/.test(parts[parts.length - 2]);
   return parts.slice(short2 ? -3 : -2).join(".");
@@ -614,13 +623,23 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
 
   const out = { [FOLDERS_DONE_KEY]: true };
   const report = { mode, parts: [...want], agenciesAdded: 0, restored: 0, present: 0, dupes: 0, full: 0, foldersAdded: 0, foldersPresent: 0, filed: 0, added: [], taken: [], refused: [], folderNames: [] };
-  // Code de partage : les réglages d'une agence fournie ne sont repris que sur son
-  // propre site (jamais « Reuters » envoyé vers un autre site sous son nom).
+  // Code de partage ou fichier : les réglages d'une agence fournie ne sont repris que
+  // sur son propre site (jamais « Reuters » envoyé vers un autre site sous son nom).
+  // Exception : l'utilisateur l'a déjà déplacée sur ce site-là (sa propre sauvegarde).
+  const siteOfOverride = (ov) => { const { spec } = checkSpec(ov || {}, { allowOptions: true }); return spec ? hostOf(spec.url, options) : null; };
   const otherSite = (a, ov) => {
-    const { spec } = checkSpec(ov || {}, { allowOptions: true });
-    const h = spec && hostOf(spec.url, options);
+    const h = siteOfOverride(ov);
     return h && !sameSiteHost(h, hostOf(a.url, options)) ? h : null;
   };
+  const mineOv = obj(current[OVERRIDES_KEY]);
+  const fileOv = {};
+  for (const [id, ov] of Object.entries(obj(F[OVERRIDES_KEY]))) {
+    const a = AGENCIES.find((x) => x.id === id);
+    if (!a) continue;
+    const elsewhere = otherSite(a, ov);
+    if (elsewhere && !sameSiteHost(siteOfOverride(mineOv[id]), elsewhere)) { report.refused.push(`${a.name} (${elsewhere})`); continue; }
+    fileOv[id] = ov;
+  }
   let hosts = [];
   const fileKnows = new Set(arr(F[STORAGE_KEYS.order]));
   const fileChecked = new Set(arr(F[STORAGE_KEYS.checked]));
@@ -668,15 +687,13 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
       // Agences fournies que le fichier a et que l'utilisateur a supprimées : elles
       // reviennent, avec l'état, le dossier et les réglages qu'elles ont dans le fichier.
       const fileRemoved = new Set(arr(F[REMOVED_KEY]));
-      const fileOverrides = obj(F[OVERRIDES_KEY]);
+      const fileOverrides = fileOv; // sans les agences fournies envoyées sur un autre site
       for (const a of AGENCIES) {
         if (!fileKnows.has(a.id) || fileRemoved.has(a.id)) continue;
         if (!removed.includes(a.id)) {
           // Code de partage : les réglages d'une agence fournie que l'utilisateur
           // n'a pas modifiée sont repris (c'est ce que le collègue voulait transmettre).
           if (parsed.share && fileOverrides[a.id] && !overrides[a.id]) {
-            const elsewhere = otherSite(a, fileOverrides[a.id]);
-            if (elsewhere) { report.refused.push(`${a.name} (${elsewhere})`); report.present++; continue; }
             overrides = { ...overrides, [a.id]: fileOverrides[a.id] };
             const effective = applyOverride(a, overrides[a.id], options);
             if (effective.fill) { const h = hostOf(effective.url, options); if (h) hosts.push(h); }
@@ -685,9 +702,7 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
           continue;
         }
         removed = removed.filter((id) => id !== a.id);
-        const elsewhere = parsed.share && fileOverrides[a.id] ? otherSite(a, fileOverrides[a.id]) : null;
-        if (elsewhere) report.refused.push(`${a.name} (${elsewhere})`); // revient avec ses réglages d'origine
-        else if (fileOverrides[a.id]) overrides = { ...overrides, [a.id]: fileOverrides[a.id] };
+        if (fileOverrides[a.id]) overrides = { ...overrides, [a.id]: fileOverrides[a.id] }; // sinon, ses réglages d'origine
         const effective = applyOverride(a, overrides[a.id], options);
         mine.push(effective);
         ids.add(a.id);
@@ -722,7 +737,7 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
   } else {
     if (want.has("agencies")) {
       custom = arr(F[CUSTOM_KEY]);
-      overrides = obj(F[OVERRIDES_KEY]);
+      overrides = { ...fileOv }; // agence fournie envoyée sur un autre site : réglages d'origine
       removed = arr(F[REMOVED_KEY]);
       seen = [...new Set(seen.concat(arr(F[STORAGE_KEYS.seen])))]; // déjà vues ici ou là-bas : pas « nouvelles »
       order = arr(F[STORAGE_KEYS.order]).slice();
@@ -812,6 +827,7 @@ function importEffects(current, parsed, { mode, settings = IMPORT_SETTINGS }) {
     } else if (part === "agencies") {
       const ov0 = base[OVERRIDES_KEY] || {}, ov1 = st[OVERRIDES_KEY] || {};
       e = {
+        refused: report.refused,
         arrive: [...after].filter((id) => !before.has(id)).map((id) => nameOf(st, id)),
         leave: [...before].filter((id) => !after.has(id)).map((id) => nameOf(base, id)),
         edited: [...after].filter((id) => before.has(id) && (AGENCIES.some((a) => a.id === id)

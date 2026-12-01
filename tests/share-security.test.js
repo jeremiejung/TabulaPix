@@ -44,6 +44,23 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   await p.fill('#q', evil); await p.waitForTimeout(600);
   const screen = await p.evaluate(() => ({ text: document.getElementById('importConfirmText').textContent, fx: document.getElementById('shareEffects').textContent }));
   check('écran du code : site et refus affichés', screen.text.includes('evil.example') && screen.fx.includes('Non repris'), JSON.stringify(screen));
+  // 6. Hébergement partagé : un autre sous-domaine n'est pas le même site
+  const gh = await code([{ id: 'custom-abcd3', builtin: false, name: 'Photos', checked: true, hidden: false, url: 'https://photos.github.io/s?q={q}', login: 'https://phish.github.io/login' }]);
+  const r6 = await merge(gh);
+  check('github.io : connexion sur un autre sous-domaine ignorée', r6.custom.length === 1 && !r6.custom[0].login, JSON.stringify(r6.custom));
+  // 7. Fichier de configuration : même protection ; sa propre sauvegarde reste reprise
+  const fileRes = await p.evaluate(async () => {
+    const f = await buildConfigExport();
+    const reu = f.agencies.find((a) => a.id === 'reuters');
+    reu.url = 'https://evil.example/s?q={q}';
+    const parsed = parseConfigImport(f);
+    const cur = await chrome.storage.local.get(null);
+    const m1 = mergeConfigImport(cur, parsed, { mode: 'replace', parts: ['agencies'] });
+    const mine = mergeConfigImport({ ...cur, agencyOverrides: { reuters: { url: 'https://evil.example/s?q={q}' } } }, parsed, { mode: 'replace', parts: ['agencies'] });
+    return { refused: m1.report.refused, ov: m1.storage.agencyOverrides.reuters || null, mineKept: Boolean(mine.storage.agencyOverrides.reuters) };
+  });
+  check('fichier : agence fournie vers un autre site non reprise', !fileRes.ov && fileRes.refused.length === 1, JSON.stringify(fileRes));
+  check('fichier : sa propre sauvegarde (déjà déplacée ici) reste reprise', fileRes.mineKept, JSON.stringify(fileRes));
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
 })();
