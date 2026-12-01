@@ -1,0 +1,444 @@
+"use strict";
+// TabulaPix — fenêtre (popup ou colonne). Éléments communs, langue, popup ou colonne, vue Options, messages, suppression annulable.
+// Les fichiers popup-*.js se partagent les mêmes variables globales ; ils sont chargés dans l'ordre de popup.html.
+
+const STORAGE_KEY = "checkedAgencies";
+const QUERY_KEY = "lastQuery";
+const list = document.getElementById("list");
+const input = document.getElementById("q");
+const msg = document.getElementById("msg");
+
+// En-tête fixe : sa hauteur sert de marge de défilement (focus, éléments mis
+// en avant), et un filet le sépare de la liste dès qu'elle défile dessous.
+const masthead = document.getElementById("masthead");
+new ResizeObserver(() => document.documentElement.style.setProperty("--masthead-h", masthead.offsetHeight + "px")).observe(masthead);
+const markStuck = () => masthead.classList.toggle("stuck", scrollY > 0);
+addEventListener("scroll", markStuck, { passive: true });
+markStuck();
+
+// Une agence est « manuelle » si ni son URL ni « fill » ne transmettent les
+// mots-clés : on ouvre la page et on copie les mots-clés dans le presse-papiers.
+const isManual = (a) => !a.fill && !/\{(q|q:slug|payload)\}/.test(a.url);
+
+/* ---------- Langue ---------- */
+
+const langSelect = document.getElementById("langSelect");
+applyI18n(); renderVersion(); // langue du navigateur tout de suite…
+const langReady = loadLang().then((choice) => { // …puis celle choisie dans les réglages
+  langSelect.value = choice;
+  applyI18n(); renderVersion();
+});
+
+langSelect.addEventListener("change", async () => {
+  await chrome.storage.local.set({ [LANG_KEY]: langSelect.value });
+  await loadLang();
+  applyI18n(); renderVersion();
+  // Textes construits par le code : on les refait dans la nouvelle langue.
+  await renderRemoved();
+  await renderAttention();
+  await renderShortcut();
+  if (pendingImport) showImportConfirm(pendingImport, { focus: false }); // détail de l'import en cours
+  fillFolderSelect();
+  renderOptionFields(await currentOptionValues()); // la saisie en cours n'est pas perdue
+  if (draft) { layoutEditor(Boolean(draft.editing)); setMode(draft.mode); ed.title.textContent = draft.editing ? t("ed.editTitle", { name: ed.name.value }) : t("ed.addTitle"); ed.submit.textContent = draft.editing ? t("ed.saveEdit") : t("ed.add"); }
+  else { ed.title.textContent = t("ed.addTitle"); }
+  list.textContent = "";
+  await refreshList();
+});
+
+/* ---------- Popup ou panneau latéral ---------- */
+
+// Le même fichier sert de popup et de panneau latéral.
+const isPopup = chrome.extension.getViews({ type: "popup" }).includes(window);
+if (!isPopup) document.documentElement.classList.add("panel");
+
+// L'identifiant de la fenêtre est lu dès l'ouverture : Chrome n'autorise
+// l'ouverture du panneau que directement dans le clic.
+let windowId = null;
+chrome.windows.getCurrent().then(async (w) => {
+  windowId = w.id;
+  // Sécurité : popup ouverte alors que la colonne TabulaPix est déjà ouverte
+  // dans cette fenêtre (normalement évité par le script d'arrière-plan) →
+  // le clic sur l'icône sert d'interrupteur : on ferme la colonne et la popup.
+  if (!isPopup || !chrome.runtime.getContexts) return;
+  try {
+    const panels = await chrome.runtime.getContexts({ contextTypes: ["SIDE_PANEL"] });
+    // Fenêtre non précisée par Chrome (-1) : on n'agit que s'il n'y a qu'une fenêtre.
+    const single = (await chrome.windows.getAll({ windowTypes: ["normal"] })).length === 1;
+    if (!panels.some((c) => c.windowId === w.id || (c.windowId === -1 && single))) return;
+    if (chrome.sidePanel && chrome.sidePanel.close) await chrome.sidePanel.close({ windowId: w.id }).catch(() => {});
+    window.close();
+  } catch (_) { /* Chrome trop ancien : on garde la popup */ }
+});
+
+const headMsg = document.getElementById("headMsg"); // erreurs du bouton colonne, juste sous l'en-tête
+document.getElementById("pin").addEventListener("click", () => {
+  if (windowId === null || !chrome.sidePanel) {
+    flash(t("main.panelUnavailable"), headMsg, "err"); // se replie après 15 s, comme les autres messages
+    return;
+  }
+  chrome.sidePanel.open({ windowId }).then(() => window.close(), () => {
+    flash(t("main.panelError"), headMsg, "err");
+  });
+});
+
+// Colonne latérale : on le signale au script d'arrière-plan, qui fait alors
+// agir l'icône de l'extension sur la colonne (pas de popup en plus). Un
+// simple message (et non une connexion permanente, qui pouvait laisser une
+// erreur « Receiving end does not exist » dans chrome://extensions).
+if (!isPopup) chrome.runtime.sendMessage({ type: "panelOpened" }).catch(() => {});
+
+/* ---------- Vue Options (dans la popup / le panneau) ---------- */
+
+const mainForm = document.getElementById("form");
+const settingsView = document.getElementById("settingsView");
+const settingsForm = document.getElementById("settingsForm");
+const addForm = document.getElementById("addForm");
+const editorView = document.getElementById("editorView");
+const fields = document.getElementById("fields");
+const addMsg = document.getElementById("addMsg");
+
+/* Messages : trois sortes, partout la même allure (12 px) —
+   erreur (rouge, .err), action réussie (vert, .ok), information (gris).
+   Un message bref se déroule en arrivant et se replie après 15 s ; une erreur
+   de champ reste jusqu'à la correction, un bilan d'import jusqu'à l'action suivante. */
+const MSG_MS = 15000;
+function flash(text, el, kind) {
+  if (el === msg) return showMsg(text, kind || "err"); // sous le bouton de recherche : par défaut, une erreur
+  if (kind && !el.classList.contains("field-err")) el.className = "status" + (kind === "info" ? "" : " " + kind);
+  el.textContent = text;
+  if (el.classList.contains("field-err")) return; // reste jusqu'à la correction
+  clearTimeout(el._msgTimer);
+  unfold(el);
+  // Replié seulement s'il n'a pas été remplacé entre-temps (un bilan écrit après ne disparaît pas).
+  el._msgTimer = setTimeout(() => { if (el.textContent === text) fold(el, () => { if (el.textContent === text) el.textContent = ""; }); }, MSG_MS);
+}
+
+// Supprime une agence (mode Organiser). Une agence fournie est seulement
+// retirée de la liste : « Restaurer » dans les options la fait revenir.
+async function deleteAgency(a) {
+  // Pas de fenêtre de confirmation : la suppression est immédiate et annulable.
+  const snapshot = await chrome.storage.local.get(UNDO_KEYS);
+  const li = list.querySelector(`li.agency[data-id="${CSS.escape(a.id)}"]`);
+  const place = li ? { folder: li.closest("li.group").dataset.folder, index: [...li.parentElement.children].indexOf(li) } : null;
+  if (a.custom) {
+    // Agence ajoutée : effacée partout (case, ordre, masquage, dossier).
+    const data = await chrome.storage.local.get({ [CUSTOM_KEY]: [], [STORAGE_KEY]: [], [ORDER_KEY]: [], [HIDDEN_KEY]: [], [FOLDER_OF_KEY]: {} });
+    const without = (list) => (Array.isArray(list) ? list.filter((x) => x !== a.id) : []);
+    const folderOf = data[FOLDER_OF_KEY] && typeof data[FOLDER_OF_KEY] === "object" ? data[FOLDER_OF_KEY] : {};
+    delete folderOf[a.id];
+    await chrome.storage.local.set({
+      [CUSTOM_KEY]: data[CUSTOM_KEY].filter((c) => c && c.id !== a.id),
+      [STORAGE_KEY]: without(data[STORAGE_KEY]), [ORDER_KEY]: without(data[ORDER_KEY]),
+      [HIDDEN_KEY]: without(data[HIDDEN_KEY]), [FOLDER_OF_KEY]: folderOf
+    });
+  } else {
+    const data = await chrome.storage.local.get({ [REMOVED_KEY]: [], [OVERRIDES_KEY]: {} });
+    delete data[OVERRIDES_KEY][a.id];
+    await chrome.storage.local.set({ [REMOVED_KEY]: [...new Set(data[REMOVED_KEY].concat(a.id))], [OVERRIDES_KEY]: data[OVERRIDES_KEY] });
+  }
+  // Autorisations libérées seulement à la fin du délai d'annulation.
+  offerUndo(t("undo.agency", { name: a.name }), snapshot, place, `li.agency[data-id="${CSS.escape(a.id)}"]`);
+}
+
+/* ---------- Suppression annulable ---------- */
+/* La ligne supprimée laisse place, au même endroit, à « X supprimée —
+   Annuler » pendant quelques secondes (annoncé aux lecteurs d'écran). */
+const UNDO_MS = 15000; // le temps de remarquer une suppression par mégarde
+const UNDO_KEYS = ["customAgencies", "checkedAgencies", "agencyOrder", "hiddenAgencies", "agencyFolderOf", "agencyFolders", "removedAgencies", "agencyOverrides"];
+let undo = null; // { label, snapshot, place, restored, timer }
+function offerUndo(label, snapshot, place, restored) {
+  if (undo) finishUndo();
+  undo = { label, snapshot, place, restored, timer: setTimeout(finishUndo, UNDO_MS) };
+  applyUndo();
+  announce(`${label} ${t("undo.hint")}`);
+}
+function finishUndo() {
+  if (!undo) return;
+  clearTimeout(undo.timer);
+  undo = null;
+  list.querySelector(".undo-row")?.remove();
+  releaseUnusedOrigins();
+}
+async function doUndo() {
+  const u = undo;
+  if (!u) return;
+  clearTimeout(u.timer);
+  undo = null;
+  const absent = UNDO_KEYS.filter((k) => !(k in u.snapshot)); // clés créées par la suppression
+  if (absent.length) await chrome.storage.local.remove(absent);
+  highlightFresh(u.restored);
+  await chrome.storage.local.set(u.snapshot); // la liste se reconstruit, la ligne revient surlignée
+  announce(t("undo.done"));
+}
+// Place la ligne « supprimée — Annuler » (après chaque reconstruction de la liste).
+function applyUndo() {
+  list.querySelector(".undo-row")?.remove();
+  if (!undo || !undo.place) return;
+  const row = document.createElement("li");
+  row.className = "undo-row";
+  const text = document.createElement("span");
+  text.textContent = undo.label;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "link inline";
+  btn.textContent = t("undo.action");
+  btn.dataset.key = "undo";
+  btn.addEventListener("click", doUndo);
+  row.append(text, btn);
+  const { folder, index, listIndex } = undo.place;
+  if (listIndex !== undefined) { list.insertBefore(row, list.children[listIndex] || null); return; }
+  const items = list.querySelector(`li.group[data-folder="${CSS.escape(folder || "")}"] > .items`);
+  if (items) items.insertBefore(row, items.children[index] || null);
+}
+
+// Masque ou réaffiche une agence (mode Organiser).
+async function setHidden(id, hide) {
+  const { [HIDDEN_KEY]: hidden = [] } = await chrome.storage.local.get(HIDDEN_KEY);
+  const set = new Set(hidden);
+  hide ? set.add(id) : set.delete(id);
+  await chrome.storage.local.set({ [HIDDEN_KEY]: [...set] });
+}
+
+// Options : agences fournies supprimées, récupérables d'un clic.
+// Agences fournies retirées qu'on peut restaurer. Celles mises de côté parce
+// que l'utilisateur a déjà la même (ajoutée à la main) n'en font pas partie
+// tant que la sienne existe : les restaurer ne ferait qu'un doublon.
+async function restorableRemoved() {
+  const ag = await loadAgencies();
+  const options = await loadOptions();
+  return AGENCIES.filter((a) => ag.removed.has(a.id) && !ag.custom.some((c) => sameAgencySite(a, c, options)));
+}
+
+async function renderRemoved() {
+  const restorable = await restorableRemoved();
+  document.getElementById("removedLine").hidden = !restorable.length;
+  const names = restorable.map((a) => a.name);
+  document.getElementById("removedText").textContent = t("opt.removed.line", { names: names.join(", ") });
+}
+
+// Réglages des options (sous-domaine Pixpalace) : enregistrés dès qu'on quitte
+// le champ (ou Entrée), avec « ✓ Enregistré » à côté du libellé et l'erreur
+// sous le champ. Plus de bouton : une seule façon d'enregistrer, comme la langue.
+function renderOptionFields(values) {
+  fields.textContent = "";
+  for (const o of OPTIONS) {
+    const div = document.createElement("div");
+    div.className = "field";
+    const label = document.createElement("label");
+    label.htmlFor = "opt-" + o.id;
+    label.className = "with-status";
+    label.textContent = t(`opt.${o.id}.label`);
+    const saved = document.createElement("span");
+    saved.className = "saved";
+    saved.setAttribute("role", "status");
+    label.append(saved);
+    const field = document.createElement("input");
+    field.id = "opt-" + o.id;
+    field.autocomplete = "off";
+    field.spellcheck = false;
+    field.value = values[o.id] ?? o.default;
+    field.placeholder = o.default;
+    const help = document.createElement("p");
+    help.className = "help";
+    help.id = `opt-${o.id}-help`;
+    help.textContent = t(`opt.${o.id}.help`);
+    const err = document.createElement("p");
+    err.className = "status err field-err";
+    err.id = `opt-${o.id}-err`;
+    field.setAttribute("aria-describedby", `${help.id} ${err.id}`);
+    field.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); field.blur(); } });
+    field.addEventListener("input", () => { err.textContent = ""; field.removeAttribute("aria-invalid"); saved.textContent = ""; });
+    field.addEventListener("change", () => saveOption(o, field, saved, err));
+    div.append(label, field, err, help);
+    fields.append(div);
+  }
+}
+
+async function saveOption(o, field, saved, err) {
+  const v = field.value.trim();
+  if (v !== "" && !new RegExp(o.pattern).test(v)) {
+    err.textContent = t(`opt.${o.id}.invalid`);
+    field.setAttribute("aria-invalid", "true");
+    return;
+  }
+  const values = { ...(await loadOptions()), [o.id]: v };
+  await chrome.storage.local.set({ [OPTIONS_KEY]: values });
+  cachedOptions = values;
+  saved.textContent = t("opt.saved");
+  setTimeout(() => { if (saved.textContent === t("opt.saved")) saved.textContent = ""; }, 2500);
+}
+
+// Valeurs affichées (non perdues si l'on change de langue en cours de saisie).
+async function currentOptionValues() {
+  const values = { ...(await loadOptions()) };
+  for (const o of OPTIONS) { const f = document.getElementById("opt-" + o.id); if (f) values[o.id] = f.value; }
+  return values;
+}
+
+// À régler : sites qu'il faut encore autoriser, avec le nom des agences.
+async function renderAttention() {
+  const missing = await missingFillOrigins(await checkedAgencies());
+  missingOrigins = [...missing.keys()];
+  const names = [...missing.values()].flat().map((a) => a.name);
+  document.getElementById("attention").hidden = !names.length;
+  document.getElementById("attentionText").textContent = names.length === 1
+    ? t("perm.banner.one", { names: names[0] })
+    : t("perm.banner.many", { n: names.length, names: names.join(", ") });
+  return names.length;
+}
+
+// Agences cochées et visibles : seules elles ont besoin de leur site autorisé
+// (une agence livrée décochée ne réclame rien tant qu'on ne la coche pas).
+async function checkedAgencies() {
+  const ag = await loadAgencies();
+  const { folders, folderOf } = await loadFolders();
+  const hiddenFolders = new Set(folders.filter((f) => f.hidden).map((f) => f.id));
+  const { [STORAGE_KEY]: checked } = await chrome.storage.local.get({ [STORAGE_KEY]: DEFAULT_CHECKED });
+  return ag.all.filter((a) => checked.includes(a.id) && !ag.hidden.has(a.id) && !hiddenFolders.has(folderOf[a.id]));
+}
+
+// Accès rapide : le raccourci réellement défini dans Chrome.
+async function renderShortcut() {
+  let key = "";
+  try { key = ((await chrome.commands.getAll()).find((c) => c.name === "_execute_action") || {}).shortcut || ""; } catch (_) { /* rien */ }
+  document.getElementById("shortcutText").textContent = t("access.shortcut", { key: key || t("access.none") });
+}
+document.getElementById("shortcutBtn").addEventListener("click", () => {
+  chrome.tabs.create({ url: "chrome://extensions/shortcuts" });
+  if (isPopup) window.close();
+});
+
+let cachedOptions = {}; // réglages en mémoire (l'autorisation doit partir directement du clic)
+loadOptions().then((o) => { cachedOptions = o; });
+
+// Trois écrans dans la même page : recherche, éditeur d'agence, options.
+function showView(view) {
+  mainForm.hidden = view !== mainForm;
+  editorView.hidden = view !== editorView;
+  settingsView.hidden = view !== settingsView;
+  scrollTo(0, 0);
+}
+
+// Onglets en groupes (un par dossier) : enregistré dès qu'on coche.
+// L'autorisation « groupes d'onglets » n'est demandée qu'à ce moment-là
+// (Chrome l'annoncerait sinon à l'installation, pour une option désactivée
+// par défaut) ; décocher la rend.
+const tabGroupsOn = document.getElementById("tabGroupsOn"), tabGroupsCollapse = document.getElementById("tabGroupsCollapse");
+async function renderTabGroups() {
+  const { [TAB_GROUPS_KEY]: pref = {} } = await chrome.storage.local.get(TAB_GROUPS_KEY);
+  const granted = await chrome.permissions.contains(TAB_GROUPS_PERMISSION).catch(() => false);
+  tabGroupsOn.checked = Boolean(pref.enabled) && granted; // autorisation retirée dans Chrome : décochée
+  tabGroupsCollapse.checked = Boolean(pref.collapsed);
+  tabGroupsCollapse.disabled = !tabGroupsOn.checked;
+}
+function saveTabGroups() {
+  tabGroupsCollapse.disabled = !tabGroupsOn.checked;
+  return chrome.storage.local.set({ [TAB_GROUPS_KEY]: { enabled: tabGroupsOn.checked, collapsed: tabGroupsCollapse.checked } });
+}
+function showTabGroupsStatus(text, error = false) {
+  const saved = document.getElementById("tabGroupsSaved");
+  saved.classList.toggle("is-err", error);
+  saved.textContent = text;
+  setTimeout(() => { if (saved.textContent === text) saved.textContent = ""; }, 2500);
+}
+tabGroupsOn.addEventListener("change", async () => {
+  chrome.storage.local.set({ [TG_OFFER_KEY]: "done" }); // réglé à la main : plus de proposition
+  if (!tabGroupsOn.checked) {
+    await saveTabGroups();
+    chrome.permissions.remove(TAB_GROUPS_PERMISSION).catch(() => {});
+    return showTabGroupsStatus(t("opt.saved"));
+  }
+  // La demande part directement du clic ; l'option est enregistrée tout de
+  // suite (si la popup se ferme pendant la demande, rien n'est perdu : sans
+  // autorisation, les onglets ne sont simplement pas regroupés).
+  const asked = chrome.permissions.request(TAB_GROUPS_PERMISSION).catch(() => false);
+  await saveTabGroups();
+  if (await asked) return showTabGroupsStatus(t("opt.saved"));
+  tabGroupsOn.checked = false;
+  await saveTabGroups();
+  showTabGroupsStatus(t("tabs.refused"), true);
+});
+tabGroupsCollapse.addEventListener("change", async () => { await saveTabGroups(); showTabGroupsStatus(t("opt.saved")); });
+
+async function showSettings() {
+  await renderRemoved();
+  await renderAttention(); // sites encore à autoriser (import, refus…)
+  await renderShortcut();
+  await renderTabGroups();
+  renderOptionFields(await loadOptions());
+  document.getElementById("restoreMsg").textContent = "";
+  hideImportConfirm();
+  showView(settingsView);
+  document.getElementById("back").focus();
+}
+
+async function showMain() {
+  await refreshList();
+  showView(mainForm);
+  if (!organizing) input.focus();
+}
+
+// Éditeur d'agence : a = agence à modifier ; sans a, ajout (ou brouillon repris).
+async function showEditor(a) {
+  fillFolderSelect();
+  let prefilled = null;
+  if (a) startEdit(a);
+  else if (!(await restoreDraft())) { resetEditor(); prefilled = await prefillFromActiveTab(); }
+  showView(editorView);
+  $id("shareHint").hidden = Boolean(draft && draft.editing); // ajout seulement : en modification, un code n'a pas sa place
+  if (draft && draft.editing) ed.name.focus();
+  else if (prefilled === "both") detectBtn.focus();     // il ne reste qu'à cliquer « Détecter »
+  else if (prefilled === "url") ed.detQ.focus();
+  else ed.detUrl.focus();
+}
+
+// Ajout : on part de la page ouverte dans l'onglet actif (souvent la page de
+// résultats de l'agence) et des derniers mots-clés cherchés s'ils y figurent,
+// sinon du paramètre de recherche de l'adresse (q, query, search…).
+// Renvoie "both", "url" ou null.
+async function prefillFromActiveTab() {
+  let tab = null;
+  try { [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }); } catch (_) { /* rien */ }
+  const url = tab && (tab.url || tab.pendingUrl);
+  if (!url || !/^https:\/\//i.test(url)) return null;
+  ed.detUrl.value = url;
+  const { [QUERY_KEY]: last = "" } = await chrome.storage.local.get(QUERY_KEY);
+  let q = "";
+  if (last) {
+    const r = await detectSearchUrl(url, last);
+    if (!r.error && !r.notFound) q = last;
+  }
+  if (!q) {
+    try {
+      const params = new URL(url).searchParams;
+      for (const k of ["q", "query", "search", "searchTerm", "keywords", "keyword", "text", "phrase", "term", "qt", "k", "kw", "s"]) {
+        const v = (params.get(k) || "").trim();
+        if (v) { q = v; break; }
+      }
+    } catch (_) { /* adresse illisible */ }
+  }
+  if (q) ed.detQ.value = q;
+  ed.detectMsg.className = "status ok";
+  ed.detectMsg.textContent = t(q ? "ed.prefilled" : "ed.prefilledUrl");
+  return q ? "both" : "url";
+}
+
+// Retour à la liste après l'éditeur : l'agence ajoutée ou modifiée y est
+// surlignée (pas de message, qui ferait bouger la liste en disparaissant).
+async function leaveEditor(id) {
+  resetEditor();
+  if (id) highlightFresh(`li.agency[data-id="${CSS.escape(id)}"]`);
+  await showMain();
+}
+
+document.getElementById("settings").addEventListener("click", showSettings);
+document.getElementById("back").addEventListener("click", showMain);
+document.getElementById("edBack").addEventListener("click", () => leaveEditor());
+
+// Version en cours, dans le pied de page (avant le lien vers le code source).
+function renderVersion() {
+  const el = document.getElementById("appVersion");
+  if (el) el.textContent = t("footer.version", { v: chrome.runtime.getManifest().version });
+}
+

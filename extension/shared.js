@@ -80,11 +80,40 @@ function cleanFill(f) {
   return out;
 }
 
-// Page de connexion d'une agence : adresse https complète, ou null.
-function cleanLogin(v) {
+// Hébergements partagés : chaque sous-domaine y appartient à quelqu'un d'autre
+// (« photos.github.io » et « phish.github.io » ne sont pas le même site).
+const SHARED_HOSTING = ["github.io", "gitlab.io", "bitbucket.io", "blogspot.com", "wordpress.com", "wixsite.com", "squarespace.com",
+  "netlify.app", "vercel.app", "pages.dev", "workers.dev", "web.app", "firebaseapp.com", "appspot.com", "herokuapp.com",
+  "azurewebsites.net", "cloudfront.net", "onrender.com", "glitch.me", "ngrok.io", "ngrok-free.app", "myshopify.com"];
+// Site d'un nom de domaine (approché, sans la liste publique des suffixes) :
+// « www.sipa.com » et « login.sipa.com » → « sipa.com » ; « shop.example.co.uk » → « example.co.uk » ;
+// « photos.github.io » → lui-même.
+function siteOfHost(host) {
+  const h = String(host || "").toLowerCase().replace(/\.$/, "");
+  // Amazon (S3 et autres) : « a.s3.amazonaws.com », « b.s3.eu-west-1.amazonaws.com »…
+  // chaque nom complet est un site à part.
+  if (h.endsWith(".amazonaws.com")) return h;
+  const shared = SHARED_HOSTING.find((s) => h === s || h.endsWith("." + s));
+  const parts = h.split(".");
+  if (shared) return parts.slice(-(shared.split(".").length + 1)).join(".");
+  if (parts.length <= 2) return parts.join(".");
+  const short2 = parts[parts.length - 1].length === 2 && /^(co|com|org|net|gov|ac|edu|ne|or|go)$/.test(parts[parts.length - 2]);
+  return parts.slice(short2 ? -3 : -2).join(".");
+}
+const sameSiteHost = (a, b) => Boolean(a && b) && siteOfHost(a) === siteOfHost(b);
+
+// Page de connexion d'une agence : adresse https complète, ou null. Avec siteHost
+// (le site de l'agence), elle doit être sur ce même site : un code de partage ou
+// un fichier ne peut pas faire ouvrir une page de connexion ailleurs.
+function cleanLogin(v, siteHost) {
   const url = String(v || "").trim();
   if (!url || url.length > 2000 || /[{}]/.test(url)) return null;
-  try { const u = new URL(url); return u.protocol === "https:" && u.hostname ? u.href : null; } catch (_) { return null; }
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:" || !u.hostname) return null;
+    if (siteHost && !sameSiteHost(u.hostname, siteHost)) return null;
+    return u.href;
+  } catch (_) { return null; }
 }
 
 // Agence ajoutée par l'utilisateur : copie propre, ou null.
@@ -97,12 +126,22 @@ function cleanCustomAgency(a) {
   if (a.fill && !fill) return null;
   const { spec } = checkSpec(a);
   if (!spec) return null;
-  const login = cleanLogin(a.login); // page de connexion invalide : simplement ignorée
+  const login = cleanLogin(a.login, hostOf(spec.url, {})); // invalide ou sur un autre site : simplement ignorée
   return { id, name, ...spec, ...(fill ? { fill } : {}), ...(login ? { login } : {}), custom: true };
 }
 
 // Origine (pour l'autorisation Chrome) d'une agence à remplissage.
 const originPattern = (host) => `https://${host}/*`;
+// Le même site avec ou sans « www. » : beaucoup de sites redirigent de l'un à l'autre.
+// Seulement « www.site.com » ↔ « site.com » (pas « photo.site.com »).
+function twinHost(host) {
+  const h = String(host || "");
+  if (h.startsWith("www.")) return h.slice(4);
+  return siteOfHost(h) === h && h.includes(".") ? "www." + h : null;
+}
+const sameOrTwinHost = (a, b) => Boolean(a && b) && (a === b || a === twinHost(b));
+// Origines à demander pour un site : lui et, s'il existe, son jumeau (www / sans www).
+const fillOriginPatterns = (host) => [host, twinHost(host)].filter(Boolean).map(originPattern);
 
 // Nom de domaine d'une adresse (marqueurs neutralisés, options appliquées).
 function hostOf(url, options) {
@@ -130,7 +169,7 @@ function applyOverride(agency, override, options) {
   delete out.payload; delete out.encode;
   if (spec.payload !== undefined) { out.payload = spec.payload; out.encode = spec.encode; }
   if (!sameHost) { delete out.login; delete out.loggedOutTitle; }
-  const login = cleanLogin(override.login);
+  const login = cleanLogin(override.login, hostOf(spec.url, options)); // sur le site de l'agence seulement
   if (override.login === false) { delete out.login; delete out.loggedOutTitle; }
   else if (login && (login !== agency.login || !sameHost)) { out.login = login; delete out.loggedOutTitle; }
   if (override.fill === false) delete out.fill;
@@ -556,7 +595,9 @@ async function exportedTabGroups(pref) {
  * autoriser), report }.
  */
 const IMPORT_PARTS = ["agencies", "selection", "folders", "settings"];
-const IMPORT_ADD_PARTS = ["agencies", "folders"]; // seules parties qui ont un sens en mode « ajouter »
+const IMPORT_ADD_PARTS = ["agencies", "folders", "selection"]; // parties qui ont un sens en mode « ajouter »
+// Cochées d'emblée en mode « ajouter » : les sélections du fichier seulement si on le demande.
+const IMPORT_ADD_DEFAULT = ["agencies", "folders"];
 // Réglages qu'on peut remplacer un par un : langue, chaque option, groupes d'onglets.
 const IMPORT_SETTINGS = ["language", ...OPTIONS.map((o) => "opt:" + o.id), "tabGroups"];
 
@@ -586,7 +627,29 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
   for (const id of before) if (!order.includes(id)) order.push(id);
 
   const out = { [FOLDERS_DONE_KEY]: true };
-  const report = { mode, parts: [...want], agenciesAdded: 0, restored: 0, present: 0, dupes: 0, full: 0, foldersAdded: 0, foldersPresent: 0, filed: 0, added: [], taken: [], folderNames: [] };
+  const report = { mode, parts: [...want], agenciesAdded: 0, restored: 0, present: 0, dupes: 0, full: 0, foldersAdded: 0, foldersPresent: 0, filed: 0, added: [], taken: [], refused: [], folderNames: [], selectionNames: [], selectionsPresent: 0, selectionsSkipped: 0 };
+  // Code de partage ou fichier : les réglages d'une agence fournie ne sont repris que
+  // sur son propre site (jamais « Reuters » envoyé vers un autre site sous son nom).
+  // Exception : l'utilisateur l'a déjà déplacée sur ce site-là (sa propre sauvegarde).
+  const siteOfOverride = (ov) => { const { spec } = checkSpec(ov || {}, { allowOptions: true }); return spec ? hostOf(spec.url, options) : null; };
+  const otherSite = (a, ov) => {
+    const h = siteOfOverride(ov);
+    return h && !sameSiteHost(h, hostOf(a.url, options)) ? h : null;
+  };
+  const mineOv = obj(current[OVERRIDES_KEY]);
+  // Signalé seulement pour une agence que l'import reprendrait (listée, pas supprimée).
+  const fileLists = new Set(arr(F[STORAGE_KEYS.order])), fileDrops = new Set(arr(F[REMOVED_KEY]));
+  const fileOv = {};
+  for (const [id, ov] of Object.entries(obj(F[OVERRIDES_KEY]))) {
+    const a = AGENCIES.find((x) => x.id === id);
+    if (!a) continue;
+    const elsewhere = otherSite(a, ov);
+    if (elsewhere && !sameSiteHost(siteOfOverride(mineOv[id]), elsewhere)) {
+      if (want.has("agencies") && fileLists.has(id) && !fileDrops.has(id)) report.refused.push(`${a.name} (${elsewhere})`);
+      continue;
+    }
+    fileOv[id] = ov;
+  }
   let hosts = [];
   const fileKnows = new Set(arr(F[STORAGE_KEYS.order]));
   const fileChecked = new Set(arr(F[STORAGE_KEYS.checked]));
@@ -634,7 +697,7 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
       // Agences fournies que le fichier a et que l'utilisateur a supprimées : elles
       // reviennent, avec l'état, le dossier et les réglages qu'elles ont dans le fichier.
       const fileRemoved = new Set(arr(F[REMOVED_KEY]));
-      const fileOverrides = obj(F[OVERRIDES_KEY]);
+      const fileOverrides = fileOv; // sans les agences fournies envoyées sur un autre site
       for (const a of AGENCIES) {
         if (!fileKnows.has(a.id) || fileRemoved.has(a.id)) continue;
         if (!removed.includes(a.id)) {
@@ -649,7 +712,7 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
           continue;
         }
         removed = removed.filter((id) => id !== a.id);
-        if (fileOverrides[a.id]) overrides = { ...overrides, [a.id]: fileOverrides[a.id] };
+        if (fileOverrides[a.id]) overrides = { ...overrides, [a.id]: fileOverrides[a.id] }; // sinon, ses réglages d'origine
         const effective = applyOverride(a, overrides[a.id], options);
         mine.push(effective);
         ids.add(a.id);
@@ -681,10 +744,36 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
         report.added.push(agency.name);
       }
     }
+    // Sélections du fichier qui vous manquent : une sélection du même nom que l'une
+    // des vôtres n'est pas touchée ; seules les agences que vous avez y entrent
+    // (une agence ajoutée du fichier, même renumérotée, garde sa place).
+    if (want.has("selection") && Array.isArray(F[SELECTIONS_KEY])) {
+      const finalIds = new Set(idsOf(removed, custom));
+      const effective = AGENCIES.filter((a) => !removed.includes(a.id)).map((a) => applyOverride(a, overrides[a.id], options)).concat(custom);
+      const mapId = new Map();
+      for (const f of arr(F[CUSTOM_KEY])) {
+        const m = effective.find((x) => sameAgencySite(x, f, options));
+        if (m) mapId.set(f.id, m.id);
+      }
+      const toMine = (id) => (mapId.has(id) ? mapId.get(id) : AGENCIES.some((a) => a.id === id) ? id : null);
+      const names = new Set(selections.map((s) => s.name.toLowerCase()));
+      const selIds = new Set(selections.map((s) => s.id));
+      for (const s of cleanSelections(F[SELECTIONS_KEY])) {
+        if (names.has(s.name.toLowerCase())) { report.selectionsPresent++; continue; }
+        const agencies = [...new Set(s.agencies.map(toMine))].filter((id) => id && finalIds.has(id));
+        if (!agencies.length || selections.length >= MAX_SELECTIONS) { report.selectionsSkipped++; continue; }
+        let id = s.id;
+        while (selIds.has(id)) id = newSelectionId();
+        selIds.add(id);
+        names.add(s.name.toLowerCase());
+        selections.push({ ...s, id, agencies });
+        report.selectionNames.push(s.name);
+      }
+    }
   } else {
     if (want.has("agencies")) {
       custom = arr(F[CUSTOM_KEY]);
-      overrides = obj(F[OVERRIDES_KEY]);
+      overrides = { ...fileOv }; // agence fournie envoyée sur un autre site : réglages d'origine
       removed = arr(F[REMOVED_KEY]);
       seen = [...new Set(seen.concat(arr(F[STORAGE_KEYS.seen])))]; // déjà vues ici ou là-bas : pas « nouvelles »
       order = arr(F[STORAGE_KEYS.order]).slice();
@@ -769,11 +858,13 @@ function importEffects(current, parsed, { mode, settings = IMPORT_SETTINGS }) {
     let e;
     if (mode === "add") {
       e = part === "agencies"
-        ? { added: report.added, taken: report.taken, present: report.present, full: report.full }
+        ? { added: report.added, taken: report.taken, refused: report.refused, present: report.present, full: report.full }
+        : part === "selection" ? { added: report.selectionNames, present: report.selectionsPresent, skipped: report.selectionsSkipped }
         : { added: report.foldersAdded, present: report.foldersPresent, filed: report.filed };
     } else if (part === "agencies") {
       const ov0 = base[OVERRIDES_KEY] || {}, ov1 = st[OVERRIDES_KEY] || {};
       e = {
+        refused: report.refused,
         arrive: [...after].filter((id) => !before.has(id)).map((id) => nameOf(st, id)),
         leave: [...before].filter((id) => !after.has(id)).map((id) => nameOf(base, id)),
         edited: [...after].filter((id) => before.has(id) && (AGENCIES.some((a) => a.id === id)
@@ -827,10 +918,12 @@ const SHARE_RE = /TabulaPix:(\d+):([A-Za-z0-9_-]{8,})/;
 // (une agence fournie telle quelle, le collègue l'a déjà).
 const isShareable = (a) => Boolean(a && (a.custom || a.modified));
 
+/* Octets : compression gzip et base64, une seule fois pour toute l'extension
+   (codes de partage, adresses « emballées », détection d'adresse). */
 async function gzipBytes(bytes) {
   return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
 }
-// Décompression bornée : un code piégé ne peut pas gonfler au-delà de CONFIG_MAX_BYTES.
+// Décompression bornée : des données piégées ne peuvent pas gonfler au-delà de 1 Mo.
 async function gunzipBytes(bytes) {
   const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
   const parts = [];
@@ -847,8 +940,15 @@ async function gunzipBytes(bytes) {
   for (const p of parts) { out.set(p, at); at += p.length; }
   return out;
 }
-const toB64url = (bytes) => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
-const fromB64url = (s) => { const t = s.replace(/-/g, "+").replace(/_/g, "/"); const bin = atob(t + "===".slice((t.length + 3) % 4)); return Uint8Array.from(bin, (c) => c.charCodeAt(0)); };
+function bytesToBase64(bytes) {
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+const base64ToBytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+// Base64 « URL » (lettres, chiffres, - et _, sans =) : pour les codes de partage.
+const toB64url = (bytes) => bytesToBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const fromB64url = (s) => { const t = s.replace(/-/g, "+").replace(/_/g, "/"); return base64ToBytes(t + "===".slice((t.length + 3) % 4)); };
 
 // Code d'une ou plusieurs agences (agencyIds), ou d'un dossier et de ses agences
 // visibles (folderId). Renvoie { code, agencies, name } ou null (rien à partager).
@@ -890,6 +990,13 @@ async function parseShareCode(text) {
   const shareInfo = {
     folder: Array.isArray(file.folders) && file.folders[0] ? String(file.folders[0].name || "").slice(0, 60) : null,
     agencies: file.agencies.map((a) => String((a && a.name) || "").slice(0, 60)).filter(Boolean).slice(0, 200),
+    // Sites où partiront les recherches (adresse du code, sinon celle de l'agence fournie).
+    sites: [...new Set(file.agencies.map((a) => {
+      if (!a || typeof a !== "object") return null;
+      const builtin = a.builtin === true ? AGENCIES.find((x) => x.id === a.id) : null;
+      const url = typeof a.url === "string" ? a.url : builtin ? builtin.url : "";
+      return hostOf(url, {});
+    }).filter(Boolean))].slice(0, 50),
   };
   return { ...result, share: true, shareInfo };
 }

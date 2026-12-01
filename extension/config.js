@@ -202,8 +202,10 @@ const AGENCIES = [
     name: "Signatures",
     folder: "tp-reportage",
     defaultChecked: false,
-    url: "https://recherche.signatures-photographies.com/recherche",
-    fill: { input: "#fullTextInput", submit: "button[type=\"submit\"]" }
+    // Adresse de recherche (nouvelle recherche à chaque fois) : la page /recherche seule
+    // réaffiche la recherche précédente de la session, qui peut avoir expiré côté site
+    // (erreur « PDO … Base table or view not found »).
+    url: "https://recherche.signatures-photographies.com/recherche?nouvelleRecherchePhoto=1&mrType%5BvalFulltext%5D=fulltext&mrValeur%5BvalFulltext%5D={q}"
   },
   {
     id: "vu",

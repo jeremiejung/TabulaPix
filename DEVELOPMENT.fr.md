@@ -10,7 +10,7 @@ TabulaPix est une extension Chrome (Manifest V3) en HTML/JavaScript simple : auc
 
 - `extension/manifest.json` : nom, version, autorisations.
 - `extension/config.js` : agences fournies (`AGENCIES`), dossiers livrés (`FOLDERS`) et options propres à une rédaction (`OPTIONS`) ; les champs sont décrits dans les commentaires en tête du fichier.
-- `extension/popup.html`, `popup.js`, `popup.css` : l'interface (popup et colonne latérale), éditeur et options compris.
+- `extension/popup.html`, `popup.css` et les scripts `popup-*.js` : l'interface (popup et colonne latérale), éditeur et options compris. Les scripts se partagent les mêmes variables globales et sont chargés dans l'ordre de `popup.html` : `popup-base.js` (éléments communs, langue, vue Options, messages, suppression annulable), `popup-editor.js` (éditeur d'agence), `popup-folders.js` (dossiers), `popup-backup.js` (sauvegarde, import et sa confirmation, codes de partage, configuration d'usine), `popup-status.js` (lignes sous la recherche, groupes d'onglets), `popup-urls.js` (adresses de recherche, ordre, icônes), `popup-rows.js` (mode Modifier, ligne d'une agence), `popup-permissions.js` (autorisations de sites), `popup-list.js` (dossiers, rendu de la liste, glisser-déposer, cases), `popup-selections.js` (sélections enregistrées), `popup-main.js` (recherche et démarrage, en dernier). Un fichier ne doit rien exécuter au chargement qui dépende d'un fichier chargé après lui.
 - `extension/background.js` : ouverture des onglets, remplissage des champs de recherche, bandeau de repérage, connexion aux agences, groupes d'onglets.
 - `extension/shared.js` : partagé par les deux (vérification des agences, modifications appliquées aux agences fournies, fichier de configuration).
 - `extension/detect.js` : détection d'une adresse de recherche à partir d'une page de résultats, faite localement.
@@ -18,6 +18,7 @@ TabulaPix est une extension Chrome (Manifest V3) en HTML/JavaScript simple : auc
 - `extension/icons/` : icônes (sources SVG et exports PNG).
 - `store/` : éléments de la fiche du Chrome Web Store.
 - `docs/` : le site [tabulapix.com](https://tabulapix.com), en HTML/CSS statique servi par GitHub Pages (français à `/`, anglais à `/en/`, polices hébergées avec le site, ni statistiques ni cookies). Son système visuel est décrit dans `DESIGN.md`, les faits produit dans `PRODUCT.md`. On y trouve aussi `robots.txt`, `sitemap.xml` (les deux pages, avec leurs équivalents dans l'autre langue) et `404.html`.
+- `tests/` : tests Playwright de l'extension (voir « Tests » plus bas).
 - `tools/og-image.html` : gabarit des images d'aperçu de lien `docs/assets/og-fr.png` et `og-en.png` (1200 × 630). Il n'est pas publié. Pour les refaire, ouvrez-le dans Chrome en 1200 × 630 (ajoutez `?lang=en` pour l'anglais) et faites une capture d'écran, par exemple avec Playwright.
 - Documentation, en anglais et en français : `README`, `CHANGELOG` (toujours un titre **[Non publié]** en tête), `ROADMAP`, ce fichier ; politique de confidentialité dans `PRIVACY.md`.
 
@@ -33,7 +34,7 @@ Le fichier créé par **Exporter** est du JSON lisible et modifiable :
   "formatVersion": 7,
   "minReaderVersion": 1,
   "exportedAt": "2026-11-06T10:00:00.000Z",
-  "app": { "name": "TabulaPix", "version": "3.8.2" },
+  "app": { "name": "TabulaPix", "version": "3.9.0" },
   "settings": { "language": "auto", "options": { "pixpalaceSubdomain": "www" }, "tabGroups": { "enabled": false, "collapsed": false } },
   "folders": [{ "id": "f-wire", "name": "Agences filaires", "color": "blue" }],
   "agencies": [
@@ -87,6 +88,17 @@ Après toute modification : `chrome://extensions` → bouton **↻** (recharger)
 
 Un curseur de texte dans un cadre arrondi à fond blanc (lisible en thème sombre), avec une loupe rouge en bas à droite. Sources dans `extension/icons/` : `icon.svg` (32 à 128 px) et `icon-16.svg`, une version simplifiée dessinée pour 16 px. Les PNG `icon-16/32/48/128.png` en sont l'export à taille réelle. Pour modifier l'icône, éditez les SVG puis réexportez-les aux mêmes tailles, sur fond transparent.
 
+## Tests
+
+Les tests chargent l'extension (dossier `extension/`) dans Chromium avec [Playwright](https://playwright.dev/), dans un profil neuf, et vérifient le comportement dans la vraie popup ou la vraie colonne :
+
+```bash
+node tests/run.js              # tous les tests
+node tests/run.js selections   # seulement les fichiers dont le nom contient « selections »
+```
+
+Il faut Node.js et Playwright avec son Chromium (`npm i -g playwright && npx playwright install chromium`). Un test échoue s'il affiche une ligne « ÉCHEC » ou si la page a des erreurs. Les plus anciens (premier lancement, réouverture, import…) servent surtout de non-régression : ils rejouent un parcours et vérifient qu'aucune erreur n'apparaît. À lancer avant chaque version.
+
 ## Numéros de version
 
 Le numéro de version (`version` dans `extension/manifest.json`) ne change **qu'au moment d'un envoi au Chrome Web Store**, une seule fois par envoi, quel que soit le nombre de modifications intégrées entre-temps :
@@ -108,7 +120,7 @@ Les éléments de la fiche (descriptions, justifications des autorisations, inst
 1. Choisissez le numéro (voir « Numéros de version ») et inscrivez-le dans `extension/manifest.json`.
 2. Dans `CHANGELOG.md` et `CHANGELOG.fr.md`, ajoutez le titre de la version (numéro, date, « Chrome Web Store ») sous **[Non publié]**, qui reste en tête, vide.
 3. Mettez à jour la version dans l'exemple de fichier de configuration (« Fichier de configuration » plus haut), le nom du paquet dans `store/fiche-chrome-web-store.md`, et, dans `docs/index.html` et `docs/en/index.html`, la version affichée en pied de page et `softwareVersion` dans les données structurées (`application/ld+json`) à la fin du `<head>`.
-4. Fabriquez le paquet depuis le dossier `extension`, sans les sources SVG (15 fichiers) :
+4. Fabriquez le paquet depuis le dossier `extension`, sans les sources SVG (25 fichiers) :
 
    ```bash
    cd extension && zip -q -X -D -r ../TabulaPix-X.Y.Z.zip . -x '*.svg'

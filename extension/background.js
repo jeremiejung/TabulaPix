@@ -20,6 +20,14 @@ const AGENCY_BY_ID = new Map(AGENCIES.map((a) => [a.id, a]));
 // Nom de domaine d'une agence, d'après son adresse effective et les options.
 const agencyHost = (agency, options) => hostOf(agency.url, options);
 const MAX_ATTEMPTS = 5; // ex. page de connexion ou d'erreur avant la vraie page
+// Au-delà, une saisie en attente est oubliée : elle ne doit jamais partir plus tard
+// sur une page que l'utilisateur ouvre lui-même sur le site de l'agence. Assez long
+// pour une connexion lente (code reçu par SMS, mot de passe à retrouver).
+const PENDING_MS = 10 * 60 * 1000;
+// Même page demandée (sans le fragment « #… »).
+function sameNavUrl(a, b) {
+  try { const x = new URL(a), y = new URL(b); x.hash = ""; y.hash = ""; return x.href === y.href; } catch (_) { return false; }
+}
 
 async function getPending() {
   return (await chrome.storage.session.get({ [PENDING]: {} }))[PENDING];
@@ -169,6 +177,7 @@ async function sweep(jobs, q) {
   // été redirigé (ex. page de connexion) sur une autre adresse.
   const owners = (await chrome.storage.session.get({ [OWNERS]: {} }))[OWNERS];
   jobs.forEach((job, i) => {
+    if (job.id === "essai") return; // un essai ouvre toujours son propre onglet
     const t = existing.find((tab) => {
       const o = owners[tab.id];
       if (!o || o.id !== job.id || claimed.has(tab.id)) return false;
@@ -178,7 +187,7 @@ async function sweep(jobs, q) {
   });
   for (const minScore of [2, 1]) {
     jobs.forEach((job, i) => {
-      if (reuse[i]) return;
+      if (reuse[i] || job.id === "essai") return;
       const t = findTab(existing, job.url, claimed, minScore);
       if (t) { reuse[i] = t; claimed.add(t.id); }
     });
@@ -189,13 +198,29 @@ async function sweep(jobs, q) {
   for (const [i, job] of jobs.entries()) {
     let tab;
     const started = Date.now();
+    const fillJob = job.fill ? { q, id: job.id, host: job.host, fill: job.fill, attempts: 0, at: started } : null;
+    // Onglet réutilisé : la recherche à taper est notée AVANT de le recharger (une
+    // page en cache peut finir de charger avant tout le reste), mais elle attend le
+    // début de cette navigation-ci : la fin du chargement de la page d'avant ne compte pas.
+    if (fillJob && reuse[i]) await updatePending((pending) => { pending[reuse[i].id] = { ...fillJob, waitLoading: true, waitUrl: job.url }; });
     try {
       tab = reuse[i]
         ? await chrome.tabs.update(reuse[i].id, { url: job.url })
         : await chrome.tabs.create({ url: job.url, active: false });
     } catch (_) {
+      if (reuse[i]) updatePending((pending) => { delete pending[reuse[i].id]; });
       // Onglet fermé entre-temps : on en ouvre un nouveau, sans bloquer les autres agences.
       try { tab = await chrome.tabs.create({ url: job.url, active: false }); } catch (_) { continue; }
+    }
+    if (fillJob && tab.id !== (reuse[i] && reuse[i].id)) {
+      // Nouvel onglet : noté tout de suite ; s'il a déjà fini de charger, on tape maintenant.
+      await updatePending((pending) => { pending[tab.id] = { ...fillJob }; });
+      try {
+        const now = await chrome.tabs.get(tab.id);
+        let h = null;
+        try { h = new URL(now.url).hostname; } catch (_) { /* pas encore d'adresse */ }
+        if (now.status === "complete" && sameOrTwinHost(h, job.host)) runPendingFill(tab.id, now);
+      } catch (_) { /* fermé */ }
     }
     // L'onglet est désormais celui de l'agence (redirections comprises).
     if (job.id !== "essai") {
@@ -213,10 +238,6 @@ async function sweep(jobs, q) {
     if (job.folder) {
       if (!byFolder.has(job.folder.id)) byFolder.set(job.folder.id, { folder: job.folder, tabs: [] });
       byFolder.get(job.folder.id).tabs.push(tab);
-    }
-    if (job.fill) {
-      // Enregistré tout de suite, avant que la page ait fini de charger.
-      await updatePending((pending) => { pending[tab.id] = { q, id: job.id, host: job.host, fill: job.fill, attempts: 0 }; });
     }
   }
   await groupTabs(byFolder);
@@ -282,8 +303,25 @@ function findTab(tabs, url, claimed, minScore) {
 }
 
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
+  if (info.status === "loading") {
+    navigationStarted(tabId, [info.url, tab && tab.pendingUrl, tab && tab.url]);
+    return;
+  }
   if (info.status !== "complete") return;
   injectPickerIfNeeded(tabId, tab);
+  runPendingFill(tabId, tab);
+});
+
+// Une navigation commence : si c'est celle demandée pour cet onglet réutilisé, la
+// saisie notée l'attendait. Celle d'avant (redirection en cours) ne compte pas.
+function navigationStarted(tabId, urls) {
+  return updatePending((pending) => {
+    const j = pending[tabId];
+    if (j && j.waitLoading && urls.some((u) => u && sameNavUrl(u, j.waitUrl))) { delete j.waitLoading; delete j.waitUrl; }
+  });
+}
+
+async function runPendingFill(tabId, tab) {
   let host = null;
   try { host = new URL(tab.url).hostname; } catch (_) { /* adresse illisible */ }
 
@@ -294,7 +332,10 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   const job = await updatePending((pending) => {
     const j = pending[tabId];
     if (!j) return null;
-    if (host !== j.host) {
+    if (!j.at || Date.now() - j.at > PENDING_MS) { delete pending[tabId]; return null; } // trop ancienne : oubliée
+    // Fin du chargement de la page d'avant (sauf si c'est déjà la page demandée).
+    if (j.waitLoading && !(tab && sameNavUrl(tab.url, j.waitUrl))) return null;
+    if (!sameOrTwinHost(host, j.host)) { // avec ou sans « www. » : même site
       if (j.attempts + 1 < MAX_ATTEMPTS) pending[tabId] = { ...j, attempts: j.attempts + 1 };
       else delete pending[tabId];
       return null;
@@ -320,7 +361,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   if (!ok && job.attempts + 1 < MAX_ATTEMPTS) {
     await updatePending((pending) => { if (!pending[tabId]) pending[tabId] = { ...job, attempts: job.attempts + 1 }; });
   }
-});
+}
 
 /* ---------- Connexion aux agences ---------- */
 /*
@@ -813,10 +854,15 @@ async function fillAndSubmit(q, fill) {
   input.dispatchEvent(new Event("change", { bubbles: true }));
   await sleep(delay);
 
-  const button = fill.submit && nearest(fill.submit, input);
+  // Bouton repéré ; s'il a disparu, un bouton de validation de SON formulaire (jamais
+  // un autre bouton de la page). « Pas de bouton » choisi au repérage : le formulaire
+  // (s'il est valide : sinon rien ne partirait, c'est un échec), sinon la touche Entrée.
+  const FORM_SUBMITS = "button[type=submit], input[type=submit], input[type=image], button:not([type])"; // dans un formulaire, un bouton sans type valide
+  const button = fill.submit ? (nearest(fill.submit, input) || (input.form ? first(all(FORM_SUBMITS, input.form)) : null)) : null;
   if (button) {
     button.click();
   } else if (input.form) {
+    if (!input.form.checkValidity()) return false;
     input.form.requestSubmit();
   } else {
     for (const type of ["keydown", "keypress", "keyup"]) {

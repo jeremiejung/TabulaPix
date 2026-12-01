@@ -179,6 +179,10 @@ const I18N = {
     "backup.parts": "À importer :",
     "backup.part.agencies": "Agences",
     "backup.part.selection": "Cases cochées, sélections et agences masquées",
+    "backup.part.selections": "Sélections enregistrées",
+    "backup.done.selections": "Sélections ajoutées : {n}",
+    "backup.fx.selPresent": "déjà là (même nom), gardées telles quelles : {n}",
+    "backup.fx.selSkipped": "sans aucune de vos agences : {n}",
     "backup.part.folders": "Dossiers",
     "backup.part.settings": "Réglages",
     "backup.part.replaceOnly": "en mode Remplacer seulement",
@@ -200,6 +204,7 @@ const I18N = {
     "backup.fx.leave": "retirées : {n}",
     "backup.fx.edited": "réglages remplacés par ceux du fichier : {n}",
     "backup.fx.boxes": "agences dont la case change : {n}",
+    "backup.fx.refused": "non reprises, car envoyées sur un autre site que l'agence d'origine : {n}",
     "backup.fx.sets": "sélections remplacées par celles du fichier : {n}",
     "backup.fx.fCreated": "à créer : {n}",
     "backup.fx.fRemoved": "à retirer : {n}",
@@ -235,6 +240,9 @@ const I18N = {
     "share.has.one": "Agence « {name} »",
     "share.has.many": "{n} agences",
     "share.list": " : {names}",
+    "share.site.one": "Les recherches iront sur : {sites}.",
+    "share.sites": "Les recherches iront sur : {sites}.",
+    "share.refused": "Non repris, car le code les envoie sur un autre site que l'agence d'origine : {names}.",
     "share.will.add": "À ajouter, cochées : {n}",
     "share.will.folder": "Le dossier « {name} » sera créé.",
     "share.will.filed": "{n} de vos agences y seront rangées.",
@@ -251,6 +259,7 @@ const I18N = {
     "ed.detUrl.placeholder": "https://… (ou un code de partage)",
     "backup.fx.taken": "réglages repris : {n}",
     "backup.added.taken": "Réglages repris : {n}",
+    "backup.added.refused": "Non reprises, car envoyées sur un autre site que l'agence d'origine : {names}.",
     "share.add.text": "Ce qui vous manque est ajouté et coché. Ce que vous avez déjà, ou déjà modifié, ne change pas.",
     "backup.replace.cancel": "Annuler",
     "backup.imported": "Configuration importée.",
@@ -365,6 +374,7 @@ const I18N = {
     "spec.invalid": "Adresse invalide.",
     "spec.https": "L'adresse doit commencer par https://",
     "spec.login": "Page de connexion : une adresse complète, commençant par https://",
+    "spec.loginSite": "Page de connexion : elle doit être sur le site de l'agence ({site}).",
     "spec.step": "Étape d'encodage inconnue : {step}",
 
     // Script d'arrière-plan et bandeau de repérage
@@ -556,6 +566,10 @@ const I18N = {
     "backup.parts": "To import:",
     "backup.part.agencies": "Agencies",
     "backup.part.selection": "Ticked boxes, selections and hidden agencies",
+    "backup.part.selections": "Saved selections",
+    "backup.done.selections": "Selections added: {n}",
+    "backup.fx.selPresent": "already there (same name), kept as they are: {n}",
+    "backup.fx.selSkipped": "with none of your agencies: {n}",
     "backup.part.folders": "Folders",
     "backup.part.settings": "Settings",
     "backup.part.replaceOnly": "in Replace mode only",
@@ -577,6 +591,7 @@ const I18N = {
     "backup.fx.leave": "removed: {n}",
     "backup.fx.edited": "settings replaced by the file's: {n}",
     "backup.fx.boxes": "agencies whose box changes: {n}",
+    "backup.fx.refused": "not taken, because sent to another site than the original agency: {n}",
     "backup.fx.sets": "selections replaced by the file's: {n}",
     "backup.fx.fCreated": "to create: {n}",
     "backup.fx.fRemoved": "to remove: {n}",
@@ -612,6 +627,9 @@ const I18N = {
     "share.has.one": "Agency “{name}”",
     "share.has.many": "{n} agencies",
     "share.list": ": {names}",
+    "share.site.one": "Searches will go to: {sites}.",
+    "share.sites": "Searches will go to: {sites}.",
+    "share.refused": "Not taken, because the code sends them to another site than the original agency: {names}.",
     "share.will.add": "To add, ticked: {n}",
     "share.will.folder": "The folder “{name}” will be created.",
     "share.will.filed": "{n} of your agencies will be filed in it.",
@@ -628,6 +646,7 @@ const I18N = {
     "ed.detUrl.placeholder": "https://… (or a share code)",
     "backup.fx.taken": "settings taken: {n}",
     "backup.added.taken": "Settings taken: {n}",
+    "backup.added.refused": "Not taken, because sent to another site than the original agency: {names}.",
     "share.add.text": "What you are missing is added and ticked. What you already have, or have already changed, stays as it is.",
     "backup.replace.cancel": "Cancel",
     "backup.imported": "Configuration imported.",
@@ -739,6 +758,7 @@ const I18N = {
     "spec.invalid": "Invalid address.",
     "spec.https": "The address must start with https://",
     "spec.login": "Sign-in page: a full address, starting with https://",
+    "spec.loginSite": "Sign-in page: it must be on the agency's site ({site}).",
     "spec.step": "Unknown encoding step: {step}",
 
     "bg.invalidAgency": "Invalid agency.",
@@ -772,9 +792,9 @@ let LANG = browserLang();
 // Texte traduit ; {nom} est remplacé par vars.nom ({{nom}} donne {valeur}).
 function t(key, vars) {
   let s = (I18N[LANG] && I18N[LANG][key]) ?? I18N.fr[key] ?? key;
-  if (vars) {
-    for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
-  }
+  // Une seule passe : une valeur insérée (un nom choisi par l'utilisateur, ex. « {name} »)
+  // n'est jamais relue comme une variable.
+  if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m));
   return s;
 }
 

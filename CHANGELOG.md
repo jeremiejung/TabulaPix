@@ -6,6 +6,20 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.9.0 — 1 December 2026 (Chrome Web Store)
+
+- **Signatures**: searches now go through a search address, without filling in the field or asking for site permission. The search page opened on its own showed the session's previous search again, and the site sometimes answered with a “PDO … Base table or view not found” error.
+- **Import selections in Add mode.** A new “Saved selections” box, unticked by default, adds the file's selections you don't have. A selection with the same name as one of yours is left alone, and only agencies you have go into it. The import preview and summary name them.
+- **Share code security.** The screen for a pasted code shows the sites searches will go to. A code can no longer send a built-in agency (Reuters…) to another site under its name: that setting is not taken, and the screen says so. A sign-in page must be on the agency's site (the editor checks it, and one elsewhere coming from a code or file is ignored).
+- Search address detection: when the keywords appear in several places (“/news/search?section=news&q=news”), only the search parameter is replaced.
+- **Agencies that fill in the field:** the keywords are recorded before the page can finish loading (a cached page no longer misses them); a site that switches between “www.” and the bare domain is accepted (the permission asked covers both); if the picked button is gone, a real submit button is looked for before the simulated Enter key, and a form that refuses to submit counts as a failure.
+- A button on the agency's page is never clicked instead of the right one: with “No button: use Enter”, Enter it is; if the picked button is gone, only a button of the same form can replace it. A fill that could not be done is dropped after 10 minutes, enough time to sign in (it no longer fires on a page opened later). On a reused tab, the fill waits for the new page.
+- A configuration file can no longer send a built-in agency to another site under its name either (unless you had already moved it there); the preview and the import summary say so. On shared hosting (github.io, blogspot, Amazon S3…), a sign-in page on another subdomain is refused.
+- **“Try”**, in the agency editor, always opens its own tab: it no longer takes a tab already open on the same site.
+- Detection of an address wrapped in gzip then base64: it is now recognised even when the base64 contains “/” or ends with “=”.
+- A message is no longer folded by an earlier message's timer; the side-panel button error folds like the others; a name containing “{name}” no longer garbles texts.
+- An agency (or a folder) that was just added no longer flashes green each time it is moved: the "added" highlight stops at the end of its animation, and as soon as it is moved.
+
 ## 3.8.2 — 30 November 2026 (Chrome Web Store)
 
 - **Messages under the search button** (information and errors): they unfold as they arrive and fold away by themselves after 15 seconds.
