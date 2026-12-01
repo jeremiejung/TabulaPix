@@ -113,7 +113,7 @@ L'historique des versions est tenu dans [`CHANGELOG.fr.md`](CHANGELOG.fr.md).
 
 ## Chrome Web Store
 
-Les éléments de la fiche (descriptions, justifications des autorisations, instructions pour l'examen) sont dans [`store/fiche-chrome-web-store.md`](store/fiche-chrome-web-store.md), les captures d'écran et la tuile promotionnelle dans [`store/images/`](store/images/), et la politique de confidentialité dans [`PRIVACY.md`](PRIVACY.md). Ne jamais citer de noms d'agences dans les descriptions du store.
+Les éléments de la fiche (descriptions, justifications des autorisations, instructions pour l'examen) sont dans [`store/fiche-chrome-web-store.md`](store/fiche-chrome-web-store.md), les captures d'écran et la tuile promotionnelle dans [`store/images/`](store/images/) (faites à partir de l'interface réelle, en français et en anglais : `node store/visuels/make.js`), et la politique de confidentialité dans [`PRIVACY.md`](PRIVACY.md). Ne jamais citer de noms d'agences dans les descriptions du store.
 
 ## Publier une version
 
