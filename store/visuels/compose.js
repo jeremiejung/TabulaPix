@@ -23,13 +23,13 @@ const css = `@font-face{font-family:Franklin;src:url(franklin.woff2) format('wof
 *{box-sizing:border-box;margin:0}html,body{width:100%;height:100%}
 body{background:#f6f5f1;color:#141414;font-family:Franklin,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
 .brand{display:flex;align-items:center;gap:12px;font-weight:850;font-size:24px;letter-spacing:-.03em}
-.brand img{width:34px;height:34px}
+.brand img{width:32px;height:32px}
 h1{font-weight:850;letter-spacing:-.03em;line-height:1;text-wrap:balance}
 p.lede{color:#3d3d3d;font-size:21px;line-height:1.5;text-wrap:pretty}
 p.note{color:#5f5f5f;font-size:15px;line-height:1.4;font-style:italic}
 .shot{background:#fff;border:1px solid #cfcdc6;overflow:hidden}
 .shot img{display:block}`;
-const brand = '<div class="brand"><img src="icon.svg" alt="">TabulaPix</div>';
+const brand = '<div class="brand"><img src="icon-32.svg" alt="">TabulaPix</div>'; // logos aux tailles dessinées au pixel : nets
 function side(lang, k, img, w, h) {
   const [t, l, n] = T[lang][k];
   return `<style>${css}
@@ -58,7 +58,7 @@ function wide(lang) {
 function banner(lang) {
   return `<style>${css}
   .wrap{display:grid;grid-template-columns:1fr 360px;gap:80px;height:560px;padding:0 110px 0 100px;align-items:center;overflow:hidden}
-  .brand{font-size:30px;gap:16px}.brand img{width:52px;height:52px}
+  .brand{font-size:30px;gap:16px}.brand img{width:48px;height:48px;content:url(icon-48.svg)}
   h1{font-size:50px;margin:30px 0 18px;max-width:14ch}
   .shot{align-self:start;margin-top:56px}
   </style><div class="wrap"><div>${brand}<h1>${T[lang].tag}</h1><p class="lede">${T[lang].sub}</p></div>
@@ -67,7 +67,7 @@ function banner(lang) {
 function tile(lang) {
   return `<style>${css}
   .wrap{height:280px;padding:36px 36px;display:flex;flex-direction:column;justify-content:space-between}
-  .brand{font-size:26px;gap:14px}.brand img{width:44px;height:44px}
+  .brand{font-size:26px;gap:14px}.brand img{width:48px;height:48px;content:url(icon-48.svg)}
   h1{font-size:30px;line-height:1.12;max-width:13ch}
   </style><div class="wrap">${brand}<h1>${T[lang].tag}</h1></div>`;
 }
