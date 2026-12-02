@@ -52,6 +52,7 @@ input[type=checkbox] { width: 15px; height: 15px; margin: 0; flex: none; }
 header { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; }
 h1 { font-size: 16px; font-weight: 750; letter-spacing: -.01em; margin: 0; }
 .brand { display: flex; align-items: center; gap: 7px; }
+.brand picture { display: flex; flex: none; } /* icône claire ou sombre selon le thème */
 .brand img { width: 16px; height: 16px; flex: none; } /* taille d'une icône dessinée au pixel (16, ou 32 en haute définition) : nette */
 #pin { margin-left: auto; }
 html.panel #organize { margin-left: auto; }
