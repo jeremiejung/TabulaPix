@@ -6,6 +6,9 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- Edit mode: the selections row, unusable while arranging, is hidden; with no selection, the "Selections" block and its instruction are gone.
+- Website: no rule between the demo and the tab strip it opens.
+
 ## 3.10.4 — 2 December 2026 (Chrome Web Store)
 
 - Dark mode: the icon in the window's header and on the site has a dark variant (light outline, dark inside, white cursor) instead of a white square.

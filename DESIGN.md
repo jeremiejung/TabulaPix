@@ -124,7 +124,7 @@ One self-hosted OFL variable face, **Libre Franklin** (`docs/assets/fonts/`, rom
 - Page width 1136px, gutter `clamp(16px, 4vw, 48px)`.
 - Hero: text column + demo column (300px), stacked below 860px.
 - "Dossiers et partage": a real capture of the window in normal mode, a selection lit and the first folder open (light and dark, `popup-{fr,en}[-dark].png`, 360 px wide so all selection pills show), text beside it, no caption (the text names the lit selection).
-- Sections are separated by full-width ink rules.
+- Sections are separated by full-width ink rules. No rule between the hero and the browser strip: the strip is the demo's result, read as its lower deck.
 
 ## Components
 

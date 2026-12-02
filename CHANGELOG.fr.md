@@ -6,6 +6,9 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Mode Modifier : la rangée de sélections, inutilisable pendant le rangement, est masquée ; sans sélection, le bloc « Sélections » et sa consigne disparaissent.
+- Site : plus de filet entre la démonstration et la barre d'onglets qu'elle ouvre.
+
 ## 3.10.4 — 2 décembre 2026 (Chrome Web Store)
 
 - Mode sombre : l'icône de l'en-tête de la fenêtre et du site a une variante sombre (contour clair, intérieur sombre, curseur blanc) au lieu d'un carré blanc.
