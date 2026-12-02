@@ -185,8 +185,24 @@
 
     <h2 id="backupTitle" data-i18n="backup.title">Sauvegarde et partage</h2>
     <div class="bar">
-      <button type="button" id="exportBtn" data-i18n="backup.export">Exporter</button>
+      <button type="button" id="exportBtn" data-i18n="backup.export" aria-expanded="false" aria-controls="exportBox">Exporter</button>
       <button type="button" id="importBtn" data-i18n="backup.import">Importer…</button>
+    </div>
+    <!-- Export : ce qu'on met dans le fichier -->
+    <div id="exportBox" class="replace-box adding" role="dialog" aria-labelledby="exportTitle" hidden>
+      <p id="exportTitle" class="replace-title"><span data-i18n="backup.export.title">Exporter dans un fichier</span></p>
+      <fieldset class="import-parts export-parts">
+        <legend class="sr-only" data-i18n="backup.export.parts">À exporter</legend>
+        <label class="import-part"><input type="checkbox" value="settings" checked> <span><strong data-i18n="backup.part.settings">Options</strong></span></label>
+        <label class="import-part"><input type="checkbox" value="agencies" checked> <span><strong data-i18n="backup.part.agencies">Agences</strong></span></label>
+        <label class="import-part"><input type="checkbox" value="folders" checked> <span><strong data-i18n="backup.part.folders">Dossiers</strong></span></label>
+        <label class="import-part"><input type="checkbox" value="selections" checked> <span><strong data-i18n="backup.part.selections">Sélections</strong></span></label>
+      </fieldset>
+      <p id="exportWarn" class="help" data-i18n="backup.export.warn" hidden>Sans « Agences », les agences que vous avez ajoutées ne suivent pas dans les dossiers et les sélections.</p>
+      <div class="replace-actions">
+        <button type="button" id="exportOk" class="primary" data-i18n="backup.export.ok">Exporter</button>
+        <button type="button" id="exportCancel" class="secondary" data-i18n="backup.replace.cancel">Annuler</button>
+      </div>
     </div>
     <div class="field share-paste">
       <label for="shareCodeInput" data-i18n="share.paste.label">Coller un code de partage</label>

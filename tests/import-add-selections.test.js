@@ -23,13 +23,13 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
       customAgencies: [{ id: 'custom-abcd', name: 'Autre', url: 'https://autre.example/s?q={q}' }],
       selections: [{ id: 's-1', name: 'sport', agencies: [c] }] };
     const without = mergeConfigImport(cur, parsed, { mode: 'add', parts: IMPORT_ADD_DEFAULT });
-    const withSel = mergeConfigImport(cur, parsed, { mode: 'add', parts: ['agencies', 'folders', 'selection'] });
+    const withSel = mergeConfigImport(cur, parsed, { mode: 'add', parts: ['agencies', 'folders', 'selections'] });
     // Sans la partie « Agences », une sélection faite seulement de l'agence du fichier n'a rien chez vous
     const f2 = { ...f, selections: [{ id: 's-4', name: 'Test seul', agencies: ['custom-abcd'] }] };
-    const alone = mergeConfigImport(cur, parseConfigImport(f2), { mode: 'add', parts: ['selection'] }).report;
+    const alone = mergeConfigImport(cur, parseConfigImport(f2), { mode: 'add', parts: ['selections'] }).report;
     const p2 = parseConfigImport(f2);
-    const fxAlone = importEffects(cur, p2, { mode: 'add', parts: ['selection'] }).selection;
-    const fxWith = importEffects(cur, p2, { mode: 'add', parts: ['agencies', 'selection'] }).selection;
+    const fxAlone = importEffects(cur, p2, { mode: 'add', parts: ['selections'] }).selections;
+    const fxWith = importEffects(cur, p2, { mode: 'add', parts: ['agencies', 'selections'] }).selections;
     const st = withSel.storage, rep = withSel.report;
     const added = st.customAgencies.find((x) => x.name === 'Photos Test');
     const matin = st.selections.find((s) => s.name === 'Matin');
@@ -38,7 +38,7 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
       names: st.selections.map((s) => s.name), rep: { n: rep.selectionNames, present: rep.selectionsPresent, skipped: rep.selectionsSkipped },
       matinOk: Boolean(matin && added && matin.id !== 's-1' && matin.agencies.includes(a) && matin.agencies.includes(added.id) && !matin.agencies.includes('custom-abcd')),
       mineKept: st.selections[0].name === 'sport' && st.selections[0].agencies[0] === c,
-      fx: importEffects(cur, parsed, { mode: 'add' }).selection,
+      fx: importEffects(cur, parsed, { mode: 'add' }).selections,
       msg: addedLines(rep).join(' '), alone: { n: alone.selectionNames.length, skipped: alone.selectionsSkipped }, fxAlone, fxWith,
     };
   }, ids);
@@ -51,24 +51,24 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   check('aperçu sans « Agences » : sélection ignorée, nommée', r.fxAlone.added.length === 0 && r.fxAlone.skipped.join() === 'Test seul', JSON.stringify(r.fxAlone));
   check('aperçu avec « Agences » : l’agence qui arrive la rend utile', r.fxWith.added.join() === 'Test seul' && r.fxWith.skipped.length === 0, JSON.stringify(r.fxWith));
   check('bilan : sélections ajoutées citées', /Sélections ajoutées : 1 \(Matin\)/.test(r.msg), r.msg);
-  // Boîte d'import : la case « Sélections enregistrées » existe en Ajouter, non cochée
+  // Boîte d'import : la case « Sélections » existe en Ajouter, non cochée
   await p.click('#settings'); await p.waitForTimeout(300);
   const file = await p.evaluate(async () => { const f = await buildConfigExport(); f.selections = [{ id: 's-9', name: 'Neuve', agencies: [AGENCIES[0].id] }]; return f; });
   await p.evaluate((f) => showImportConfirm(parseConfigImport(f)), file);
   await p.waitForSelector('#importConfirm:not([hidden])');
-  const box = '.import-part input[value="selection"]';
+  const box = '#importParts input[value="selections"]';
   const ui = async () => p.evaluate((b) => { const x = document.querySelector(b); return { checked: x.checked, disabled: x.disabled, label: x.closest('.import-part').querySelector('strong').textContent, parts: importChoice.parts }; }, box);
   const u1 = await ui();
-  check('Ajouter : « Sélections enregistrées » proposée, non cochée', u1.label === 'Sélections enregistrées' && !u1.checked && !u1.disabled && !u1.parts.includes('selection'), JSON.stringify(u1));
+  check('Ajouter : « Sélections » proposée, non cochée', u1.label === 'Sélections' && !u1.checked && !u1.disabled && !u1.parts.includes('selections'), JSON.stringify(u1));
   await p.click(box);
   const u2 = await ui();
-  check('Ajouter : cochée, elle est prise', u2.checked && u2.parts.includes('selection'), JSON.stringify(u2));
+  check('Ajouter : cochée, elle est prise', u2.checked && u2.parts.includes('selections'), JSON.stringify(u2));
   await p.click('input[name="importMode"][value="replace"]');
   const u3 = await ui();
-  check('Remplacer : libellé d’origine, cochée par défaut', u3.label.startsWith('Cases cochées') && u3.checked, JSON.stringify(u3));
+  check('Remplacer : même libellé, cochée par défaut', u3.label === 'Sélections' && u3.checked, JSON.stringify(u3));
   await p.click(box); await p.click('input[name="importMode"][value="add"]');
   const u4 = await ui();
-  check('chaque mode garde son choix', u4.checked && u4.parts.includes('selection'), JSON.stringify(u4));
+  check('chaque mode garde son choix', u4.checked && u4.parts.includes('selections'), JSON.stringify(u4));
   await p.click('#importOk'); await p.waitForTimeout(500);
   const after = await p.evaluate(async () => ({ sels: (await chrome.storage.local.get('selections')).selections || [], msg: backupMsg.textContent }));
   check('import fait : la sélection est là et le bilan le dit', after.sels.some((s) => s.name === 'Neuve') && after.msg.includes('Neuve'), JSON.stringify(after));

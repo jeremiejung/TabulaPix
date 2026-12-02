@@ -356,10 +356,20 @@ function sameAgencySite(builtin, custom, options) {
  *   affiche pas encore, pour ne rien perdre lors des échanges.
  * L'état coché d'un dossier n'est pas enregistré : il se déduit de ses
  * agences (toutes cochées, aucune, ou certaines = à moitié coché).
+ *
+ * Export partiel (format 8) : contains liste les parties du fichier
+ * (EXPORT_PARTS). Une partie absente n'est jamais importée : sans
+ * « agencies », les agences ne sont que celles fournies, réduites à
+ * { id, builtin, folder? } pour ranger les dossiers et relire les
+ * sélections. Un fichier partiel exige un lecteur qui comprend contains
+ * (minReaderVersion 2) ; un fichier complet reste lisible par tous.
  */
 const CONFIG_FORMAT = "tabulapix-config";
-const CONFIG_FORMAT_VERSION = 7; // version du format écrit par cette extension (2 : dossiers repliés ; 3 : dossiers masqués ; 4 : page de connexion ; 5 : groupes d'onglets ; 6 : sélections ; 7 : sélections masquées)
-const CONFIG_READER_VERSION = 1; // plus haut minReaderVersion que cette extension sait lire
+const CONFIG_FORMAT_VERSION = 8; // version du format écrit par cette extension (2 : dossiers repliés ; 3 : dossiers masqués ; 4 : page de connexion ; 5 : groupes d'onglets ; 6 : sélections ; 7 : sélections masquées ; 8 : contenu choisi, contains)
+const CONFIG_READER_VERSION = 2; // plus haut minReaderVersion que cette extension sait lire (2 : fichier partiel, contains)
+// Parties d'un fichier, dans l'ordre affiché à l'export comme à l'import.
+const EXPORT_PARTS = ["settings", "agencies", "folders", "selections"];
+const EXPORT_PARTS_KEY = "exportParts"; // dernier choix fait à l'export
 const CONFIG_MAX_BYTES = 1024 * 1024;
 const FOLDERS_KEY = "agencyFolders";     // [ { id, name, color?, collapsed?, hidden? } ]
 const FOLDER_OF_KEY = "agencyFolderOf";  // { idAgence: idDossier }
@@ -408,7 +418,8 @@ function cleanSelections(list, known) {
 }
 const newSelectionId = () => "s-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
-async function buildConfigExport() {
+async function buildConfigExport(parts = EXPORT_PARTS) {
+  const want = new Set(EXPORT_PARTS.filter((p) => parts.includes(p)));
   const data = await chrome.storage.local.get({
     [STORAGE_KEYS.checked]: null, [STORAGE_KEYS.order]: [], [CUSTOM_KEY]: [], [OVERRIDES_KEY]: {},
     [HIDDEN_KEY]: [], [REMOVED_KEY]: [], [OPTIONS_KEY]: {}, [LANG_KEY]: "auto",
@@ -432,10 +443,14 @@ async function buildConfigExport() {
   for (const id of Array.isArray(data[STORAGE_KEYS.order]) ? data[STORAGE_KEYS.order] : []) if (byId.has(id) && !order.includes(id)) order.push(id);
   for (const x of all) if (!order.includes(x.a.id)) order.push(x.a.id);
 
-  const agencies = order.map((id) => {
+  // Sans « agences » : les agences fournies seulement, sans leurs réglages ni
+  // leurs cases (de quoi ranger les dossiers et relire les sélections).
+  const bare = want.has("folders") || want.has("selections"); // utiles seulement pour ranger ou relire
+  const agencies = order.filter((id) => want.has("agencies") || (bare && byId.get(id).builtin)).map((id) => {
     const { a, builtin } = byId.get(id);
-    const entry = { id, builtin, name: a.name, checked: checked.has(id), hidden: hidden.has(id) };
-    if (folderIds.has(folderOf[id])) entry.folder = folderOf[id];
+    const entry = want.has("agencies") ? { id, builtin, name: a.name, checked: checked.has(id), hidden: hidden.has(id) } : { id, builtin };
+    if (want.has("folders") && folderIds.has(folderOf[id])) entry.folder = folderOf[id];
+    if (!want.has("agencies")) return entry;
     const src = builtin ? overrides[id] : a;
     if (builtin && src && typeof src === "object") {
       for (const k of ["name", "url", "payload", "encode", "fill", "login"]) if (src[k] !== undefined) entry[k] = src[k];
@@ -444,18 +459,21 @@ async function buildConfigExport() {
     }
     return entry;
   });
-  return {
+  const kept = new Set(agencies.map((e) => e.id));
+  const file = {
     format: CONFIG_FORMAT,
     formatVersion: CONFIG_FORMAT_VERSION,
-    minReaderVersion: 1,
+    minReaderVersion: want.size === EXPORT_PARTS.length ? 1 : 2, // complet : lisible par toutes les versions
+    contains: [...want],
     exportedAt: new Date().toISOString(),
-    app: { name: "TabulaPix", version: chrome.runtime.getManifest().version },
-    settings: { language: data[LANG_KEY], options: data[OPTIONS_KEY] || {}, tabGroups: await exportedTabGroups(data[TAB_GROUPS_KEY]) },
-    folders,
-    agencies,
-    selections: cleanSelections(data[SELECTIONS_KEY], new Set(order)),
-    removedBuiltins: AGENCIES.filter((a) => removed.has(a.id)).map((a) => a.id)
+    app: { name: "TabulaPix", version: chrome.runtime.getManifest().version }
   };
+  if (want.has("settings")) file.settings = { language: data[LANG_KEY], options: data[OPTIONS_KEY] || {}, tabGroups: await exportedTabGroups(data[TAB_GROUPS_KEY]) };
+  file.folders = want.has("folders") ? folders : [];
+  file.agencies = agencies;
+  if (want.has("selections")) file.selections = cleanSelections(data[SELECTIONS_KEY], kept);
+  file.removedBuiltins = want.has("agencies") ? AGENCIES.filter((a) => removed.has(a.id)).map((a) => a.id) : [];
+  return file;
 }
 
 // Vérifie un fichier importé (il peut venir d'un collègue : rien n'est pris
@@ -473,6 +491,8 @@ function parseConfigImport(file) {
   if (!Number.isInteger(minReader) || minReader < 1) return { error: "backup.err.format" };
   if (minReader > CONFIG_READER_VERSION) return { error: "backup.err.newer" };
   const newer = formatVersion > CONFIG_FORMAT_VERSION;
+  // Fichier partiel (format 8) : seules les parties listées sont importables.
+  const contains = Array.isArray(file.contains) ? EXPORT_PARTS.filter((p) => file.contains.includes(p)) : null;
 
   // Réglages
   const settings = file.settings && typeof file.settings === "object" ? file.settings : {};
@@ -542,7 +562,7 @@ function parseConfigImport(file) {
   }
 
   // Aucune agence utilisable : on ne remplace pas la configuration par du vide.
-  if (!order.length) return { error: "backup.err.empty" };
+  if (!order.length && (!contains || contains.includes("agencies"))) return { error: "backup.err.empty" };
 
   // Sites dont il faudra accorder l'autorisation : agences qui remplissent un
   // champ (ajoutées, ou fournies déplacées sur un autre site ; Chrome ne
@@ -564,6 +584,7 @@ function parseConfigImport(file) {
       ...(selections ? { [SELECTIONS_KEY]: selections } : {})
     },
     // Retirées « pour de vrai » : sans compter les doublons d'une agence ajoutée du fichier.
+    contains,
     summary: { agencies: order.length, custom: custom.length, folders: folders.length, removed: AGENCIES.filter((a) => removed.has(a.id) && !custom.some((c) => sameAgencySite(a, c, options))).length, modified: Object.keys(overrides).length, checked: checked.length, hidden: hidden.length, skipped, unknown, newer },
     hosts
   };
@@ -582,9 +603,10 @@ async function exportedTabGroups(pref) {
 /*
  * L'utilisateur choisit ce qu'il importe (parts) et comment (mode) :
  *   parts : agencies (agences ajoutées, modifications et suppressions des
- *           agences fournies, ordre), selection (cases cochées, sélections
- *           enregistrées et agences masquées), folders (dossiers, couleurs, rangement), settings
- *           (langue, options, groupes d'onglets) ;
+ *           agences fournies, ordre, cases cochées et agences masquées),
+ *           selections (sélections enregistrées), folders (dossiers, couleurs,
+ *           rangement), settings (langue, options, groupes d'onglets) ;
+ *           une partie absente du fichier (contains) n'est jamais prise ;
  *   mode  : "replace" — chaque partie choisie remplace la sienne, le reste
  *           ne change pas ; "add" — seul ce qui manque est ajouté (agences
  *           ajoutées, agences fournies supprimées chez l'utilisateur, dossiers),
@@ -594,8 +616,8 @@ async function exportedTabGroups(pref) {
  * parseConfigImport. Renvoie { storage (valeurs à écrire), hosts (sites à
  * autoriser), report }.
  */
-const IMPORT_PARTS = ["agencies", "selection", "folders", "settings"];
-const IMPORT_ADD_PARTS = ["agencies", "folders", "selection"]; // parties qui ont un sens en mode « ajouter »
+const IMPORT_PARTS = EXPORT_PARTS;
+const IMPORT_ADD_PARTS = ["agencies", "folders", "selections"]; // parties qui ont un sens en mode « ajouter »
 // Cochées d'emblée en mode « ajouter » : les sélections du fichier seulement si on le demande.
 const IMPORT_ADD_DEFAULT = ["agencies", "folders"];
 // Réglages qu'on peut remplacer un par un : langue, chaque option, groupes d'onglets.
@@ -603,7 +625,8 @@ const IMPORT_SETTINGS = ["language", ...OPTIONS.map((o) => "opt:" + o.id), "tabG
 
 function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SETTINGS }) {
   const F = parsed.storage;
-  const want = new Set((parts || []).filter((p) => (mode === "add" ? IMPORT_ADD_PARTS : IMPORT_PARTS).includes(p)));
+  const want = new Set((parts || []).filter((p) => (mode === "add" ? IMPORT_ADD_PARTS : IMPORT_PARTS).includes(p)
+    && (!parsed.contains || parsed.contains.includes(p))));
   const arr = (v) => (Array.isArray(v) ? v : []);
   const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
   const options = obj(current[OPTIONS_KEY]);
@@ -747,7 +770,7 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
     // Sélections du fichier qui vous manquent : une sélection du même nom que l'une
     // des vôtres n'est pas touchée ; seules les agences que vous avez y entrent
     // (une agence ajoutée du fichier, même renumérotée, garde sa place).
-    if (want.has("selection") && Array.isArray(F[SELECTIONS_KEY])) {
+    if (want.has("selections") && Array.isArray(F[SELECTIONS_KEY])) {
       const finalIds = new Set(idsOf(removed, custom));
       const effective = AGENCIES.filter((a) => !removed.includes(a.id)).map((a) => applyOverride(a, overrides[a.id], options)).concat(custom);
       const mapId = new Map();
@@ -784,14 +807,14 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
     for (const id of after) if (!order.includes(id)) order.push(id);
     order = order.filter((id) => after.has(id));
     const arrived = [...after].filter((id) => !before.has(id));
-    // Cases : celles du fichier pour les agences qu'il connaît (toutes si
-    // « sélection » est choisie, sinon seulement les agences qui arrivent).
-    const takeFromFile = new Set(want.has("selection") ? [...after].filter((id) => fileKnows.has(id)) : arrived);
+    // Cases cochées et agences masquées : celles du fichier pour les agences qu'il
+    // connaît si « agences » est choisie (sinon, rien ne change).
+    const takeFromFile = new Set(want.has("agencies") ? [...after].filter((id) => fileKnows.has(id)) : arrived);
     const pick = (mineList, fileSet) => [...after].filter((id) => (takeFromFile.has(id) ? fileSet.has(id) : mineList.includes(id)));
     checked = pick(checked, fileChecked);
     hidden = pick(hidden, fileHidden);
     // Sélections du fichier à la place des vôtres (un fichier plus ancien n'en a pas : les vôtres restent).
-    if (want.has("selection") && Array.isArray(F[SELECTIONS_KEY])) {
+    if (want.has("selections") && Array.isArray(F[SELECTIONS_KEY])) {
       selections = F[SELECTIONS_KEY];
       out[SEL_ORIGIN_KEY] = null; // plus de « cases d'avant » qui ne correspondraient à rien
     }
@@ -855,19 +878,21 @@ function importEffects(current, parsed, { mode, settings = IMPORT_SETTINGS, part
   const same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
   const effects = {};
   for (const part of mode === "add" ? IMPORT_ADD_PARTS : IMPORT_PARTS) {
-    const with_ = mode === "add" && part === "selection" && parts.includes("agencies") ? ["agencies", part] : [part];
+    const with_ = mode === "add" && part === "selections" && parts.includes("agencies") ? ["agencies", part] : [part];
     const { storage: st, report } = mergeConfigImport(current, parsed, { mode, parts: with_, settings });
     const before = new Set(idsOf(base)), after = new Set(idsOf(st));
     let e;
     if (mode === "add") {
       e = part === "agencies"
         ? { added: report.added, taken: report.taken, refused: report.refused, present: report.present, full: report.full }
-        : part === "selection" ? { added: report.selectionNames, present: report.selectionsPresent, skipped: report.skippedNames }
+        : part === "selections" ? { added: report.selectionNames, present: report.selectionsPresent, skipped: report.skippedNames }
         : { added: report.foldersAdded, present: report.foldersPresent, filed: report.filed };
     } else if (part === "agencies") {
       const ov0 = base[OVERRIDES_KEY] || {}, ov1 = st[OVERRIDES_KEY] || {};
+      const on = (s, key, id) => (s[key] || []).includes(id);
       e = {
         refused: report.refused,
+        boxes: [...after].filter((id) => before.has(id) && (on(base, STORAGE_KEYS.checked, id) !== on(st, STORAGE_KEYS.checked, id) || on(base, HIDDEN_KEY, id) !== on(st, HIDDEN_KEY, id))).length,
         arrive: [...after].filter((id) => !before.has(id)).map((id) => nameOf(st, id)),
         leave: [...before].filter((id) => !after.has(id)).map((id) => nameOf(base, id)),
         edited: [...after].filter((id) => before.has(id) && (AGENCIES.some((a) => a.id === id)
@@ -875,10 +900,8 @@ function importEffects(current, parsed, { mode, settings = IMPORT_SETTINGS, part
           : !same((base[CUSTOM_KEY] || []).find((a) => a.id === id), (st[CUSTOM_KEY] || []).find((a) => a.id === id))))
           .map((id) => nameOf(base, id)) // nom actuel : c'est la version de l'utilisateur qui est remplacée
       };
-    } else if (part === "selection") {
-      const on = (st, key, id) => (st[key] || []).includes(id);
-      e = { changed: [...after].filter((id) => on(base, STORAGE_KEYS.checked, id) !== on(st, STORAGE_KEYS.checked, id) || on(base, HIDDEN_KEY, id) !== on(st, HIDDEN_KEY, id)).length,
-        sets: same(base[SELECTIONS_KEY], st[SELECTIONS_KEY]) ? -1 : (st[SELECTIONS_KEY] || []).length };
+    } else if (part === "selections") {
+      e = { sets: same(base[SELECTIONS_KEY], st[SELECTIONS_KEY]) ? -1 : (st[SELECTIONS_KEY] || []).length };
     } else if (part === "folders") {
       const f0 = new Map(base[FOLDERS_KEY].map((f) => [f.id, f])), f1 = new Map(st[FOLDERS_KEY].map((f) => [f.id, f]));
       e = {

@@ -23,8 +23,9 @@ document.getElementById("restoreRemoved").addEventListener("click", async () => 
 });
 
 // Export : un fichier JSON téléchargé (aucun envoi nulle part). Renvoie son nom.
-async function exportConfig() {
-  const config = await buildConfigExport();
+// parts : ce qu'on y met (tout, par défaut : « Exporter d'abord » garde tout).
+async function exportConfig(parts = EXPORT_PARTS) {
+  const config = await buildConfigExport(parts);
   const name = `tabulapix-config-${new Date().toISOString().slice(0, 10)}.json`;
   const url = URL.createObjectURL(new Blob([JSON.stringify(config, null, 2) + "\n"], { type: "application/json" }));
   const a = document.createElement("a");
@@ -36,13 +37,48 @@ async function exportConfig() {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   return name;
 }
+// « Exporter » : on choisit d'abord ce qu'on met dans le fichier (dernier choix gardé).
+const exportBox = $id("exportBox");
+const exportBoxes = () => [...exportBox.querySelectorAll('input[type="checkbox"]')];
+function renderExportChoice() {
+  const on = exportBoxes().filter((b) => b.checked).map((b) => b.value);
+  $id("exportOk").disabled = !on.length;
+  // Dossiers ou sélections sans les agences : vos agences ajoutées ne suivent pas.
+  $id("exportWarn").hidden = on.includes("agencies") || !(on.includes("folders") || on.includes("selections"));
+}
+function hideExportBox({ focus = false } = {}) {
+  if (exportBox.hidden) return;
+  exportBox.hidden = true;
+  $id("exportBtn").setAttribute("aria-expanded", "false");
+  if (focus) $id("exportBtn").focus();
+}
 document.getElementById("exportBtn").addEventListener("click", async () => {
-  flash(t("backup.exported", { file: await exportConfig() }), backupMsg, "ok");
+  if (!exportBox.hidden) { hideExportBox(); return; }
+  hideImportConfirm();
+  const saved = (await chrome.storage.local.get(EXPORT_PARTS_KEY))[EXPORT_PARTS_KEY];
+  const chosen = Array.isArray(saved) && saved.some((p) => EXPORT_PARTS.includes(p)) ? saved : EXPORT_PARTS;
+  for (const b of exportBoxes()) b.checked = chosen.includes(b.value);
+  renderExportChoice();
+  exportBox.hidden = false;
+  $id("exportBtn").setAttribute("aria-expanded", "true");
+  exportBoxes()[0].focus();
+});
+exportBox.addEventListener("change", renderExportChoice);
+exportBox.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); hideExportBox({ focus: true }); } });
+$id("exportCancel").addEventListener("click", () => hideExportBox({ focus: true }));
+$id("exportOk").addEventListener("click", async () => {
+  const parts = exportBoxes().filter((b) => b.checked).map((b) => b.value);
+  if (!parts.length) return;
+  await chrome.storage.local.set({ [EXPORT_PARTS_KEY]: parts });
+  const file = await exportConfig(parts);
+  hideExportBox({ focus: true });
+  flash(t("backup.exported", { file }), backupMsg, "ok");
 });
 
 // Import : dans la popup, Chrome la ferme à l'ouverture du sélecteur de
 // fichier ; on ouvre donc TabulaPix dans un onglet pour choisir le fichier.
 document.getElementById("importBtn").addEventListener("click", () => {
+  hideExportBox();
   if (isPopup) {
     chrome.tabs.create({ url: chrome.runtime.getURL("popup.html#import") });
     window.close();
@@ -101,13 +137,10 @@ function importPartFx(part, e, add, pick) {
   // Agences fournies que le fichier envoie sur un autre site : non reprises, et dit.
   const refused = e.refused && e.refused.length ? t("backup.fx.refused", { n: e.refused.length }) + " (" + e.refused.slice(0, 3).join(", ") + (e.refused.length > 3 ? ", …" : "") + ")" : "";
   if (add && part === "agencies") return { n: e.added.length + e.taken.length, text: fxJoin([e.added.length || !e.taken.length ? t("backup.fx.toAdd", { n: e.added.length }) + fxNames(e.added) : "", e.taken.length ? t("backup.fx.taken", { n: e.taken.length }) + fxNames(e.taken) : "", e.present ? t("backup.fx.present", { n: e.present }) : "", e.full ? t("backup.fx.full", { n: e.full }) : "", refused]) };
-  if (add && part === "selection") return { n: e.added.length, text: fxJoin([t("backup.fx.toAdd", { n: e.added.length }) + fxNames(e.added), e.present ? t("backup.fx.selPresent", { n: e.present }) : "", e.skipped.length ? t("backup.fx.selSkipped", { n: e.skipped.length }) + fxNames(e.skipped) : ""]) };
+  if (add && part === "selections") return { n: e.added.length, text: fxJoin([t("backup.fx.toAdd", { n: e.added.length }) + fxNames(e.added), e.present ? t("backup.fx.selPresent", { n: e.present }) : "", e.skipped.length ? t("backup.fx.selSkipped", { n: e.skipped.length }) + fxNames(e.skipped) : ""]) };
   if (add) return { n: e.added + e.filed, text: fxJoin([t("backup.fx.toAdd", { n: e.added }), e.present ? t("backup.fx.presentF", { n: e.present }) : "", e.filed ? t("backup.fx.filed", { n: e.filed }) : ""]) };
-  if (part === "agencies") return { n: e.arrive.length + e.leave.length + e.edited.length, text: fxJoin([e.arrive.length ? t("backup.fx.arrive", { n: e.arrive.length }) + fxNames(e.arrive) : "", e.edited.length ? t("backup.fx.edited", { n: e.edited.length }) + fxNames(e.edited) : "", e.leave.length ? t("backup.fx.leave", { n: e.leave.length }) + fxNames(e.leave) : "", refused]) };
-  if (part === "selection") {
-    const sets = e.sets >= 0 ? t("backup.fx.sets", { n: e.sets }) : "";
-    return { n: e.changed + (sets ? 1 : 0), text: e.changed || sets ? fxJoin([e.changed ? t("backup.fx.boxes", { n: e.changed }) : "", sets]) : t("backup.fx.none") };
-  }
+  if (part === "agencies") return { n: e.arrive.length + e.leave.length + e.edited.length + e.boxes, text: fxJoin([e.arrive.length ? t("backup.fx.arrive", { n: e.arrive.length }) + fxNames(e.arrive) : "", e.edited.length ? t("backup.fx.edited", { n: e.edited.length }) + fxNames(e.edited) : "", e.leave.length ? t("backup.fx.leave", { n: e.leave.length }) + fxNames(e.leave) : "", e.boxes ? t("backup.fx.boxes", { n: e.boxes }) : "", refused]) };
+  if (part === "selections") return { n: e.sets >= 0 ? 1 : 0, text: e.sets >= 0 ? t("backup.fx.sets", { n: e.sets }) : t("backup.fx.none") };
   if (part === "folders") return { n: e.created + e.removed + e.edited + e.moved, text: fxJoin([e.created ? t("backup.fx.fCreated", { n: e.created }) : "", e.removed ? t("backup.fx.fRemoved", { n: e.removed }) : "", e.edited ? t("backup.fx.fEdited", { n: e.edited }) : "", e.moved ? t("backup.fx.moved", { n: e.moved }) : ""]) };
   const changes = e.items.filter((x) => !x.same && pick.includes(x.id)).length;
   return { n: changes, text: changes ? t("backup.fx.settings", { n: changes }) : t("backup.fx.none") };
@@ -125,8 +158,10 @@ function renderImportChoice() {
   const inFile = (id) => (id === "language" ? true : id === "tabGroups" ? Boolean(F[TAB_GROUPS_KEY]) : (F[OPTIONS_KEY] || {})[id.slice(4)] !== undefined);
   const pick = [...$id("importSettings").querySelectorAll("input")].filter((b) => b.checked && inFile(b.value)).map((b) => b.value);
   const boxes = [...$id("importParts").querySelectorAll(".import-part input")];
+  // Partie absente d'un fichier partiel : grisée, jamais prise.
+  const inFilePart = (p) => !pendingImport.contains || pendingImport.contains.includes(p);
   for (const box of boxes) {
-    const usable = !add || IMPORT_ADD_PARTS.includes(box.value);
+    const usable = (!add || IMPORT_ADD_PARTS.includes(box.value)) && inFilePart(box.value);
     // Chaque mode garde ses propres cases : passer de l'un à l'autre retrouve le choix
     // fait dans chacun (les sélections, cochées en Remplacer, ne le sont pas en Ajouter).
     if (box.dataset.mode !== mode) {
@@ -140,14 +175,13 @@ function renderImportChoice() {
   const parts = [];
   let changes = 0;
   for (const box of boxes) {
-    const usable = !add || IMPORT_ADD_PARTS.includes(box.value);
+    const usable = (!add || IMPORT_ADD_PARTS.includes(box.value)) && inFilePart(box.value);
     box.disabled = !usable;
     const row = box.closest(".import-part");
-    // En mode Ajouter, la partie « sélection » n'apporte que les sélections enregistrées.
-    row.querySelector("strong").textContent = t(add && box.value === "selection" ? "backup.part.selections" : "backup.part." + box.value);
     row.classList.toggle("is-off", !usable);
+    row.querySelector(".only-replace").textContent = t(inFilePart(box.value) ? "backup.part.replaceOnly" : "backup.fx.absent");
     // Code d'une agence seule : pas de ligne « Dossiers » ; un code n'a jamais de sélections.
-    row.hidden = Boolean(pendingImport.share && ((box.value === "folders" && !(F[FOLDERS_KEY] || []).length) || box.value === "selection"));
+    row.hidden = Boolean(pendingImport.share && ((box.value === "folders" && !(F[FOLDERS_KEY] || []).length) || box.value === "selections"));
     if (row.hidden) continue;
     const r = usable ? importPartFx(box.value, fx[box.value], add, pick) : { n: 0, text: "" };
     row.querySelector(".detail").textContent = r.text;
@@ -157,7 +191,7 @@ function renderImportChoice() {
   }
   // Réglages un par un (mode Remplacer, partie « Réglages » cochée).
   const subs = $id("importSettings");
-  subs.hidden = add;
+  subs.hidden = add || !inFilePart("settings"); // fichier sans options : rien à détailler
   for (const b of subs.querySelectorAll("input")) {
     const item = fx.settings ? fx.settings.items.find((x) => x.id === b.value) : null;
     b.disabled = add || !settingsOn.checked || !inFile(b.value);
@@ -241,7 +275,7 @@ async function showImportConfirm(result, { focus = true } = {}) {
     el.append(box, text);
     return el;
   };
-  const labels = { agencies: t("backup.part.agencies"), selection: t("backup.part.selection"), folders: t("backup.part.folders"), settings: t("backup.part.settings") };
+  const labels = Object.fromEntries(IMPORT_PARTS.map((p) => [p, t("backup.part." + p)]));
   // Cases de chaque mode : celles du choix précédent ; sinon, en Ajouter, agences et
   // dossiers (pas les sélections) ; en Remplacer, tout.
   const partBox = (id) => {
@@ -417,6 +451,7 @@ function closeFactory() {
   $id("factoryBtn").focus();
 }
 $id("factoryBtn").addEventListener("click", async () => {
+  hideExportBox();
   const st = await chrome.storage.local.get(null);
   const count = (k) => (Array.isArray(st[k]) ? st[k].length : st[k] && typeof st[k] === "object" ? Object.keys(st[k]).length : 0);
   const items = [[CUSTOM_KEY, "factory.fx.custom"], [OVERRIDES_KEY, "factory.fx.edited"], [REMOVED_KEY, "factory.fx.removed"], [SELECTIONS_KEY, "factory.fx.selections"]]
