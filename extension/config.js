@@ -202,10 +202,12 @@ const AGENCIES = [
     name: "Signatures",
     folder: "tp-reportage",
     defaultChecked: false,
-    // Adresse de recherche (nouvelle recherche à chaque fois) : la page /recherche seule
-    // réaffiche la recherche précédente de la session, qui peut avoir expiré côté site
-    // (erreur « PDO … Base table or view not found »).
-    url: "https://recherche.signatures-photographies.com/recherche?nouvelleRecherchePhoto=1&mrType%5BvalFulltext%5D=fulltext&mrValeur%5BvalFulltext%5D={q}",
+    // Champ rempli depuis l'accueil. Le site plante (« PDO … Base table or view not
+    // found ») si sa première page de la session est une recherche sans résultat, et
+    // la page /recherche seule réaffiche une ancienne recherche parfois expirée :
+    // l'accueil ouvre la session sans rien réafficher, puis la recherche part du formulaire.
+    url: "https://recherche.signatures-photographies.com/",
+    fill: { input: "#fullTextInput", submit: "button[type=\"submit\"]" },
     // La connexion s'ouvre dans une fenêtre de la page d'accueil (pas de page à part) :
     // l'icône « Se connecter » ouvre l'accueil ; la recherche n'est pas relancée d'elle-même.
     login: "https://recherche.signatures-photographies.com/"

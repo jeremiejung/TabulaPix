@@ -6,6 +6,11 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.10.1 — 2 décembre 2026 (Chrome Web Store)
+
+- **Signatures** : la recherche est tapée dans le champ de la page d'accueil du site. Le site affichait une erreur « PDO … Base table or view not found » quand la première page ouverte dans la session était une recherche sans résultat. Chrome redemande une fois l'autorisation pour ce site.
+- Agences qui remplissent le champ : sur un onglet réutilisé, la recherche n'était plus tapée si le site redirigeait sa page d'accueil vers une autre adresse (depuis la 3.9.0).
+
 ## 3.10.0 — 2 décembre 2026 (Chrome Web Store)
 
 - **Site et visuels du Chrome Web Store** refaits avec la nouvelle identité : une page sobre façon journal (filets, titres en Libre Franklin), sans étapes numérotées ni coches, avec des textes plus courts ; le bouton d'installation reprend le bouton de recherche de l'extension. Les images d'aperçu des liens suivent.

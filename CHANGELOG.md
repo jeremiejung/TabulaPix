@@ -6,6 +6,11 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.10.1 — 2 December 2026 (Chrome Web Store)
+
+- **Signatures**: the search is typed into the field of the site's home page. The site showed a “PDO … Base table or view not found” error when the first page opened in the session was a search with no results. Chrome asks once for permission for that site.
+- Agencies that fill in the field: on a reused tab, the search was no longer typed if the site redirected its home page to another address (since 3.9.0).
+
 ## 3.10.0 — 2 December 2026 (Chrome Web Store)
 
 - **New visual identity.** The logo keeps its frame, magnifier and cursor, but its top-right corner turns into big pixels, with one red pixel; the cursor becomes a thinner pixel text cursor; the magnifier takes a more muted red. The search button turns dark grey, with the same pixel corner and two red pixels; the other filled buttons and pills take that grey, and folder titles get the same corner. Bright red stays for errors and actions that cannot be undone.

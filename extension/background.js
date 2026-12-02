@@ -212,6 +212,19 @@ async function sweep(jobs, q) {
       // Onglet fermé entre-temps : on en ouvre un nouveau, sans bloquer les autres agences.
       try { tab = await chrome.tabs.create({ url: job.url, active: false }); } catch (_) { continue; }
     }
+    // Onglet réutilisé : Chrome a pris en compte la nouvelle navigation ; la page qui
+    // finira de charger est la sienne, même si le site la redirige ailleurs (Chrome ne
+    // signale alors que l'adresse d'arrivée, jamais celle demandée).
+    if (fillJob && reuse[i] && tab.id === reuse[i].id) {
+      await updatePending((pending) => { if (pending[tab.id] && pending[tab.id].waitLoading) pending[tab.id].armed = true; });
+      // Page en cache déjà chargée avant cet instant : on tape maintenant.
+      try {
+        const now = await chrome.tabs.get(tab.id);
+        let h = null;
+        try { h = new URL(now.url).hostname; } catch (_) { /* pas encore d'adresse */ }
+        if (now.status === "complete" && sameOrTwinHost(h, job.host)) runPendingFill(tab.id, now);
+      } catch (_) { /* fermé */ }
+    }
     if (fillJob && tab.id !== (reuse[i] && reuse[i].id)) {
       // Nouvel onglet : noté tout de suite ; s'il a déjà fini de charger, on tape maintenant.
       await updatePending((pending) => { pending[tab.id] = { ...fillJob }; });
@@ -333,8 +346,9 @@ async function runPendingFill(tabId, tab) {
     const j = pending[tabId];
     if (!j) return null;
     if (!j.at || Date.now() - j.at > PENDING_MS) { delete pending[tabId]; return null; } // trop ancienne : oubliée
-    // Fin du chargement de la page d'avant (sauf si c'est déjà la page demandée).
-    if (j.waitLoading && !(tab && sameNavUrl(tab.url, j.waitUrl))) return null;
+    // Fin du chargement de la page d'avant : ni la page demandée, ni une page arrivée
+    // après que Chrome a lancé la nouvelle navigation.
+    if (j.waitLoading && !j.armed && !(tab && sameNavUrl(tab.url, j.waitUrl))) return null;
     if (!sameOrTwinHost(host, j.host)) { // avec ou sans « www. » : même site
       if (j.attempts + 1 < MAX_ATTEMPTS) pending[tabId] = { ...j, attempts: j.attempts + 1 };
       else delete pending[tabId];
