@@ -6,6 +6,7 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- **New visual identity.** The logo keeps its frame, magnifier and cursor, but its top-right corner turns into big pixels, with one red pixel; the cursor becomes a thinner pixel text cursor; the magnifier takes a more muted red. The search button turns dark grey, with the same pixel corner and two red pixels; the other filled buttons and pills take that grey, and folder titles get the same corner. Bright red stays for errors and actions that cannot be undone.
 - **Settings reordered**: Tabs, Quick access, Backup and sharing, Agencies (Pixpalace subdomain and removed agencies), Language, then Factory settings last.
 - **Factory settings**: instead of Chrome's dialog, a box says what will be erased (added, edited, removed agencies, selections, site permissions), with **Export first**, **Erase everything** and **Cancel** (or Esc).
 - **Import in Replace mode**: **Export first** button in the box; from the settings, the box shows on its own, at the top, and the summary then appears in its place.
