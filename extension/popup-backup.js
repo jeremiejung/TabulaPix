@@ -43,8 +43,6 @@ const exportBoxes = () => [...exportBox.querySelectorAll('input[type="checkbox"]
 function renderExportChoice() {
   const on = exportBoxes().filter((b) => b.checked).map((b) => b.value);
   $id("exportOk").disabled = !on.length;
-  // Dossiers ou sélections sans les agences : vos agences ajoutées ne suivent pas.
-  $id("exportWarn").hidden = on.includes("agencies") || !(on.includes("folders") || on.includes("selections"));
 }
 function hideExportBox({ focus = false } = {}) {
   if (exportBox.hidden) return;

@@ -83,15 +83,12 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   // Écran : « Exporter » ouvre le choix ; avertissement ; dernier choix gardé.
   await p.click('#settings'); await p.waitForSelector('#settingsView:not([hidden])');
   await p.click('#exportBtn');
-  const ui = () => p.evaluate(() => ({ open: !exportBox.hidden, expanded: document.getElementById('exportBtn').getAttribute('aria-expanded'), on: [...exportBox.querySelectorAll('input')].filter((b) => b.checked).map((b) => b.value).join(), warn: !document.getElementById('exportWarn').hidden, ok: !document.getElementById('exportOk').disabled, labels: [...exportBox.querySelectorAll('strong')].map((s) => s.textContent).join() }));
+  const ui = () => p.evaluate(() => ({ open: !exportBox.hidden, expanded: document.getElementById('exportBtn').getAttribute('aria-expanded'), on: [...exportBox.querySelectorAll('input')].filter((b) => b.checked).map((b) => b.value).join(), ok: !document.getElementById('exportOk').disabled, labels: [...exportBox.querySelectorAll('strong')].map((s) => s.textContent).join() }));
   const u1 = await ui();
-  check('Exporter ouvre le choix, tout coché, quatre noms seuls', u1.open && u1.expanded === 'true' && u1.on === 'settings,agencies,folders,selections' && !u1.warn && u1.ok && u1.labels === 'Options,Agences,Dossiers,Sélections', JSON.stringify(u1));
-  await p.click('#exportBox input[value="agencies"]');
-  const u2 = await ui();
-  check('Dossiers ou Sélections sans Agences : avertissement', u2.warn, JSON.stringify(u2));
-  for (const v of ['settings', 'folders', 'selections']) await p.click(`#exportBox input[value="${v}"]`);
+  check('Exporter ouvre le choix, tout coché, quatre noms seuls', u1.open && u1.expanded === 'true' && u1.on === 'settings,agencies,folders,selections' && u1.ok && u1.labels === 'Options,Agences,Dossiers,Sélections', JSON.stringify(u1));
+  for (const v of ['settings', 'agencies', 'folders', 'selections']) await p.click(`#exportBox input[value="${v}"]`);
   const u3 = await ui();
-  check('rien de coché : Exporter grisé', !u3.ok && !u3.warn, JSON.stringify(u3));
+  check('rien de coché : Exporter grisé', !u3.ok, JSON.stringify(u3));
   await p.click('#exportBox input[value="folders"]');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#exportOk')]);
   const saved = JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8'));
