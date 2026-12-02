@@ -38,7 +38,7 @@
   "description": "Extension Chrome pour iconographes : une recherche tapée une fois ouvre chaque agence photo dans son onglet, avec vos propres comptes.",
   "applicationCategory": "BrowserApplication",
   "operatingSystem": "Chrome",
-  "softwareVersion": "3.10.1",
+  "softwareVersion": "3.10.2",
   "inLanguage": [
     "fr",
     "en"
@@ -73,39 +73,35 @@
     <section class="hero" aria-labelledby="titre">
       <div>
         <h1 id="titre">Une recherche, toutes vos agences photo</h1>
-        <div class="cols"><p class="lede">Tapez vos mots-clés une seule fois : TabulaPix ouvre chaque agence dans son onglet, résultats prêts, avec vos propres comptes.</p>
-        <p>Pour les iconographes, dont chaque recherche passe par plusieurs agences.</p></div>
+        <p class="lede">Vous tapez vos mots-clés une fois, TabulaPix ouvre chaque agence dans son onglet, avec vos propres comptes.</p>
         <div class="actions">
-          <a class="install pixel-corner" href="https://chromewebstore.google.com/detail/gdggcpmgjoaobfjlnbfmgfnjfgodgikp">
-            Ajouter à Chrome
-          </a>
+          <a class="install pixel-corner" href="https://chromewebstore.google.com/detail/gdggcpmgjoaobfjlnbfmgfnjfgodgikp">Ajouter à Chrome</a>
           <a class="secondary" href="https://github.com/jeremiejung/TabulaPix">Voir le code source</a>
         </div>
-        <p class="fineprint">Gratuit, pour Chrome sur ordinateur. Aucune donnée collectée ; un abonnement à chaque agence reste nécessaire.</p>
+        <p class="fineprint">Gratuit, pour Chrome sur ordinateur. Vos abonnements aux agences restent nécessaires.</p>
       </div>
 
-      <figure class="demo">
+      <div class="demo">
         <div class="popup" role="group" aria-label="Démonstration de la fenêtre TabulaPix">
           <div class="head"><img src="assets/tabulapix-16.svg" alt="" width="16" height="16">TabulaPix</div>
           <form id="demo">
             <label for="demo-q">Mots-clés</label>
             <input id="demo-q" name="q" value="estonie frontière" autocomplete="off" spellcheck="false" maxlength="80">
-            <button type="submit" class="pixel-corner">Lancer la recherche <span>· 7 onglets</span></button>
+            <button type="submit" class="pixel-corner">Lancer la recherche <span>· 6 onglets</span></button>
           </form>
           <ul class="folders" aria-label="Dossiers">
-            <li style="--fc: var(--c-blue)"><span class="box"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h6"/></svg></span>Actualité<span class="count">3/7</span></li>
-            <li style="--fc: var(--c-green)"><span class="box"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h6"/></svg></span>Reportage &amp; auteurs<span class="count">1/7</span></li>
-            <li style="--fc: var(--c-amber)"><span class="box"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h6"/></svg></span>Agrégateurs<span class="count">1/2</span></li>
-            <li style="--fc: var(--c-pink)"><span class="box"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h6"/></svg></span>People<span class="count">1/4</span></li>
-            <li style="--fc: var(--c-violet)"><span class="box"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h6"/></svg></span>Stock<span class="count">1/5</span></li>
-            <li class="off" style="--fc: var(--c-gray)"><span class="box"></span>Archives<span class="count">0/2</span></li>
+            <li style="--fc: var(--c-blue)">Actualité<span class="count">3/7</span></li>
+            <li style="--fc: var(--c-green)">Reportage &amp; auteurs<span class="count">1/7</span></li>
+            <li style="--fc: var(--c-amber)">Agrégateurs<span class="count">1/2</span></li>
+            <li class="off" style="--fc: var(--c-pink)">People<span class="count">0/4</span></li>
+            <li style="--fc: var(--c-violet)">Stock<span class="count">1/5</span></li>
+            <li class="off" style="--fc: var(--c-gray)">Archives<span class="count">0/2</span></li>
           </ul>
         </div>
-        <figcaption>La fenêtre de l'extension, à essayer : changez les mots-clés, puis lancez la recherche.</figcaption>
-      </figure>
+      </div>
     </section>
 
-    <div class="browser" aria-label="Ce que vous obtenez : un onglet par agence">
+    <div class="browser">
       <div class="tabbar" id="tabbar">
         <span class="tab current"><img src="assets/tabulapix-16.svg" alt="" width="16" height="16"><span class="t">Page en cours</span></span>
         <span class="tab" style="--fc: var(--c-blue)"><span class="dot"></span><span class="sr">Actualité : </span><span class="t">estonie frontière</span></span>
@@ -113,58 +109,32 @@
         <span class="tab" style="--fc: var(--c-blue)"><span class="dot"></span><span class="sr">Actualité : </span><span class="t">estonie frontière</span></span>
         <span class="tab" style="--fc: var(--c-green)"><span class="dot"></span><span class="sr">Reportage &amp; auteurs : </span><span class="t">estonie frontière</span></span>
         <span class="tab" style="--fc: var(--c-amber)"><span class="dot"></span><span class="sr">Agrégateurs : </span><span class="t">estonie frontière</span></span>
-        <span class="tab" style="--fc: var(--c-pink)"><span class="dot"></span><span class="sr">People : </span><span class="t">estonie frontière</span></span>
         <span class="tab" style="--fc: var(--c-violet)"><span class="dot"></span><span class="sr">Stock : </span><span class="t">estonie frontière</span></span>
       </div>
-      <div class="page" aria-live="polite">
-        <span><b id="opened">7 onglets ouverts en arrière-plan</b>, un par agence. Vous restez sur la page où vous étiez.</span>
-        <span class="note">Démonstration : rien n'est envoyé.</span>
-      </div>
+      <p class="page" aria-live="polite"><b id="opened">6 onglets ouverts en arrière-plan</b></p>
     </div>
 
-    <section class="block" aria-labelledby="comment">
-      <h2 id="comment">Comment ça marche</h2>
-      <div class="three">
-        <div><h3>Cochez vos agences</h3><p>Près de trente agences et banques d'images sont prêtes, rangées en dossiers de couleur : actualité, reportage, agrégateurs, people, stock, archives. Gardez celles de vos abonnements.</p></div>
-        <div><h3>Tapez vos mots-clés, une fois</h3><p>Dans la fenêtre de l'extension : un clic sur son icône, ou <kbd>Alt</kbd> + <kbd>Maj</kbd> + <kbd>Y</kbd>. Pour enchaîner les recherches, gardez-la ouverte en colonne à droite de la page.</p></div>
-        <div><h3>Appuyez sur Entrée</h3><p>Un onglet par agence s'ouvre en arrière-plan. Un onglet d'agence déjà ouvert est réutilisé, au lieu d'en ouvrir un de plus.</p></div>
-      </div>
-    </section>
-
-    <section class="block split" aria-labelledby="rangees">
-      <figure class="shot"><picture><source srcset="assets/popup-fr-dark.png" media="(prefers-color-scheme: dark)"><img src="assets/popup-fr.png" width="360" height="587" alt="TabulaPix dans la colonne : le champ des mots-clés, le bouton « Lancer la recherche · 6 onglets », les pastilles Forfait (allumée), Portrait et Économie, le dossier Actualité déplié avec trois agences cochées, puis les dossiers Reportage &amp; auteurs, Agrégateurs, People, Stock et Archives repliés." loading="lazy"></picture><figcaption>La fenêtre de l'extension, la sélection « Forfait » allumée.</figcaption></figure>
+    <section class="block split" aria-labelledby="dossiers">
+      <figure class="shot"><picture><source srcset="assets/popup-fr-dark.png" media="(prefers-color-scheme: dark)"><img src="assets/popup-fr.png" width="360" height="587" alt="TabulaPix dans la colonne : le champ des mots-clés, le bouton « Lancer la recherche · 6 onglets », les pastilles Forfait (allumée), Portrait et Économie, le dossier Actualité déplié avec trois agences cochées, puis les dossiers Reportage &amp; auteurs, Agrégateurs, People, Stock et Archives repliés." loading="lazy"></picture></figure>
       <div>
-        <h2 id="rangees">Vos agences, en dossiers</h2>
-        <p>Renommez, recolorez, réordonnez vos dossiers ; masquez les agences que vous n'utilisez pas.</p>
-        <p>Enregistrez les agences d'un sujet en sélection : un clic sur « Forfait » coche ses agences, un second clic revient à vos cases d'avant.</p>
-        <p>Une agence qui n'est pas dans la liste s'ajoute sans difficulté.</p>
+        <h2 id="dossiers">Dossiers et partage</h2>
+        <p>Près de trente agences et banques d'images sont déjà réglées, rangées en dossiers que vous renommez et réordonnez à votre goût. Celles qui manquent s'ajoutent depuis l'extension.</p>
+        <p>Un clic sur une sélection, « Forfait » par exemple, coche les agences d'un sujet ; un second clic rétablit vos cases.</p>
+        <p>Une agence ou un dossier se partage par un code court, à coller dans un message ; votre collègue le colle dans TabulaPix. La configuration entière s'exporte dans un fichier.</p>
       </div>
-    </section>
-
-    <section class="block" aria-labelledby="partage">
-      <h2 id="partage">Partage</h2>
-      <div class="two">
-        <p>Partagez une agence ou tout un dossier avec un court code, à coller dans Slack, Teams, un e-mail… Votre collègue le colle dans TabulaPix et retrouve les mêmes agences.</p>
-        <p>Toute la configuration s'exporte aussi dans un fichier, pour la retrouver sur un autre ordinateur.</p>
-      </div>
-      <p class="code"><code>TabulaPix:1:H4sIAAAAAAAAA3WOwQrCMBBEf2Xp…</code><span>exemple de code de partage</span></p>
     </section>
 
     <section class="block" aria-labelledby="confidentialite">
-      <h2 id="confidentialite">Rien ne quitte votre ordinateur</h2>
-      <div class="facts">
-        <p><b>Ni serveur ni compte.</b> TabulaPix fonctionne entièrement dans votre Chrome et ne fait qu'ouvrir des onglets, comme si vous tapiez l'adresse vous-même ; ses réglages de sécurité lui interdisent toute autre connexion.</p>
-        <p><b>Aucune donnée collectée.</b> Vos réglages restent dans Chrome, sur votre ordinateur. Seule la dernière recherche est gardée.</p>
-        <p><b>Une seule autorisation annoncée à l'installation</b> : « Consulter votre historique de navigation », pour réutiliser l'onglet d'une agence déjà ouverte. Les autres ne sont demandées que si vous cochez une agence qui en a besoin, et pour ce seul site.</p>
-      </div>
-      <p class="more"><a href="https://github.com/jeremiejung/TabulaPix/blob/main/PRIVACY.md">Lire la politique de confidentialité</a> · <a href="https://chromewebstore.google.com/detail/gdggcpmgjoaobfjlnbfmgfnjfgodgikp">Ajouter à Chrome</a></p>
+      <h2 id="confidentialite">Confidentialité</h2>
+      <p>TabulaPix n'a ni serveur ni compte. Il se contente d'ouvrir des onglets, et vos réglages restent dans Chrome. À l'installation, Chrome annonce qu'il peut « consulter votre historique de navigation » : cela sert seulement à retrouver l'onglet d'une agence déjà ouvert.</p>
+      <p class="more"><a href="https://github.com/jeremiejung/TabulaPix/blob/main/PRIVACY.md">Politique de confidentialité</a></p>
     </section>
   </div>
 </main>
 
 <footer>
   <div class="wrap">
-    <span>TabulaPix · version 3.10.1</span>
+    <span>TabulaPix · version 3.10.2</span>
     <nav aria-label="Liens">
       <a href="https://github.com/jeremiejung/TabulaPix">Code source</a>
       <a href="https://github.com/jeremiejung/TabulaPix/blob/main/CHANGELOG.fr.md">Nouveautés</a>

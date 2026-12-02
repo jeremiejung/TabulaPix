@@ -6,6 +6,11 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.10.2 — 2 décembre 2026 (Chrome Web Store)
+
+- Site : page raccourcie (une phrase d'introduction, deux sections, plus de mode d'emploi détaillé) ; la démonstration ouvre les mêmes 6 onglets que la capture ; page 404 au style du site.
+- Options : les lignes d'aide sous les rubriques sont retirées.
+
 ## 3.10.1 — 2 décembre 2026 (Chrome Web Store)
 
 - **Signatures** : la recherche est tapée dans le champ de la page d'accueil du site. Le site affichait une erreur « PDO … Base table or view not found » quand la première page ouverte dans la session était une recherche sans résultat. Chrome redemande une fois l'autorisation pour ce site.

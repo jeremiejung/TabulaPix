@@ -6,6 +6,11 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.10.2 — 2 December 2026 (Chrome Web Store)
+
+- Website: shorter page (one intro sentence, two sections, no step-by-step instructions); the demo opens the same 6 tabs as the capture; 404 page in the site's style.
+- Options: the help lines under the sections are removed.
+
 ## 3.10.1 — 2 December 2026 (Chrome Web Store)
 
 - **Signatures**: the search is typed into the field of the site's home page. The site showed a “PDO … Base table or view not found” error when the first page opened in the session was a search with no results. Chrome asks once for permission for that site.
