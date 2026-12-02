@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Nouvelle agence **AP** (Associated Press) dans le dossier Actualité. Si vous l'aviez déjà ajoutée vous-même, la vôtre est gardée.
+- Mode Modifier : l'aide s'intitule « Aide » et décrit les gestes actuels, une action par ligne (renommer en cliquant sur un nom, crayon, corbeille, œil, clavier, sélections).
 - Mode Modifier : la rangée de sélections, inutilisable pendant le rangement, est masquée ; sans sélection, le bloc « Sélections » et sa consigne disparaissent.
 - Site : plus de filet entre la démonstration et la barre d'onglets qu'elle ouvre.
 

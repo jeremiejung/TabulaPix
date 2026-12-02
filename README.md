@@ -169,4 +169,4 @@ Repository layout, editing the built-in agencies, configuration file format, ico
 
 TabulaPix is released under the **MIT license** (see [`LICENSE`](LICENSE)): you may use, modify and share it freely, provided you keep the author and license notice. The software is provided “as is”, without warranty.
 
-TabulaPix is an independent tool, not affiliated with the agencies mentioned. The names AFP, Reuters, Getty Images, Sipa, Shutterstock, Adobe Stock, Abacapress, Rea, Pixpalace, MaxPPP, Bloomberg and others are trademarks of their respective owners.
+TabulaPix is an independent tool, not affiliated with the agencies mentioned. The names AFP, AP, Reuters, Getty Images, Sipa, Shutterstock, Adobe Stock, Abacapress, Rea, Pixpalace, MaxPPP, Bloomberg and others are trademarks of their respective owners.

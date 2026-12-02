@@ -106,6 +106,12 @@ const AGENCIES = [
     encode: ["uri", "gzip", "base64", "uri"]
   },
   {
+    id: "ap",
+    name: "AP",
+    folder: "tp-actu",
+    url: "https://newsroom.ap.org/home/search?query={q}&mediaType=photo"
+  },
+  {
     id: "sipa",
     name: "Sipa",
     folder: "tp-actu",
