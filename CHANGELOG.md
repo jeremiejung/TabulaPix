@@ -6,6 +6,15 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.10.5 — 2 December 2026 (Chrome Web Store)
+
+- **Export**: you choose what the file contains: Settings, Agencies, Folders, Selections (your last choice is kept). “Export first” always saves everything. A partial file can only be read from this version on.
+- Import: the same four parts as export. Ticked boxes and hidden agencies go with **Agencies** (no longer with selections); **Selections** holds only saved selections. What a file doesn't contain is greyed out, “not in the file”.
+- New agency **AP** (Associated Press) in the News folder. If you had already added it yourself, yours is kept.
+- Edit mode: the help is titled "Help" and describes the current gestures, one action per line (rename by clicking a name, pencil, bin, eye, keyboard); the line about selections only shows when there are some.
+- Edit mode: the selections row, unusable while arranging, is hidden; with no selection, the "Selections" block and its instruction are gone.
+- Website: no rule between the demo and the tab strip it opens.
+
 ## 3.10.4 — 2 December 2026 (Chrome Web Store)
 
 - Dark mode: the icon in the window's header and on the site has a dark variant (light outline, dark inside, white cursor) instead of a white square.

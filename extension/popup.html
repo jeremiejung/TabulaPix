@@ -45,15 +45,16 @@
       <button type="button" id="permBtn" data-i18n="perm.authorize">Autoriser</button>
     </div>
     <details class="organize-help">
-      <summary data-i18n="main.organize.short">Glissez pour ranger · Échap</summary>
-      <p data-i18n="main.organize.help">Glissez une agence par sa poignée, entre deux agences ou sur un dossier.</p>
+      <summary data-i18n="main.organize.short">Aide</summary>
+      <p data-i18n="main.organize.help">Glissez une agence par son nom ou sa poignée : entre deux agences pour la déplacer, sur le titre d'un dossier pour l'y ranger.</p>
+      <p id="organizeHelpSel" data-i18n="main.organize.help.sel" hidden>Sélections : cliquez sur une ligne pour l'ouvrir et cochez ses agences dans la liste.</p>
+      <p data-i18n="main.organize.help.end">Échap pour terminer.</p>
     </details>
     <p id="organizeKbd" class="sr-only" data-i18n="main.organize.kbd">Alt + ↑ / ↓ pour déplacer.</p>
     <p id="live" class="sr-only" aria-live="polite"></p>
     <section id="selBlock" class="sel-block" aria-labelledby="selBlockTitle" hidden>
       <h2 id="selBlockTitle" class="group-label" data-i18n="sel.block">Sélections</h2>
       <ul aria-labelledby="selBlockTitle"></ul>
-      <p class="sel-empty" data-i18n="sel.empty">Aucune sélection. Après « Terminé », cochez des agences puis choisissez « + Sélection ».</p>
     </section>
     <ul id="list"></ul>
   </form>
@@ -184,8 +185,23 @@
 
     <h2 id="backupTitle" data-i18n="backup.title">Sauvegarde et partage</h2>
     <div class="bar">
-      <button type="button" id="exportBtn" data-i18n="backup.export">Exporter</button>
+      <button type="button" id="exportBtn" data-i18n="backup.export" aria-expanded="false" aria-controls="exportBox">Exporter</button>
       <button type="button" id="importBtn" data-i18n="backup.import">Importer…</button>
+    </div>
+    <!-- Export : ce qu'on met dans le fichier -->
+    <div id="exportBox" class="replace-box adding" role="dialog" aria-labelledby="exportTitle" hidden>
+      <p id="exportTitle" class="replace-title"><span data-i18n="backup.export.title">Exporter dans un fichier</span></p>
+      <fieldset class="import-parts export-parts">
+        <legend class="sr-only" data-i18n="backup.export.parts">À exporter</legend>
+        <label class="import-part"><input type="checkbox" value="settings" checked> <span><strong data-i18n="backup.part.settings">Options</strong></span></label>
+        <label class="import-part"><input type="checkbox" value="agencies" checked> <span><strong data-i18n="backup.part.agencies">Agences</strong></span></label>
+        <label class="import-part"><input type="checkbox" value="folders" checked> <span><strong data-i18n="backup.part.folders">Dossiers</strong></span></label>
+        <label class="import-part"><input type="checkbox" value="selections" checked> <span><strong data-i18n="backup.part.selections">Sélections</strong></span></label>
+      </fieldset>
+      <div class="replace-actions">
+        <button type="button" id="exportOk" class="primary" data-i18n="backup.export.ok">Exporter</button>
+        <button type="button" id="exportCancel" class="secondary" data-i18n="backup.replace.cancel">Annuler</button>
+      </div>
     </div>
     <div class="field share-paste">
       <label for="shareCodeInput" data-i18n="share.paste.label">Coller un code de partage</label>

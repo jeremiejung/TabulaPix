@@ -369,6 +369,7 @@ async function showSettings() {
   renderOptionFields(await loadOptions());
   document.getElementById("restoreMsg").textContent = "";
   hideImportConfirm();
+  hideExportBox();
   // Boîte « Configuration d'usine » laissée ouverte : refermée en revenant aux options.
   document.getElementById("factoryConfirm").hidden = true;
   document.getElementById("factoryBtn").hidden = false;

@@ -6,6 +6,15 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.10.5 — 2 décembre 2026 (Chrome Web Store)
+
+- **Exporter** : vous choisissez ce que contient le fichier : Options, Agences, Dossiers, Sélections (le dernier choix est repris). « Exporter d'abord » enregistre toujours tout. Un fichier partiel n'est lisible qu'à partir de cette version.
+- Import : mêmes quatre parties qu'à l'export. Les cases cochées et les agences masquées vont avec **Agences** (et non plus avec les sélections) ; **Sélections** ne contient que les sélections enregistrées. Ce qu'un fichier ne contient pas est grisé, « absent du fichier ».
+- Nouvelle agence **AP** (Associated Press) dans le dossier Actualité. Si vous l'aviez déjà ajoutée vous-même, la vôtre est gardée.
+- Mode Modifier : l'aide s'intitule « Aide » et décrit les gestes actuels, une action par ligne (renommer en cliquant sur un nom, crayon, corbeille, œil, clavier) ; la ligne sur les sélections n'apparaît que s'il y en a.
+- Mode Modifier : la rangée de sélections, inutilisable pendant le rangement, est masquée ; sans sélection, le bloc « Sélections » et sa consigne disparaissent.
+- Site : plus de filet entre la démonstration et la barre d'onglets qu'elle ouvre.
+
 ## 3.10.4 — 2 décembre 2026 (Chrome Web Store)
 
 - Mode sombre : l'icône de l'en-tête de la fenêtre et du site a une variante sombre (contour clair, intérieur sombre, curseur blanc) au lieu d'un carré blanc.

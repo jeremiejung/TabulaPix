@@ -31,10 +31,11 @@ The file created by **Export** is plain JSON, readable and editable:
 ```json
 {
   "format": "tabulapix-config",
-  "formatVersion": 7,
+  "formatVersion": 8,
   "minReaderVersion": 1,
+  "contains": ["settings", "agencies", "folders", "selections"],
   "exportedAt": "2026-11-06T10:00:00.000Z",
-  "app": { "name": "TabulaPix", "version": "3.10.4" },
+  "app": { "name": "TabulaPix", "version": "3.10.5" },
   "settings": { "language": "auto", "options": { "pixpalaceSubdomain": "www" }, "tabGroups": { "enabled": false, "collapsed": false } },
   "folders": [{ "id": "f-wire", "name": "Wire agencies", "color": "blue" }],
   "agencies": [
@@ -47,10 +48,11 @@ The file created by **Export** is plain JSON, readable and editable:
 ```
 
 - `agencies` is in list order. Built-in agencies only carry `name`, `url`, `payload`, `encode`, `fill` or `login` when they were edited (`login`: sign-in page, `false` when the shipped one was removed); added agencies always carry their address (and `fill` when they fill in a search field, `login` when they have a sign-in page).
-- `selections` (format 6): each may carry `"hidden": true` (format 7: hidden, no pill); the saved selections, in the order of the pills; each has a unique name and the list of agencies it ticks (unknown agencies are dropped on import). Imported with the “Ticked boxes, selections and hidden agencies” part in **Replace** mode; a file without `selections` leaves the user's own. Never in a share code.
+- `selections` (format 6): each may carry `"hidden": true` (format 7: hidden, no pill); the saved selections, in the order of the pills; each has a unique name and the list of agencies it ticks (unknown agencies are dropped on import). Imported with the “Selections” part (ticked boxes and hidden agencies go with “Agencies”); a file without `selections` leaves the user's own. Never in a share code.
 - `settings.tabGroups` (format 5): the tab groups option, exported off when Chrome's permission is not granted. A file without it leaves the option as it is.
 - **Share codes** (`TabulaPix:1:…`, `buildShareCode` / `parseShareCode` in `shared.js`): a small configuration file of the same format with `"share": true`, holding only the shared agencies (ticked, never hidden) and, for a folder, the folder itself; gzip-compressed, then base64url. On arrival it goes through `parseConfigImport` like a file (decompression capped at 1 MB) and is always merged in **Add** mode; a built-in agency the receiver hasn't edited takes the code's settings. A code whose number is higher than `SHARE_VERSION` is refused with a message asking for an update.
 - **Import choices** (what and how) are made in TabulaPix, not in the file: the format is the same whatever is imported later.
+- `contains` (format 8): the parts in the file, chosen at export among `settings`, `agencies`, `folders`, `selections` (`EXPORT_PARTS`). A missing part is never imported (greyed out, “not in the file”). Without `agencies`, `agencies` holds only the built-in agencies reduced to `{ id, builtin, folder? }` (enough to file folders and read selections), or nothing when only settings are exported. A partial file carries `minReaderVersion: 2`: a version that doesn't know `contains` refuses it instead of importing it wrongly. A full export keeps `minReaderVersion: 1`. A file without `contains` (older) holds everything.
 - **Compatibility between versions**: new versions only *add* optional fields, never change the meaning of an existing one (`formatVersion` goes up). So a newer TabulaPix reads older files (missing fields get their default value), and an older TabulaPix reads newer files, ignoring what it doesn't know yet (the import summary says so; built-in agencies it doesn't know are counted separately). Only an incompatible change, to be avoided, would raise `minReaderVersion`: an older TabulaPix then refuses the file and asks for an update.
 - **Folders** (`folders: [{ "id", "name", "color", "collapsed", "hidden" }]`, and a `folder` field on each agency) are exported and imported with the rest, including each folder's colour (`blue`, `teal`, `green`, `amber`, `orange`, `red`, `pink`, `violet`, `gray`) whether it is folded and whether it is hidden. A folder's checkbox is not stored: it is derived from its agencies.
 
