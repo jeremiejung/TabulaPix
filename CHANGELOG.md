@@ -6,7 +6,7 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
-- Dark mode: the icon in the window's header and on the site has a dark variant (black outline, dark-grey inside, white cursor) instead of a white square.
+- Dark mode: the icon in the window's header and on the site has a dark variant (light outline, dark inside, white cursor) instead of a white square.
 
 ## 3.10.3 — 2 December 2026 (Chrome Web Store)
 

@@ -6,7 +6,7 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
-- Mode sombre : l'icône de l'en-tête de la fenêtre et du site a une variante sombre (contour noir, intérieur gris sombre, curseur blanc) au lieu d'un carré blanc.
+- Mode sombre : l'icône de l'en-tête de la fenêtre et du site a une variante sombre (contour clair, intérieur sombre, curseur blanc) au lieu d'un carré blanc.
 
 ## 3.10.3 — 2 décembre 2026 (Chrome Web Store)
 
