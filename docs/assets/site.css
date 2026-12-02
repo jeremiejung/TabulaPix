@@ -191,8 +191,8 @@ section.block { padding: 30px 0 34px; border-bottom: 1px solid var(--rule); }
 .two p { margin: 0; }
 kbd { font: 650 0.8em/1 var(--sans); padding: 2px 5px; border: 1px solid var(--hair); border-bottom-width: 2px; background: var(--card); color: var(--ink); }
 
-.split { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: clamp(32px, 6vw, 56px); align-items: start; }
-.shot { margin: 0; width: 100%; max-width: 300px; }
+.split { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: clamp(32px, 6vw, 56px); align-items: start; }
+.shot { margin: 0; width: 100%; max-width: 360px; }
 .shot picture { display: block; border: 1px solid var(--hair); background: var(--card); } /* capture claire ou sombre, selon le thème du visiteur */
 .shot img { width: 100%; }
 

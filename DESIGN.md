@@ -126,7 +126,7 @@ One self-hosted OFL variable face, **Libre Franklin** (`docs/assets/fonts/`, rom
 - Page width 1136px, gutter `clamp(16px, 4vw, 48px)`.
 - Hero: text column + demo column (300px), stacked below 860px.
 - "Comment ça marche" and "Rien ne quitte votre ordinateur": three columns separated by hairline vertical rules (one column on phones, separated by hairlines).
-- "Vos agences, en dossiers": a real capture of Edit mode (light and dark, `popup-{fr,en}[-dark].png`, 284 px wide) with a caption, text beside it.
+- "Vos agences, en dossiers": a real capture of the window in normal mode, a selection lit and the first folder open (light and dark, `popup-{fr,en}[-dark].png`, 360 px wide so all selection pills show), with a caption, text beside it.
 - Sections are separated by full-width ink rules.
 
 ## Components
