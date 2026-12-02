@@ -6,6 +6,10 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Bouton de recherche : survol plus marqué, léger enfoncement au clic et ombre très légère ; même effet pour le bouton « Ajouter à Chrome » du site.
+- Site : le lien vers le code source reste seulement dans le pied de page.
+- Visuels du Chrome Web Store et images d'aperçu du site : même phrase d'introduction que le site.
+
 ## 3.10.2 — 2 décembre 2026 (Chrome Web Store)
 
 - Site : page raccourcie (une phrase d'introduction, deux sections, plus de mode d'emploi détaillé) ; la démonstration ouvre les mêmes 6 onglets que la capture ; page 404 au style du site.

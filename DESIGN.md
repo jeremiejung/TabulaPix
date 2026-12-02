@@ -129,7 +129,7 @@ One self-hosted OFL variable face, **Libre Franklin** (`docs/assets/fonts/`, rom
 ## Components
 
 - **Masthead**: thick top rule, logo + "TabulaPix", language link, thin bottom rule. Nothing else in it.
-- **Install button**: the extension's search button (grey, pixel corner, two red pixels), "Ajouter à Chrome" / "Add to Chrome"; next to it an underlined link to the source code; under it one line of fine print (free, for Chrome on a computer; agency subscriptions still needed).
+- **Install button**: the extension's search button (grey, pixel corner, two red pixels), "Ajouter à Chrome" / "Add to Chrome", alone (the source code link is in the footer only); under it one line of fine print (free, for Chrome on a computer; agency subscriptions still needed).
 - **Demo popup**: icon + name, keywords input, the grey search button with the tab count, six tinted folder rows with pixel corners and the same counts as the capture (6 tabs; People and Archives at 0), no checkbox glyph (the rows are not controls). The demo button never disables: a new search restarts the opening and keeps focus (`aria-busy` while tabs open); an empty field puts the example back in the field.
 - **Browser strip**: rounded tabs; "Page en cours" / "Current page" then one tab per agency with a square folder dot and the keywords as the title (folder name as screen-reader text); one row on phones, the last tabs fading out; a line under it with the count only.
 - **Footer**: version, links, signature.

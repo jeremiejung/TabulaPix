@@ -6,6 +6,10 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- Search button: firmer hover, a slight press on click and a very light shadow; same effect for the site's "Add to Chrome" button.
+- Website: the source code link is only in the footer.
+- Chrome Web Store visuals and site link previews: same intro sentence as the site.
+
 ## 3.10.2 — 2 December 2026 (Chrome Web Store)
 
 - Website: shorter page (one intro sentence, two sections, no step-by-step instructions); the demo opens the same 6 tabs as the capture; 404 page in the site's style.

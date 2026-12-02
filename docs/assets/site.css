@@ -119,7 +119,6 @@ p b { color: var(--ink); font-weight: 700; }
 }
 .install:hover { --fill: var(--btn-hover); }
 .install:active, .popup button:active { --fill: var(--btn-active); transform: translateY(1px); box-shadow: none; }
-.secondary { font-weight: 700; color: var(--ink); }
 .fineprint { font-size: 0.85rem; line-height: 1.5; color: var(--muted); max-width: 52ch; margin: 0; }
 
 /* La fenêtre de démonstration, dessinée comme celle de l'extension */
