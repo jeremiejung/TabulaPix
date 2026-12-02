@@ -34,7 +34,7 @@ Le fichier créé par **Exporter** est du JSON lisible et modifiable :
   "formatVersion": 7,
   "minReaderVersion": 1,
   "exportedAt": "2026-11-06T10:00:00.000Z",
-  "app": { "name": "TabulaPix", "version": "3.9.1" },
+  "app": { "name": "TabulaPix", "version": "3.10.0" },
   "settings": { "language": "auto", "options": { "pixpalaceSubdomain": "www" }, "tabGroups": { "enabled": false, "collapsed": false } },
   "folders": [{ "id": "f-wire", "name": "Agences filaires", "color": "blue" }],
   "agencies": [
@@ -113,7 +113,7 @@ L'historique des versions est tenu dans [`CHANGELOG.fr.md`](CHANGELOG.fr.md).
 
 ## Chrome Web Store
 
-Les éléments de la fiche (descriptions, justifications des autorisations, instructions pour l'examen) sont dans [`store/fiche-chrome-web-store.md`](store/fiche-chrome-web-store.md), les captures d'écran et la tuile promotionnelle dans [`store/images/`](store/images/) (faites à partir de l'interface réelle, en français et en anglais : `node store/visuels/make.js`), et la politique de confidentialité dans [`PRIVACY.md`](PRIVACY.md). Ne jamais citer de noms d'agences dans les descriptions du store.
+Les éléments de la fiche (descriptions, justifications des autorisations, instructions pour l'examen) sont dans [`store/fiche-chrome-web-store.md`](store/fiche-chrome-web-store.md), les captures d'écran et la tuile promotionnelle dans [`store/images/`](store/images/) (faites à partir de l'interface réelle, en français et en anglais, avec les images d'aperçu du site `docs/assets/og-*.png` : `node store/visuels/make.js`), et la politique de confidentialité dans [`PRIVACY.md`](PRIVACY.md). Ne jamais citer de noms d'agences dans les descriptions du store.
 
 ## Publier une version
 

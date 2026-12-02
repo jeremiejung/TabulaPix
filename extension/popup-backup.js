@@ -22,8 +22,8 @@ document.getElementById("restoreRemoved").addEventListener("click", async () => 
 
 });
 
-// Export : un fichier JSON téléchargé (aucun envoi nulle part).
-document.getElementById("exportBtn").addEventListener("click", async () => {
+// Export : un fichier JSON téléchargé (aucun envoi nulle part). Renvoie son nom.
+async function exportConfig() {
   const config = await buildConfigExport();
   const name = `tabulapix-config-${new Date().toISOString().slice(0, 10)}.json`;
   const url = URL.createObjectURL(new Blob([JSON.stringify(config, null, 2) + "\n"], { type: "application/json" }));
@@ -34,7 +34,10 @@ document.getElementById("exportBtn").addEventListener("click", async () => {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
-  flash(t("backup.exported", { file: name }), backupMsg, "ok");
+  return name;
+}
+document.getElementById("exportBtn").addEventListener("click", async () => {
+  flash(t("backup.exported", { file: await exportConfig() }), backupMsg, "ok");
 });
 
 // Import : dans la popup, Chrome la ferme à l'ouverture du sélecteur de
@@ -165,6 +168,7 @@ function renderImportChoice() {
       : settingValue(item.id, item.from) + " → " + settingValue(item.id, item.to);
   }
   importChoice = { mode, parts, settings: pick };
+  $id("importExport").hidden = add || Boolean(pendingImport.share); // Remplacer : de quoi garder la configuration actuelle
   const nothing = !parts.length ? t("backup.nothing") : !changes ? t(pendingImport.share ? "share.add.nothing" : add ? "backup.add.nothing" : "backup.replace.nothing") : "";
   $id("importConfirmText").textContent = nothing || t(pendingImport.share ? "share.add.text" : add ? "backup.add.text" : "backup.replace.text");
   const ok = $id("importOk");
@@ -254,12 +258,19 @@ async function showImportConfirm(result, { focus = true } = {}) {
   $id("importNotes").textContent = notes;
   $id("importNotes").hidden = !notes;
   importConfirm.hidden = false;
+  // Depuis les options : la boîte seule, en haut de la vue (le reste revient après).
+  settingsView.classList.toggle("importing", settingsView.contains(importConfirm));
   if (!focus) return; // simple retraduction (changement de langue)
-  importConfirm.scrollIntoView({ block: "nearest" });
+  $id("importExportMsg").textContent = "";
+  if (settingsView.classList.contains("importing")) window.scrollTo(0, 0);
+  else importConfirm.scrollIntoView({ block: "nearest" });
   // Le choix sans risque d'abord : « Ajouter » pour un code (rien n'est retiré), sinon Annuler.
   (result.share && !$id("importOk").hidden ? $id("importOk") : $id("importCancel")).focus();
 }
 for (const r of importConfirm.querySelectorAll('input[name="importMode"]')) r.addEventListener("change", renderImportChoice);
+$id("importExport").addEventListener("click", async () => {
+  $id("importExportMsg").textContent = t("backup.exported", { file: await exportConfig() });
+});
 // La boîte vit dans les options ; pour un code collé dans l'éditeur, elle y est déplacée le temps du choix.
 const importHome = { parent: importConfirm.parentElement, next: importConfirm.nextSibling };
 let importOrigin = "settings"; // "settings" | "editor"
@@ -268,6 +279,7 @@ function hideImportConfirm() {
   importChoice = null;
   importConfirm.hidden = true;
   importConfirm.classList.remove("share-mode");
+  settingsView.classList.remove("importing");
   if (editorView.classList.contains("share-code")) { editorView.classList.remove("share-code"); ed.title.textContent = t("ed.addTitle"); }
   importFile.value = ""; // le même fichier pourra être choisi à nouveau
   importHome.parent.insertBefore(importConfirm, importHome.next);
@@ -384,6 +396,7 @@ $id("importOk").addEventListener("click", async () => {
     backupMsg.textContent = t("backup.imported") + " " + lines.filter(Boolean).join(" ") + (toAllow ? "\n" + t("backup.needPerm") : "");
   };
   await report();
+  backupMsg.scrollIntoView({ block: "nearest" }); // le bilan, là où la boîte était
   asked.then(report); // une fois la demande de Chrome acceptée ou refusée
 });
 
@@ -395,9 +408,35 @@ authorizeBtn.addEventListener("click", () => {
   }).catch(() => {});
 });
 
-// Configuration d'usine : tout est effacé, y compris les autorisations de sites.
-document.getElementById("factoryBtn").addEventListener("click", async () => {
-  if (!confirm(t("factory.confirm"))) return;
+// Configuration d'usine : d'abord ce qui sera effacé (avec de quoi exporter avant),
+// puis tout est effacé, y compris les autorisations de sites.
+const factoryBox = $id("factoryConfirm");
+function closeFactory() {
+  factoryBox.hidden = true;
+  $id("factoryBtn").hidden = false;
+  $id("factoryBtn").focus();
+}
+$id("factoryBtn").addEventListener("click", async () => {
+  const st = await chrome.storage.local.get(null);
+  const count = (k) => (Array.isArray(st[k]) ? st[k].length : st[k] && typeof st[k] === "object" ? Object.keys(st[k]).length : 0);
+  const items = [[CUSTOM_KEY, "factory.fx.custom"], [OVERRIDES_KEY, "factory.fx.edited"], [REMOVED_KEY, "factory.fx.removed"], [SELECTIONS_KEY, "factory.fx.selections"]]
+    .filter(([k]) => count(k)).map(([k, key]) => t(key, { n: count(k) }));
+  const perms = (await optionalOriginsGranted()).length;
+  if (perms) items.push(t("factory.fx.perms", { n: perms }));
+  items.push(t("factory.fx.always"));
+  $id("factoryList").replaceChildren(...items.map((text) => { const li = document.createElement("li"); li.textContent = text; return li; }));
+  $id("factoryMsg").textContent = "";
+  $id("factoryBtn").hidden = true;
+  factoryBox.hidden = false;
+  factoryBox.scrollIntoView({ block: "nearest" });
+  $id("factoryCancel").focus(); // le choix sans risque d'abord
+});
+$id("factoryCancel").addEventListener("click", closeFactory);
+factoryBox.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); closeFactory(); } });
+$id("factoryExport").addEventListener("click", async () => {
+  $id("factoryMsg").textContent = t("backup.exported", { file: await exportConfig() });
+});
+$id("factoryOk").addEventListener("click", async () => {
   for (const origin of await optionalOriginsGranted()) {
     try { await chrome.permissions.remove({ origins: [origin] }); } catch (_) { /* déjà retirée */ }
   }

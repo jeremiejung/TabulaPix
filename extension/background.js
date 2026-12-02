@@ -616,13 +616,13 @@ function pickerUI(agencyName, T) {
     .panel{pointer-events:auto;position:fixed;top:12px;left:50%;transform:translateX(-50%);max-width:520px;
       background:#111;color:#fff;font:14px/1.4 system-ui,sans-serif;padding:12px 16px;border-radius:9px;
       border:2px solid #fff;cursor:grab;touch-action:none;user-select:none;
-      box-shadow:inset 0 3px 0 #D7141A,0 0 0 1px rgba(0,0,0,.55),0 6px 20px rgba(0,0,0,.4)}
+      box-shadow:inset 0 3px 0 #A8302C,0 0 0 1px rgba(0,0,0,.55),0 6px 20px rgba(0,0,0,.4)}
     .panel.dragging{cursor:grabbing}
-    .t{font-weight:700;margin-bottom:4px}.t::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:#D7141A;vertical-align:1px}.msg{margin:2px 0 8px}.err{color:#ff8a80}
+    .t{font-weight:700;margin-bottom:4px}.t::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:#A8302C;vertical-align:1px}.msg{margin:2px 0 8px}.err{color:#ff8a80}
     button{font:600 13px system-ui,sans-serif;margin-right:6px;padding:4px 10px;border-radius:4px;border:0;cursor:pointer}
-    .alt{background:#444;color:#fff}.ok{background:#D7141A;color:#fff}
+    .alt{background:#444;color:#fff}.ok{background:#3A3B3E;color:#fff}
     .panel.bottom{top:auto;bottom:12px}
-    .box{position:fixed;border:3px solid #D7141A;background:rgba(215,20,26,.12);border-radius:3px;display:none}
+    .box{position:fixed;border:3px solid #A8302C;background:rgba(168,48,44,.12);border-radius:3px;display:none}
   </style>
   <div class="box"></div>
   <div class="panel"><div class="t"></div><div class="msg"></div><div class="actions"></div></div>`;

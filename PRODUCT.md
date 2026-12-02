@@ -42,8 +42,8 @@ TabulaPix lets them type their keywords once and opens one tab per agency with t
 
 - Audience term: “iconographes” in French, “picture editors” in English, one term only (not a list of job titles); French texts use gender-neutral wording.
 - Name: TabulaPix. Tagline: "Une recherche, toutes vos agences photo." / "One search, all your picture agencies."
-- Icon: a text cursor in a rounded white frame with a red magnifying glass (`extension/icons/`).
-- Accent red of the extension's Search button.
+- Icon: a pixel text cursor in a rounded white frame whose top-right corner is in big pixels (one red pixel), with a magnifying glass in the same muted red #A8302C (`extension/icons/`).
+- Search button in dark grey with the same pixel corner and two red pixels; red is only a touch, never a fill (bright red stays for errors).
 - Signature: "Made with ♡ and a bit of AI shame by Jérémie" (link to https://www.jeremie.eu/), with the GitHub link.
 
 ## Evidence on Hand

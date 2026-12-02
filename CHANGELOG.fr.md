@@ -6,6 +6,17 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.10.0 — 2 décembre 2026 (Chrome Web Store)
+
+- **Site et visuels du Chrome Web Store** refaits avec la nouvelle identité : une page sobre façon journal (filets, titres en Libre Franklin), sans étapes numérotées ni coches, avec des textes plus courts ; le bouton d'installation reprend le bouton de recherche de l'extension. Les images d'aperçu des liens suivent.
+- **Nouvelle identité visuelle.** Le logo garde son cadre, sa loupe et son curseur, mais le coin en haut à droite passe en gros pixels, avec un pixel rouge ; le curseur devient un curseur de texte en pixels, plus fin ; la loupe prend un rouge plus sourd. Le bouton de recherche passe au gris sombre, avec le même coin en pixels et deux pixels rouges ; les autres boutons et pastilles pleins prennent ce gris, et les titres de dossiers ont le même coin. Le rouge vif reste réservé aux erreurs et aux actions sans retour.
+- **Options réordonnées** : Onglets, Accès rapide, Sauvegarde et partage, Agences (sous-domaine Pixpalace et agences retirées), Langue, puis Configuration d'usine en dernier.
+- **Configuration d'usine** : au lieu de la fenêtre de Chrome, une boîte dit ce qui sera effacé (agences ajoutées, modifiées, retirées, sélections, autorisations de sites), avec **Exporter d'abord**, **Tout effacer** et **Annuler** (ou Échap).
+- **Importer en mode Remplacer** : bouton **Exporter d'abord** dans la boîte ; depuis les options, la boîte s'affiche seule, en haut, et le bilan apparaît ensuite à sa place.
+- **Modifier** est écrit en toutes lettres dans le popup aussi ; les icônes des boutons ne s'écrasent plus dans une colonne étroite.
+- Le contour du focus clavier est à la couleur du texte (plus de rouge) ; les messages d'erreur ont une icône.
+- **Signatures** : icône **Se connecter** au survol de l'agence. Elle ouvre la page d'accueil du site, où la connexion se fait dans une fenêtre ; relancez ensuite la recherche.
+
 ## 3.9.1 — 1er décembre 2026 (Chrome Web Store)
 
 - Import en mode Ajouter : l'aperçu des sélections tient compte des agences qui arrivent avec le fichier (une sélection faite de ces agences n'est plus annoncée comme « sans aucune de vos agences ») ; une sélection ignorée est nommée, avec la raison.
