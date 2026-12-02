@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.10.3 — 2 December 2026 (Chrome Web Store)
+
 - Search button: firmer hover, a slight press on click and a very light shadow; same effect for the site's "Add to Chrome" button.
 - Website: the source code link is only in the footer.
 - Chrome Web Store visuals and site link previews: same intro sentence as the site.
