@@ -6,13 +6,15 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
-- **Website and Chrome Web Store visuals** redone with the new identity: a sober newspaper-like page (rules, Libre Franklin headlines), no numbered steps or check marks, shorter texts; the install button is the extension's search button. Link-preview images follow.
+## 3.10.0 — 2 December 2026 (Chrome Web Store)
+
 - **New visual identity.** The logo keeps its frame, magnifier and cursor, but its top-right corner turns into big pixels, with one red pixel; the cursor becomes a thinner pixel text cursor; the magnifier takes a more muted red. The search button turns dark grey, with the same pixel corner and two red pixels; the other filled buttons and pills take that grey, and folder titles get the same corner. Bright red stays for errors and actions that cannot be undone.
+- **Website and Chrome Web Store visuals** redone with the new identity: a sober newspaper-like page (rules, Libre Franklin headlines), no numbered steps or check marks, shorter texts; the install button is the extension's search button. Link-preview images follow.
 - **Settings reordered**: Tabs, Quick access, Backup and sharing, Agencies (Pixpalace subdomain and removed agencies), Language, then Factory settings last.
 - **Factory settings**: instead of Chrome's dialog, a box says what will be erased (added, edited, removed agencies, selections, site permissions), with **Export first**, **Erase everything** and **Cancel** (or Esc).
 - **Import in Replace mode**: **Export first** button in the box; from the settings, the box shows on its own, at the top, and the summary then appears in its place.
 - **Edit** is spelled out in the popup too; button icons no longer get squashed in a narrow side panel.
-- The keyboard focus outline uses the text colour (red stays for the search button); error messages have an icon.
+- The keyboard focus outline uses the text colour (no more red); error messages have an icon.
 - **Signatures**: **Sign in** icon when hovering the agency. It opens the site's home page, where you sign in through a window; then run the search again.
 
 ## 3.9.1 — 1 December 2026 (Chrome Web Store)

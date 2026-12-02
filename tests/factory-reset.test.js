@@ -24,6 +24,10 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   const closed = await p.evaluate(async () => ({ hidden: factoryBox.hidden, kept: ((await chrome.storage.local.get('customAgencies')).customAgencies || []).length }));
   check('usine : Échap referme sans rien effacer', closed.hidden && closed.kept === 1, JSON.stringify(closed));
+  // Quitter les options avec la boîte ouverte : elle est refermée au retour
+  await p.click('#factoryBtn'); await p.waitForTimeout(200);
+  await p.click('#back'); await p.waitForTimeout(300); await p.click('#settings'); await p.waitForTimeout(400);
+  check('usine : refermée en revenant aux options', await p.evaluate(() => factoryBox.hidden && !document.getElementById('factoryBtn').hidden));
   // Import Remplacer : « Exporter d'abord », boîte seule en haut des options
   await p.evaluate(async () => { const f = await buildConfigExport(); await showImportConfirm(parseConfigImport(f)); });
   const add = await p.evaluate(() => ({ exp: document.getElementById('importExport').hidden, alone: settingsView.classList.contains('importing'), backup: getComputedStyle(document.getElementById('backupTitle')).display }));
