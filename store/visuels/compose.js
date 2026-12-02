@@ -5,18 +5,18 @@ const path = require('path');
 const DIR = process.argv[3], OUT = process.argv[2];
 const T = {
   fr: {
-    s1: ['Une recherche, toutes vos agences photo', 'Tapez vos mots-clés une fois. TabulaPix ouvre un onglet par agence cochée, avec les comptes que vous utilisez déjà.', 'Un abonnement à chaque agence reste nécessaire.'],
+    s1: ['Une recherche, toutes vos agences photo', 'Vous tapez vos mots-clés une fois, TabulaPix ouvre chaque agence dans son onglet, avec vos propres comptes.', 'Vos abonnements aux agences restent nécessaires.'],
     s2: ['Des dossiers et des sélections', 'Rangez les agences dans des dossiers de couleur. Enregistrez les cases cochées sous un nom pour les retrouver d’un clic.', 'Mode Modifier : glisser pour ranger, œil pour masquer.'],
     s3: ['Ajouter une agence', 'Collez l’adresse d’une page de résultats et les mots-clés que vous y avez cherchés. TabulaPix propose l’adresse de recherche ; vous vérifiez avant d’ajouter.', 'Exemple avec un site fictif.'],
     s4: ['Quand l’adresse ne contient pas la recherche', 'Montrez une fois le champ de recherche du site, puis son bouton. Ensuite, TabulaPix y tape vos mots-clés.', 'Chrome demande l’autorisation pour ce site, une fois.'],
-    tag: 'Une recherche, toutes vos agences photo', og: 'Tapez vos mots-clés une fois : chaque agence s’ouvre dans son onglet, avec vos propres comptes.', sub: 'Extension pour Chrome, gratuite et open source',
+    tag: 'Une recherche, toutes vos agences photo', og: 'Vous tapez vos mots-clés une fois, TabulaPix ouvre chaque agence dans son onglet, avec vos propres comptes.', sub: 'Extension pour Chrome, gratuite et open source',
   },
   en: {
-    s1: ['One search, all your picture agencies', 'Type your keywords once. TabulaPix opens one tab per ticked agency, with the accounts you already use.', 'You still need a subscription to each agency.'],
+    s1: ['One search, all your picture agencies', 'You type your keywords once, TabulaPix opens each agency in its own tab, with your own accounts.', 'You still need your agency subscriptions.'],
     s2: ['Folders and selections', 'Sort agencies into coloured folders. Save the ticked boxes under a name to get them back in one click.', 'Edit mode: drag to reorder, eye to hide.'],
     s3: ['Adding an agency', 'Paste the address of a results page and the keywords you searched there. TabulaPix suggests the search address; you check it before adding.', 'Example with a made-up site.'],
     s4: ['When the address doesn’t hold the search', 'Show the site’s search field once, then its button. From then on, TabulaPix types your keywords there.', 'Chrome asks for permission for that site, once.'],
-    tag: 'One search, all your picture agencies', og: 'Type your keywords once: each agency opens in its own tab, with your own accounts.', sub: 'Chrome extension, free and open source',
+    tag: 'One search, all your picture agencies', og: 'You type your keywords once, TabulaPix opens each agency in its own tab, with your own accounts.', sub: 'Chrome extension, free and open source',
   },
 };
 const css = `@font-face{font-family:Franklin;src:url(franklin.woff2) format('woff2');font-weight:100 900}
