@@ -22,12 +22,12 @@
 <meta property="og:locale:alternate" content="en_GB">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image:alt" content="TabulaPix : une recherche, toutes vos agences photo. La fenêtre de l'extension avec ses dossiers d'agences.">
-<meta name="theme-color" content="#f4f4f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121315" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/svg+xml" href="assets/tabulapix.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="apple-touch-icon" href="assets/icon-128.png">
-<link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/libre-franklin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css">
 <script type="application/ld+json">
 {
@@ -65,27 +65,23 @@
 <body>
 <a class="skip" href="#contenu">Aller au contenu</a>
 
-<header class="wrap top">
-  <a class="brand" href="./"><img src="assets/tabulapix.svg" alt="" width="28" height="28">TabulaPix</a>
-  <a class="lang" href="en/" hreflang="en" lang="en">English</a>
-</header>
+<header class="wrap"><div class="mast"><a class="brand" href="./"><img src="assets/tabulapix.svg" alt="" width="28" height="28">TabulaPix</a>
+      <a class="lang" href="en/" hreflang="en" lang="en">English</a></div></header>
 
 <main id="contenu">
   <div class="wrap">
     <section class="hero" aria-labelledby="titre">
       <div>
         <h1 id="titre">Une recherche, toutes vos agences photo</h1>
-        <span class="rule" aria-hidden="true"></span>
-        <p class="lede">Tapez vos mots-clés une seule fois : TabulaPix ouvre chaque agence dans son onglet, résultats prêts, avec vos propres comptes.</p>
-        <p>Pour les iconographes, dont chaque recherche passe par plusieurs agences.</p>
+        <div class="cols"><p class="lede">Tapez vos mots-clés une seule fois : TabulaPix ouvre chaque agence dans son onglet, résultats prêts, avec vos propres comptes.</p>
+        <p>Pour les iconographes, dont chaque recherche passe par plusieurs agences.</p></div>
         <div class="actions">
-          <a class="install" href="https://chromewebstore.google.com/detail/gdggcpmgjoaobfjlnbfmgfnjfgodgikp">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v9.5M6.2 8.8 10 12.5l3.8-3.7M4 14.5V17h12v-2.5"/></svg>
-            Ajouter à Chrome <small>gratuit</small>
+          <a class="install pixel-corner" href="https://chromewebstore.google.com/detail/gdggcpmgjoaobfjlnbfmgfnjfgodgikp">
+            Ajouter à Chrome
           </a>
           <a class="secondary" href="https://github.com/jeremiejung/TabulaPix">Voir le code source</a>
         </div>
-        <p class="fineprint">Pour Chrome sur ordinateur. Open source, aucune donnée collectée ; un abonnement à chaque agence reste nécessaire. À l'installation, Chrome demande à « consulter votre historique de navigation » : c'est pour réutiliser l'onglet d'une agence déjà ouvert.</p>
+        <p class="fineprint">Gratuit, pour Chrome sur ordinateur. Aucune donnée collectée ; un abonnement à chaque agence reste nécessaire.</p>
       </div>
 
       <figure class="demo">
@@ -94,7 +90,7 @@
           <form id="demo">
             <label for="demo-q">Mots-clés</label>
             <input id="demo-q" name="q" value="estonie frontière" autocomplete="off" spellcheck="false" maxlength="80">
-            <button type="submit">Lancer la recherche <span>· 7 onglets</span></button>
+            <button type="submit" class="pixel-corner">Lancer la recherche <span>· 7 onglets</span></button>
           </form>
           <ul class="folders" aria-label="Dossiers">
             <li style="--fc: var(--c-blue)"><span class="box"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h6"/></svg></span>Actualité<span class="count">3/7</span></li>
@@ -128,49 +124,40 @@
 
     <section class="block" aria-labelledby="comment">
       <h2 id="comment">Comment ça marche</h2>
-      <ol class="steps">
-        <li><b>Cochez vos agences</b><span>Près de trente agences et banques d'images sont prêtes, rangées en dossiers de couleur : actualité, reportage, agrégateurs, people, stock, archives. Gardez celles de vos abonnements.</span></li>
-        <li><b>Tapez vos mots-clés, une fois</b><span>Dans la fenêtre de l'extension : un clic sur son icône, ou <kbd>Alt</kbd> + <kbd>Maj</kbd> + <kbd>Y</kbd>. Pour enchaîner les recherches, gardez-la ouverte en colonne à droite de la page.</span></li>
-        <li><b>Appuyez sur Entrée</b><span>Un onglet par agence s'ouvre en arrière-plan. Un onglet d'agence déjà ouvert est réutilisé, au lieu d'en ouvrir un de plus.</span></li>
-      </ol>
+      <div class="three">
+        <div><h3>Cochez vos agences</h3><p>Près de trente agences et banques d'images sont prêtes, rangées en dossiers de couleur : actualité, reportage, agrégateurs, people, stock, archives. Gardez celles de vos abonnements.</p></div>
+        <div><h3>Tapez vos mots-clés, une fois</h3><p>Dans la fenêtre de l'extension : un clic sur son icône, ou <kbd>Alt</kbd> + <kbd>Maj</kbd> + <kbd>Y</kbd>. Pour enchaîner les recherches, gardez-la ouverte en colonne à droite de la page.</p></div>
+        <div><h3>Appuyez sur Entrée</h3><p>Un onglet par agence s'ouvre en arrière-plan. Un onglet d'agence déjà ouvert est réutilisé, au lieu d'en ouvrir un de plus.</p></div>
+      </div>
     </section>
 
     <section class="block split" aria-labelledby="rangees">
-      <div class="shot"><picture><source srcset="assets/popup-fr-dark.png" media="(prefers-color-scheme: dark)"><img src="assets/popup-fr.png" width="360" height="586" alt="TabulaPix dans la colonne : le champ des mots-clés, le bouton « Lancer la recherche · 7 onglets », les pastilles Tout et Aucune (en icônes), Forfait (allumée), Portrait et Économie, puis le dossier Actualité déplié avec ses agences, trois cochées, et les dossiers Reportage &amp; auteurs, Agrégateurs, People, Stock et Archives repliés." loading="lazy"></picture></div>
+      <figure class="shot"><picture><source srcset="assets/popup-fr-dark.png" media="(prefers-color-scheme: dark)"><img src="assets/popup-fr.png" width="284" height="540" alt="TabulaPix en mode Modifier : les sélections Forfait, Portrait et Économie, puis le dossier Actualité déplié avec ses agences, deux d'entre elles masquées, et les poignées pour les ranger." loading="lazy"></picture><figcaption>Le mode Modifier : on range, on renomme, on masque.</figcaption></figure>
       <div>
         <h2 id="rangees">Vos agences, en dossiers</h2>
         <p>Renommez, recolorez, réordonnez vos dossiers ; masquez les agences que vous n'utilisez pas.</p>
         <p>Enregistrez les agences d'un sujet en sélection : un clic sur « Forfait » coche ses agences, un second clic revient à vos cases d'avant.</p>
-        <p>Pour ajouter une agence, collez l'adresse d'une de ses pages de résultats : TabulaPix trouve où se placent les mots-clés. Si le site ne les met pas dans l'adresse, il repère son champ de recherche et le remplit pour vous.</p>
+        <p>Une agence qui n'est pas dans la liste s'ajoute sans difficulté.</p>
       </div>
     </section>
 
     <section class="block" aria-labelledby="partage">
-      <h2 id="partage">Partager entre collègues</h2>
-      <p>Partagez une agence ou tout un dossier avec un court code, à coller dans Slack, Teams ou un e-mail. Votre collègue le colle dans TabulaPix : ce qui lui manque est ajouté, rien de chez lui n'est retiré ni modifié.</p>
-      <p>La configuration s'exporte aussi dans un fichier ; à l'import, TabulaPix indique ce qui va changer avant de l'appliquer.</p>
+      <h2 id="partage">Partage</h2>
+      <div class="two">
+        <p>Partagez une agence ou tout un dossier avec un court code, à coller dans Slack, Teams, un e-mail… Votre collègue le colle dans TabulaPix et retrouve les mêmes agences.</p>
+        <p>Toute la configuration s'exporte aussi dans un fichier, pour la retrouver sur un autre ordinateur.</p>
+      </div>
       <p class="code"><code>TabulaPix:1:H4sIAAAAAAAAA3WOwQrCMBBEf2Xp…</code><span>exemple de code de partage</span></p>
     </section>
 
     <section class="block" aria-labelledby="confidentialite">
       <h2 id="confidentialite">Rien ne quitte votre ordinateur</h2>
-      <ul class="checks">
-        <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 8 14.5 16 6"/></svg><span><b>Ni serveur ni compte.</b> TabulaPix fonctionne entièrement dans votre Chrome et ne fait qu'ouvrir des onglets, comme si vous tapiez l'adresse vous-même ; ses réglages de sécurité lui interdisent toute autre connexion.</span></li>
-        <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 8 14.5 16 6"/></svg><span><b>Aucune donnée collectée.</b> Vos réglages restent dans Chrome, sur votre ordinateur. Seule la dernière recherche est gardée.</span></li>
-        <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 8 14.5 16 6"/></svg><span><b>Une seule autorisation annoncée à l'installation</b> : « Consulter votre historique de navigation », pour réutiliser l'onglet d'une agence déjà ouverte. Les autres ne sont demandées que si vous cochez une agence qui en a besoin, et pour ce seul site.</span></li>
-      </ul>
-      <p class="more"><a href="https://github.com/jeremiejung/TabulaPix/blob/main/PRIVACY.md">Lire la politique de confidentialité</a></p>
-    </section>
-
-    <section class="close" aria-labelledby="fin">
-      <h2 id="fin">Installer TabulaPix</h2>
-      <div class="actions">
-        <a class="install" href="https://chromewebstore.google.com/detail/gdggcpmgjoaobfjlnbfmgfnjfgodgikp">
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v9.5M6.2 8.8 10 12.5l3.8-3.7M4 14.5V17h12v-2.5"/></svg>
-          Ajouter à Chrome <small>gratuit</small>
-        </a>
-        <a class="secondary" href="https://github.com/jeremiejung/TabulaPix/blob/main/CHANGELOG.fr.md">Les nouveautés</a>
+      <div class="facts">
+        <p><b>Ni serveur ni compte.</b> TabulaPix fonctionne entièrement dans votre Chrome et ne fait qu'ouvrir des onglets, comme si vous tapiez l'adresse vous-même ; ses réglages de sécurité lui interdisent toute autre connexion.</p>
+        <p><b>Aucune donnée collectée.</b> Vos réglages restent dans Chrome, sur votre ordinateur. Seule la dernière recherche est gardée.</p>
+        <p><b>Une seule autorisation annoncée à l'installation</b> : « Consulter votre historique de navigation », pour réutiliser l'onglet d'une agence déjà ouverte. Les autres ne sont demandées que si vous cochez une agence qui en a besoin, et pour ce seul site.</p>
       </div>
+      <p class="more"><a href="https://github.com/jeremiejung/TabulaPix/blob/main/PRIVACY.md">Lire la politique de confidentialité</a> · <a href="https://chromewebstore.google.com/detail/gdggcpmgjoaobfjlnbfmgfnjfgodgikp">Ajouter à Chrome</a></p>
     </section>
   </div>
 </main>

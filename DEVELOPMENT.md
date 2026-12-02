@@ -113,7 +113,7 @@ The version history is kept in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Chrome Web Store
 
-The listing materials (descriptions, permission justifications, review instructions) are in [`store/fiche-chrome-web-store.md`](store/fiche-chrome-web-store.md) (in French, with the English texts to paste), the screenshots and promotional images in [`store/images/`](store/images/) (made from the real interface, French and English: `node store/visuels/make.js`), and the privacy policy in [`PRIVACY.md`](PRIVACY.md). Never name agencies in the store descriptions.
+The listing materials (descriptions, permission justifications, review instructions) are in [`store/fiche-chrome-web-store.md`](store/fiche-chrome-web-store.md) (in French, with the English texts to paste), the screenshots and promotional images in [`store/images/`](store/images/) (made from the real interface, French and English, together with the site's link-preview images `docs/assets/og-*.png`: `node store/visuels/make.js`), and the privacy policy in [`PRIVACY.md`](PRIVACY.md). Never name agencies in the store descriptions.
 
 ## Releasing a version
 

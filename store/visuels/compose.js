@@ -1,6 +1,7 @@
 const { chromium } = require('playwright');
 const path = require('path');
-// Mise en page des visuels du Chrome Web Store à partir des captures (raw/), en 1280×800, 1400×560 et 440×280.
+// Mise en page des visuels du Chrome Web Store à partir des captures (raw/), en 1280×800, 1400×560 et 440×280,
+// et des images d'aperçu du site (docs/assets/og-*.png, 1200×630). Même style que le site : Libre Franklin, filets.
 const DIR = process.argv[3], OUT = process.argv[2];
 const T = {
   fr: {
@@ -8,27 +9,27 @@ const T = {
     s2: ['Des dossiers et des sélections', 'Rangez les agences dans des dossiers de couleur. Enregistrez les cases cochées sous un nom pour les retrouver d’un clic.', 'Mode Modifier : glisser pour ranger, œil pour masquer.'],
     s3: ['Ajouter une agence', 'Collez l’adresse d’une page de résultats et les mots-clés que vous y avez cherchés. TabulaPix propose l’adresse de recherche ; vous vérifiez avant d’ajouter.', 'Exemple avec un site fictif.'],
     s4: ['Quand l’adresse ne contient pas la recherche', 'Montrez une fois le champ de recherche du site, puis son bouton. Ensuite, TabulaPix y tape vos mots-clés.', 'Chrome demande l’autorisation pour ce site, une fois.'],
-    tag: 'Une recherche, toutes vos agences photo', sub: 'Extension pour Chrome, gratuite et open source',
+    tag: 'Une recherche, toutes vos agences photo', og: 'Tapez vos mots-clés une fois : chaque agence s’ouvre dans son onglet, avec vos propres comptes.', sub: 'Extension pour Chrome, gratuite et open source',
   },
   en: {
     s1: ['One search, all your picture agencies', 'Type your keywords once. TabulaPix opens one tab per ticked agency, with the accounts you already use.', 'You still need a subscription to each agency.'],
     s2: ['Folders and selections', 'Sort agencies into coloured folders. Save the ticked boxes under a name to get them back in one click.', 'Edit mode: drag to reorder, eye to hide.'],
     s3: ['Adding an agency', 'Paste the address of a results page and the keywords you searched there. TabulaPix suggests the search address; you check it before adding.', 'Example with a made-up site.'],
     s4: ['When the address doesn’t hold the search', 'Show the site’s search field once, then its button. From then on, TabulaPix types your keywords there.', 'Chrome asks for permission for that site, once.'],
-    tag: 'One search, all your picture agencies', sub: 'Chrome extension, free and open source',
+    tag: 'One search, all your picture agencies', og: 'Type your keywords once: each agency opens in its own tab, with your own accounts.', sub: 'Chrome extension, free and open source',
   },
 };
-const css = `@font-face{font-family:Archivo;src:url(archivo.woff2) format('woff2');font-weight:100 900}
+const css = `@font-face{font-family:Franklin;src:url(franklin.woff2) format('woff2');font-weight:100 900}
 *{box-sizing:border-box;margin:0}html,body{width:100%;height:100%}
-body{background:#f4f4f2;color:#141517;font-family:Archivo,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
-.brand{display:flex;align-items:center;gap:12px;font-weight:650;font-size:22px;letter-spacing:-.01em}
-.brand img{width:36px;height:36px}
-h1{font-weight:720;letter-spacing:-.022em;line-height:1.05;text-wrap:balance}
-p.lede{color:#44474d;font-size:21px;line-height:1.5;text-wrap:pretty}
-p.note{color:#62666d;font-size:15px;line-height:1.4}
-.shot{background:#fff;border-radius:14px;box-shadow:0 1px 2px rgba(20,21,23,.06),0 22px 48px -24px rgba(20,21,23,.28);overflow:hidden}
+body{background:#f6f5f1;color:#141414;font-family:Franklin,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+.brand{display:flex;align-items:center;gap:12px;font-weight:850;font-size:24px;letter-spacing:-.03em}
+.brand img{width:34px;height:34px}
+h1{font-weight:850;letter-spacing:-.03em;line-height:1;text-wrap:balance}
+p.lede{color:#3d3d3d;font-size:21px;line-height:1.5;text-wrap:pretty}
+p.note{color:#5f5f5f;font-size:15px;line-height:1.4;font-style:italic}
+.shot{background:#fff;border:1px solid #cfcdc6;overflow:hidden}
 .shot img{display:block}`;
-const brand = '<div class="brand"><img src="icon.png" alt="">TabulaPix</div>';
+const brand = '<div class="brand"><img src="icon.svg" alt="">TabulaPix</div>';
 function side(lang, k, img, w, h) {
   const [t, l, n] = T[lang][k];
   return `<style>${css}
@@ -46,10 +47,10 @@ function wide(lang) {
   .wrap{padding:72px 88px 0;display:flex;flex-direction:column;height:800px}
   .head{display:grid;grid-template-columns:1fr 1fr;gap:72px;margin-top:44px;align-items:end}
   h1{font-size:46px}
-  .browser{margin-top:52px;border-radius:14px 14px 0 0;box-shadow:0 1px 2px rgba(20,21,23,.06),0 22px 48px -24px rgba(20,21,23,.28);overflow:hidden;background:#fff}
-  .bar{height:40px;background:#e3e4e1;display:flex;align-items:center;gap:8px;padding:0 16px}
+  .browser{margin-top:52px;border:1px solid #cfcdc6;border-bottom:0;overflow:hidden;background:#fff}
+  .bar{height:40px;background:#e3e2dd;display:flex;align-items:center;gap:8px;padding:0 16px}
   .bar i{width:11px;height:11px;border-radius:50%;background:#c4c5c1}
-  .bar span{margin-left:14px;background:#f4f4f2;border-radius:6px;padding:4px 12px;font-size:13px;color:#44474d;width:360px}
+  .bar span{margin-left:14px;background:#f6f5f1;border-radius:6px;padding:4px 12px;font-size:13px;color:#44474d;width:360px}
   .note{margin-top:10px}
   </style><div class="wrap">${brand}<div class="head"><h1>${t}</h1><div><p class="lede">${l}</p><p class="note">${n}</p></div></div>
   <div class="browser"><div class="bar"><i></i><i></i><i></i><span>photos.example.net</span></div><img src="raw/pick-${lang}.png" width="1104" height="331" style="display:block;width:1104px;height:331px;object-fit:cover;object-position:top left"></div></div>`;
@@ -70,6 +71,16 @@ function tile(lang) {
   h1{font-size:30px;line-height:1.12;max-width:13ch}
   </style><div class="wrap">${brand}<h1>${T[lang].tag}</h1></div>`;
 }
+function og(lang) {
+  return `<style>${css}
+  .wrap{display:grid;grid-template-columns:1fr 300px;gap:64px;height:630px;padding:0 84px;overflow:hidden}
+  .text{padding-top:46px}.mast{display:flex;align-items:center;border-top:6px solid #141414;border-bottom:1px solid #141414;padding:12px 0}
+  h1{font-size:68px;line-height:.98;margin:44px 0 26px;max-width:11ch}
+  p.lede{border-top:1px solid #141414;padding-top:14px;font-weight:650;color:#141414;max-width:30ch}
+  .shot{align-self:start;margin-top:64px}
+  </style><div class="wrap"><div class="text"><div class="mast">${brand}</div><h1>${T[lang].tag}</h1><p class="lede">${T[lang].og}</p></div>
+  <div class="shot"><img src="raw/main-${lang}.png" width="300"></div></div>`;
+}
 (async () => {
   const b = await chromium.launch();
   const jobs = [];
@@ -80,10 +91,11 @@ function tile(lang) {
     jobs.push([`capture-4-${lang}`, 1280, 800, wide(lang)]);
     jobs.push([`banniere-1400x560-${lang}`, 1400, 560, banner(lang)]);
     jobs.push([`tuile-440x280-${lang}`, 440, 280, tile(lang)]);
+    jobs.push([`../../docs/assets/og-${lang}`, 1200, 630, og(lang)]);
   }
   for (const [name, w, h, html] of jobs) {
     const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
-    const file = path.join(DIR, `_${name}.html`);
+    const file = path.join(DIR, `_${path.basename(name)}.html`);
     require('fs').writeFileSync(file, '<!doctype html><meta charset=utf-8>' + html.replace(/height="0"/g, ''));
     await p.goto('file://' + file); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(150);
     await p.screenshot({ path: path.join(OUT, `${name}.png`) });

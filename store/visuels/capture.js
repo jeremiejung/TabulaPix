@@ -9,7 +9,7 @@ button{font:inherit;background:#2b3a55;color:#fff;border:0;border-radius:4px;pad
 <header>LANG_TITLE</header><form onsubmit="return false"><input placeholder="LANG_PH"><button>LANG_BTN</button></form><div class=g><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>`;
 const sels = (lang) => lang === 'fr'
   ? [{ id: 's-f', name: 'Forfait', agencies: ['reuters', 'afp', 'sipa', 'rea', 'agencesonline', 'bestimage', 'alamy'] }, { id: 's-p', name: 'Portrait', agencies: ['sipa', 'bestimage', 'starface', 'divergence'] }, { id: 's-e', name: 'Économie', agencies: ['reuters', 'bloomberg', 'afp', 'rea'] }]
-  : [{ id: 's-f', name: 'Plan', agencies: ['reuters', 'afp', 'sipa', 'rea', 'agencesonline', 'bestimage', 'alamy'] }, { id: 's-p', name: 'Portrait', agencies: ['sipa', 'bestimage', 'starface', 'divergence'] }, { id: 's-e', name: 'Economy', agencies: ['reuters', 'bloomberg', 'afp', 'rea'] }];
+  : [{ id: 's-f', name: 'Plan', agencies: ['reuters', 'afp', 'sipa', 'rea', 'agencesonline', 'bestimage', 'alamy'] }, { id: 's-p', name: 'Portrait', agencies: ['sipa', 'bestimage', 'starface', 'divergence'] }, { id: 's-e', name: 'Business', agencies: ['reuters', 'bloomberg', 'afp', 'rea'] }];
 (async () => {
   for (const lang of ['fr', 'en']) {
     const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, deviceScaleFactor: 2, viewport: { width: 1280, height: 800 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });

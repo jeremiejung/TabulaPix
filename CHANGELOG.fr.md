@@ -6,6 +6,7 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- **Site et visuels du Chrome Web Store** refaits avec la nouvelle identité : une page sobre façon journal (filets, titres en Libre Franklin), sans étapes numérotées ni coches, avec des textes plus courts ; le bouton d'installation reprend le bouton de recherche de l'extension. Les images d'aperçu des liens suivent.
 - **Nouvelle identité visuelle.** Le logo garde son cadre, sa loupe et son curseur, mais le coin en haut à droite passe en gros pixels, avec un pixel rouge ; le curseur devient un curseur de texte en pixels, plus fin ; la loupe prend un rouge plus sourd. Le bouton de recherche passe au gris sombre, avec le même coin en pixels et deux pixels rouges ; les autres boutons et pastilles pleins prennent ce gris, et les titres de dossiers ont le même coin. Le rouge vif reste réservé aux erreurs et aux actions sans retour.
 - **Options réordonnées** : Onglets, Accès rapide, Sauvegarde et partage, Agences (sous-domaine Pixpalace et agences retirées), Langue, puis Configuration d'usine en dernier.
 - **Configuration d'usine** : au lieu de la fenêtre de Chrome, une boîte dit ce qui sera effacé (agences ajoutées, modifiées, retirées, sélections, autorisations de sites), avec **Exporter d'abord**, **Tout effacer** et **Annuler** (ou Échap).
