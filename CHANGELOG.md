@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.10.1 — 2 December 2026 (Chrome Web Store)
+
 - **Signatures**: the search is typed into the field of the site's home page. The site showed a “PDO … Base table or view not found” error when the first page opened in the session was a search with no results. Chrome asks once for permission for that site.
 - Agencies that fill in the field: on a reused tab, the search was no longer typed if the site redirected its home page to another address (since 3.9.0).
 
