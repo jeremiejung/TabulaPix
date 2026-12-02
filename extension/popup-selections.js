@@ -588,6 +588,7 @@ function renderSelBlock(focusKey) {
     ul.insertBefore(selUndoRow(), rows[at] || null);
   }
   selBlock.hidden = !selections.length && !selUndo; /* sans sélection, pas de bloc ni de consigne en mode Modifier */
+  document.getElementById("organizeHelpSel").hidden = selBlock.hidden; // ni de ligne « Sélections » dans l'aide
   if (key) restoreFocus(selBlock, key);
 }
 function selUndoRow() {

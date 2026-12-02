@@ -412,6 +412,8 @@ html.organizing .group-head:is(:hover, .kbd-tools) :is(.fdel, .fhide) { display:
 /* Aide du mode Organiser : une ligne, le détail se déplie */
 .organize-help summary { min-height: 24px; line-height: 24px; font-weight: 400; font-size: 12px; margin: 0; }
 .organize-help p { margin: 4px 0 0; white-space: pre-line; line-height: 1.45; } /* une action par ligne */
+.organize-help p + p { margin-top: 0; }
+.organize-help p[hidden] { display: none; }
 
 /* Étape 1 résumée après détection */
 .step-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 8px; padding: 6px 10px; font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: var(--r-control); }

@@ -7,7 +7,7 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 ## [Unreleased]
 
 - New agency **AP** (Associated Press) in the News folder. If you had already added it yourself, yours is kept.
-- Edit mode: the help is titled "Help" and describes the current gestures, one action per line (rename by clicking a name, pencil, bin, eye, keyboard, selections).
+- Edit mode: the help is titled "Help" and describes the current gestures, one action per line (rename by clicking a name, pencil, bin, eye, keyboard); the line about selections only shows when there are some.
 - Edit mode: the selections row, unusable while arranging, is hidden; with no selection, the "Selections" block and its instruction are gone.
 - Website: no rule between the demo and the tab strip it opens.
 
