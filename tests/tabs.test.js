@@ -52,12 +52,17 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
     const old = Boolean((await getPending())[999004].waitLoading);
     await navigationStarted(999004, [undefined, 'https://site.test/search?q=1#top']);
     const freed = !(await getPending())[999004].waitLoading;
-    await updatePending((pp) => { delete pp[999002]; delete pp[999003]; delete pp[999004]; });
-    return { expiree: !after[999001], attendLaNavigation: Boolean(after[999002] && after[999002].waitLoading), slow, old, freed };
+    // Navigation lancée (Chrome l'a prise en compte) puis redirigée ailleurs par le site : la saisie part
+    await updatePending((pp) => { pp[999005] = { q: 'x', id: 'a', host: 'site.test', fill: { input: '#kw' }, attempts: 0, at: Date.now(), waitLoading: true, waitUrl: 'https://site.test/', armed: true }; });
+    await runPendingFill(999005, { url: 'https://site.test/nouveautes' });
+    const r5 = (await getPending())[999005]; const redirected = !r5 || r5.attempts === 1; // la saisie est partie (ici sans vraie page : nouvel essai noté)
+    await updatePending((pp) => { delete pp[999002]; delete pp[999003]; delete pp[999004]; delete pp[999005]; });
+    return { expiree: !after[999001], attendLaNavigation: Boolean(after[999002] && after[999002].waitLoading), slow, old, freed, redirected };
   });
   check('saisie en attente : oubliée après 10 minutes', pend.expiree, JSON.stringify(pend));
   check('connexion de 3 minutes : la saisie attend toujours', pend.slow, JSON.stringify(pend));
   check('onglet réutilisé : la navigation d’avant ne libère pas la saisie', pend.old && pend.freed, JSON.stringify(pend));
+  check('onglet réutilisé : page redirigée par le site, la saisie part quand même', pend.redirected, JSON.stringify(pend));
   const s3 = await sw.evaluate(() => [sameSiteHost('a.s3.amazonaws.com', 'b.s3.amazonaws.com'), sameSiteHost('a.s3.eu-west-1.amazonaws.com', 'b.s3.eu-west-1.amazonaws.com'), sameSiteHost('www.sipa.com', 'login.sipa.com')]);
   check('Amazon S3 : chaque compartiment est un site à part', !s3[0] && !s3[1] && s3[2], JSON.stringify(s3));
   check('onglet réutilisé : la fin de la page d’avant ne consomme pas la saisie', pend.attendLaNavigation, JSON.stringify(pend));
@@ -73,7 +78,7 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
     await updateOwners((all) => { delete all[999100]; return true; });
     return { login: a.login, fill: Boolean(a.fill), state: o && o.login ? o.login.state : null, threw };
   });
-  check('Signatures : connexion par l’accueil, recherche par adresse', sig.login === 'https://recherche.signatures-photographies.com/' && !sig.fill, JSON.stringify(sig));
+  check('Signatures : connexion et champ rempli depuis l’accueil', sig.login === 'https://recherche.signatures-photographies.com/' && sig.fill, JSON.stringify(sig));
   check('Signatures : naviguer sur le site ne relance pas la recherche', !sig.threw && sig.state !== 'done', JSON.stringify(sig));
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
