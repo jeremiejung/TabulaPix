@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.10.5 — 2 December 2026 (Chrome Web Store)
+
 - **Export**: you choose what the file contains: Settings, Agencies, Folders, Selections (your last choice is kept). “Export first” always saves everything. A partial file can only be read from this version on.
 - Import: the same four parts as export. Ticked boxes and hidden agencies go with **Agencies** (no longer with selections); **Selections** holds only saved selections. What a file doesn't contain is greyed out, “not in the file”.
 - New agency **AP** (Associated Press) in the News folder. If you had already added it yourself, yours is kept.

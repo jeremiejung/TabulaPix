@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.10.5 — 2 décembre 2026 (Chrome Web Store)
+
 - **Exporter** : vous choisissez ce que contient le fichier : Options, Agences, Dossiers, Sélections (le dernier choix est repris). « Exporter d'abord » enregistre toujours tout. Un fichier partiel n'est lisible qu'à partir de cette version.
 - Import : mêmes quatre parties qu'à l'export. Les cases cochées et les agences masquées vont avec **Agences** (et non plus avec les sélections) ; **Sélections** ne contient que les sélections enregistrées. Ce qu'un fichier ne contient pas est grisé, « absent du fichier ».
 - Nouvelle agence **AP** (Associated Press) dans le dossier Actualité. Si vous l'aviez déjà ajoutée vous-même, la vôtre est gardée.
