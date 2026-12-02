@@ -73,39 +73,35 @@
     <section class="hero" aria-labelledby="titre">
       <div>
         <h1 id="titre">One search, all your picture agencies</h1>
-        <div class="cols"><p class="lede">Type your keywords once: TabulaPix opens each agency in its own tab, results ready, with your own accounts.</p>
-        <p>For picture editors, whose every search goes through several agencies.</p></div>
+        <p class="lede">You type your keywords once, TabulaPix opens each agency in its own tab, with your own accounts.</p>
         <div class="actions">
-          <a class="install pixel-corner" href="https://chromewebstore.google.com/detail/gdggcpmgjoaobfjlnbfmgfnjfgodgikp?hl=en">
-            Add to Chrome
-          </a>
+          <a class="install pixel-corner" href="https://chromewebstore.google.com/detail/gdggcpmgjoaobfjlnbfmgfnjfgodgikp?hl=en">Add to Chrome</a>
           <a class="secondary" href="https://github.com/jeremiejung/TabulaPix">See the source code</a>
         </div>
-        <p class="fineprint">Free, for Chrome on a computer. No data collected; a subscription to each agency is still required.</p>
+        <p class="fineprint">Free, for Chrome on a computer. You still need your agency subscriptions.</p>
       </div>
 
-      <figure class="demo">
+      <div class="demo">
         <div class="popup" role="group" aria-label="Demonstration of the TabulaPix window">
           <div class="head"><img src="../assets/tabulapix-16.svg" alt="" width="16" height="16">TabulaPix</div>
           <form id="demo">
             <label for="demo-q">Keywords</label>
             <input id="demo-q" name="q" value="estonia border" autocomplete="off" spellcheck="false" maxlength="80">
-            <button type="submit" class="pixel-corner">Search <span>· 7 tabs</span></button>
+            <button type="submit" class="pixel-corner">Search <span>· 6 tabs</span></button>
           </form>
           <ul class="folders" aria-label="Folders">
-            <li style="--fc: var(--c-blue)"><span class="box"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h6"/></svg></span>News<span class="count">3/7</span></li>
-            <li style="--fc: var(--c-green)"><span class="box"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h6"/></svg></span>Documentary<span class="count">1/7</span></li>
-            <li style="--fc: var(--c-amber)"><span class="box"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h6"/></svg></span>Aggregators<span class="count">1/2</span></li>
-            <li style="--fc: var(--c-pink)"><span class="box"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h6"/></svg></span>Celebrity<span class="count">1/4</span></li>
-            <li style="--fc: var(--c-violet)"><span class="box"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h6"/></svg></span>Stock<span class="count">1/5</span></li>
-            <li class="off" style="--fc: var(--c-gray)"><span class="box"></span>Archives<span class="count">0/2</span></li>
+            <li style="--fc: var(--c-blue)">News<span class="count">3/7</span></li>
+            <li style="--fc: var(--c-green)">Documentary<span class="count">1/7</span></li>
+            <li style="--fc: var(--c-amber)">Aggregators<span class="count">1/2</span></li>
+            <li class="off" style="--fc: var(--c-pink)">Celebrity<span class="count">0/4</span></li>
+            <li style="--fc: var(--c-violet)">Stock<span class="count">1/5</span></li>
+            <li class="off" style="--fc: var(--c-gray)">Archives<span class="count">0/2</span></li>
           </ul>
         </div>
-        <figcaption>The extension's window, to try: change the keywords, then search.</figcaption>
-      </figure>
+      </div>
     </section>
 
-    <div class="browser" aria-label="What you get: one tab per agency">
+    <div class="browser">
       <div class="tabbar" id="tabbar">
         <span class="tab current"><img src="../assets/tabulapix-16.svg" alt="" width="16" height="16"><span class="t">Current page</span></span>
         <span class="tab" style="--fc: var(--c-blue)"><span class="dot"></span><span class="sr">News: </span><span class="t">estonia border</span></span>
@@ -113,51 +109,25 @@
         <span class="tab" style="--fc: var(--c-blue)"><span class="dot"></span><span class="sr">News: </span><span class="t">estonia border</span></span>
         <span class="tab" style="--fc: var(--c-green)"><span class="dot"></span><span class="sr">Documentary: </span><span class="t">estonia border</span></span>
         <span class="tab" style="--fc: var(--c-amber)"><span class="dot"></span><span class="sr">Aggregators: </span><span class="t">estonia border</span></span>
-        <span class="tab" style="--fc: var(--c-pink)"><span class="dot"></span><span class="sr">Celebrity: </span><span class="t">estonia border</span></span>
         <span class="tab" style="--fc: var(--c-violet)"><span class="dot"></span><span class="sr">Stock: </span><span class="t">estonia border</span></span>
       </div>
-      <div class="page" aria-live="polite">
-        <span><b id="opened">7 tabs opened in the background</b>, one per agency. You stay on the page you were on.</span>
-        <span class="note">Demonstration: nothing is sent.</span>
-      </div>
+      <p class="page" aria-live="polite"><b id="opened">6 tabs opened in the background</b></p>
     </div>
 
-    <section class="block" aria-labelledby="comment">
-      <h2 id="comment">How it works</h2>
-      <div class="three">
-        <div><h3>Tick your agencies</h3><p>Nearly thirty agencies and picture libraries come ready, sorted into coloured folders: news, documentary, aggregators, celebrity, stock, archives. Keep the ones you subscribe to.</p></div>
-        <div><h3>Type your keywords, once</h3><p>In the extension's window: click its icon, or press <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>Y</kbd>. To chain searches, keep it open as a column on the right of the page.</p></div>
-        <div><h3>Press Enter</h3><p>One tab per agency opens in the background. An agency tab already open is reused instead of opening one more.</p></div>
-      </div>
-    </section>
-
-    <section class="block split" aria-labelledby="rangees">
-      <figure class="shot"><picture><source srcset="../assets/popup-en-dark.png" media="(prefers-color-scheme: dark)"><img src="../assets/popup-en.png" width="360" height="587" alt="TabulaPix in the side panel: the keywords field, the “Search · 6 tabs” button, the Plan (lit), Portrait and Business pills, the News folder open with three agencies ticked, then the Documentary, Aggregators, Celebrity, Stock and Archives folders collapsed." loading="lazy"></picture><figcaption>The extension's window, with the “Plan” selection on.</figcaption></figure>
+    <section class="block split" aria-labelledby="dossiers">
+      <figure class="shot"><picture><source srcset="../assets/popup-en-dark.png" media="(prefers-color-scheme: dark)"><img src="../assets/popup-en.png" width="360" height="587" alt="TabulaPix in the side panel: the keywords field, the “Search · 6 tabs” button, the Plan (lit), Portrait and Business pills, the News folder open with three agencies ticked, then the Documentary, Aggregators, Celebrity, Stock and Archives folders collapsed." loading="lazy"></picture></figure>
       <div>
-        <h2 id="rangees">Your agencies, in folders</h2>
-        <p>Rename, recolour and reorder your folders; hide the agencies you don't use.</p>
-        <p>Save a beat's agencies as a selection: one click on “Plan” ticks them, a second click brings back your earlier ticks.</p>
-        <p>An agency that isn't in the list can easily be added.</p>
+        <h2 id="dossiers">Folders and sharing</h2>
+        <p>Nearly thirty agencies and picture libraries come ready, sorted into folders you rename and reorder as you like. Missing ones are added from the extension.</p>
+        <p>One click on a selection, “Plan” for example, ticks a beat's agencies; a second click brings back your ticks.</p>
+        <p>An agency or a folder is shared with a short code, to paste into a message; your colleague pastes it into TabulaPix. The whole configuration exports to a file.</p>
       </div>
-    </section>
-
-    <section class="block" aria-labelledby="partage">
-      <h2 id="partage">Sharing</h2>
-      <div class="two">
-        <p>Share an agency or a whole folder with a short code, to paste into Slack, Teams, an e-mail… Your colleague pastes it into TabulaPix and gets the same agencies.</p>
-        <p>Your whole configuration also exports to a file, to find it again on another computer.</p>
-      </div>
-      <p class="code"><code>TabulaPix:1:H4sIAAAAAAAAA3WOwQrCMBBEf2Xp…</code><span>example share code</span></p>
     </section>
 
     <section class="block" aria-labelledby="confidentialite">
-      <h2 id="confidentialite">Nothing leaves your computer</h2>
-      <div class="facts">
-        <p><b>No server, no account.</b> TabulaPix runs entirely in your Chrome and only opens tabs, as if you typed the address yourself; its security settings forbid any other connection.</p>
-        <p><b>No data collected.</b> Your settings stay in Chrome, on your computer. Only the last search is kept.</p>
-        <p><b>A single permission announced on installation</b>: “Read your browsing history”, to reuse an agency's tab that is already open. The others are only requested if you tick an agency that needs one, and for that site only.</p>
-      </div>
-      <p class="more"><a href="https://github.com/jeremiejung/TabulaPix/blob/main/PRIVACY.md">Read the privacy policy</a> · <a href="https://chromewebstore.google.com/detail/gdggcpmgjoaobfjlnbfmgfnjfgodgikp?hl=en">Add to Chrome</a></p>
+      <h2 id="confidentialite">Privacy</h2>
+      <p>TabulaPix has no server and no account. It only opens tabs, and your settings stay in Chrome. On installation, Chrome says it can “read your browsing history”: this is only used to find an agency tab that is already open.</p>
+      <p class="more"><a href="https://github.com/jeremiejung/TabulaPix/blob/main/PRIVACY.md">Privacy policy</a></p>
     </section>
   </div>
 </main>
