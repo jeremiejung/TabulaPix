@@ -25,7 +25,9 @@
   --rule: #141414;           /* filets de mise en page */
   --hair: #cfcdc6;           /* filets fins, entre colonnes */
   --btn: #3a3b3e;            /* gris du bouton de recherche de l'extension */
-  --btn-hover: #2c2d30;
+  --btn-hover: #1f2022;
+  --btn-active: #141516;
+  --btn-shadow: 0 2px 1px -1px rgb(20 20 20 / .22);
   --pix: #a8302c;            /* rouge de la loupe : seulement les deux pixels du bouton */
   --tabbar: #e3e2dd;
   --tab: #ecebe6;
@@ -46,7 +48,9 @@
     --rule: #ecebe7;
     --hair: #3a3b3d;
     --btn: #4a4c50;
-    --btn-hover: #5a5c61;
+    --btn-hover: #64666b;
+    --btn-active: #3f4145;
+    --btn-shadow: 0 2px 1px -1px rgb(0 0 0 / .6);
     --pix: #c8463f;
     --tabbar: #0c0d0e;
     --tab: #26272a;
@@ -111,9 +115,10 @@ p b { color: var(--ink); font-weight: 700; }
   display: inline-flex; align-items: center; flex: none;
   min-height: 50px; padding: 0 24px; white-space: nowrap;
   font: 700 1rem/1 var(--sans); color: #fff; text-decoration: none;
+  box-shadow: var(--btn-shadow); transition: transform .1s, box-shadow .1s;
 }
 .install:hover { --fill: var(--btn-hover); }
-.secondary { font-weight: 700; color: var(--ink); }
+.install:active, .popup button:active { --fill: var(--btn-active); transform: translateY(1px); box-shadow: none; }
 .fineprint { font-size: 0.85rem; line-height: 1.5; color: var(--muted); max-width: 52ch; margin: 0; }
 
 /* La fenêtre de démonstration, dessinée comme celle de l'extension */
@@ -134,6 +139,7 @@ p b { color: var(--ink); font-weight: 700; }
   height: 38px; padding: 0 12px;
   font: 700 0.92rem/1 var(--sans); color: #fff;
   border: 0; cursor: pointer;
+  box-shadow: var(--btn-shadow); transition: transform .1s, box-shadow .1s;
 }
 .popup button:hover { --fill: var(--btn-hover); }
 .popup button span { font-weight: 500; }
@@ -206,4 +212,5 @@ footer .sig { margin-left: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tab.opening { animation: none; }
+  .install:active, .popup button:active { transform: none; }
 }

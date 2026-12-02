@@ -15,6 +15,9 @@
   --ink-btn-hover: #2c2d30;
   --accent: var(--ink-btn);
   --accent-hover: var(--ink-btn-hover);
+  --go-hover: #1f2022;          /* bouton de recherche : survol franc, clic plus sombre, ombre très légère */
+  --go-active: #141516;
+  --go-shadow: 0 2px 1px -1px rgb(20 20 20 / .22);
   --on-accent: #fff;
   /* Coin en pixels, en haut à droite (comme le logo) : cases peintes de la couleur du fond.
      Bouton de recherche : un escalier de cases de 3 px, un liseré transparent, puis deux
@@ -35,7 +38,7 @@
 @media (prefers-color-scheme: dark) {
   /* Thème sombre composé, pas inversé : un gris un peu plus clair que le fond,
      des pixels rouges éclaircis, des textes d'état lisibles sur fond sombre. */
-  :root { --ok: #81c784; --err: #ff8a80; --warn: #e0b437; --ink-btn: #4a4c50; --ink-btn-hover: #5a5c61; --pix: #c8463f; }
+  :root { --ok: #81c784; --err: #ff8a80; --warn: #e0b437; --ink-btn: #4a4c50; --ink-btn-hover: #5a5c61; --pix: #c8463f; --go-hover: #64666b; --go-active: #3f4145; --go-shadow: 0 2px 1px -1px rgb(0 0 0 / .6); }
 }
 ::placeholder { color: var(--muted); opacity: 1; }
 body { width: 260px; margin: 0; padding: 12px; font: 13px/1.35 system-ui, sans-serif; background: Canvas; color: CanvasText; }
@@ -200,14 +203,16 @@ html.organizing #list li.agency label:active { cursor: grabbing; }
 .new-folder input { flex: 1; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 8px; font-size: 13px; border: 1px dashed color-mix(in srgb, CanvasText 35%, transparent); border-radius: var(--r-control); background: none; color: inherit; }
 .new-folder input:focus { border-style: solid; }
 
-#go { width: 100%; margin-top: var(--space-2); padding: 8px; font-size: 13.5px; font-weight: 650; color: var(--on-accent); background: var(--go-corner), var(--accent); border: 0; border-radius: var(--r-control) 0 var(--r-control) var(--r-control); cursor: pointer; }
-#go:hover { background: var(--go-corner), var(--accent-hover); }
+#go { width: 100%; margin-top: var(--space-2); padding: 8px; font-size: 13.5px; font-weight: 650; color: var(--on-accent); background: var(--go-corner), var(--accent); border: 0; border-radius: var(--r-control) 0 var(--r-control) var(--r-control); cursor: pointer; box-shadow: var(--go-shadow); transition: transform .1s, box-shadow .1s; }
+#go:hover { background: var(--go-corner), var(--go-hover); }
+#go:active:not(:disabled) { background: var(--go-corner), var(--go-active); transform: translateY(1px); box-shadow: none; }
 #go:disabled, input[type=search]:disabled { opacity: .4; cursor: not-allowed; }
 html.organizing input[type=search]:disabled { opacity: 1; color: var(--muted); background: color-mix(in srgb, CanvasText 4%, Canvas); } /* sa consigne doit se lire */
 html.organizing input[type=search]:disabled::placeholder { color: var(--muted); opacity: 1; }
+#go:disabled { box-shadow: none; }
 #go:disabled:hover { background: var(--go-corner), var(--accent); }
 /* Mode Organiser : la recherche est « en pause », en neutre (pas un rouge délavé) */
-html.organizing #go { opacity: 1; color: var(--muted); background: none; border: 1px dashed color-mix(in srgb, CanvasText 30%, transparent); font-weight: 600; }
+html.organizing #go { box-shadow: none; transform: none; opacity: 1; color: var(--muted); background: none; border: 1px dashed color-mix(in srgb, CanvasText 30%, transparent); font-weight: 600; }
 html.organizing #go:hover { background: none; }
 html.organizing #go > :not(.go-paused), .go-paused { display: none; }
 html.organizing #go > .go-paused { display: inline; }
@@ -233,7 +238,7 @@ html.organizing #go > .go-paused { display: inline; }
 .folding { overflow: hidden; animation: fold .22s ease-in forwards; }
 @keyframes unfold { from { max-height: 0; opacity: 0; } to { max-height: 4em; opacity: 1; } }
 @keyframes fold { from { max-height: 4em; opacity: 1; } to { max-height: 0; opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .unfold, .folding { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .unfold, .folding { animation: none; } #go:active:not(:disabled) { transform: none; } }
 /* En-tête de la recherche (marque, boutons, mots-clés, Rechercher) : reste en
    haut quand la liste défile. Il couvre la marge du haut du corps de page ;
    un filet apparaît dessous dès que la liste passe derrière. */
