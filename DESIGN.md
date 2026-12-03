@@ -92,8 +92,9 @@ components:
 ## Identity (shared with the extension)
 
 - **Logo**: a rounded frame whose top-right corner is drawn in big pixels (two steps the width of the stroke), with that corner pixel in red `#a8302c`; a thin pixel text cursor (split bars) inside; a magnifier in the same red at the bottom right. The 16 px icon is drawn pixel by pixel (`extension/icons/icon-16.svg`); larger sizes come from `icon.svg`. In dark mode, the extension's header and the site (masthead, demo) show a dark variant (`icon-{16,32}-dark`, `tabulapix-{16,32}-dark.svg`): light outline, dark inside, white cursor, the dark-mode red. The toolbar icon, the store and the favicon keep the light icon, which reads on both backgrounds (Chrome's theme is not the system's).
-- **Search button**: dark grey `#3a3b3e` (`#4a4c50` in dark), white text; its top-right corner is a pixel staircase, then a transparent gap, then two red pixels. The site's install button is the same button.
-- **Pixel corners elsewhere**: folder titles and blocks in the extension (two steps of 4 px), the demo's folder rows on the site. Nothing else gets one.
+- **Search button**: dark grey `#3a3b3e` (`#4a4c50` in dark), white text; its top-right corner is a pixel staircase, then a transparent gap, then two red pixels; its bottom-right corner is square. In the extension, the two red pixels go away on hover (the staircase stays). The site's install button is the same button.
+- **Keyword field** (extension): a border one pixel thick (3 px), the top-right corner as a staircase with the logo's red pixel on the step, the bottom-right corner square; on focus the border turns to ink.
+- **Pixel corners elsewhere**: folder titles and blocks in the extension (the button's staircase, bottom-right corner square; the two red pixels appear when the title is hovered), the demo's folder rows on the site. Nothing else gets one.
 - **Red**: only in touches — the logo's pixel and magnifier, the button's two pixels. Bright red stays for errors and irreversible actions in the extension, never as a fill for an ordinary action.
 
 ## Overview

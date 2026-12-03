@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- Corners: the bottom-right corner of the search button and of folders becomes square. The keyword field gets a border one pixel thick and the logo's staircase corner, with its red pixel; on focus its border turns to ink. On hover, the button loses its two red pixels and a folder's title gains them.
+
 ## 3.10.5 — 2 December 2026 (Chrome Web Store)
 
 - **Export**: you choose what the file contains: Settings, Agencies, Folders, Selections (your last choice is kept). “Export first” always saves everything. A partial file can only be read from this version on.
