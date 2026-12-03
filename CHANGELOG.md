@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- Folders: the title's two red pixels also light up when one of its agencies is hovered.
+
 ## 3.10.7 — 3 December 2026 (Chrome Web Store)
 
 - Built-in agency you edited: if TabulaPix later changes how it is searched (like Signatures in 3.10.1), an **Update** badge says so; its settings offer to take the TabulaPix version or keep yours.

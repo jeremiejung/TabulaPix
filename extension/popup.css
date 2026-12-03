@@ -106,8 +106,9 @@ li .hint { margin-left: auto; padding: 1px 7px; font-size: 12px; color: var(--mu
 #list .group:not(.root) input[type=checkbox] { accent-color: var(--fc); }
 .group-head { display: flex; align-items: center; gap: 2px; min-height: 32px; padding: 0 8px 0 2px; border-radius: var(--r-block) 0 0 var(--r-block); background: var(--fold-corner), color-mix(in srgb, var(--fc) 20%, Canvas); }
 .group:not(.collapsed) > .group-head { border-radius: var(--r-block) 0 0 4px; }
-/* Survol d'un en-tête de dossier : les deux pixels rouges du bouton (pas pendant un glisser) */
-#list:not(.drag-on) .group:not(.root) > .group-head:hover:not(.drop-target) { background: var(--fold-corner-hot), color-mix(in srgb, var(--fc) 20%, Canvas); }
+/* Survol d'un dossier (son en-tête ou l'une de ses agences) : les deux pixels rouges
+   du bouton s'allument sur l'en-tête (pas pendant un glisser) */
+#list:not(.drag-on) .group:not(.root):hover > .group-head:not(.drop-target) { background: var(--fold-corner-hot), color-mix(in srgb, var(--fc) 20%, Canvas); }
 .group-head label { flex: none; min-width: 26px; display: flex; align-items: center; justify-content: center; min-height: 32px; padding: 0 1px; cursor: pointer; }
 .group-head.foldable { cursor: pointer; }
 .group-head .folder-name { flex: 1; min-width: 0; margin-left: 2px; white-space: normal; line-height: 1.25; padding: 3px 0; } /* un nom long passe à la ligne au lieu d'être coupé */
