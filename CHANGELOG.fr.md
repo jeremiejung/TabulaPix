@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.10.8 — 3 décembre 2026 (Chrome Web Store)
+
 - Dossiers : les deux pixels rouges de l'en-tête s'allument aussi au survol de l'une de ses agences.
 
 ## 3.10.7 — 3 décembre 2026 (Chrome Web Store)

@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.10.8 — 3 December 2026 (Chrome Web Store)
+
 - Folders: the title's two red pixels also light up when one of its agencies is hovered.
 
 ## 3.10.7 — 3 December 2026 (Chrome Web Store)
