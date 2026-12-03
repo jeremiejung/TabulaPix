@@ -212,6 +212,7 @@ const AGENCIES = [
     // found ») si sa première page de la session est une recherche sans résultat, et
     // la page /recherche seule réaffiche une ancienne recherche parfois expirée :
     // l'accueil ouvre la session sans rien réafficher, puis la recherche part du formulaire.
+    revised: "3.10.1", // dernière version où la recherche a changé (signalée à qui l'a modifiée)
     url: "https://recherche.signatures-photographies.com/",
     fill: { input: "#fullTextInput", submit: "button[type=\"submit\"]" },
     // La connexion s'ouvre dans une fenêtre de la page d'accueil (pas de page à part) :

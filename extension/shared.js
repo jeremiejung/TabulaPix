@@ -206,6 +206,27 @@ async function loadAgencies(options) {
 const SEEN_KEY = "seenAgencies";
 const FOLDERS_DONE_KEY = "shippedFoldersDone"; // rangement proposé déjà appliqué (ou écarté)
 const NEW_KEY = "newAgencies"; // { id: ouvertures restantes } : pastille « Nouveau »
+// Agences fournies modifiées : version de TabulaPix où l'utilisateur a enregistré (ou
+// gardé) sa version. Une agence fournie porte « revised » quand sa recherche change :
+// si sa version modifiée est plus ancienne, une pastille « Mise à jour » le signale.
+const OVERRIDE_SEEN_KEY = "overrideSeen";
+const versionLess = (a, b) => {
+  const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d < 0; }
+  return false;
+};
+// Version livrée plus récente que la version modifiée de l'utilisateur, ou null.
+function pendingUpdate(a, seen) {
+  const original = a && a.modified ? AGENCIES.find((x) => x.id === a.id) : null;
+  if (!original || !original.revised) return null;
+  const mine = seen && seen[a.id];
+  return mine && !versionLess(mine, original.revised) ? null : original.revised;
+}
+async function markOverrideSeen(id, keep = true) {
+  const { [OVERRIDE_SEEN_KEY]: seen = {} } = await chrome.storage.local.get(OVERRIDE_SEEN_KEY);
+  if (keep) seen[id] = chrome.runtime.getManifest().version; else delete seen[id];
+  await chrome.storage.local.set({ [OVERRIDE_SEEN_KEY]: seen });
+}
 const NEW_OPENS = 5;
 const TAB_GROUPS_KEY = "tabGroups"; // { enabled, collapsed } : onglets regroupés par dossier (désactivé par défaut)
 const TAB_GROUPS_PERMISSION = { permissions: ["tabGroups"] }; // facultative : demandée en cochant l'option

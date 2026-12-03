@@ -62,6 +62,8 @@ async function refreshList() {
   const ag = await loadAgencies();
   ALL = ag.all;
   AGENCY_BY_ID = new Map(ALL.map((a) => [a.id, a]));
+  const { [OVERRIDE_SEEN_KEY]: seen = {} } = await chrome.storage.local.get(OVERRIDE_SEEN_KEY);
+  updatedAgencies = new Set(ALL.filter((a) => pendingUpdate(a, seen)).map((a) => a.id));
   const data = await chrome.storage.local.get({ [STORAGE_KEY]: DEFAULT_CHECKED, [ORDER_KEY]: [], [QUERY_KEY]: "", [SELECTIONS_KEY]: [], [SEL_ORIGIN_KEY]: null });
   const ordered = orderedAgencies(data[ORDER_KEY]);
   fullOrder = ordered.map((a) => a.id);
@@ -95,6 +97,7 @@ async function refreshList() {
 /* Pastille « Nouveau » : agences arrivées avec une mise à jour. Elle reste
    quelques ouvertures, et disparaît dès qu'on coche ou déplace l'agence. */
 let newAgencies = new Set();
+let updatedAgencies = new Set(); // agences fournies modifiées dont la version livrée est plus récente
 async function loadNewAgencies() {
   const { [NEW_KEY]: marks = {} } = await chrome.storage.local.get(NEW_KEY);
   newAgencies = new Set(Object.keys(marks).filter((id) => marks[id] > 0));

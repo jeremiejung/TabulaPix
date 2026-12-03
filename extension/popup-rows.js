@@ -99,6 +99,15 @@ function agencyItem(a, checked, isHidden = false, inHiddenFolder = false) {
     label.append(hint);
   }
   li.append(label);
+  if (!organizing && !isHidden && updatedAgencies.has(a.id)) {
+    const upd = document.createElement("button");
+    upd.type = "button";
+    upd.className = "upd-pill";
+    upd.textContent = t("upd.pill");
+    upd.title = t("upd.pill.title", { name: a.name });
+    upd.addEventListener("click", () => showEditor(a));
+    li.append(upd);
+  }
   if (organizing) {
     const eye = eyeButton(isHidden, t(isHidden ? "ag.show" : "ag.hide", { name: a.name }), () => setHidden(a.id, !isHidden), "h:" + a.id);
     eye.setAttribute("aria-pressed", String(isHidden));
@@ -173,8 +182,12 @@ async function renameAgency(a, input) {
   // Plus rien de différent de l'original : la modification disparaît.
   const plain = ov.url === original.url && (ov.payload || "") === (original.payload || "")
     && (ov.encode || []).join() === (original.encode || []).join() && ov.fill === undefined && ov.login === undefined && ov.name === undefined;
+  const fresh = !overrides[a.id]; // nouvelle modification : elle part des réglages livrés actuels
   if (plain) delete overrides[a.id]; else overrides[a.id] = ov;
   await chrome.storage.local.set({ [OVERRIDES_KEY]: overrides });
+  // Renommer seulement ne fige pas d'anciens réglages : pas de « Mise à jour » à signaler.
+  // (Une version modifiée plus ancienne garde son état : elle peut avoir d'anciens réglages.)
+  if (plain) await markOverrideSeen(a.id, false); else if (fresh) await markOverrideSeen(a.id);
 }
 
 // Partage : le code est copié, à coller dans la messagerie de la rédaction.

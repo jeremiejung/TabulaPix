@@ -35,7 +35,7 @@ Le fichier créé par **Exporter** est du JSON lisible et modifiable :
   "minReaderVersion": 1,
   "contains": ["settings", "agencies", "folders", "selections"],
   "exportedAt": "2026-11-06T10:00:00.000Z",
-  "app": { "name": "TabulaPix", "version": "3.10.6" },
+  "app": { "name": "TabulaPix", "version": "3.10.7" },
   "settings": { "language": "auto", "options": { "pixpalaceSubdomain": "www" }, "tabGroups": { "enabled": false, "collapsed": false } },
   "folders": [{ "id": "f-wire", "name": "Agences filaires", "color": "blue" }],
   "agencies": [
@@ -73,6 +73,7 @@ Champs facultatifs :
 - `defaultChecked: false` : décochée lors d'une première installation. `defaultHidden: true` : masquée (à réafficher avec son œil en mode Modifier), appliqué la première fois que l'agence apparaît, y compris lors d'une mise à jour (AFP (forum), Reuters (standard)).
 - `folder` : son dossier, parmi ceux déclarés dans `FOLDERS` (`id` fixe, noms en français et en anglais, couleur). Les dossiers livrés sont créés à une première installation (ou chez un utilisateur qui n'a encore aucun dossier) ; ensuite, ils appartiennent à l'utilisateur : une mise à jour n'en crée, n'en renomme ni n'en supprime aucun.
 - `login` : sa page de connexion (l'icône **Se connecter**) et, avec elle, `loggedOutTitle` : le titre exact de l'onglet quand une recherche s'affiche sans session (Sipa : `Sipa Press`). TabulaPix ouvre alors la page de connexion dans cet onglet et relance la recherche une fois l'utilisateur connecté.
+- `revised` : la version de TabulaPix où sa façon de chercher a changé (ex. `"3.10.1"`). À mettre à chaque correction de l'adresse ou du remplissage : chez qui a modifié cette agence avant cette version, une pastille **Mise à jour** et un encadré dans ses réglages proposent de reprendre la version livrée ou de garder la sienne (la version enregistrée par l'utilisateur est retenue dans `overrideSeen`).
 
 Une nouvelle agence fournie va dans son dossier si l'utilisateur l'a encore (même renommé), sinon hors dossier ; chez les utilisateurs existants, elle arrive décochée, en fin de liste, avec une pastille « Nouveau » pendant cinq ouvertures (jusqu'à ce qu'on la coche ou la déplace). Si un utilisateur avait déjà ajouté la même agence à la main (même adresse, paramètres compris hors mots-clés, ou même site et même nom), la sienne est gardée et celle fournie est mise de côté comme une agence supprimée (**Restaurer** dans les options la fait revenir). Un import respecte le fichier tel quel.
 
