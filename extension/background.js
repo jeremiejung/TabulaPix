@@ -162,7 +162,18 @@ function validJobs(jobs, options, agencies) {
   return out;
 }
 
-async function sweep(jobs, q) {
+// Recherches à la file : une deuxième recherche lancée pendant que la première ouvre
+// encore ses onglets attend qu'elle ait fini, puis reprend ses onglets (sinon chacune
+// ouvrirait les siens : un double clic sur « Lancer la recherche » doublait les onglets).
+let sweepLock = Promise.resolve();
+function sweep(jobs, q) {
+  const run = sweepLock.then(() => runSweep(jobs, q));
+  // Jamais bloquée : une recherche qui ne finirait pas laisse passer la suivante après 20 s.
+  sweepLock = Promise.race([run, new Promise((r) => setTimeout(r, 20000))]).catch(() => {});
+  return run;
+}
+
+async function runSweep(jobs, q) {
   // L'onglet d'un repérage en cours n'est jamais réutilisé.
   const { [PICK_KEY]: pick } = await chrome.storage.session.get(PICK_KEY);
   const existing = (await chrome.tabs.query({ windowType: "normal" })).filter((tab) => !pick || tab.id !== pick.tabId);
@@ -181,7 +192,9 @@ async function sweep(jobs, q) {
     const t = existing.find((tab) => {
       const o = owners[tab.id];
       if (!o || o.id !== job.id || claimed.has(tab.id)) return false;
-      try { return o.hosts.includes(new URL(tab.url).hostname); } catch (_) { return false; }
+      const where = tab.url || tab.pendingUrl;
+      if (!where || where === "about:blank") return true; // ouvert à l'instant, pas encore d'adresse : c'est le sien
+      try { return o.hosts.includes(new URL(where).hostname); } catch (_) { return false; } // en chargement : adresse en attente
     });
     if (t) { reuse[i] = t; claimed.add(t.id); }
   });
@@ -312,7 +325,7 @@ function matchScore(tabUrl, target) {
 function findTab(tabs, url, claimed, minScore) {
   let target;
   try { target = new URL(url); } catch (_) { return null; }
-  return tabs.find((t) => !claimed.has(t.id) && t.url && matchScore(t.url, target) >= minScore) || null;
+  return tabs.find((t) => !claimed.has(t.id) && (t.url || t.pendingUrl) && matchScore(t.url || t.pendingUrl, target) >= minScore) || null;
 }
 
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
