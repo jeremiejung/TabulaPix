@@ -223,7 +223,7 @@ html.organizing #list li.agency label:active { cursor: grabbing; }
 #go:hover { background: var(--fold-corner), var(--go-hover); } /* survol : l'escalier seul, les pixels rouges retirés */
 #go:active:not(:disabled) { background: var(--fold-corner), var(--go-active); transform: translateY(1px); box-shadow: none; }
 #go:disabled, input[type=search]:disabled { opacity: .4; cursor: not-allowed; }
-html.organizing input[type=search]:disabled { opacity: 1; color: var(--muted); background: var(--q-pix), color-mix(in srgb, CanvasText 4%, Canvas); } /* sa consigne doit se lire */
+html.organizing #q:disabled { opacity: 1; color: var(--muted); background: var(--q-pix), color-mix(in srgb, CanvasText 4%, Canvas); } /* sa consigne doit se lire */
 html.organizing input[type=search]:disabled::placeholder { color: var(--muted); opacity: 1; }
 #go:disabled { box-shadow: none; }
 #go:disabled:hover { background: var(--go-corner), var(--accent); }

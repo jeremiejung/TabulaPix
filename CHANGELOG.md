@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.10.6 — 3 December 2026 (Chrome Web Store)
+
 - Corners: the bottom-right corner of the search button and of folders becomes square. The keyword field gets a border one pixel thick and the logo's staircase corner, with its red pixel; on focus its border turns to ink. On hover, the button loses its two red pixels and a folder's title gains them. The site follows: “Add to Chrome” button, the demo's field, button and folders.
 
 ## 3.10.5 — 2 December 2026 (Chrome Web Store)
