@@ -201,6 +201,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: base
 footer nav { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 footer a { color: var(--ink-2); }
 footer .sig { margin-left: auto; }
+footer .px { color: var(--pix); } /* ♡, point final et points de la version : le rouge des pixels */
 
 /* ---------- Mobile ---------- */
 @media (max-width: 860px) {

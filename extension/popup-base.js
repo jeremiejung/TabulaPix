@@ -443,6 +443,16 @@ document.getElementById("edBack").addEventListener("click", () => leaveEditor())
 // Version en cours, dans le pied de page (avant le lien vers le code source).
 function renderVersion() {
   const el = document.getElementById("appVersion");
-  if (el) el.textContent = t("footer.version", { v: chrome.runtime.getManifest().version });
+  if (!el) return;
+  // Les points du numéro dans le rouge des pixels, comme le ♡ et le point final.
+  const [before, after = ""] = t("footer.version", { v: "\u0000" }).split("\u0000");
+  const parts = chrome.runtime.getManifest().version.split(".").flatMap((n, i) => {
+    if (!i) return [n];
+    const dot = document.createElement("span");
+    dot.className = "px";
+    dot.textContent = ".";
+    return [dot, n];
+  });
+  el.replaceChildren(before, ...parts, after);
 }
 
