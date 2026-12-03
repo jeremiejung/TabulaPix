@@ -168,7 +168,8 @@ function validJobs(jobs, options, agencies) {
 let sweepLock = Promise.resolve();
 function sweep(jobs, q) {
   const run = sweepLock.then(() => runSweep(jobs, q));
-  sweepLock = run.catch(() => {});
+  // Jamais bloquée : une recherche qui ne finirait pas laisse passer la suivante après 20 s.
+  sweepLock = Promise.race([run, new Promise((r) => setTimeout(r, 20000))]).catch(() => {});
   return run;
 }
 
