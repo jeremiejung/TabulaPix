@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Agence fournie que vous avez modifiée : si TabulaPix change ensuite sa façon de chercher (comme Signatures en 3.10.1), une pastille **Mise à jour** le signale ; ses réglages proposent de reprendre la version de TabulaPix ou de garder la vôtre.
+
 ## 3.10.6 — 3 décembre 2026 (Chrome Web Store)
 
 - Angles : le coin bas-droit du bouton de recherche et des dossiers devient droit. Le champ des mots-clés prend un bord de l'épaisseur d'un pixel et le coin en escalier du logo, avec son pixel rouge ; au focus, son bord passe à l'encre. Au survol, le bouton perd ses deux pixels rouges et l'en-tête d'un dossier les gagne. Le site suit : bouton « Ajouter à Chrome », champ, bouton et dossiers de la démonstration.

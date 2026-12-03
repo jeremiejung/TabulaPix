@@ -64,6 +64,15 @@
       <h1 id="editorTitle" data-i18n="ed.addTitle">Ajouter une agence</h1>
       <button type="button" id="edBack"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M13 8H3.5M7.5 4L3.5 8l4 4"/></svg><span data-i18n="opt.back">Retour</span></button>
     </header>
+    <!-- Agence fournie modifiée dont TabulaPix a changé la recherche depuis -->
+    <div id="updBox" class="upd-box" role="region" aria-labelledby="updTitle" hidden>
+      <p id="updTitle" class="upd-title" data-i18n="upd.title">Mise à jour disponible</p>
+      <p id="updText"></p>
+      <div class="upd-acts">
+        <button type="button" id="updTake" class="primary" data-i18n="upd.take">Reprendre la version de TabulaPix</button>
+        <button type="button" id="updKeep" class="secondary" data-i18n="upd.keep">Garder la mienne</button>
+      </div>
+    </div>
 
     <!-- Étape 1 : détection -->
     <!-- Après détection (ajout) : l'étape 1 se résume en une ligne -->

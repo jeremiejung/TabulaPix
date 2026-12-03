@@ -99,6 +99,15 @@ function agencyItem(a, checked, isHidden = false, inHiddenFolder = false) {
     label.append(hint);
   }
   li.append(label);
+  if (!organizing && !isHidden && updatedAgencies.has(a.id)) {
+    const upd = document.createElement("button");
+    upd.type = "button";
+    upd.className = "upd-pill";
+    upd.textContent = t("upd.pill");
+    upd.title = t("upd.pill.title", { name: a.name });
+    upd.addEventListener("click", () => showEditor(a));
+    li.append(upd);
+  }
   if (organizing) {
     const eye = eyeButton(isHidden, t(isHidden ? "ag.show" : "ag.hide", { name: a.name }), () => setHidden(a.id, !isHidden), "h:" + a.id);
     eye.setAttribute("aria-pressed", String(isHidden));

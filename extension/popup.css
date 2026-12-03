@@ -140,6 +140,17 @@ html:not(.organizing) #list.drag-on .root > .items:empty + .empty { display: blo
 .perm-pill { flex: none; margin-left: auto; padding: 1px 7px; border: 1px solid color-mix(in srgb, var(--warn) 60%, transparent); border-radius: var(--r-pill); background: color-mix(in srgb, var(--warn) 16%, Canvas); color: inherit; font: 600 12px system-ui, sans-serif; cursor: pointer; }
 /* « Nouveau » : discrète, dans la couleur du dossier (neutre hors dossier). */
 .new-pill { flex: none; padding: 0 6px; border-radius: var(--r-pill); font-size: 11px; font-weight: 650; line-height: 17px; color: color-mix(in srgb, var(--fc, CanvasText) 62%, CanvasText); background: color-mix(in srgb, var(--fc, CanvasText) 15%, Canvas); }
+.upd-pill { flex: none; margin-left: auto; padding: 1px 7px; border: 1px solid color-mix(in srgb, CanvasText 30%, transparent); border-radius: var(--r-pill); background: Canvas; color: inherit; font: 600 11px system-ui, sans-serif; line-height: 15px; cursor: pointer; }
+.upd-pill:hover { background: color-mix(in srgb, CanvasText 8%, Canvas); }
+.upd-pill + :is(.perm-pill, .row-share, .login-tool, .grip) { margin-left: 0; }
+.perm-pill + .upd-pill { margin-left: 4px; }
+/* Réglages d'une agence : « Mise à jour disponible » */
+.upd-box { margin: 0 0 12px; padding: 10px 12px 12px; border: 1px solid color-mix(in srgb, CanvasText 22%, transparent); border-radius: var(--r-block); background: color-mix(in srgb, CanvasText 4%, Canvas); }
+.upd-box[hidden] { display: none; }
+.upd-box p { margin: 0 0 8px; font-size: 12.5px; line-height: 1.4; }
+.upd-box .upd-title { margin-bottom: 4px; font-size: 13.5px; font-weight: 750; }
+.upd-acts { display: flex; flex-direction: column; gap: 6px; }
+.upd-acts button { width: 100%; }
 .perm-pill:hover { background: color-mix(in srgb, var(--warn) 30%, Canvas); }
 
 /* Mode Organiser */

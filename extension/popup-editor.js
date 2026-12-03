@@ -251,6 +251,7 @@ function resetEditor() {
   ed.title.textContent = t("ed.addTitle");
   ed.name.disabled = false;
   ed.reset.hidden = true;
+  $id("updBox").hidden = true;
   ed.share.hidden = true;
   ed.advanced.open = false;
   ed.advanced.hidden = false;
@@ -272,6 +273,7 @@ function startEdit(a) {
   ed.encode.value = (a.encode || []).join(", ");
   ed.login.value = a.login || "";
   ed.reset.hidden = !a.modified;
+  showUpdateBox(a);
   ed.share.hidden = !isShareable(a); // version enregistrée de l'agence
   ed.submit.textContent = t("ed.saveEdit");
   setMode(draft.mode);
@@ -296,6 +298,7 @@ async function restoreDraft() {
   ed.login.value = saved.login || "";
   ed.submit.textContent = saved.editing ? t("ed.saveEdit") : t("ed.add");
   ed.reset.hidden = !(saved.builtin && ORIGINAL_BY_ID.has(saved.id) && saved.editing);
+  if (saved.editing && AGENCY_BY_ID.has(saved.id)) showUpdateBox(AGENCY_BY_ID.get(saved.id)); else $id("updBox").hidden = true;
   ed.share.hidden = !(saved.editing && isShareable(AGENCY_BY_ID.get(saved.id)));
   fillFolderSelect();
   ed.folder.value = saved.folder || "";
@@ -440,11 +443,29 @@ ed.cancel.addEventListener("click", () => {
 
 ed.share.addEventListener("click", () => copyShareCode({ agencyIds: [draft.id] }, addMsg));
 
+// « Mise à jour disponible » : la version livrée a changé depuis la version modifiée.
+function showUpdateBox(a) {
+  const box = $id("updBox");
+  const v = updatedAgencies.has(a.id) ? AGENCIES.find((x) => x.id === a.id)?.revised : null;
+  box.hidden = !v;
+  if (v) $id("updText").textContent = t("upd.text", { version: v, name: a.name });
+}
+$id("updTake").addEventListener("click", () => ed.reset.click()); // = « Rétablir l'original »
+$id("updKeep").addEventListener("click", async () => {
+  const id = draft.id;
+  await markOverrideSeen(id);
+  updatedAgencies.delete(id);
+  $id("updBox").hidden = true;
+  flash(t("upd.kept"), addMsg, "ok");
+  ed.name.focus();
+});
+
 ed.reset.addEventListener("click", async () => {
   const id = draft.id;
   const { [OVERRIDES_KEY]: overrides = {} } = await chrome.storage.local.get(OVERRIDES_KEY);
   delete overrides[id];
   await chrome.storage.local.set({ [OVERRIDES_KEY]: overrides });
+  await markOverrideSeen(id, false);
   await leaveEditor(id);
   await releaseUnusedOrigins(); // ex. agence fournie qui avait changé de site
 });
@@ -489,6 +510,7 @@ addForm.addEventListener("submit", async (e) => {
     else overrides[id] = { ...spec, ...(fillOverride !== undefined ? { fill: fillOverride } : {}), ...(renamed ? { name } : {}),
       ...(loginOverride !== undefined ? { login: loginOverride } : {}) };
     await chrome.storage.local.set({ [OVERRIDES_KEY]: overrides });
+    await markOverrideSeen(id, !same); // version enregistrée maintenant : plus de « Mise à jour »
 
   } else {
     const agency = cleanCustomAgency({ id, name, ...raw, fill: draft.mode === "fill" ? draft.fill : undefined, login: ed.login.value });
