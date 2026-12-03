@@ -6,7 +6,7 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
-- Angles : le coin bas-droit du bouton de recherche et des dossiers devient droit. Le champ des mots-clés prend un bord de l'épaisseur d'un pixel et le coin en escalier du logo, avec son pixel rouge ; au focus, son bord passe à l'encre. Au survol, le bouton perd ses deux pixels rouges et l'en-tête d'un dossier les gagne.
+- Angles : le coin bas-droit du bouton de recherche et des dossiers devient droit. Le champ des mots-clés prend un bord de l'épaisseur d'un pixel et le coin en escalier du logo, avec son pixel rouge ; au focus, son bord passe à l'encre. Au survol, le bouton perd ses deux pixels rouges et l'en-tête d'un dossier les gagne. Le site suit : bouton « Ajouter à Chrome », champ, bouton et dossiers de la démonstration.
 
 ## 3.10.5 — 2 décembre 2026 (Chrome Web Store)
 
