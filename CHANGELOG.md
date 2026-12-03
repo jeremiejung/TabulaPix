@@ -6,6 +6,10 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.10.9 — 3 December 2026 (Chrome Web Store)
+
+- **Vu'**: the search starts from the site's search page (its button changed and the home page's magnifier only unfolded). That page requires being signed in: the “Sign in” icon opens Vu''s sign-in page. If you had edited Vu' yourself, the “Update” badge says so.
+
 ## 3.10.8 — 3 December 2026 (Chrome Web Store)
 
 - Folders: the title's two red pixels also light up when one of its agencies is hovered.

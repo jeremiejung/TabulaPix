@@ -224,8 +224,13 @@ const AGENCIES = [
     name: "Vu'",
     folder: "tp-reportage",
     defaultChecked: false,
-    url: "https://archive.agencevu.com/",
-    fill: { input: "form[role=\"search\"] input.text", submit: "input.search-opened" }
+    // Champ rempli sur la page de recherche du site (pas l'accueil : la loupe de
+    // l'accueil est une recherche repliée, son bouton ne fait que la déplier).
+    // La page de recherche demande d'être connecté (sinon : page de connexion).
+    revised: "3.10.9",
+    url: "https://archive.agencevu.com/?63149406310410637290",
+    fill: { input: "form[role=\"search\"] input.text", submit: "form[role=\"search\"] button[type=\"submit\"]" },
+    login: "https://archive.agencevu.com/?10022059844841750281"
   },
 
   /* ---------- Agrégateurs ---------- */
