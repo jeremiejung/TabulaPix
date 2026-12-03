@@ -379,6 +379,7 @@ code { font-size: 12px; }
 /* Lignes serrées, mais une zone cliquable de 24 px gardée (marges négatives). */
 .credit p { line-height: 15px; }
 .credit p + p { margin-top: 2px; }
+.credit .px { color: var(--pix); } /* ♡, point final, points de la version : le rouge des pixels */
 .credit a { display: inline-block; padding: 5px 0; margin: -5px 0; line-height: 15px; color: inherit; text-underline-offset: 2px; }
 
 /* Sauvegarde, configuration d'usine */

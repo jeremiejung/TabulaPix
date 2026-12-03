@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- Footer (extension and site): the ♡, the signature's final dot, the middle dot and the version number's dots take the pixels' red.
+
 - Website: the “Folders and sharing” text (selections, for example matching negotiated plans) and the “Privacy” text revised, in French and English.
 
 ## 3.10.10 — 3 December 2026 (Chrome Web Store)

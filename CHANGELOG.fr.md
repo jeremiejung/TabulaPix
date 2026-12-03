@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Pied de page (extension et site) : le ♡, le point final de la signature, le point médian et les points du numéro de version prennent le rouge des pixels.
+
 - Site : texte de « Dossiers et partage » (les sélections, par exemple selon les forfaits négociés) et de « Confidentialité » revu, en français et en anglais.
 
 ## 3.10.10 — 3 décembre 2026 (Chrome Web Store)

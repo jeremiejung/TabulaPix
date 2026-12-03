@@ -81,3 +81,16 @@
     io.observe(bar);
   }
 })();
+
+// Pied de page : les points du numéro de version dans le rouge des pixels
+// (le numéro reste écrit en clair dans la page, pour la mise à jour de version).
+document.querySelectorAll("footer .ver").forEach(function (el) {
+  var parts = el.textContent.split(".");
+  el.textContent = parts[0];
+  for (var i = 1; i < parts.length; i++) {
+    var dot = document.createElement("span");
+    dot.className = "px";
+    dot.textContent = ".";
+    el.append(dot, parts[i]);
+  }
+});
