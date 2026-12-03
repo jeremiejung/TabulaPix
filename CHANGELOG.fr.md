@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.10.9 — 3 décembre 2026 (Chrome Web Store)
+
 - **Vu'** : la recherche part de la page de recherche du site (son bouton a changé et la loupe de l'accueil ne faisait plus que se déplier). Cette page demande d'être connecté : l'icône « Se connecter » ouvre la page de connexion de Vu'. Si vous aviez modifié Vu' vous-même, la pastille « Mise à jour » le signale.
 
 ## 3.10.8 — 3 décembre 2026 (Chrome Web Store)
