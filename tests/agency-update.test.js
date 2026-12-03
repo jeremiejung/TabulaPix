@@ -41,6 +41,12 @@ const OLD = { url: 'https://recherche.signatures-photographies.com/recherche?q={
   // Modifiée et enregistrée dans cette version : rien à signaler.
   await setup({ overrideSeen: { signatures: chrome_version(EXT) } }); await open();
   check('enregistrée dans cette version : pas de pastille', (await pills()).length === 0);
+  // Renommer une agence fournie non modifiée : nouvelle version modifiée, à jour.
+  const renamed = await p.evaluate(async () => { await chrome.storage.local.set({ agencyOverrides: {}, overrideSeen: {} }); const a = (await loadAgencies()).all.find((x) => x.id === 'signatures'); const i = document.createElement('input'); i.value = 'Signatures photo'; await renameAgency(a, i); const st = await chrome.storage.local.get(['agencyOverrides', 'overrideSeen']); return { ov: Boolean(st.agencyOverrides.signatures), seen: (st.overrideSeen || {}).signatures || null }; });
+  check('renommée maintenant : version modifiée notée à jour', renamed.ov && renamed.seen === chrome_version(EXT), JSON.stringify(renamed));
+  // Renommer une version modifiée ancienne : elle reste signalée (ses réglages restent anciens).
+  const old = await p.evaluate(async (ov) => { await chrome.storage.local.set({ agencyOverrides: { signatures: ov }, overrideSeen: {} }); const a = (await loadAgencies()).all.find((x) => x.id === 'signatures'); const i = document.createElement('input'); i.value = 'Signatures bis'; await renameAgency(a, i); return ((await chrome.storage.local.get('overrideSeen')).overrideSeen || {}).signatures || null; }, OLD);
+  check('ancienne version modifiée renommée : toujours signalée', old === null, String(old));
   // Mode Modifier : pas de pastille (on range, on ne règle pas).
   await setup({}); await open(); await p.click('#organize'); await p.waitForTimeout(300);
   check('mode Modifier : pas de pastille', (await pills()).length === 0);
