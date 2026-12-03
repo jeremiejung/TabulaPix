@@ -20,10 +20,19 @@
   --go-shadow: 0 2px 1px -1px rgb(20 20 20 / .22);
   --on-accent: #fff;
   /* Coin en pixels, en haut à droite (comme le logo) : cases peintes de la couleur du fond.
-     Bouton de recherche : un escalier de cases de 3 px, un liseré transparent, puis deux
-     pixels rouges. Dossiers : deux marches de 4 px. */
-  --go-corner: linear-gradient(Canvas, Canvas) right 0px top 0px / 3px 3px no-repeat, linear-gradient(Canvas, Canvas) right 6px top 0px / 3px 3px no-repeat, linear-gradient(Canvas, Canvas) right 3px top 3px / 3px 3px no-repeat, linear-gradient(Canvas, Canvas) right 0px top 6px / 3px 3px no-repeat, linear-gradient(var(--pix), var(--pix)) right 3px top 0px / 3px 3px no-repeat, linear-gradient(var(--pix), var(--pix)) right 0px top 3px / 3px 3px no-repeat;
-  --fold-corner: linear-gradient(Canvas, Canvas) right 0 top 0 / 8px 4px no-repeat, linear-gradient(Canvas, Canvas) right 0 top 4px / 4px 4px no-repeat;
+     Un escalier de cases de 3 px, un liseré transparent, puis deux pixels rouges.
+     Bouton de recherche : les pixels rouges au repos, retirés au survol (sa signature reste).
+     Dossiers : le même escalier, les pixels rouges seulement au survol de l'en-tête.
+     Le coin bas-droit est droit (angle franc), comme l'autre moitié du pixel. */
+  --pix-steps: linear-gradient(Canvas, Canvas) right 0 top 0 / 3px 3px no-repeat, linear-gradient(Canvas, Canvas) right 6px top 0 / 3px 3px no-repeat, linear-gradient(Canvas, Canvas) right 3px top 3px / 3px 3px no-repeat, linear-gradient(Canvas, Canvas) right 0 top 6px / 3px 3px no-repeat;
+  --pix-reds: linear-gradient(var(--pix), var(--pix)) right 3px top 0 / 3px 3px no-repeat, linear-gradient(var(--pix), var(--pix)) right 0 top 3px / 3px 3px no-repeat;
+  --pix-blank: linear-gradient(Canvas, Canvas) right 3px top 0 / 3px 3px no-repeat, linear-gradient(Canvas, Canvas) right 0 top 3px / 3px 3px no-repeat;
+  --go-corner: var(--pix-steps), var(--pix-reds);
+  --fold-corner: var(--pix-steps), var(--pix-blank);
+  --fold-corner-hot: var(--pix-steps), var(--pix-reds);
+  /* Champ des mots-clés : un bord de l'épaisseur d'un pixel, coin en escalier, le pixel rouge du logo à la marche */
+  --q-line: color-mix(in srgb, CanvasText 28%, Canvas);
+  --q-pix: linear-gradient(var(--pix), var(--pix)) right 3px top 3px / 3px 3px no-repeat border-box;
   --focus: CanvasText;         /* focus clavier : l'encre, pas le rouge (le rouge reste à l'action) */
   --ink: CanvasText;           /* cases hors dossier : encre, pas le bleu du navigateur */
   --line: color-mix(in srgb, CanvasText 16%, transparent);
@@ -74,6 +83,10 @@ html.panel #pin { display: none; }
 
 input[type=search] { width: 100%; box-sizing: border-box; padding: 7px 9px; font-size: 14px; border: 1px solid color-mix(in srgb, CanvasText 35%, transparent); border-radius: var(--r-control); background: Canvas; color: inherit; }
 input[type=search]:focus-visible { outline-offset: 0; }
+#q { padding: 5px 7px; border: 3px solid var(--q-line); border-radius: var(--r-control) 0 0 var(--r-control); background: var(--q-pix), Canvas;
+  clip-path: polygon(0 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px, 100% 100%, 0 100%); }
+/* Focus : le bord lui-même passe à l'encre (un contour serait coupé par l'escalier) */
+#q:focus, #q:focus-visible { outline: none; border-color: var(--focus); }
 .bar { display: flex; gap: 6px; margin: 8px 0 6px; }
 .bar button { flex: 1; height: 26px; padding: 0 6px; font: 600 12px system-ui, sans-serif; color: inherit; background: Canvas; border: 1px solid var(--line); border-radius: var(--r-control); cursor: pointer; }
 .bar button:hover { background: color-mix(in srgb, CanvasText 7%, Canvas); }
@@ -89,10 +102,12 @@ li .hint { margin-left: auto; padding: 1px 7px; font-size: 12px; color: var(--mu
 /* Dossiers : un bloc teinté de la couleur du dossier */
 #list > li.group { display: block; }
 #list .group { --fc: var(--c-gray); }
-#list .group:not(.root) { margin: 0 0 6px; border-radius: var(--r-block) 0 var(--r-block) var(--r-block); background: var(--fold-corner), color-mix(in srgb, var(--fc) 7%, Canvas); }
+#list .group:not(.root) { margin: 0 0 6px; border-radius: var(--r-block) 0 0 var(--r-block); background: var(--fold-corner), color-mix(in srgb, var(--fc) 7%, Canvas); }
 #list .group:not(.root) input[type=checkbox] { accent-color: var(--fc); }
-.group-head { display: flex; align-items: center; gap: 2px; min-height: 32px; padding: 0 8px 0 2px; border-radius: var(--r-block) 0 var(--r-block) var(--r-block); background: var(--fold-corner), color-mix(in srgb, var(--fc) 20%, Canvas); }
-.group:not(.collapsed) > .group-head { border-radius: var(--r-block) 0 4px 4px; }
+.group-head { display: flex; align-items: center; gap: 2px; min-height: 32px; padding: 0 8px 0 2px; border-radius: var(--r-block) 0 0 var(--r-block); background: var(--fold-corner), color-mix(in srgb, var(--fc) 20%, Canvas); }
+.group:not(.collapsed) > .group-head { border-radius: var(--r-block) 0 0 4px; }
+/* Survol d'un en-tête de dossier : les deux pixels rouges du bouton (pas pendant un glisser) */
+#list:not(.drag-on) .group:not(.root) > .group-head:hover:not(.drop-target) { background: var(--fold-corner-hot), color-mix(in srgb, var(--fc) 20%, Canvas); }
 .group-head label { flex: none; min-width: 26px; display: flex; align-items: center; justify-content: center; min-height: 32px; padding: 0 1px; cursor: pointer; }
 .group-head.foldable { cursor: pointer; }
 .group-head .folder-name { flex: 1; min-width: 0; margin-left: 2px; white-space: normal; line-height: 1.25; padding: 3px 0; } /* un nom long passe à la ligne au lieu d'être coupé */
@@ -106,7 +121,7 @@ li .hint { margin-left: auto; padding: 1px 7px; font-size: 12px; color: var(--mu
 .group:not(.root) > .items { padding: 3px var(--space-2) 5px var(--indent); }
 .group.collapsed > .items, .group.collapsed > .empty { display: none !important; }
 /* Palette de couleurs ouverte sur un dossier replié : visible sous son titre */
-.group.collapsed:has(> .palette:not([hidden])) > .group-head { border-radius: var(--r-block) 0 4px 4px; }
+.group.collapsed:has(> .palette:not([hidden])) > .group-head { border-radius: var(--r-block) 0 0 4px; }
 .group-label { margin: var(--space-3) 0 var(--space-1) var(--indent); font-size: 11px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
 .empty { display: none; margin: 4px 8px 8px 28px; padding: 6px 8px; font-size: 12px; color: var(--muted); border: 1px dashed color-mix(in srgb, CanvasText 28%, transparent); border-radius: var(--r-control); }
 .items:empty + .empty { display: block; }
@@ -204,11 +219,11 @@ html.organizing #list li.agency label:active { cursor: grabbing; }
 .new-folder input { flex: 1; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 8px; font-size: 13px; border: 1px dashed color-mix(in srgb, CanvasText 35%, transparent); border-radius: var(--r-control); background: none; color: inherit; }
 .new-folder input:focus { border-style: solid; }
 
-#go { width: 100%; margin-top: var(--space-2); padding: 8px; font-size: 13.5px; font-weight: 650; color: var(--on-accent); background: var(--go-corner), var(--accent); border: 0; border-radius: var(--r-control) 0 var(--r-control) var(--r-control); cursor: pointer; box-shadow: var(--go-shadow); transition: transform .1s, box-shadow .1s; }
-#go:hover { background: var(--go-corner), var(--go-hover); }
-#go:active:not(:disabled) { background: var(--go-corner), var(--go-active); transform: translateY(1px); box-shadow: none; }
+#go { width: 100%; margin-top: var(--space-2); padding: 8px; font-size: 13.5px; font-weight: 650; color: var(--on-accent); background: var(--go-corner), var(--accent); border: 0; border-radius: var(--r-control) 0 0 var(--r-control); cursor: pointer; box-shadow: var(--go-shadow); transition: transform .1s, box-shadow .1s; }
+#go:hover { background: var(--fold-corner), var(--go-hover); } /* survol : l'escalier seul, les pixels rouges retirés */
+#go:active:not(:disabled) { background: var(--fold-corner), var(--go-active); transform: translateY(1px); box-shadow: none; }
 #go:disabled, input[type=search]:disabled { opacity: .4; cursor: not-allowed; }
-html.organizing input[type=search]:disabled { opacity: 1; color: var(--muted); background: color-mix(in srgb, CanvasText 4%, Canvas); } /* sa consigne doit se lire */
+html.organizing #q:disabled { opacity: 1; color: var(--muted); background: var(--q-pix), color-mix(in srgb, CanvasText 4%, Canvas); } /* sa consigne doit se lire */
 html.organizing input[type=search]:disabled::placeholder { color: var(--muted); opacity: 1; }
 #go:disabled { box-shadow: none; }
 #go:disabled:hover { background: var(--go-corner), var(--accent); }

@@ -78,16 +78,17 @@ img { max-width: 100%; height: auto; display: block; }
 .wrap { max-width: 1136px; margin: 0 auto; padding: 0 var(--gutter); }
 
 /* Coin en pixels du bouton (comme dans l'extension) : un escalier peint de la couleur
-   du fond, un liseré transparent, puis deux pixels rouges. Cases de 3 px. */
+   du fond, un liseré transparent, puis deux pixels rouges (--px). Cases de 3 px.
+   Coin bas-droit droit. Au survol, les pixels rouges prennent la couleur du fond. */
 .pixel-corner {
-  border-radius: 8px 0 8px 8px;
+  border-radius: 8px 0 0 8px;
   background:
     linear-gradient(var(--bg), var(--bg)) right 0 top 0 / 3px 3px no-repeat,
     linear-gradient(var(--bg), var(--bg)) right 6px top 0 / 3px 3px no-repeat,
     linear-gradient(var(--bg), var(--bg)) right 3px top 3px / 3px 3px no-repeat,
     linear-gradient(var(--bg), var(--bg)) right 0 top 6px / 3px 3px no-repeat,
-    linear-gradient(var(--pix), var(--pix)) right 3px top 0 / 3px 3px no-repeat,
-    linear-gradient(var(--pix), var(--pix)) right 0 top 3px / 3px 3px no-repeat,
+    linear-gradient(var(--px, var(--pix)), var(--px, var(--pix))) right 3px top 0 / 3px 3px no-repeat,
+    linear-gradient(var(--px, var(--pix)), var(--px, var(--pix))) right 0 top 3px / 3px 3px no-repeat,
     var(--fill);
 }
 
@@ -118,8 +119,8 @@ p b { color: var(--ink); font-weight: 700; }
   font: 700 1rem/1 var(--sans); color: #fff; text-decoration: none;
   box-shadow: var(--btn-shadow); transition: transform .1s, box-shadow .1s;
 }
-.install:hover { --fill: var(--btn-hover); }
-.install:active, .popup button:active { --fill: var(--btn-active); transform: translateY(1px); box-shadow: none; }
+.install:hover { --fill: var(--btn-hover); --px: var(--bg); }
+.install:active, .popup button:active { --fill: var(--btn-active); --px: var(--bg); transform: translateY(1px); box-shadow: none; }
 .fineprint { font-size: 0.85rem; line-height: 1.5; color: var(--muted); max-width: 52ch; margin: 0; }
 
 /* La fenêtre de démonstration, dessinée comme celle de l'extension */
@@ -132,9 +133,13 @@ p b { color: var(--ink); font-weight: 700; }
 .popup input {
   width: 100%; height: 38px; padding: 0 11px;
   font: 500 0.98rem/1 var(--sans); color: var(--ink);
-  background: var(--card); border: 1px solid color-mix(in srgb, var(--ink) 35%, var(--card)); border-radius: 7px;
+  /* Comme le champ de l'extension : un bord d'un pixel (3 px), le coin en escalier du logo
+     avec son pixel rouge, le coin bas-droit droit ; au focus, le bord passe à l'encre. */
+  background: linear-gradient(var(--pix), var(--pix)) right 3px top 3px / 3px 3px no-repeat border-box, var(--card);
+  border: 3px solid color-mix(in srgb, var(--ink) 28%, var(--card)); border-radius: 7px 0 0 7px;
+  clip-path: polygon(0 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px, 100% 100%, 0 100%);
 }
-.popup input:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+.popup input:focus { outline: none; border-color: var(--ink); }
 .popup button {
   --bg: var(--card); --fill: var(--btn);
   height: 38px; padding: 0 12px;
@@ -142,18 +147,20 @@ p b { color: var(--ink); font-weight: 700; }
   border: 0; cursor: pointer;
   box-shadow: var(--btn-shadow); transition: transform .1s, box-shadow .1s;
 }
-.popup button:hover { --fill: var(--btn-hover); }
+.popup button:hover { --fill: var(--btn-hover); --px: var(--bg); }
 .popup button span { font-weight: 500; }
 .folders { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 5px; }
 .folders li {
   display: flex; align-items: center; gap: 9px;
   min-height: 30px; padding: 0 10px 0 12px;
-  border-radius: 9px 0 9px 9px; /* coin en pixels en haut à droite, comme les dossiers de l'extension */
-  background: linear-gradient(var(--card), var(--card)) right 0 top 0 / 8px 4px no-repeat, linear-gradient(var(--card), var(--card)) right 0 top 4px / 4px 4px no-repeat, color-mix(in srgb, var(--fc) 18%, var(--card));
+  /* coin en pixels en haut à droite (l'escalier du bouton, sans les pixels rouges), coin bas-droit droit : comme les dossiers de l'extension */
+  --steps: linear-gradient(var(--card), var(--card)) right 0 top 0 / 3px 3px no-repeat, linear-gradient(var(--card), var(--card)) right 6px top 0 / 3px 3px no-repeat, linear-gradient(var(--card), var(--card)) right 3px top 3px / 3px 3px no-repeat, linear-gradient(var(--card), var(--card)) right 0 top 6px / 3px 3px no-repeat, linear-gradient(var(--card), var(--card)) right 3px top 0 / 3px 3px no-repeat, linear-gradient(var(--card), var(--card)) right 0 top 3px / 3px 3px no-repeat;
+  border-radius: 9px 0 0 9px;
+  background: var(--steps), color-mix(in srgb, var(--fc) 18%, var(--card));
   color: color-mix(in srgb, var(--fc) 55%, var(--ink));
   font-size: 0.72rem; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase;
 }
-.folders .off { background: linear-gradient(var(--card), var(--card)) right 0 top 0 / 8px 4px no-repeat, linear-gradient(var(--card), var(--card)) right 0 top 4px / 4px 4px no-repeat, color-mix(in srgb, var(--fc) 10%, var(--card)); }
+.folders .off { background: var(--steps), color-mix(in srgb, var(--fc) 10%, var(--card)); }
 .folders .count { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: var(--card); color: color-mix(in srgb, var(--fc) 60%, var(--ink)); font-variant-numeric: tabular-nums; letter-spacing: 0; }
 
 /* La barre d'onglets : une recherche, un onglet par agence */
