@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Site : texte de « Dossiers et partage » (les sélections, par exemple selon les forfaits négociés) et de « Confidentialité » revu, en français et en anglais.
+
 ## 3.10.10 — 3 décembre 2026 (Chrome Web Store)
 
 - Deux recherches lancées coup sur coup (double clic sur « Lancer la recherche ») n'ouvrent plus deux onglets par agence : la seconde attend que la première ait ouvert les siens, puis les reprend avec les nouveaux mots-clés.
