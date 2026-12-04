@@ -25,7 +25,7 @@ const OLD = { url: 'https://recherche.signatures-photographies.com/recherche?q={
 
   await p.click('#updKeep');
   const kept = await p.evaluate(async () => ({ hidden: document.getElementById('updBox').hidden, seen: (await chrome.storage.local.get('overrideSeen')).overrideSeen, ov: Boolean((await chrome.storage.local.get('agencyOverrides')).agencyOverrides.signatures) }));
-  check('« Garder la mienne » : encadré fermé, version gardée, réglages intacts', kept.hidden && kept.seen && kept.seen.signatures === chrome_version(EXT) && kept.ov, JSON.stringify(kept));
+  check('« Garder mes réglages » : encadré fermé, version gardée, réglages intacts', kept.hidden && kept.seen && kept.seen.signatures === chrome_version(EXT) && kept.ov, JSON.stringify(kept));
   await open();
   check('gardée : plus de pastille', (await pills()).length === 0, JSON.stringify(await pills()));
 
@@ -35,7 +35,7 @@ const OLD = { url: 'https://recherche.signatures-photographies.com/recherche?q={
   await p.waitForSelector('#mainForm:not([hidden]), form#main:not([hidden]), #list li', { timeout: 5000 });
   await p.waitForTimeout(400);
   const taken = await p.evaluate(async () => ({ ov: (await chrome.storage.local.get('agencyOverrides')).agencyOverrides.signatures || null, url: (await loadAgencies()).all.find((a) => a.id === 'signatures').url }));
-  check('« Reprendre la version de TabulaPix » : réglages livrés', !taken.ov && taken.url === 'https://recherche.signatures-photographies.com/', JSON.stringify(taken));
+  check('« Mettre à jour » : réglages livrés', !taken.ov && taken.url === 'https://recherche.signatures-photographies.com/', JSON.stringify(taken));
   check('reprise : plus de pastille', (await pills()).length === 0, JSON.stringify(await pills()));
 
   // Modifiée et enregistrée dans cette version : rien à signaler.
