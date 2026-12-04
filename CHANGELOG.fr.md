@@ -6,6 +6,10 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.10.14 — 4 décembre 2026 (Chrome Web Store)
+
+- Icône 16 px (barre d'outils, en-tête de la fenêtre, site) : coins gauches plus doux, arrondis par des pixels gris à l'extérieur comme à l'intérieur ; variante sombre comprise.
+
 ## 3.10.13 — 4 décembre 2026 (Chrome Web Store)
 
 - Import en mode Remplacer : le détail des options (langue, sous-domaine Pixpalace, groupes d'onglets) s'affiche sous « Options », et non plus sous « Sélections ».

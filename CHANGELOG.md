@@ -6,6 +6,10 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.10.14 — 4 December 2026 (Chrome Web Store)
+
+- 16 px icon (toolbar, window header, site): softer left corners, rounded with grey pixels outside and inside; dark variant included.
+
 ## 3.10.13 — 4 December 2026 (Chrome Web Store)
 
 - Import in Replace mode: the settings details (language, Pixpalace subdomain, tab groups) show under “Settings”, no longer under “Selections”.
