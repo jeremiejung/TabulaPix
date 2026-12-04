@@ -179,8 +179,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 if (location.hash === "#import") {
   langReady.then(showSettings).then(() => {
     document.getElementById("backupTitle").scrollIntoView({ block: "start" });
-    backupMsg.className = "status ok";
-    backupMsg.textContent = t("backup.chooseFile");
+    flash(t("backup.chooseFile"), backupMsg, "ok");
   });
 }
 

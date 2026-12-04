@@ -71,6 +71,7 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   check('chaque mode garde son choix', u4.checked && u4.parts.includes('selections'), JSON.stringify(u4));
   await p.click('#importOk'); await p.waitForTimeout(500);
   const after = await p.evaluate(async () => ({ sels: (await chrome.storage.local.get('selections')).selections || [], msg: backupMsg.textContent }));
+  check('bilan de l’import : disparaît après un moment (comme les autres messages)', await p.evaluate(() => Boolean(backupMsg._msgTimer)));
   check('import fait : la sélection est là et le bilan le dit', after.sels.some((s) => s.name === 'Neuve') && after.msg.includes('Neuve'), JSON.stringify(after));
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();

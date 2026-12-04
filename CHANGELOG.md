@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- Messages: the import summary, the export confirmation, file or share-code errors, “Agencies restored” and the add screen's messages go away after a while, like the search field's (a little longer for long texts).
+
 ## 3.11.0 — 4 December 2026 (Chrome Web Store)
 
 - **Close a tab**: a small × left of the checkbox of an agency whose tab opened by TabulaPix is still open; one click closes it. Never a tab opened by hand or taken to another site.

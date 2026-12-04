@@ -328,7 +328,7 @@ document.getElementById("detectBtn").addEventListener("click", async () => {
   const r = await detectSearchUrl(pageUrl, ed.detQ.value);
   if (!draft) draft = { id: newId(), editing: false, builtin: false, mode: "url", fill: null };
   ed.detectMsg.className = "status err";
-  if (r.error && !r.notFound) { ed.detectMsg.textContent = r.error; return; }
+  if (r.error && !r.notFound) { flash(r.error, ed.detectMsg, "err"); return; }
   ed.detectMsg.textContent = "";
   if (!draft.builtin && !ed.name.value.trim()) ed.name.value = nameFromUrl(pageUrl);
 

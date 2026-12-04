@@ -17,8 +17,8 @@ document.getElementById("restoreRemoved").addEventListener("click", async () => 
   await chrome.storage.local.set({ [REMOVED_KEY]: removed.filter((id) => !restorable.has(id)) });
   await renderRemoved();
   const done = document.getElementById("restoreMsg");
-  done.textContent = t(n === 1 ? "opt.removed.restored.one" : "opt.removed.restored.many", { n });
-  flashEl(done); // reste affiché jusqu'à la sortie des options
+  flash(t(n === 1 ? "opt.removed.restored.one" : "opt.removed.restored.many", { n }), done, "ok");
+  flashEl(done);
 
 });
 
@@ -90,11 +90,11 @@ importFile.addEventListener("change", async () => {
   const file = importFile.files && importFile.files[0];
   if (!file) return;
   backupMsg.className = "status err";
-  if (file.size > CONFIG_MAX_BYTES) { backupMsg.textContent = t("backup.err.size"); return; }
+  if (file.size > CONFIG_MAX_BYTES) return flash(t("backup.err.size"), backupMsg, "err");
   let parsed;
-  try { parsed = JSON.parse(await file.text()); } catch (_) { backupMsg.textContent = t("backup.err.json"); return; }
+  try { parsed = JSON.parse(await file.text()); } catch (_) { return flash(t("backup.err.json"), backupMsg, "err"); }
   const result = parseConfigImport(parsed);
-  if (result.error) { backupMsg.textContent = t(result.error); return; }
+  if (result.error) return flash(t(result.error), backupMsg, "err");
   backupMsg.textContent = "";
   showImportConfirm(result);
 });
@@ -303,7 +303,7 @@ async function showImportConfirm(result, { focus = true } = {}) {
 }
 for (const r of importConfirm.querySelectorAll('input[name="importMode"]')) r.addEventListener("change", renderImportChoice);
 $id("importExport").addEventListener("click", async () => {
-  $id("importExportMsg").textContent = t("backup.exported", { file: await exportConfig() });
+  flash(t("backup.exported", { file: await exportConfig() }), $id("importExportMsg"), "ok");
 });
 // La boîte vit dans les options ; pour un code collé dans l'éditeur, elle y est déplacée le temps du choix.
 const importHome = { parent: importConfirm.parentElement, next: importConfirm.nextSibling };
@@ -340,9 +340,9 @@ importConfirm.addEventListener("keydown", (e) => { // Échap : annule l'import (
 async function checkShareCode(field, origin) {
   if (!/TabulaPix:\d+:/.test(field.value)) return false;
   const msgEl = origin === "editor" ? ed.detectMsg : backupMsg;
-  if (origin === "editor" && draft && draft.editing) { msgEl.className = "status err"; msgEl.textContent = t("share.err.editing"); return true; }
+  if (origin === "editor" && draft && draft.editing) { flash(t("share.err.editing"), msgEl, "err"); return true; }
   const result = (await parseShareCode(field.value)) || { error: "share.err.broken" }; // trop court ou tronqué
-  if (result.error) { msgEl.className = "status err"; msgEl.textContent = t(result.error); return true; }
+  if (result.error) { flash(t(result.error), msgEl, "err"); return true; }
   msgEl.textContent = "";
   field.value = "";
   hideImportConfirm(); // une boîte précédente laissée ouverte
@@ -427,7 +427,7 @@ $id("importOk").addEventListener("click", async () => {
       : [t("backup.replaced", { parts: r.parts.map((p) => t("backup.part." + p).toLowerCase()).join(", ") }),
         r.refused.length ? t("backup.added.refused", { names: r.refused.join(", ") }) : ""];
     lines.push(s.skipped ? t("backup.skipped", { n: s.skipped }) : "", s.unknown ? t("backup.unknown", { n: s.unknown }) : "", s.newer ? t("backup.newer") : "");
-    backupMsg.textContent = t("backup.imported") + " " + lines.filter(Boolean).join(" ") + (toAllow ? "\n" + t("backup.needPerm") : "");
+    flash(t("backup.imported") + " " + lines.filter(Boolean).join(" ") + (toAllow ? "\n" + t("backup.needPerm") : ""), backupMsg, "ok");
   };
   await report();
   backupMsg.scrollIntoView({ block: "nearest" }); // le bilan, là où la boîte était
@@ -469,7 +469,7 @@ $id("factoryBtn").addEventListener("click", async () => {
 $id("factoryCancel").addEventListener("click", closeFactory);
 factoryBox.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); closeFactory(); } });
 $id("factoryExport").addEventListener("click", async () => {
-  $id("factoryMsg").textContent = t("backup.exported", { file: await exportConfig() });
+  flash(t("backup.exported", { file: await exportConfig() }), $id("factoryMsg"), "ok");
 });
 $id("factoryOk").addEventListener("click", async () => {
   for (const origin of await optionalOriginsGranted()) {
