@@ -30,6 +30,12 @@
   --go-corner: var(--pix-steps), var(--pix-reds);
   --fold-corner: var(--pix-steps), var(--pix-blank);
   --fold-corner-hot: var(--pix-steps), var(--pix-reds);
+  /* Même silhouette sans pixels rouges, pour un contour d'1 px (recherche en pause, sélection en cours de modification) :
+     le contour est découpé en escalier (--pix-clip) et les marches sont redessinées, en tirets de 2,5 px
+     comme le pointillé de Chrome (--pause-steps) ou en trait plein (--strip-steps). */
+  --pix-clip: polygon(0 0, calc(100% - 9px) 0, calc(100% - 9px) 3px, calc(100% - 6px) 3px, calc(100% - 6px) 6px, calc(100% - 3px) 6px, calc(100% - 3px) 9px, 100% 9px, 100% 100%, 0 100%);
+  --pause-steps: linear-gradient(color-mix(in srgb, CanvasText 30%, transparent), color-mix(in srgb, CanvasText 30%, transparent)) right 9px top 0px / 1px 2.5px no-repeat border-box, linear-gradient(color-mix(in srgb, CanvasText 30%, transparent), color-mix(in srgb, CanvasText 30%, transparent)) right 6px top 3px / 2px 1px no-repeat border-box, linear-gradient(color-mix(in srgb, CanvasText 30%, transparent), color-mix(in srgb, CanvasText 30%, transparent)) right 6px top 4px / 1px 0.5px no-repeat border-box, linear-gradient(color-mix(in srgb, CanvasText 30%, transparent), color-mix(in srgb, CanvasText 30%, transparent)) right 3.5px top 6px / 2.5px 1px no-repeat border-box, linear-gradient(color-mix(in srgb, CanvasText 30%, transparent), color-mix(in srgb, CanvasText 30%, transparent)) right 3px top 9px / 1px 1px no-repeat border-box, linear-gradient(color-mix(in srgb, CanvasText 30%, transparent), color-mix(in srgb, CanvasText 30%, transparent)) right 1.5px top 9px / 1.5px 1px no-repeat border-box;
+  --strip-steps: linear-gradient(CanvasText, CanvasText) right 9px top 0px / 1px 4px no-repeat border-box, linear-gradient(CanvasText, CanvasText) right 6px top 3px / 3px 1px no-repeat border-box, linear-gradient(CanvasText, CanvasText) right 6px top 4px / 1px 3px no-repeat border-box, linear-gradient(CanvasText, CanvasText) right 3px top 6px / 3px 1px no-repeat border-box, linear-gradient(CanvasText, CanvasText) right 3px top 7px / 1px 3px no-repeat border-box, linear-gradient(CanvasText, CanvasText) right 0px top 9px / 3px 1px no-repeat border-box;
   /* Champ des mots-clés : un bord de l'épaisseur d'un pixel, coin en escalier, le pixel rouge du logo à la marche */
   --q-line: color-mix(in srgb, CanvasText 28%, Canvas);
   --q-pix: linear-gradient(var(--pix), var(--pix)) right 3px top 3px / 3px 3px no-repeat border-box;
@@ -245,8 +251,9 @@ html.organizing input[type=search]:disabled::placeholder { color: var(--muted); 
 #go:disabled { box-shadow: none; }
 #go:disabled:hover { background: var(--go-corner), var(--accent); }
 /* Mode Organiser : la recherche est « en pause », en neutre (pas un rouge délavé) */
-html.organizing #go { box-shadow: none; transform: none; opacity: 1; color: var(--muted); background: none; border: 1px dashed color-mix(in srgb, CanvasText 30%, transparent); font-weight: 600; }
-html.organizing #go:hover { background: none; }
+html.organizing #go { box-shadow: none; transform: none; opacity: 1; color: var(--muted); background: var(--pause-steps); border: 1px dashed color-mix(in srgb, CanvasText 30%, transparent); font-weight: 600; }
+html.organizing #go { clip-path: var(--pix-clip); }
+html.organizing #go:hover { background: var(--pause-steps); }
 html.organizing #go > :not(.go-paused), .go-paused { display: none; }
 html.organizing #go > .go-paused { display: inline; }
 .go-count { font-weight: 400; }
@@ -600,7 +607,7 @@ html.organizing .sel-bar { display: none; } /* pastilles inactives pendant le ra
 .sel-row:not(.open) .sel-input { cursor: pointer; pointer-events: none; } /* fermée : un clic sur le nom ouvre la ligne */
 .sel-row:not(.open):hover .sel-input { border-color: transparent; }
 /* Bandeau du mode Modifier, à la place de « Recherche en pause » : la sélection qu'on modifie */
-.sel-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; box-sizing: border-box; min-height: 34px; margin-top: 8px; padding: 4px 10px; font-size: 13px; font-weight: 600; border: 1px solid CanvasText; border-radius: var(--r-control); background: color-mix(in srgb, CanvasText 7%, Canvas); }
+.sel-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; box-sizing: border-box; min-height: 34px; margin-top: 8px; padding: 4px 10px; font-size: 13px; font-weight: 600; border: 1px solid CanvasText; border-radius: var(--r-control) 0 0 var(--r-control); clip-path: var(--pix-clip); background: var(--strip-steps), color-mix(in srgb, CanvasText 7%, Canvas); }
 .sel-strip[hidden] { display: none; }
 .sel-strip .txt { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* une ligne ; nom entier dans l'infobulle */
 .sel-strip .acts { flex: none; font-weight: 400; }

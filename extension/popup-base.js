@@ -111,7 +111,8 @@ function flash(text, el, kind) {
   clearTimeout(el._msgTimer);
   unfold(el);
   // Replié seulement s'il n'a pas été remplacé entre-temps (un bilan écrit après ne disparaît pas).
-  el._msgTimer = setTimeout(() => { if (el.textContent === text) fold(el, () => { if (el.textContent === text) el.textContent = ""; }); }, MSG_MS);
+  // Un long bilan (ex. import) reste un peu plus, le temps d'être lu.
+  el._msgTimer = setTimeout(() => { if (el.textContent === text) fold(el, () => { if (el.textContent === text) el.textContent = ""; }); }, Math.max(MSG_MS, text.length * 70));
 }
 
 // Supprime une agence (mode Organiser). Une agence fournie est seulement
@@ -424,7 +425,7 @@ async function prefillFromActiveTab() {
   }
   if (q) ed.detQ.value = q;
   ed.detectMsg.className = "status ok";
-  ed.detectMsg.textContent = t(q ? "ed.prefilled" : "ed.prefilledUrl");
+  flash(t(q ? "ed.prefilled" : "ed.prefilledUrl"), ed.detectMsg, "info");
   return q ? "both" : "url";
 }
 
