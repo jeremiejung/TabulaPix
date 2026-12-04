@@ -89,7 +89,7 @@ After any change: `chrome://extensions` → **↻** (reload) button on TabulaPix
 
 ## Icon
 
-A text cursor in a rounded frame with a white background (readable in dark mode), with a red magnifying glass at the bottom right. Sources in `extension/icons/`: `icon.svg` (32 to 128 px) and `icon-16.svg`, a simplified version drawn for 16 px. The PNGs `icon-16/32/48/128.png` are their actual-size exports. To change the icon, edit the SVGs and export them again at the same sizes, on a transparent background.
+A text cursor in a frame with a white background (readable in dark mode), rounded on the left, square at the bottom right and a pixel staircase at the top right (with a red pixel), and a red magnifying glass at the bottom right. Sources in `extension/icons/`, drawn on a whole-pixel grid for each size: `icon.svg` (128 px), `icon-48.svg`, `icon-32.svg` and `icon-16.svg` (pixel by pixel), plus the dark variants `icon-16-dark.svg` and `icon-32-dark.svg` (window header and site in dark mode). The site keeps copies (`docs/assets/tabulapix*.svg`). The PNGs `icon-16/32/48/128.png` (and `icon-16/32-dark.png`) are their actual-size exports, on a transparent background. Since the square bottom-right corner, only `icon-128.png` was exported again: at the other sizes the difference is hidden by the magnifier; export them all again at the next change to the icon.
 
 ## Tests
 

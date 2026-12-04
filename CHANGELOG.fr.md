@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Icône : le coin bas droit du cadre est à angle droit (visible sur l'icône de 128 px, celle de l'extension et du Chrome Web Store).
+
 ## 3.10.11 — 3 décembre 2026 (Chrome Web Store)
 
 - Pied de page (extension et site) : le ♡, le point final de la signature et les points du numéro de version prennent le rouge des pixels.

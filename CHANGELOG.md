@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- Icon: the frame's bottom-right corner is square (visible on the 128 px icon, the one for the extension and the Chrome Web Store).
+
 ## 3.10.11 — 3 December 2026 (Chrome Web Store)
 
 - Footer (extension and site): the ♡, the signature's final dot and the version number's dots take the pixels' red.

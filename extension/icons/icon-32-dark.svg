@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
   <!-- Variante sombre (fenêtre et site en mode sombre) : contour clair, intérieur sombre, curseur blanc. Version 32 px calée sur la grille : cadre et coin en cases de 3 px, curseur de 1 px. -->
   <mask id="cut"><rect width="32" height="32" fill="#fff"/><circle cx="23.5" cy="23.5" r="7" fill="#000"/><line x1="26.5" y1="26.5" x2="30" y2="30" stroke="#000" stroke-width="6" stroke-linecap="round"/></mask>
-  <g fill="#1d1e20"><path d="M8 1H25V4H28V7H31V24A7 7 0 0 1 24 31H8A7 7 0 0 1 1 24V8A7 7 0 0 1 8 1Z"/><circle cx="23.5" cy="23.5" r="7"/><line x1="26.5" y1="26.5" x2="30" y2="30" stroke="#1d1e20" stroke-width="6" stroke-linecap="round"/></g>
-  <g mask="url(#cut)" fill="#ecebe7"><path fill-rule="evenodd" d="M8 1H25V4H28V7H31V24A7 7 0 0 1 24 31H8A7 7 0 0 1 1 24V8A7 7 0 0 1 8 1ZM8 4H25V7H28V24A4 4 0 0 1 24 28H8A4 4 0 0 1 4 24V8A4 4 0 0 1 8 4Z"/></g><g mask="url(#cut)" fill="#ffffff"><rect x="9" y="6" width="2" height="1"/><rect x="12" y="6" width="2" height="1"/><rect x="9" y="15" width="2" height="1"/><rect x="12" y="15" width="2" height="1"/><rect x="11" y="7" width="1" height="8"/></g>
+  <g fill="#1d1e20"><path d="M8 1H25V4H28V7H31V31H8A7 7 0 0 1 1 24V8A7 7 0 0 1 8 1Z"/><circle cx="23.5" cy="23.5" r="7"/><line x1="26.5" y1="26.5" x2="30" y2="30" stroke="#1d1e20" stroke-width="6" stroke-linecap="round"/></g>
+  <g mask="url(#cut)" fill="#ecebe7"><path fill-rule="evenodd" d="M8 1H25V4H28V7H31V31H8A7 7 0 0 1 1 24V8A7 7 0 0 1 8 1ZM8 4H25V7H28V28H8A4 4 0 0 1 4 24V8A4 4 0 0 1 8 4Z"/></g><g mask="url(#cut)" fill="#ffffff"><rect x="9" y="6" width="2" height="1"/><rect x="12" y="6" width="2" height="1"/><rect x="9" y="15" width="2" height="1"/><rect x="12" y="15" width="2" height="1"/><rect x="11" y="7" width="1" height="8"/></g>
   <rect x="25" y="4" width="3" height="3" fill="#c8463f"/>
   <g fill="none" stroke="#c8463f" stroke-linecap="round"><circle cx="23.5" cy="23.5" r="3.75" stroke-width="2.25"/><line x1="26.25" y1="26.25" x2="28.75" y2="28.75" stroke-width="2.75"/></g>
 </svg>
