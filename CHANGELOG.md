@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- Edit mode: the “Search paused” box keeps the button's staircase corner, dashed and without the red pixels; the “Editing “…”” strip takes the same outline (staircase, square bottom-right), solid.
+
 - Messages: the import summary, the export confirmation, file or share-code errors, “Agencies restored” and the add screen's messages go away after a while, like the search field's (a little longer for long texts).
 
 ## 3.11.0 — 4 December 2026 (Chrome Web Store)
