@@ -108,6 +108,13 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   const imp = await p.evaluate(() => [...document.querySelectorAll('#importParts .import-part')].map((r) => ({ v: r.querySelector('input').value, dis: r.querySelector('input').disabled, on: r.querySelector('input').checked, note: r.classList.contains('is-off') ? r.querySelector('.only-replace').textContent : '' })));
   const off = imp.filter((x) => x.dis).map((x) => x.v).join();
   check('import d’un fichier « Dossiers » : les trois autres grisées, « absent du fichier »', off === 'settings,agencies,selections' && imp.filter((x) => x.dis).every((x) => !x.on && x.note === 'absent du fichier') && imp.find((x) => x.v === 'folders').on, JSON.stringify(imp));
+  // Fichier complet en Remplacer : le détail des options juste sous « Options », pas sous « Sélections ».
+  await p.evaluate(async () => showImportConfirm(parseConfigImport(await buildConfigExport())));
+  await p.click('input[name="importMode"][value="replace"]');
+  const order = await p.evaluate(() => [...document.querySelectorAll('#importParts > *')].map((el) => el.id === 'importSettings' ? 'détail' : el.querySelector('input').value).join());
+  check('détail des options juste sous « Options »', order === 'settings,détail,agencies,folders,selections', order);
+  await p.evaluate((f) => showImportConfirm(parseConfigImport(f)), saved);
+  await p.click('input[name="importMode"][value="replace"]');
   check('fichier sans options : pas de détail des réglages', await p.evaluate(() => document.getElementById('importSettings').hidden));
   // « Exporter d'abord » garde tout
   const firstAll = await p.evaluate(async () => (await buildConfigExport()).contains.length === 4);
