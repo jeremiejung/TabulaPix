@@ -60,6 +60,7 @@ const DEFAULT_CHECKED = AGENCIES.filter((a) => a.defaultChecked !== false).map((
 // (Re)construit la liste : agences intégrées + personnalisées, sans les masquées.
 async function refreshList() {
   const ag = await loadAgencies();
+  await loadOpenTabs();
   ALL = ag.all;
   AGENCY_BY_ID = new Map(ALL.map((a) => [a.id, a]));
   const { [OVERRIDE_SEEN_KEY]: seen = {} } = await chrome.storage.local.get(OVERRIDE_SEEN_KEY);
@@ -97,6 +98,44 @@ async function refreshList() {
 /* Pastille « Nouveau » : agences arrivées avec une mise à jour. Elle reste
    quelques ouvertures, et disparaît dès qu'on coche ou déplace l'agence. */
 let newAgencies = new Set();
+/* Onglets ouverts par TabulaPix pour chaque agence, encore sur son site (tenus par
+   background.js sous « agencyTabs ») : un × sur la ligne les ferme. Un onglet ouvert
+   à la main, ou emmené sur un autre site, n'est jamais concerné. */
+const AGENCY_TABS_KEY = "agencyTabs";
+let openTabs = new Map(); // agence → [idOnglet]
+async function loadOpenTabs() {
+  const owners = (await chrome.storage.session.get({ [AGENCY_TABS_KEY]: {} }))[AGENCY_TABS_KEY];
+  const map = new Map();
+  for (const tab of await chrome.tabs.query({})) {
+    const o = owners[tab.id];
+    if (!o || !o.id || o.id === "essai" || !Array.isArray(o.hosts)) continue;
+    const where = tab.url || tab.pendingUrl;
+    let mine = !where || where === "about:blank"; // ouvert à l'instant, pas encore d'adresse
+    if (!mine) { try { mine = o.hosts.includes(new URL(where).hostname); } catch (_) { /* adresse illisible */ } }
+    if (mine) map.set(o.id, (map.get(o.id) || []).concat(tab.id));
+  }
+  openTabs = map;
+}
+// Met les × à jour sans reconstruire la liste (onglet fermé ou ouvert ailleurs).
+let tabSyncTimer = 0;
+function syncTabClose() {
+  clearTimeout(tabSyncTimer);
+  tabSyncTimer = setTimeout(async () => {
+    await loadOpenTabs();
+    if (organizing) return;
+    for (const li of list.querySelectorAll("li.agency")) {
+      const a = AGENCY_BY_ID.get(li.dataset.id);
+      const has = Boolean(a && openTabs.has(a.id) && !li.classList.contains("is-hidden"));
+      const btn = li.querySelector(":scope > .tab-close");
+      if (has && !btn) li.prepend(tabCloseButton(a));
+      else if (!has && btn) btn.remove();
+      else if (has && btn) btn.title = btn.ariaLabel = tabCloseLabel(a);
+    }
+  }, 120);
+}
+chrome.tabs.onRemoved.addListener(syncTabClose);
+chrome.tabs.onUpdated.addListener((id, info) => { if (info.url) syncTabClose(); });
+chrome.storage.onChanged.addListener((changes, area) => { if (area === "session" && changes[AGENCY_TABS_KEY]) syncTabClose(); });
 let updatedAgencies = new Set(); // agences fournies modifiées dont la version livrée est plus récente
 async function loadNewAgencies() {
   const { [NEW_KEY]: marks = {} } = await chrome.storage.local.get(NEW_KEY);

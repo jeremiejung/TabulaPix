@@ -34,11 +34,32 @@ document.addEventListener("keydown", (e) => {
   else if (!settingsView.hidden) { e.preventDefault(); showMain(); }
 });
 
+// × à gauche de la case : ferme l'onglet (ou les onglets) ouvert(s) par TabulaPix pour l'agence.
+const tabCloseLabel = (a) => { const n = (openTabs.get(a.id) || []).length; return t(n > 1 ? "tab.close.many" : "tab.close", { name: a.name, n }); };
+function tabCloseButton(a) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "tab-close";
+  b.dataset.key = "tc:" + a.id;
+  b.title = b.ariaLabel = tabCloseLabel(a);
+  b.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>';
+  b.addEventListener("click", async () => {
+    const ids = openTabs.get(a.id) || [];
+    try { await chrome.tabs.remove(ids); } catch (_) { /* déjà fermé */ }
+    openTabs.delete(a.id);
+    b.remove();
+    announce(t("tab.closed", { name: a.name }));
+    syncTabClose();
+  });
+  return b;
+}
+
 // Une ligne d'agence : case et nom ; en mode Organiser, une poignée à droite.
 function agencyItem(a, checked, isHidden = false, inHiddenFolder = false) {
   const li = document.createElement("li");
   li.className = "agency";
   li.dataset.id = a.id;
+  if (!organizing && !isHidden && !inHiddenFolder && openTabs.has(a.id)) li.append(tabCloseButton(a));
   const label = document.createElement("label");
   const box = document.createElement("input");
   box.type = "checkbox";
