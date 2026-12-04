@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- “Update available”: shorter message (“… changed how Vu' is searched. What would you like to do?”) and buttons **Update** / **Keep my settings**.
+
 - Icon: the frame's bottom-right corner is square (visible on the 128 px icon, the one for the extension and the Chrome Web Store).
 
 ## 3.10.11 — 3 December 2026 (Chrome Web Store)
