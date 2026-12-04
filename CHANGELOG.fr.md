@@ -6,8 +6,9 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
-- Mode Modifier : la case « Recherche en pause » garde le coin en escalier du bouton, en pointillé et sans pixel rouge ; la bande « Modification de « … » » prend le même contour (escalier, coin bas-droit droit), en trait plein.
+## 3.11.1 — 4 décembre 2026 (Chrome Web Store)
 
+- Mode Modifier : la case « Recherche en pause » garde le coin en escalier du bouton, en pointillé et sans pixel rouge ; la bande « Modification de « … » » prend le même contour (escalier, coin bas-droit droit), en trait plein.
 - Messages : le bilan d'un import, la confirmation d'un export, les erreurs de fichier ou de code de partage, « Agences restaurées » et les messages de l'écran d'ajout disparaissent après un moment, comme celui du champ de recherche (un peu plus longtemps quand le texte est long).
 
 ## 3.11.0 — 4 décembre 2026 (Chrome Web Store)
