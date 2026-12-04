@@ -89,7 +89,7 @@ Après toute modification : `chrome://extensions` → bouton **↻** (recharger)
 
 ## Icône
 
-Un curseur de texte dans un cadre arrondi à fond blanc (lisible en thème sombre), avec une loupe rouge en bas à droite. Sources dans `extension/icons/` : `icon.svg` (32 à 128 px) et `icon-16.svg`, une version simplifiée dessinée pour 16 px. Les PNG `icon-16/32/48/128.png` en sont l'export à taille réelle. Pour modifier l'icône, éditez les SVG puis réexportez-les aux mêmes tailles, sur fond transparent.
+Un curseur de texte dans un cadre à fond blanc (lisible en thème sombre), arrondi à gauche, à angle droit en bas à droite et en escalier de pixels en haut à droite (avec un pixel rouge), et une loupe rouge en bas à droite. Sources dans `extension/icons/`, dessinées sur une grille de pixels entiers pour chaque taille : `icon.svg` (128 px), `icon-48.svg`, `icon-32.svg` et `icon-16.svg` (pixel par pixel), plus les variantes sombres `icon-16-dark.svg` et `icon-32-dark.svg` (en-tête de la fenêtre et site en mode sombre). Le site en garde des copies (`docs/assets/tabulapix*.svg`). Les PNG `icon-16/32/48/128.png` (et `icon-16/32-dark.png`) en sont l'export à taille réelle, sur fond transparent. Depuis l'angle droit en bas à droite, seul `icon-128.png` a été réexporté : aux autres tailles, la différence est cachée par la loupe ; réexportez-les tous à la prochaine modification de l'icône.
 
 ## Tests
 

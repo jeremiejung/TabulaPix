@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
   <!-- Version 48 px calée sur la grille : cadre et coin en cases de 4 px, curseur de 2 px. -->
   <mask id="cut"><rect width="48" height="48" fill="#fff"/><circle cx="35.25" cy="35.25" r="10.5" fill="#000"/><line x1="39.75" y1="39.75" x2="45" y2="45" stroke="#000" stroke-width="9" stroke-linecap="round"/></mask>
-  <g fill="#fff"><path d="M13 2H38V6H42V10H46V35A11 11 0 0 1 35 46H13A11 11 0 0 1 2 35V13A11 11 0 0 1 13 2Z"/><circle cx="35.25" cy="35.25" r="10.5"/><line x1="39.75" y1="39.75" x2="45" y2="45" stroke="#fff" stroke-width="9" stroke-linecap="round"/></g>
-  <g mask="url(#cut)" fill="#111111"><path fill-rule="evenodd" d="M13 2H38V6H42V10H46V35A11 11 0 0 1 35 46H13A11 11 0 0 1 2 35V13A11 11 0 0 1 13 2ZM13 6H38V10H42V35A7 7 0 0 1 35 42H13A7 7 0 0 1 6 35V13A7 7 0 0 1 13 6Z"/><rect x="13" y="9" width="4" height="2"/><rect x="19" y="9" width="4" height="2"/><rect x="13" y="27" width="4" height="2"/><rect x="19" y="27" width="4" height="2"/><rect x="17" y="11" width="2" height="16"/></g>
+  <g fill="#fff"><path d="M13 2H38V6H42V10H46V46H13A11 11 0 0 1 2 35V13A11 11 0 0 1 13 2Z"/><circle cx="35.25" cy="35.25" r="10.5"/><line x1="39.75" y1="39.75" x2="45" y2="45" stroke="#fff" stroke-width="9" stroke-linecap="round"/></g>
+  <g mask="url(#cut)" fill="#111111"><path fill-rule="evenodd" d="M13 2H38V6H42V10H46V46H13A11 11 0 0 1 2 35V13A11 11 0 0 1 13 2ZM13 6H38V10H42V42H13A7 7 0 0 1 6 35V13A7 7 0 0 1 13 6Z"/><rect x="13" y="9" width="4" height="2"/><rect x="19" y="9" width="4" height="2"/><rect x="13" y="27" width="4" height="2"/><rect x="19" y="27" width="4" height="2"/><rect x="17" y="11" width="2" height="16"/></g>
   <rect x="38" y="6" width="4" height="4" fill="#A8302C"/>
   <g fill="none" stroke="#A8302C" stroke-linecap="round"><circle cx="35.25" cy="35.25" r="5.625" stroke-width="3.375"/><line x1="39.375" y1="39.375" x2="43.125" y2="43.125" stroke-width="4.125"/></g>
 </svg>
