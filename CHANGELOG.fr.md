@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- **Fermer un onglet** : un petit × à gauche de la case d'une agence dont l'onglet ouvert par TabulaPix est encore ouvert ; un clic le ferme. Jamais un onglet ouvert à la main ni emmené sur un autre site.
+
 ## 3.10.14 — 4 décembre 2026 (Chrome Web Store)
 
 - Icône 16 px (barre d'outils, en-tête de la fenêtre, site) : coins gauches plus doux, arrondis par des pixels gris à l'extérieur comme à l'intérieur ; variante sombre comprise.

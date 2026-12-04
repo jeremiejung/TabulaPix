@@ -93,7 +93,12 @@ input[type=search]:focus-visible { outline-offset: 0; }
 
 /* Liste des agences */
 ul { list-style: none; margin: 0; padding: 0; }
-#list li.agency { display: flex; align-items: center; gap: 4px; border-radius: var(--r-control); }
+#list li.agency { position: relative; display: flex; align-items: center; gap: 4px; border-radius: var(--r-control); }
+/* × d'un onglet ouvert : dans le retrait, à gauche de la case (sans rien décaler) */
+.tab-close { position: absolute; left: -24px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--r-control); background: none; color: var(--muted); cursor: pointer; }
+.tab-close svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.tab-close:hover { color: CanvasText; background: var(--line); }
+#list:not(.has-folders) .tab-close { position: static; transform: none; flex: none; margin-left: -4px; } /* liste sans dossiers : pas de retrait, le × précède la case */
 #list li.agency label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 26px; cursor: pointer; }
 #list .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 li .hint { margin-left: auto; padding: 1px 7px; font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: var(--r-pill); }
