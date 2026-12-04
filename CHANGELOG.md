@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.10.13 — 4 December 2026 (Chrome Web Store)
+
 - Import in Replace mode: the settings details (language, Pixpalace subdomain, tab groups) show under “Settings”, no longer under “Selections”.
 
 ## 3.10.12 — 4 December 2026 (Chrome Web Store)

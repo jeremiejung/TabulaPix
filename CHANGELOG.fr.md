@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.10.13 — 4 décembre 2026 (Chrome Web Store)
+
 - Import en mode Remplacer : le détail des options (langue, sous-domaine Pixpalace, groupes d'onglets) s'affiche sous « Options », et non plus sous « Sélections ».
 
 ## 3.10.12 — 4 décembre 2026 (Chrome Web Store)
