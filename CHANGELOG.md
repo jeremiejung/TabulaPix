@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- Import in Replace mode: the settings details (language, Pixpalace subdomain, tab groups) show under “Settings”, no longer under “Selections”.
+
 ## 3.10.12 — 4 December 2026 (Chrome Web Store)
 
 - “Update available”: shorter message (“… changed how Vu' is searched. What would you like to do?”) and buttons **Update** / **Keep my settings**.

@@ -282,8 +282,10 @@ async function showImportConfirm(result, { focus = true } = {}) {
     box.dataset.replace = String(previous.mode === "replace" ? previous.parts.includes(id) : true);
     return box;
   };
+  const subs = $id("importSettings"); // détail des options : juste sous « Options »
   $id("importParts").replaceChildren(...IMPORT_PARTS.map((id) => row("import-part", partBox(id), labels[id])));
-  $id("importSettings").replaceChildren(...IMPORT_SETTINGS.map((id) =>
+  $id("importParts").querySelector('.import-part input[value="settings"]').closest(".import-part").after(subs);
+  subs.replaceChildren(...IMPORT_SETTINGS.map((id) =>
     row("import-sub", checkbox(id, previous.settings.includes(id), renderImportChoice), settingLabel(id))));
   renderImportChoice();
   const notes = [s.skipped ? t("backup.skipped", { n: s.skipped }) : "", s.unknown ? t("backup.unknown", { n: s.unknown }) : "", s.newer ? t("backup.newer") : ""].filter(Boolean).join(" ");
