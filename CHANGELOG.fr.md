@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.11.0 — 4 décembre 2026 (Chrome Web Store)
+
 - **Fermer un onglet** : un petit × à gauche de la case d'une agence dont l'onglet ouvert par TabulaPix est encore ouvert ; un clic le ferme. Jamais un onglet ouvert à la main ni emmené sur un autre site.
 
 ## 3.10.14 — 4 décembre 2026 (Chrome Web Store)
