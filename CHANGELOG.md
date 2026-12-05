@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- Messages: when switching between the search and the settings (or the add screen), the messages of the view you leave count as read and don't come back on return.
+
 ## 3.11.1 — 4 December 2026 (Chrome Web Store)
 
 - Edit mode: the “Search paused” box keeps the button's staircase corner, dashed and without the red pixels; the “Editing “…”” strip takes the same outline (staircase, square bottom-right), solid.

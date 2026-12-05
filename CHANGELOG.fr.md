@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Messages : en passant de la recherche aux options (ou à l'écran d'ajout) et inversement, les messages de la vue quittée sont tenus pour lus et ne reviennent pas au retour.
+
 ## 3.11.1 — 4 décembre 2026 (Chrome Web Store)
 
 - Mode Modifier : la case « Recherche en pause » garde le coin en escalier du bouton, en pointillé et sans pixel rouge ; la bande « Modification de « … » » prend le même contour (escalier, coin bas-droit droit), en trait plein.
