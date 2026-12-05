@@ -314,7 +314,26 @@ let cachedOptions = {}; // réglages en mémoire (l'autorisation doit partir dir
 loadOptions().then((o) => { cachedOptions = o; });
 
 // Trois écrans dans la même page : recherche, éditeur d'agence, options.
+// En changeant de vue, les messages de celle qu'on quitte sont tenus pour lus : ils ne
+// reviennent pas au retour, même si leur délai n'était pas écoulé. (Les erreurs liées
+// à un champ, qui restent jusqu'à la correction, ne sont pas concernées.)
+function dismissMessages(view) {
+  if (view === mainForm && msg.dataset.kind === "sweep") {
+    clearTimeout(sweepMsgTimer);
+    delete msg.dataset.kind;
+    msg.textContent = "";
+    msg.classList.remove("err", "ok", "unfold", "folding");
+  }
+  for (const el of view.querySelectorAll(".status, .saved")) {
+    if (!el._msgTimer && !el.classList.contains("saved")) continue;
+    clearTimeout(el._msgTimer);
+    el._msgTimer = null;
+    el.textContent = "";
+    el.classList.remove("unfold", "folding");
+  }
+}
 function showView(view) {
+  for (const v of [mainForm, editorView, settingsView]) if (v !== view && !v.hidden) dismissMessages(v);
   mainForm.hidden = view !== mainForm;
   editorView.hidden = view !== editorView;
   settingsView.hidden = view !== settingsView;
