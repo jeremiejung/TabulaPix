@@ -20,22 +20,24 @@ Lus automatiquement dans le paquet (fichiers `_locales`) :
 
 ### Description détaillée — français
 
+Même texte et même ton que le site (tabulapix.com), en prose.
+
 ```text
 Une recherche, toutes vos agences photo.
 
-Tapez vos mots-clés une fois : TabulaPix ouvre chaque agence dans son onglet, avec vos propres comptes.
+Vous tapez vos mots-clés une fois, TabulaPix ouvre chaque agence dans son onglet, avec vos propres comptes.
 
-• Près de trente agences de presse et banques d'images déjà réglées, rangées en dossiers
-• Vos sélections d'agences par sujet, enregistrées et rappelées d'un clic
-• Une autre agence s'ajoute en collant l'adresse d'une de ses pages de résultats
-• La configuration s'exporte dans un fichier ; une agence ou un dossier se partage avec un code à coller
-• Interface en français et en anglais
+Près de trente agences photo sont déjà réglées et rangées en dossiers que vous pouvez renommer, réordonner ou masquer selon vos habitudes de travail. Celles qui manquent s'ajoutent facilement en quelques clics.
 
-Pas de compte ni de serveur, aucune donnée collectée : les réglages restent dans Chrome.
+Outre le fait qu'elles soient organisées en dossiers, vos agences peuvent être regroupées en sélections. Vous pouvez par exemple créer des sélections selon des forfaits négociés par votre service photo.
 
-Gratuit et open source (licence MIT). Un abonnement à chaque agence reste nécessaire pour voir ses contenus.
+Une agence ou un dossier se partage par un code court, à coller dans un message ; votre collègue le colle dans son TabulaPix. La configuration entière s'exporte dans un fichier.
 
-Code source : https://github.com/jeremiejung/TabulaPix
+TabulaPix travaille uniquement en local (pas de serveur ni de compte distant). Il se contente d'ouvrir des onglets, et vos réglages restent dans Chrome. À l'installation, Chrome annonce qu'il peut « consulter votre historique de navigation » : cela sert seulement à retrouver l'onglet d'une agence déjà ouvert.
+
+Gratuit, pour Chrome sur ordinateur. Vos abonnements aux agences restent nécessaires. Interface en français et en anglais.
+
+Code source (licence MIT) : https://github.com/jeremiejung/TabulaPix
 ```
 
 ### Description détaillée — anglais
@@ -43,19 +45,19 @@ Code source : https://github.com/jeremiejung/TabulaPix
 ```text
 One search, all your picture agencies.
 
-Type your keywords once: TabulaPix opens each agency in its own tab, with your own accounts.
+You type your keywords once, TabulaPix opens each agency in its own tab, with your own accounts.
 
-• Nearly thirty news picture agencies and stock libraries already set up, sorted into folders
-• Your agency selections per beat, saved and recalled in one click
-• Another agency is added by pasting the address of one of its results pages
-• The configuration exports to a file; an agency or a folder is shared with a code to paste
-• Interface in English and French
+Nearly thirty photo agencies come ready, sorted into folders you can rename, reorder or hide to suit the way you work. Missing ones are easy to add in a few clicks.
 
-No account or server, no data collected: settings stay in Chrome.
+Besides being sorted into folders, your agencies can be grouped into selections. For example, you can create selections matching the plans your photo desk has negotiated.
 
-Free and open source (MIT licence). A subscription to each agency is still required to see its content.
+An agency or a folder is shared with a short code, to paste into a message; your colleague pastes it into their TabulaPix. The whole configuration exports to a file.
 
-Source code: https://github.com/jeremiejung/TabulaPix
+TabulaPix works only locally (no server or remote account). It only opens tabs, and your settings stay in Chrome. On installation, Chrome says it can “read your browsing history”: this is only used to find an agency tab that is already open.
+
+Free, for Chrome on a computer. You still need your agency subscriptions. Interface in English and French.
+
+Source code (MIT licence): https://github.com/jeremiejung/TabulaPix
 ```
 
 ### Autres champs
@@ -66,7 +68,7 @@ Source code: https://github.com/jeremiejung/TabulaPix
 | Langue principale | Français (ajoutez l'anglais comme seconde langue de la fiche) |
 | Icône du Store (128 × 128) | `extension/icons/icon-128.png` |
 | Format des images | Toutes en PNG 24 bits sans transparence, comme exigé |
-| Refaire les images | `node store/visuels/make.js` : captures de l'interface réelle en français et en anglais, mises en page avec la police du site (Archivo) ; les textes sont dans `store/visuels/compose.js` |
+| Refaire les images | `node store/visuels/make.js` : captures de l'interface réelle en français et en anglais, mises en page avec la police du site (Libre Franklin) ; les textes sont dans `store/visuels/compose.js` |
 | Captures d'écran (1280 × 800) | `store/images/capture-1-fr.png` à `capture-4-fr.png` (recherche, dossiers et sélections, ajout d'agence, repérage du champ) — versions `-en` pour la fiche anglaise |
 | Petite image promotionnelle (440 × 280) | `store/images/tuile-440x280-fr.png` — `-en` pour la fiche anglaise |
 | Image promotionnelle en haut de la page (1 400 × 560) | `store/images/banniere-1400x560-fr.png` — `-en` pour la fiche anglaise |
@@ -160,13 +162,13 @@ https://github.com/jeremiejung/TabulaPix/blob/main/PRIVACY.md
 
 ## 4. Instructions pour l'examen (*Test instructions*)
 
-À coller dans le champ prévu pour l'équipe d'examen (500 caractères au plus ; ce texte en fait 482) :
+À coller dans le champ prévu pour l'équipe d'examen (500 caractères au plus ; ce texte en fait 498) :
 
 ```text
 No account needed; most agencies need a subscription, so test with public sites:
-1. Type "Estonia border", click None, tick Getty Creative, Shutterstock, Adobe Stock, click Search: one tab per agency opens.
-2. Gear icon: paste an alamy.com results URL and its keywords, click Detect, then Add the agency.
-3. Paste https://www.alamy.com/ with "estonia border", click Detect, then "Locate the field on the site", accept Chrome's prompt, click the search box then its button, then Add.
+1. Type "Estonia border", click None, tick Getty Creative, Shutterstock, Adobe Stock, click Search: one tab per agency.
+2. Click Edit, then "+ Add an agency": paste an alamy.com results URL and its keywords, click Detect, then Add the agency.
+3. Same with https://www.alamy.com/ and "estonia border": Detect, then "Locate the field on the site", accept Chrome's prompt, click the search box then its button, then Add.
 ```
 
 ---
