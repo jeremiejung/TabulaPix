@@ -20,24 +20,22 @@ Lus automatiquement dans le paquet (fichiers `_locales`) :
 
 ### Description détaillée — français
 
-Même texte et même ton que le site (tabulapix.com), en prose.
+Même ton que le site (tabulapix.com), en plus court.
 
 ```text
 Une recherche, toutes vos agences photo.
 
 Vous tapez vos mots-clés une fois, TabulaPix ouvre chaque agence dans son onglet, avec vos propres comptes.
 
-Près de trente agences photo sont déjà réglées et rangées en dossiers que vous pouvez renommer, réordonner ou masquer selon vos habitudes de travail. Celles qui manquent s'ajoutent facilement en quelques clics.
+Près de trente agences photo sont déjà réglées et rangées en dossiers, à renommer, réordonner ou masquer. Celles qui manquent s'ajoutent en quelques clics.
 
-Outre le fait qu'elles soient organisées en dossiers, vos agences peuvent être regroupées en sélections. Vous pouvez par exemple créer des sélections selon des forfaits négociés par votre service photo.
+Vos agences peuvent aussi être regroupées en sélections, par exemple selon les forfaits négociés par votre service photo.
 
-Une agence ou un dossier se partage par un code court, à coller dans un message ; votre collègue le colle dans son TabulaPix. La configuration entière s'exporte dans un fichier.
+Une agence ou un dossier se partage par un code court ; la configuration entière s'exporte dans un fichier.
 
-TabulaPix travaille uniquement en local (pas de serveur ni de compte distant). Il se contente d'ouvrir des onglets, et vos réglages restent dans Chrome. À l'installation, Chrome annonce qu'il peut « consulter votre historique de navigation » : cela sert seulement à retrouver l'onglet d'une agence déjà ouvert.
+TabulaPix travaille uniquement en local, sans serveur ni compte : vos réglages restent dans Chrome. L'accès à l'« historique de navigation » sert seulement à retrouver l'onglet d'une agence déjà ouvert.
 
-Gratuit, pour Chrome sur ordinateur. Vos abonnements aux agences restent nécessaires. Interface en français et en anglais.
-
-Code source (licence MIT) : https://github.com/jeremiejung/TabulaPix
+Gratuit. Vos abonnements aux agences restent nécessaires.
 ```
 
 ### Description détaillée — anglais
@@ -47,17 +45,15 @@ One search, all your picture agencies.
 
 You type your keywords once, TabulaPix opens each agency in its own tab, with your own accounts.
 
-Nearly thirty photo agencies come ready, sorted into folders you can rename, reorder or hide to suit the way you work. Missing ones are easy to add in a few clicks.
+Nearly thirty photo agencies come ready, sorted into folders you can rename, reorder or hide. Missing ones are added in a few clicks.
 
-Besides being sorted into folders, your agencies can be grouped into selections. For example, you can create selections matching the plans your photo desk has negotiated.
+Your agencies can also be grouped into selections, for example matching the plans your photo desk has negotiated.
 
-An agency or a folder is shared with a short code, to paste into a message; your colleague pastes it into their TabulaPix. The whole configuration exports to a file.
+An agency or a folder is shared with a short code; the whole configuration exports to a file.
 
-TabulaPix works only locally (no server or remote account). It only opens tabs, and your settings stay in Chrome. On installation, Chrome says it can “read your browsing history”: this is only used to find an agency tab that is already open.
+TabulaPix works only locally, with no server or account: your settings stay in Chrome. Access to your “browsing history” is only used to find an agency tab that is already open.
 
-Free, for Chrome on a computer. You still need your agency subscriptions. Interface in English and French.
-
-Source code (MIT licence): https://github.com/jeremiejung/TabulaPix
+Free. You still need your agency subscriptions.
 ```
 
 ### Autres champs
