@@ -35,7 +35,7 @@ Une agence ou un dossier se partage par un code court ; la configuration entièr
 
 TabulaPix travaille uniquement en local, sans serveur ni compte : vos réglages restent dans Chrome. L'accès à l'« historique de navigation » sert seulement à retrouver l'onglet d'une agence déjà ouvert.
 
-Gratuit et open source (Licence MIT). Vos abonnements aux agences restent nécessaires.
+Gratuit et open source (licence MIT). Vos abonnements aux agences restent nécessaires.
 ```
 
 ### Description détaillée — anglais
