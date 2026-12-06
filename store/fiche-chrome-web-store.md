@@ -35,7 +35,7 @@ Une agence ou un dossier se partage par un code court ; la configuration entièr
 
 TabulaPix travaille uniquement en local, sans serveur ni compte : vos réglages restent dans Chrome. L'accès à l'« historique de navigation » sert seulement à retrouver l'onglet d'une agence déjà ouvert.
 
-Gratuit. Vos abonnements aux agences restent nécessaires.
+Gratuit et open source (Licence MIT). Vos abonnements aux agences restent nécessaires.
 ```
 
 ### Description détaillée — anglais
@@ -53,7 +53,7 @@ An agency or a folder is shared with a short code; the whole configuration expor
 
 TabulaPix works only locally, with no server or account: your settings stay in Chrome. Access to your “browsing history” is only used to find an agency tab that is already open.
 
-Free. You still need your agency subscriptions.
+Free and open source (MIT licence). You still need your agency subscriptions.
 ```
 
 ### Autres champs
