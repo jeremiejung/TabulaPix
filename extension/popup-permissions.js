@@ -33,21 +33,45 @@ function askPermission(origins) {
 
 let pendingOrigins = [];
 const permBanner = document.getElementById("permBanner");
+// Ligne masquée (×) : pour ces agences-là seulement ; elle revient si la liste change
+// ou si une recherche en saute (showSkippedPerm). Retenu pour la session de Chrome.
+const PERM_HIDDEN_KEY = "permLineHidden";
+let permSkipped = null; // noms sautés par la dernière recherche, tant que la liste ne change pas
+let permKey = "";
 function renderPermBanner(missing) {
   pendingOrigins = [...missing.keys()];
   blockedIds = new Set([...missing.values()].flat().map((a) => a.id));
   updateGoCount();
   const names = [...missing.values()].flat().map((a) => a.name);
-  permBanner.hidden = !names.length;
+  const key = [...blockedIds].sort().join(",");
+  if (key !== permKey) permSkipped = null;
+  permKey = key;
   document.getElementById("permText").dir = "auto";
   const text = document.getElementById("permText");
-  text.textContent = names.length === 1 ? t("perm.short.one", { names: names[0] }) : t("perm.short.many", { n: names.length });
+  text.textContent = permSkipped ? t("main.skipped", { names: permSkipped })
+    : names.length === 1 ? t("perm.short.one", { names: names[0] }) : t("perm.short.many", { n: names.length });
+  if (!names.length) permBanner.hidden = true;
+  else if (permSkipped) permBanner.hidden = false;
+  else chrome.storage.session.get({ [PERM_HIDDEN_KEY]: "" }).then((s) => { if (permKey === key) permBanner.hidden = s[PERM_HIDDEN_KEY] === key; }, () => { permBanner.hidden = false; });
   // La phrase complète (et les noms) en infobulle ; les pastilles « à autoriser » montrent lesquelles.
   text.title = names.length === 1
     ? t("perm.banner.one", { names: names[0] })
     : t("perm.banner.many", { n: names.length, names: names.join(", ") });
 }
 document.getElementById("permBtn").addEventListener("click", () => askPermission(pendingOrigins));
+document.getElementById("permHide").addEventListener("click", () => {
+  permSkipped = null;
+  fold(permBanner, () => { permBanner.hidden = true; });
+  chrome.storage.session.set({ [PERM_HIDDEN_KEY]: permKey }).catch(() => {});
+  input.focus();
+});
+// Recherche qui a sauté des agences à autoriser : la ligne les nomme (même masquée avant).
+function showSkippedPerm(names) {
+  permSkipped = names;
+  document.getElementById("permText").textContent = t("main.skipped", { names });
+  permBanner.hidden = false;
+  unfold(permBanner);
+}
 
 function permPill(origin) {
   const b = document.createElement("button");

@@ -145,10 +145,17 @@ html:not(.organizing) #list.drag-on .root > .items:empty + .empty { display: blo
 .root > .empty { margin-left: var(--indent); }
 
 /* Sites à autoriser */
-.perm-banner { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 7px 8px 7px 10px; border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent); border-radius: var(--r-block); background: color-mix(in srgb, var(--warn) 14%, Canvas); }
-.perm-banner[hidden] { display: none; }
-.perm-banner p { flex: 1; min-width: 0; margin: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.perm-banner button { flex: none; height: 26px; padding: 0 10px; border: 0; border-radius: var(--r-control); background: var(--ink-btn); color: var(--on-accent); font: 600 12px system-ui, sans-serif; cursor: pointer; }
+/* Agences à autoriser : une ligne (pastille de la couleur des « à autoriser », texte, Autoriser, ×),
+   que l'on peut masquer ; elle revient si d'autres agences sont à autoriser ou si une recherche en saute. */
+.perm-line { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 12px; }
+.perm-line[hidden] { display: none; }
+.perm-line { align-items: baseline; }
+.perm-line p { flex: 0 1 auto; min-width: 0; margin: 0; overflow-wrap: anywhere; } /* les noms des agences sautées passent à la ligne, entiers */
+.perm-line p::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; vertical-align: 0; border-radius: 2px; background: var(--warn); }
+.perm-line #permBtn { flex: none; font-weight: 650; }
+.perm-hide { flex: none; align-self: center; display: grid; place-items: center; width: 22px; height: 22px; margin-left: auto; padding: 0; border: 0; border-radius: var(--r-control); background: none; color: var(--muted); cursor: pointer; }
+.perm-hide svg { width: 12px; height: 12px; stroke-width: 1.8; }
+.perm-hide:hover { color: CanvasText; background: var(--line); }
 .perm-pill { flex: none; margin-left: auto; padding: 1px 7px; border: 1px solid color-mix(in srgb, var(--warn) 60%, transparent); border-radius: var(--r-pill); background: color-mix(in srgb, var(--warn) 16%, Canvas); color: inherit; font: 600 12px system-ui, sans-serif; cursor: pointer; }
 /* « Nouveau » : discrète, dans la couleur du dossier (neutre hors dossier). */
 .new-pill { flex: none; padding: 0 6px; border-radius: var(--r-pill); font-size: 11px; font-weight: 650; line-height: 17px; color: color-mix(in srgb, var(--fc, CanvasText) 62%, CanvasText); background: color-mix(in srgb, var(--fc, CanvasText) 15%, Canvas); }
@@ -392,6 +399,7 @@ code { font-size: 12px; }
 .credit p { line-height: 15px; }
 .credit p + p { margin-top: 2px; }
 .credit .px { color: var(--pix); } /* ♡, point final, points de la version : le rouge des pixels */
+@media (prefers-color-scheme: dark) { .credit .px { color: #d65a52; } } /* texte de 11 px : le même rouge, éclairci pour se lire (4,5:1) */
 .credit a { display: inline-block; padding: 5px 0; margin: -5px 0; line-height: 15px; color: inherit; text-underline-offset: 2px; }
 
 /* Sauvegarde, configuration d'usine */
@@ -414,7 +422,7 @@ html.panel .credit { margin-top: auto; padding-top: 12px; }
 
 /* Mode contraste élevé (Windows) : les teintes disparaissent, on garde des contours */
 @media (forced-colors: active) {
-  #list .group:not(.root), .group-head, .perm-banner, .count { border: 1px solid CanvasText; }
+  #list .group:not(.root), .group-head, .count { border: 1px solid CanvasText; }
   .group-head.drop-target { outline: 3px solid Highlight; }
   #organize[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
   .chip, .swatch::before { forced-color-adjust: none; }

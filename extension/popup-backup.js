@@ -367,6 +367,10 @@ input.addEventListener("input", () => {
   if (msg.classList.contains("err")) { msg.classList.remove("err"); msg.textContent = ""; } // on corrige : l'erreur s'en va
   hideTabGroupsOffer();
 });
+// Cocher ou décocher une agence (ou un dossier) corrige aussi « Cochez au moins une agence ».
+list.addEventListener("change", (e) => {
+  if (e.target.matches("input[type=checkbox]") && msg.classList.contains("err")) clearSweepMsg();
+});
 
 // Consigne clavier (Alt + ↑ / ↓) annoncée une seule fois, au premier focus d'une case
 // de la liste : liée à chaque case, elle était relue sur toutes.
@@ -375,6 +379,32 @@ list.addEventListener("focusin", (e) => {
   if (kbdHintSaid || !e.target.matches?.("input.agency-box, input.folder-box")) return;
   kbdHintSaid = true;
   announce(t("main.organize.kbd"));
+});
+// Parcourir la liste au clavier : ↑ / ↓ d'une case à l'autre (agences et dossiers visibles),
+// Début / Fin, ← / → pour replier ou déplier un dossier (← depuis une agence : son dossier).
+// Espace coche, comme partout ; Alt + ↑ / ↓ déplace (géré par chaque case).
+list.addEventListener("keydown", (e) => {
+  const box = e.target;
+  if (e.altKey || e.ctrlKey || e.metaKey || !box.matches?.("input.agency-box, input.folder-box")) return;
+  const boxes = () => [...list.querySelectorAll("input.agency-box, input.folder-box")].filter((b) => !b.disabled && b.getClientRects().length);
+  const go = (b) => { if (b) { e.preventDefault(); b.focus(); } };
+  const all = boxes(), i = all.indexOf(box);
+  if (e.key === "ArrowDown") go(all[i + 1]);
+  else if (e.key === "ArrowUp") go(all[i - 1]);
+  else if (e.key === "Home") go(all[0]);
+  else if (e.key === "End") go(all[all.length - 1]);
+  else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    const rtl = getComputedStyle(list).direction === "rtl";
+    const closing = (e.key === "ArrowLeft") !== rtl;
+    const group = box.closest("li.group");
+    if (box.matches(".folder-box")) {
+      if (group.classList.contains("collapsed") === closing) return;
+      e.preventDefault();
+      setCollapsed(group, closing);
+    } else if (closing && group && !group.classList.contains("root")) {
+      go(group.querySelector(":scope > .group-head input.folder-box"));
+    }
+  }
 });
 
 // Code collé dans le champ des mots-clés, dans l'écran d'ajout ou dans les options ;

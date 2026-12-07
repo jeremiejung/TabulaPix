@@ -6,6 +6,10 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Agences à autoriser : le bandeau jaune devient une seule ligne (« 2 agences sont à autoriser · Autoriser »), avec une croix pour la masquer ; elle revient si une autre agence est à autoriser. Après une recherche, c'est cette ligne qui nomme les agences sautées.
+- Les erreurs sous le bouton (« Tapez au moins un mot-clé », « Cochez au moins une agence »…) restent affichées jusqu'à la correction ; seules les informations se replient après 15 s.
+- Clavier : dans la liste, ↑ / ↓ passent d'une case à l'autre, Début / Fin vont aux extrémités, ← / → replient ou déplient un dossier (← depuis une agence remonte à son dossier).
+- Accessibilité : le champ des mots-clés a un vrai nom pour les lecteurs d'écran ; en mode sombre, le ♡ et le point rouges du pied de page sont éclaircis pour rester lisibles.
 - Colonne très étroite ou zoom fort (200 %) : « Modifier » et « Options » passent en icônes au lieu de chevaucher le nom, et les noms de dossiers se resserrent.
 - Première installation : les dossiers sans agence cochée arrivent repliés ; la liste montre d'abord ce qui sert.
 - Sécurité : le bouton qu'une agence clique après avoir rempli le champ doit être près du champ. Ce n'est jamais un lien qui quitte la page ni le bouton d'un autre formulaire : un code de partage piégé ne peut plus faire cliquer « Se déconnecter » ou un autre bouton du compte. Dans ces cas, la recherche part avec Entrée.
