@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Pied de la fenêtre : le lien « Code source sur GitHub » devient **tabulapix.com** (le site, dans la langue de l'interface ; le code source y est en lien).
+
 ## 3.11.3 — 7 décembre 2026 (Chrome Web Store)
 
 - Import d'un fichier : la case « Ouvrir les onglets en groupes » (et « Replier ») s'affiche tout de suite comme dans le fichier, sans avoir à quitter puis rouvrir les options.

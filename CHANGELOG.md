@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- Window footer: the “Source code on GitHub” link becomes **tabulapix.com** (the site, in the interface language; it links to the source code).
+
 ## 3.11.3 — 7 December 2026 (Chrome Web Store)
 
 - Importing a file: the “Open tabs in groups” box (and “Collapse”) shows the file's setting right away, without leaving and reopening the settings.
