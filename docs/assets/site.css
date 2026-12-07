@@ -32,7 +32,7 @@
   --tabbar: #e3e2dd;
   --tab: #ecebe6;
   /* Couleurs des dossiers de l'extension */
-  --c-blue: #2f6fd0; --c-green: #2f8a4c; --c-amber: #b98900; --c-pink: #c43f86; --c-violet: #7b52c7; --c-gray: #7b8089;
+  --c-blue: #2f6fd0; --c-teal: #17908b; --c-green: #2f8a4c; --c-amber: #b98900; --c-orange: #d0661c; --c-pink: #c43f86; --c-violet: #7b52c7; --c-gray: #7b8089;
   --sans: "Libre Franklin", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --gutter: clamp(16px, 4vw, 48px);
