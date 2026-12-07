@@ -431,7 +431,9 @@ $id("importOk").addEventListener("click", async () => {
   };
   await report();
   backupMsg.scrollIntoView({ block: "nearest" }); // le bilan, là où la boîte était
-  asked.then(report); // une fois la demande de Chrome acceptée ou refusée
+  // Une fois la demande de Chrome acceptée ou refusée : la case des groupes d'onglets
+  // (cochée seulement si Chrome l'autorise) et le bilan sont mis à jour.
+  asked.then(async () => { await renderTabGroups(); await report(); });
 });
 
 // Les autorisations doivent être demandées directement depuis un clic.
@@ -489,4 +491,5 @@ async function reloadSettingsView() {
   renderOptionFields(cachedOptions);
   resetEditor();
   await renderRemoved();
+  await renderTabGroups(); // option des groupes d'onglets : celle du fichier importé
 }
