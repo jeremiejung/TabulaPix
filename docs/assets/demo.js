@@ -9,13 +9,13 @@
       sep: " : ",
       opened: function (n) { return n + " onglets ouverts en arrière-plan"; },
       // Un onglet par agence cochée, à la couleur de son dossier (comme dans la popup)
-      tabs: [["Actualité", "--c-blue"], ["Actualité", "--c-blue"], ["Actualité", "--c-blue"], ["Reportage & auteurs", "--c-green"], ["Agrégateurs", "--c-amber"], ["Stock", "--c-violet"]]
+      tabs: [["Actualité", "--c-blue"], ["Actualité", "--c-blue"], ["Actualité", "--c-blue"], ["Reportage & auteurs", "--c-violet"], ["Agrégateurs", "--c-teal"], ["Stock", "--c-green"]]
     },
     en: {
       empty: "estonia border",
       sep: ": ",
       opened: function (n) { return n + " tabs opened in the background"; },
-      tabs: [["News", "--c-blue"], ["News", "--c-blue"], ["News", "--c-blue"], ["Documentary", "--c-green"], ["Aggregators", "--c-amber"], ["Stock", "--c-violet"]]
+      tabs: [["News", "--c-blue"], ["News", "--c-blue"], ["News", "--c-blue"], ["Documentary", "--c-violet"], ["Aggregators", "--c-teal"], ["Stock", "--c-green"]]
     }
   }[lang];
   var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
