@@ -6,6 +6,10 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.11.3 — 7 décembre 2026 (Chrome Web Store)
+
+- Import d'un fichier : la case « Ouvrir les onglets en groupes » (et « Replier ») s'affiche tout de suite comme dans le fichier, sans avoir à quitter puis rouvrir les options.
+
 ## 3.11.2 — 5 décembre 2026 (Chrome Web Store)
 
 - Messages : en passant de la recherche aux options (ou à l'écran d'ajout) et inversement, les messages de la vue quittée sont tenus pour lus et ne reviennent pas au retour.
