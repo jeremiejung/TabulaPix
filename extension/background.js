@@ -706,7 +706,18 @@ function pickerUI(agencyName, T) {
       if (/^[A-Za-z0-9]+$/.test(part) && unstableNameToken(part)) break;
       out += part;
     }
-    return out;
+    // Un début fait seulement de lettres isolées et de séparateurs (« a4. ») n'est pas un repère.
+    return /[A-Za-z]{3,}/.test(out) ? out : "";
+  };
+  // Fin stable d'un identifiant dont le début est généré : « a4.1.6.14.4.2:MainAutoComp »
+  // (le « a4 » change d'un chargement à l'autre) → « :MainAutoComp ».
+  const stableSuffix = (v) => {
+    let out = "";
+    for (const part of (String(v).match(/[A-Za-z0-9]+|[^A-Za-z0-9]+/g) || []).reverse()) {
+      if (/^[A-Za-z0-9]+$/.test(part) && unstableNameToken(part)) break;
+      out = part + out;
+    }
+    return /[A-Za-z]{4,}/.test(out) ? out : "";
   };
   const quote = (v) => `"${String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 
@@ -720,10 +731,17 @@ function pickerUI(agencyName, T) {
     if (stableName(el.id)) parts.push("#" + CSS.escape(el.id));
     for (const attr of ["name", "aria-label", "placeholder", "data-testid", "title", "type", "role", "value"]) {
       const v = el.getAttribute(attr);
-      if (v && stable(v) && !(attr === "value" && !/^(submit|button)$/i.test(el.type || ""))) parts.push(`[${attr}=${quote(v)}]`);
+      // name et data-testid sont souvent des identifiants (« a4.1.6:MainAutoComp ») : mêmes règles.
+      const ok = attr === "name" || attr === "data-testid" ? stableName(v) : stable(v);
+      if (v && ok && !(attr === "value" && !/^(submit|button)$/i.test(el.type || ""))) parts.push(`[${attr}=${quote(v)}]`);
     }
     for (const c of [...el.classList].filter(stableName).slice(0, 4)) parts.push("." + CSS.escape(c));
-    if (el.id && !stableName(el.id) && stablePrefix(el.id).length >= 3) parts.push(`[id^=${quote(stablePrefix(el.id))}]`);
+    if (el.id && !stableName(el.id)) {
+      if (stablePrefix(el.id).length >= 3) parts.push(`[id^=${quote(stablePrefix(el.id))}]`);
+      if (stableSuffix(el.id).length >= 4) parts.push(`[id$=${quote(stableSuffix(el.id))}]`);
+    }
+    const nm = el.getAttribute("name");
+    if (nm && !stableName(nm) && stableSuffix(nm).length >= 4) parts.push(`[name$=${quote(stableSuffix(nm))}]`);
 
     const candidates = [];
     parts.forEach((a, i) => {
