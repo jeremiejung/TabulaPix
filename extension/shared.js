@@ -410,7 +410,10 @@ async function applyNewAgencyDefaults() {
       // noms et ordre relatif restent ceux de l'utilisateur ; ses agences
       // ajoutées restent hors dossier (sauf celles qui remplacent une livrée).
       const lang = typeof LANG === "string" ? LANG : "fr";
-      folders = FOLDERS.map((f) => ({ id: f.id, name: f.name[lang] || f.name.fr, color: f.color }));
+      // Première installation : un dossier sans agence cochée arrive replié (la liste
+      // montre d'abord ce qui sert) ; ensuite, chacun reste comme l'utilisateur l'a laissé.
+      const ticked = (id) => AGENCIES.some((a) => a.folder === id && a.defaultChecked !== false);
+      folders = FOLDERS.map((f) => ({ id: f.id, name: f.name[lang] || f.name.fr, color: f.color, ...(!seen.size && !ticked(f.id) ? { collapsed: true } : {}) }));
       for (const a of AGENCIES) place(a);
       update[FOLDERS_KEY] = folders;
     } else if (seen.size && !stored.length && !update[STORAGE_KEYS.order]) {

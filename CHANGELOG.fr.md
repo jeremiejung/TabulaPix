@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Colonne très étroite ou zoom fort (200 %) : « Modifier » et « Options » passent en icônes au lieu de chevaucher le nom, et les noms de dossiers se resserrent.
+- Première installation : les dossiers sans agence cochée arrivent repliés ; la liste montre d'abord ce qui sert.
 - Sécurité : le bouton qu'une agence clique après avoir rempli le champ doit être près du champ. Ce n'est jamais un lien qui quitte la page ni le bouton d'un autre formulaire : un code de partage piégé ne peut plus faire cliquer « Se déconnecter » ou un autre bouton du compte. Dans ces cas, la recherche part avec Entrée.
 - Agence fournie que vous aviez déjà ajoutée vous-même : votre version lui est désormais rattachée, au lieu de rester une agence ajoutée à côté de l'agence fournie mise de côté. Vos réglages deviennent une modification de l'agence fournie (même nom, adresse, dossier, case, sélections), avec **Rétablir l'original** et les futures mises à jour signalées. Les agences mises de côté par la 3.11.4 sont rattachées à la première ouverture ; elles n'apparaissent plus dans « Agences supprimées », où certaines auraient fait un doublon.
 

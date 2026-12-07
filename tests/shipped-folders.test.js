@@ -53,6 +53,7 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   // Première installation : tous les dossiers livrés, dans l'ordre.
   st = await p.evaluate(async () => { await chrome.storage.local.clear(); await chrome.storage.local.set({ lang: 'fr' }); await applyNewAgencyDefaults(); return chrome.storage.local.get(null); });
   check('installation : 8 dossiers livrés', st.agencyFolders.map((f) => f.id).join() === FOLDERS_IDS(), st.agencyFolders.map((f) => f.id).join());
+  check('installation : dossiers sans agence cochée repliés, les autres ouverts', st.agencyFolders.filter((f) => f.collapsed).map((f) => f.id).join() === 'tp-stock,tp-people,tp-presse,tp-archives,tp-moteurs', JSON.stringify(st.agencyFolders.map((f) => [f.id, !!f.collapsed])));
   check('installation : pas de pastille Nouveau', !st.newAgencies || !Object.keys(st.newAgencies).length);
   check('pas d’erreur', !errs.length, JSON.stringify(errs));
   await ctx.close();

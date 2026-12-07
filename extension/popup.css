@@ -637,3 +637,17 @@ html.sel-editing #go { display: none; }
 .sel-row .grip { margin-left: 0; }
 .sel-block .undo-row { margin-left: calc(var(--indent) - 6px); }
 .sel-row .sel-input { cursor: text; }
+
+/* Colonne très étroite ou zoom fort (200 % dans une colonne de 360 px) : les boutons de
+   l'en-tête passent en icônes (leur nom reste dans l'infobulle et pour les lecteurs
+   d'écran), le nom des dossiers se resserre au lieu d'être coupé. */
+@media (max-width: 259px) {
+  header .icon-btn .lbl, #organize[aria-pressed="true"] .done { display: none !important; }
+  #organize, html.panel #settings, #organize[aria-pressed="true"] { padding: 0 6px; }
+  h1 { font-size: 14px; }
+  .brand { gap: 5px; }
+  .folder-name { font-size: 11px; letter-spacing: .02em; }
+  .group-head { padding-right: 4px; }
+  .group-head label { min-width: 22px; }
+  .count { padding: 2px 4px; }
+}
