@@ -873,10 +873,29 @@ async function fillAndSubmit(q, fill) {
   // Premier élément visible (un site peut avoir plusieurs formulaires identiques).
   const first = (list) => list.find(visible) || list[0] || null;
   const find = (sel) => first(all(sel)) || (loosen(sel, true) ? first(all(loosen(sel, true))) : null); // le champ
-  // Bouton le plus proche du champ : dans son formulaire, sinon en remontant.
+  // Élément qu'on peut cliquer sans risque à la place de l'utilisateur (repères venus
+  // d'un code de partage ou d'un fichier) : pas un lien qui quitte la page (« Se
+  // déconnecter »…), pas le bouton d'envoi d'un autre formulaire que celui du champ.
+  const safeToClick = (el, input) => {
+    if (!el || el === input) return false;
+    const link = el.closest("a[href]");
+    if (link) {
+      const h = link.getAttribute("href").trim();
+      if (h && !h.startsWith("#") && !/^javascript:/i.test(h)) {
+        let u;
+        try { u = new URL(link.href); } catch (_) { return false; }
+        if (u.origin !== location.origin || u.pathname !== location.pathname || u.search !== location.search) return false;
+      }
+    }
+    const owner = el.closest("button, input") && el.closest("button, input").form;
+    return !(owner && owner !== input.form);
+  };
+  // Bouton le plus proche du champ : dans son formulaire, sinon en remontant — jamais
+  // cherché dans la page entière (un élément qui n'est voisin du champ qu'à ce niveau
+  // n'est pas son bouton).
   const nearest = (sel, from) => {
-    for (let node = from.parentElement; node; node = node.parentElement) {
-      const list = all(sel, node).concat(loosen(sel) ? all(loosen(sel), node) : []);
+    for (let node = from.parentElement; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
+      const list = all(sel, node).concat(loosen(sel) ? all(loosen(sel), node) : []).filter((el) => safeToClick(el, from));
       if (list.length) return list.find(visible) || list[0];
     }
     return null;
