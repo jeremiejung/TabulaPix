@@ -63,12 +63,12 @@
  */
 const FOLDERS = [
   { id: "tp-actu", name: { fr: "Actualité", en: "News" }, color: "blue" },
-  { id: "tp-reportage", name: { fr: "Reportage & auteurs", en: "Documentary" }, color: "teal" },
-  { id: "tp-agregateurs", name: { fr: "Agrégateurs", en: "Aggregators" }, color: "amber" },
-  { id: "tp-stock", name: { fr: "Stock", en: "Stock" }, color: "orange" },
+  { id: "tp-reportage", name: { fr: "Reportage & auteurs", en: "Documentary" }, color: "violet" },
+  { id: "tp-agregateurs", name: { fr: "Agrégateurs", en: "Aggregators" }, color: "teal" },
+  { id: "tp-stock", name: { fr: "Stock", en: "Stock" }, color: "green" },
   { id: "tp-people", name: { fr: "People", en: "Celebrity" }, color: "pink" },
-  { id: "tp-presse", name: { fr: "Services presse", en: "Press services" }, color: "red" },
-  { id: "tp-archives", name: { fr: "Archives", en: "Archives" }, color: "violet" },
+  { id: "tp-presse", name: { fr: "Services presse", en: "Press services" }, color: "orange" },
+  { id: "tp-archives", name: { fr: "Archives", en: "Archives" }, color: "amber" },
   { id: "tp-moteurs", name: { fr: "Moteurs de recherche", en: "Search engines" }, color: "gray" }
 ];
 

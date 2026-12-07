@@ -27,7 +27,7 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   check('nouveaux dossiers créés, à leur place livrée', ids.join() === 'tp-actu,tp-reportage,tp-agregateurs,tp-stock,tp-presse,tp-archives,tp-moteurs', ids.join());
   check('dossier supprimé (People) pas recréé', !ids.includes('tp-people'));
   const presse = st.agencyFolders.find((f) => f.id === 'tp-presse');
-  check('nom et couleur livrés', presse.name === 'Services presse' && presse.color === 'red', JSON.stringify(presse));
+  check('nom et couleur livrés', presse.name === 'Services presse' && presse.color === 'orange', JSON.stringify(presse));
   check('agences rangées : Greenpeace en presse, Google en moteurs, Connected Archives dans Stock renommé',
     st.agencyFolderOf.greenpeace === 'tp-presse' && st.agencyFolderOf['google-images'] === 'tp-moteurs' && st.agencyFolderOf['connected-archives'] === 'tp-stock', JSON.stringify(st.agencyFolderOf));
   check('nouvelles agences non cochées, pastille Nouveau', !st.checkedAgencies.includes('greenpeace') && st.newAgencies && st.newAgencies.greenpeace > 0, JSON.stringify(st.checkedAgencies));
