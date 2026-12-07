@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.11.3 — 7 December 2026 (Chrome Web Store)
+
 - Importing a file: the “Open tabs in groups” box (and “Collapse”) shows the file's setting right away, without leaving and reopening the settings.
 
 ## 3.11.2 — 5 December 2026 (Chrome Web Store)
