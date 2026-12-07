@@ -12,7 +12,7 @@ const page = (prefix) => `<!doctype html><body>
   <a id="${prefix}.1.6.14.4.3" aria-label="Search button" href="#">go</a></div>
   <form role="search"><input id="search__bfac60392382" name="q"><button id="btn-77" type="submit">OK</button></form>
   <input id="mui-3" class="jss313"><input id="field_13" placeholder="Rechercher">
-  <input id="searchInput_8f3a2c19d7"></body>`;
+  <input id="searchInput_8f3a2c19d7"><input id="in-48213" name="search_1"></body>`;
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage();
   const sel = async (prefix, q) => { await p.setContent(page(prefix)); return p.evaluate(([code, q]) => { eval(code + '; window.__s = selectorFor;'); return window.__s(document.querySelector(q)); }, [code, q]); };
@@ -27,5 +27,7 @@ const page = (prefix) => `<!doctype html><body>
   check('compteur et classe générée ignorés (mui-3, jss313)', !/mui-3|jss313/.test(mui), mui);
   const pre = await sel('a4', '#searchInput_8f3a2c19d7');
   check('fin générée : début gardé', pre.includes('[id^="searchInput_"]'), pre);
+  const nm = await sel('a4', '[name=search_1]');
+  check('name de paramètre avec chiffre gardé (search_1)', nm.includes('name="search_1"'), nm);
   await b.close();
 })();

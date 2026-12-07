@@ -6,14 +6,15 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
-- Pied de la fenêtre : le lien « Code source sur GitHub » devient **tabulapix.com** (le site, dans la langue de l'interface ; le code source y est en lien).
+## 3.11.4 — 7 décembre 2026 (Chrome Web Store)
+
 - Nouvelles agences fournies (décochées, avec la pastille « Nouveau ») : Connected Archives dans Stock ; un dossier **Services presse** (M6, StudioCanal, Netflix, Disney, Warner Bros. Discovery, Greenpeace) et un dossier **Moteurs de recherche** (Google, Bing, Brave, Ecosia, Qwant, Yandex, Baidu, Sogou, Naver, Seznam, Mojeek ; recherche d'images).
-- Mise à jour : un dossier fourni nouveau est créé chez vous avec ses agences (ou elles vont dans votre dossier du même nom) ; un dossier fourni que vous avez supprimé n'est pas recréé.
+- Mise à jour : un nouveau dossier fourni est créé chez vous avec ses agences (ou elles vont dans votre dossier du même nom) ; un dossier fourni que vous avez supprimé n'est pas recréé. Si vous aviez déjà ajouté vous-même une de ces agences (même sous un autre domaine du site, au singulier ou avec un drapeau, par ex. « Qwant Image 🇫🇷 »), la vôtre est gardée et rangée dans le nouveau dossier, sans doublon.
+- Couleurs des dossiers fournis revues, sans rouge (nouvelle installation seulement : vos dossiers gardent leurs couleurs).
 - Pixpalace : page de connexion fournie, sur votre sous-domaine (celui réglé dans ⚙ › Options).
-- Mise à jour : si vous aviez déjà ajouté vous-même une de ces agences (même sous un autre domaine du site, au singulier ou avec un drapeau, par ex. « Qwant Image 🇫🇷 »), la vôtre est gardée et rangée dans le nouveau dossier, sans doublon.
-- Repérage du champ d'une agence ajoutée : un identifiant dont le début est généré par le site (« a4.1.6:MainAutoComp ») est repéré par sa fin, qui ne change pas ; un début trop court (« a4. ») n'est plus pris pour un repère.
 - Agences qui remplissent un champ : la saisie est suivie d'une touche simulée, comme une vraie frappe (certains champs à suggestions ne prenaient pas le texte : Greenpeace remplissait le champ sans lancer la recherche). « Pas de bouton : utiliser Entrée » envoie vraiment la touche Entrée ; le formulaire ne part que si le site ne la traite pas lui-même.
-- Couleurs des dossiers fournis revues (nouvelle installation seulement : les vôtres gardent leurs couleurs).
+- Repérage du champ d'une agence ajoutée : un identifiant dont le début est généré par le site (« a4.1.6:MainAutoComp ») est repéré par sa fin, qui ne change pas ; un début trop court (« a4. ») n'est plus pris pour un repère.
+- Pied de la fenêtre : le lien « Code source sur GitHub » devient **tabulapix.com** (le site, dans la langue de l'interface ; le code source y est en lien).
 
 ## 3.11.3 — 7 décembre 2026 (Chrome Web Store)
 

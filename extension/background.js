@@ -731,8 +731,9 @@ function pickerUI(agencyName, T) {
     if (stableName(el.id)) parts.push("#" + CSS.escape(el.id));
     for (const attr of ["name", "aria-label", "placeholder", "data-testid", "title", "type", "role", "value"]) {
       const v = el.getAttribute(attr);
-      // name et data-testid sont souvent des identifiants (« a4.1.6:MainAutoComp ») : mêmes règles.
-      const ok = attr === "name" || attr === "data-testid" ? stableName(v) : stable(v);
+      // Un name qui recopie un identifiant généré (« a4.1.6:MainAutoComp », formulaires
+      // ASP.NET) change avec lui ; sinon c'est un nom de paramètre, stable.
+      const ok = stable(v) && !(attr === "name" && v === el.id && !stableName(el.id));
       if (v && ok && !(attr === "value" && !/^(submit|button)$/i.test(el.type || ""))) parts.push(`[${attr}=${quote(v)}]`);
     }
     for (const c of [...el.classList].filter(stableName).slice(0, 4)) parts.push("." + CSS.escape(c));
@@ -741,7 +742,7 @@ function pickerUI(agencyName, T) {
       if (stableSuffix(el.id).length >= 4) parts.push(`[id$=${quote(stableSuffix(el.id))}]`);
     }
     const nm = el.getAttribute("name");
-    if (nm && !stableName(nm) && stableSuffix(nm).length >= 4) parts.push(`[name$=${quote(stableSuffix(nm))}]`);
+    if (nm && nm === el.id && !stableName(nm) && stableSuffix(nm).length >= 4) parts.push(`[name$=${quote(stableSuffix(nm))}]`);
 
     const candidates = [];
     parts.forEach((a, i) => {
