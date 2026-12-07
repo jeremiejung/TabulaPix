@@ -49,8 +49,8 @@ document.getElementById("form").addEventListener("submit", async (e) => {
     // Pas de confirmation : les onglets qui s'ouvrent suffisent. Seules les agences sautées
     // (encore à autoriser) sont nommées, puisque les onglets ne le montrent pas.
     const skipped = checkedIds().filter((id) => blockedIds.has(id)).map((id) => AGENCY_BY_ID.get(id)?.name).filter(Boolean);
-    if (skipped.length) showMsg(t("main.skipped", { names: skipped.slice(0, 3).join(", ") + (skipped.length > 3 ? ", …" : "") }));
-    else { clearTimeout(sweepMsgTimer); msg.classList.remove("err"); delete msg.dataset.kind; msg.textContent = ""; }
+    clearTimeout(sweepMsgTimer); msg.classList.remove("err"); delete msg.dataset.kind; msg.textContent = "";
+    if (skipped.length) showSkippedPerm(skipped.slice(0, 3).join(", ") + (skipped.length > 3 ? ", …" : "")); // dans la ligne des autorisations
     if (severalFolders) showTabGroupsOffer();
   }
 });

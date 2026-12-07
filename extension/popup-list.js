@@ -255,6 +255,9 @@ function updateFolderStates() {
 function updateGoCount() {
   const n = readyIds().length;
   goCount.textContent = n ? (n === 1 ? t("main.tabs.one") : t("main.tabs.many", { n })) : "";
+  // « Cochez au moins une agence » (ou « toutes à autoriser ») : corrigé dès qu'une agence est prête,
+  // y compris par une sélection, Tout ou une autorisation accordée.
+  if (n && msg.classList.contains("err") && [t("main.noAgency"), t("main.allBlocked")].includes(msg.textContent)) clearSweepMsg();
 }
 const goCount = document.getElementById("goCount");
 

@@ -18,6 +18,14 @@ const PAGES = {
   plain: `<form onsubmit="event.preventDefault();window.posted=document.querySelector('input').value"><input name="q"></form>`,
   // Sans formulaire : le site écoute Entrée.
   noform: `<input id="s"><script>s.addEventListener('keydown',(e)=>{if(e.key==='Enter')window.searched=s.value})</script>`,
+  // Code de partage piégé : le « bouton » désigne un lien de déconnexion, un autre
+  // formulaire ou un élément loin du champ → jamais cliqué, la recherche part par Entrée.
+  logout: `<header><a id="out" href="/logout">Se déconnecter</a><div class="s"><input id="q"><a id="go" href="#">OK</a></div></header>
+    <script>for (const a of document.querySelectorAll('a')) a.addEventListener('click', (e) => { e.preventDefault(); window.clicked = a.id; });
+    q.addEventListener('keydown', (e) => { if (e.key === 'Enter') window.searched = q.value; });</script>`,
+  otherform: `<form id="f1" onsubmit="event.preventDefault();window.posted='f1'"><input id="q"></form><div><form id="f2" onsubmit="event.preventDefault();window.posted='f2'"><button id="del">Supprimer</button></form></div>`,
+  far: `<div id="acct"><button id="del" onclick="window.clicked='del'">Supprimer le compte</button></div><input id="q" onkeydown="if(event.key==='Enter')window.searched=this.value">`,
+  jslink: `<div class="bar"><input id="q"><a id="go" href="javascript:void(0)" onclick="window.clicked='go'">Search</a></div>`,
   // Champ requis vide ailleurs : formulaire invalide → échec annoncé.
   invalid: `<form onsubmit="window.posted=1"><input name="q"><input name="x" required></form>`,
 };
@@ -32,6 +40,16 @@ const PAGES = {
   check('formulaire ordinaire : il part', r.ok && r.posted === 'forest', JSON.stringify(r));
   r = await run('noform', { input: '#s' });
   check('sans formulaire : Entrée', r.ok && r.searched === 'forest', JSON.stringify(r));
+  r = await run('logout', { input: '#q', submit: '#out' });
+  check('lien de déconnexion désigné : pas cliqué, Entrée à la place', r.clicked === undefined && r.searched === 'forest', JSON.stringify(r));
+  r = await run('logout', { input: '#q', submit: '#go' });
+  check('lien « # » voisin du champ : cliqué', r.clicked === 'go', JSON.stringify(r));
+  r = await run('otherform', { input: '#q', submit: '#del' });
+  check('bouton d’un autre formulaire : pas cliqué, son propre formulaire part', r.posted === 'f1', JSON.stringify(r));
+  r = await run('far', { input: '#q', submit: '#del' });
+  check('élément voisin seulement au niveau de la page : pas cliqué', r.clicked === undefined && r.searched === 'forest', JSON.stringify(r));
+  r = await run('jslink', { input: '#q', submit: '#go' });
+  check('lien javascript: voisin (sites à la Orange Logic) : cliqué', r.clicked === 'go', JSON.stringify(r));
   r = await run('invalid', { input: 'input[name=q]' });
   check('formulaire invalide : échec', r.ok === false && !r.posted, JSON.stringify(r));
   await b.close();
