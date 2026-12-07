@@ -34,9 +34,11 @@ function showMsg(text, kind = "info") {
   msg.dataset.kind = "sweep";
   msg.textContent = text;
   unfold(msg);
-  // Une erreur reste jusqu'à ce qu'on la corrige (taper un mot-clé, cocher une agence,
-  // relancer) ; seules les informations et confirmations se replient après 15 s.
-  if (kind !== "err") sweepMsgTimer = setTimeout(() => clearSweepMsg(), MSG_MS);
+  // Une erreur qu'on corrige ici (mot-clé manquant, aucune agence prête) reste jusqu'à la
+  // correction : taper un mot-clé, cocher une agence. Les autres messages (y compris les
+  // erreurs qu'on ne corrige pas dans la fenêtre) se replient après 15 s.
+  const fixHere = kind === "err" && ["main.noKeywords", "main.noAgency", "main.allBlocked"].some((k) => t(k) === text);
+  if (!fixHere) sweepMsgTimer = setTimeout(() => clearSweepMsg(), MSG_MS);
 }
 function clearSweepMsg(then) {
   clearTimeout(sweepMsgTimer);

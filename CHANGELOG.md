@@ -6,14 +6,16 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.11.5 — 7 December 2026 (Chrome Web Store)
+
+- A built-in agency you had already added yourself: your version is now attached to it, instead of staying an added agency beside the built-in one set aside. Your settings become an edit of the built-in agency (same name, address, folder, tick, selections), with **Restore the original** and future updates flagged. Agencies set aside by 3.11.4 are attached on first opening; they no longer show in “Removed agencies”, where some would have made a duplicate.
+- Security: the button an agency clicks after filling in the field must be near the field. It is never a link that leaves the page nor another form's button: a booby-trapped share code can no longer make TabulaPix click “Sign out” or another account button. In those cases the search goes with Enter.
 - Agencies to allow: the yellow banner has a cross to close it; it comes back if another agency needs allowing. After a search, the banner names the skipped agencies (no second message under the button).
-- Errors under the button (“Type at least one keyword”, “Tick at least one agency”…) stay until fixed; only information messages fold after 15 s.
+- “Type at least one keyword” and “Tick at least one agency” stay until fixed; other messages still fold after 15 s.
 - Keyboard: in the list, ↑ / ↓ go from one box to the next, Home / End to the ends, ← / → fold or unfold a folder (← from an agency goes up to its folder).
 - Accessibility: the keyword field has a real name for screen readers; in dark mode, the footer's red ♡ and dot are lightened to stay readable.
 - Very narrow side panel or strong zoom (200%): “Edit” and “Settings” become icons instead of overlapping the name, and folder names tighten.
 - First installation: folders with no ticked agency arrive collapsed; the list shows what is used first.
-- Security: the button an agency clicks after filling in the field must be near the field. It is never a link that leaves the page nor another form's button: a booby-trapped share code can no longer make TabulaPix click “Sign out” or another account button. In those cases the search goes with Enter.
-- A built-in agency you had already added yourself: your version is now attached to it, instead of staying an added agency beside the built-in one set aside. Your settings become an edit of the built-in agency (same name, address, folder, tick, selections), with **Restore the original** and future updates flagged. Agencies set aside by 3.11.4 are attached on first opening; they no longer show in “Removed agencies”, where some would have made a duplicate.
 
 ## 3.11.4 — 7 December 2026 (Chrome Web Store)
 
