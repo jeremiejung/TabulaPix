@@ -897,22 +897,32 @@ async function fillAndSubmit(q, fill) {
   Object.getOwnPropertyDescriptor(proto, "value").set.call(input, q);
   input.dispatchEvent(new Event("input", { bubbles: true }));
   input.dispatchEvent(new Event("change", { bubbles: true }));
+  // Une touche, comme une vraie frappe : certains champs à suggestions ne retiennent
+  // le texte qu'au relâchement d'une touche (Greenpeace / Orange Logic).
+  const last = q.slice(-1) || " ";
+  const code = last.toUpperCase().charCodeAt(0);
+  for (const type of ["keydown", "keyup"]) input.dispatchEvent(new KeyboardEvent(type, { key: last, keyCode: code, which: code, bubbles: true }));
   await sleep(delay);
 
   // Bouton repéré ; s'il a disparu, un bouton de validation de SON formulaire (jamais
-  // un autre bouton de la page). « Pas de bouton » choisi au repérage : le formulaire
-  // (s'il est valide : sinon rien ne partirait, c'est un échec), sinon la touche Entrée.
+  // un autre bouton de la page). « Pas de bouton » choisi au repérage : la touche Entrée,
+  // comme au clavier — le script du site la traite, sinon le formulaire part (s'il est
+  // valide : sinon rien ne partirait, c'est un échec).
   const FORM_SUBMITS = "button[type=submit], input[type=submit], input[type=image], button:not([type])"; // dans un formulaire, un bouton sans type valide
   const button = fill.submit ? (nearest(fill.submit, input) || (input.form ? first(all(FORM_SUBMITS, input.form)) : null)) : null;
   if (button) {
     button.click();
-  } else if (input.form) {
+    return true;
+  }
+  let handled = false; // Entrée prise en charge par le site (preventDefault)
+  for (const type of ["keydown", "keypress", "keyup"]) {
+    const ev = new KeyboardEvent(type, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true });
+    if (!input.dispatchEvent(ev) && type !== "keyup") handled = true;
+    if (handled || !input.isConnected) break; // le site a lancé sa recherche
+  }
+  if (!handled && input.isConnected && input.form) { // Entrée « normale » : le formulaire part
     if (!input.form.checkValidity()) return false;
     input.form.requestSubmit();
-  } else {
-    for (const type of ["keydown", "keypress", "keyup"]) {
-      input.dispatchEvent(new KeyboardEvent(type, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true }));
-    }
   }
   return true;
 }

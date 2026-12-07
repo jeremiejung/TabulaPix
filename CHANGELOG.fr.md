@@ -12,6 +12,7 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 - Pixpalace : page de connexion fournie, sur votre sous-domaine (celui réglé dans ⚙ › Options).
 - Mise à jour : si vous aviez déjà ajouté vous-même une de ces agences (même sous un autre domaine du site, au singulier ou avec un drapeau, par ex. « Qwant Image 🇫🇷 »), la vôtre est gardée et rangée dans le nouveau dossier, sans doublon.
 - Repérage du champ d'une agence ajoutée : un identifiant dont le début est généré par le site (« a4.1.6:MainAutoComp ») est repéré par sa fin, qui ne change pas ; un début trop court (« a4. ») n'est plus pris pour un repère.
+- Agences qui remplissent un champ : la saisie est suivie d'une touche simulée, comme une vraie frappe (certains champs à suggestions ne prenaient pas le texte : Greenpeace remplissait le champ sans lancer la recherche). « Pas de bouton : utiliser Entrée » envoie vraiment la touche Entrée ; le formulaire ne part que si le site ne la traite pas lui-même.
 - Couleurs des dossiers fournis revues (nouvelle installation seulement : les vôtres gardent leurs couleurs).
 
 ## 3.11.3 — 7 décembre 2026 (Chrome Web Store)

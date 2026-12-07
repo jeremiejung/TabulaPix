@@ -401,8 +401,9 @@ const AGENCIES = [
     // le début change : on le repère par sa fin, qui reste la même.
     url: "https://media.greenpeace.org/CS.aspx?VP3=DamView",
     fill: {
-      input: "input[id$=\":MainAutoComp\"]",
-      submit: "a[aria-label=\"Search button\"]"
+      input: "input[id$=\":MainAutoComp\"]"
+      // Pas de bouton : le site lance la recherche sur Entrée (un clic sur la loupe
+      // ne partait pas, le champ à suggestions n'ayant pas encore pris le texte).
     }
   },
 
