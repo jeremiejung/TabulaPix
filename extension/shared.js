@@ -205,6 +205,11 @@ async function loadAgencies(options) {
 // choix de l'utilisateur est respecté. SEEN_KEY retient les agences déjà vues.
 const SEEN_KEY = "seenAgencies";
 const FOLDERS_DONE_KEY = "shippedFoldersDone"; // rangement proposé déjà appliqué (ou écarté)
+// Dossiers livrés déjà connus de l'utilisateur. Un dossier ajouté à FOLDERS par une
+// version plus récente est créé à la mise à jour, avec ses nouvelles agences (ou elles
+// vont dans un dossier du même nom qu'il a déjà) ; jamais un dossier qu'il a supprimé.
+const SEEN_FOLDERS_KEY = "seenFolders";
+const LEGACY_FOLDERS = ["tp-actu", "tp-reportage", "tp-agregateurs", "tp-people", "tp-stock", "tp-archives"]; // livrés jusqu'à la 3.11.3
 const NEW_KEY = "newAgencies"; // { id: ouvertures restantes } : pastille « Nouveau »
 // Agences fournies modifiées : version de TabulaPix où l'utilisateur a enregistré (ou
 // gardé) sa version. Une agence fournie porte « revised » quand sa recherche change :
@@ -247,10 +252,11 @@ async function applyNewAgencyDefaults() {
     await chrome.storage.local.set({ [STORAGE_KEYS.checked]: before.map((a) => a.id) });
   }
   const data = await chrome.storage.local.get({ [SEEN_KEY]: [], [HIDDEN_KEY]: [], [REMOVED_KEY]: [], [CUSTOM_KEY]: [],
-    [FOLDERS_KEY]: [], [FOLDER_OF_KEY]: {}, [STORAGE_KEYS.order]: [], [FOLDERS_DONE_KEY]: false, [NEW_KEY]: {} });
+    [FOLDERS_KEY]: [], [FOLDER_OF_KEY]: {}, [STORAGE_KEYS.order]: [], [FOLDERS_DONE_KEY]: false, [NEW_KEY]: {}, [SEEN_FOLDERS_KEY]: null });
   const seen = new Set(Array.isArray(data[SEEN_KEY]) ? data[SEEN_KEY] : []);
   const fresh = AGENCIES.filter((a) => !seen.has(a.id));
-  if (!fresh.length && data[FOLDERS_DONE_KEY]) return;
+  const knownFolders = Array.isArray(data[SEEN_FOLDERS_KEY]) ? data[SEEN_FOLDERS_KEY] : LEGACY_FOLDERS;
+  if (!fresh.length && data[FOLDERS_DONE_KEY] && FOLDERS.every((f) => knownFolders.includes(f.id))) return;
   const hidden = new Set(Array.isArray(data[HIDDEN_KEY]) ? data[HIDDEN_KEY] : []);
   for (const a of fresh) if (a.defaultHidden) hidden.add(a.id);
   // Agence livrée que l'utilisateur avait déjà ajoutée lui-même (même adresse,
@@ -312,10 +318,33 @@ async function applyNewAgencyDefaults() {
     }
     update[FOLDERS_DONE_KEY] = true;
   } else {
+    // Dossier livré arrivé avec cette version (jamais vu, donc jamais supprimé par
+    // l'utilisateur) : créé avec ses nouvelles agences, à sa place dans l'ordre livré ;
+    // s'il a déjà un dossier du même nom, ses nouvelles agences y vont.
+    const lang = typeof LANG === "string" ? LANG : "fr";
+    // Nom comparé sans casse, accents ni pluriels : « Service Presse » = « Services presse ».
+    const norm = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map((w) => w.replace(/s$/, "")).join(" ");
+    const sameName = new Map(); // dossier livré → dossier de l'utilisateur du même nom
+    for (const f of FOLDERS) {
+      if (knownFolders.includes(f.id) || folders.some((x) => x.id === f.id)) continue;
+      if (!fresh.some((a) => a.folder === f.id)) continue;
+      const names = Object.values(f.name).map(norm);
+      const mine = folders.find((x) => names.includes(norm(x.name)));
+      if (mine) { sameName.set(f.id, mine.id); continue; }
+      const before = FOLDERS.slice(0, FOLDERS.indexOf(f)).map((x) => x.id).reverse().find((id) => folders.some((x) => x.id === id));
+      const at = before ? folders.findIndex((x) => x.id === before) + 1 : folders.length;
+      folders = folders.slice(0, at).concat({ id: f.id, name: f.name[lang] || f.name.fr, color: f.color }, folders.slice(at));
+      update[FOLDERS_KEY] = folders;
+    }
     // Mises à jour suivantes : une nouvelle agence livrée va dans son dossier
     // s'il existe encore chez l'utilisateur (même renommé) ; sinon, hors dossier.
-    for (const a of fresh) if (!removed.has(a.id) || twinOf.has(a.id)) place(a);
+    for (const a of fresh) {
+      if (removed.has(a.id) && !twinOf.has(a.id)) continue;
+      if (sameName.has(a.folder)) { const id = twinOf.get(a.id) || a.id; if (!folderOf[id]) folderOf[id] = sameName.get(a.folder); }
+      else place(a);
+    }
   }
+  update[SEEN_FOLDERS_KEY] = FOLDERS.map((f) => f.id);
   if (!data[FOLDERS_DONE_KEY] || fresh.length) update[FOLDER_OF_KEY] = folderOf;
   // Pastille « Nouveau » sur les agences arrivées avec une mise à jour (pas à
   // la première installation, où tout est nouveau), pour quelques ouvertures.

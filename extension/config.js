@@ -63,11 +63,13 @@
  */
 const FOLDERS = [
   { id: "tp-actu", name: { fr: "Actualité", en: "News" }, color: "blue" },
-  { id: "tp-reportage", name: { fr: "Reportage & auteurs", en: "Documentary" }, color: "green" },
+  { id: "tp-reportage", name: { fr: "Reportage & auteurs", en: "Documentary" }, color: "teal" },
   { id: "tp-agregateurs", name: { fr: "Agrégateurs", en: "Aggregators" }, color: "amber" },
+  { id: "tp-stock", name: { fr: "Stock", en: "Stock" }, color: "orange" },
   { id: "tp-people", name: { fr: "People", en: "Celebrity" }, color: "pink" },
-  { id: "tp-stock", name: { fr: "Stock", en: "Stock" }, color: "violet" },
-  { id: "tp-archives", name: { fr: "Archives", en: "Archives" }, color: "gray" }
+  { id: "tp-presse", name: { fr: "Services presse", en: "Press services" }, color: "red" },
+  { id: "tp-archives", name: { fr: "Archives", en: "Archives" }, color: "violet" },
+  { id: "tp-moteurs", name: { fr: "Moteurs de recherche", en: "Search engines" }, color: "gray" }
 ];
 
 const AGENCIES = [
@@ -324,6 +326,13 @@ const AGENCIES = [
     defaultChecked: false,
     url: "https://unsplash.com/fr/s/photos/{q}"
   },
+  {
+    id: "connected-archives",
+    name: "Connected Archives",
+    folder: "tp-stock",
+    defaultChecked: false,
+    url: "https://www.connected-archives.com/?search={q}"
+  },
 
   /* ---------- Archives ---------- */
   {
@@ -341,6 +350,140 @@ const AGENCIES = [
     folder: "tp-archives",
     defaultChecked: false,
     url: "https://www.photo12.com/fr/images?search={q}"
+  },
+
+  /* ---------- Services presse ---------- */
+  /* Espaces presse des diffuseurs et des studios : décochés à l'installation. */
+  {
+    id: "m6",
+    name: "M6 Groupe",
+    folder: "tp-presse",
+    defaultChecked: false,
+    url: "https://www.cipem6.com/SEARCH/0/{q}"
+  },
+  {
+    id: "studiocanal",
+    name: "StudioCanal",
+    folder: "tp-presse",
+    defaultChecked: false,
+    url: "https://screeningroom.studiocanal.com/espace-pro/search?searchStr={q}",
+    login: "https://screeningroom.studiocanal.com/"
+  },
+  {
+    id: "netflix",
+    name: "Netflix",
+    folder: "tp-presse",
+    defaultChecked: false,
+    url: "https://media.netflix.com/fr/search?term={q}",
+    login: "https://media.netflix.com/fr/signin"
+  },
+  {
+    id: "disney",
+    name: "Disney",
+    folder: "tp-presse",
+    defaultChecked: false,
+    url: "https://newsroom.disney.fr/s?query={q}"
+  },
+  {
+    id: "wbd",
+    name: "Warner Bros. Discovery",
+    folder: "tp-presse",
+    defaultChecked: false,
+    url: "https://press.wbd.com/fr-fr/search?search_api_fulltext={q}&type=image"
+  },
+  {
+    id: "greenpeace",
+    name: "Greenpeace",
+    folder: "tp-presse",
+    defaultChecked: false, // autorisation de site : demandée quand on la coche
+    // Le champ a un identifiant généré par le site (« a4.1.6.11.2.2:MainAutoComp ») dont
+    // le début change : on le repère par sa fin, qui reste la même.
+    url: "https://media.greenpeace.org/CS.aspx?VP3=DamView",
+    fill: {
+      input: "input[id$=\":MainAutoComp\"]",
+      submit: "a[aria-label=\"Search button\"]"
+    }
+  },
+
+  /* ---------- Moteurs de recherche ---------- */
+  /* Recherche d'images, adresses réduites à l'essentiel (sans paramètres de session) ;
+     décochés à l'installation. Code du pays entre parenthèses pour les moteurs locaux. */
+  {
+    id: "google-images",
+    name: "Google Images",
+    folder: "tp-moteurs",
+    defaultChecked: false,
+    url: "https://www.google.com/search?q={q}&udm=2"
+  },
+  {
+    id: "qwant-images",
+    name: "Qwant Images (FR)",
+    folder: "tp-moteurs",
+    defaultChecked: false,
+    url: "https://www.qwant.com/?t=images&q={q}"
+  },
+  {
+    id: "yandex-images",
+    name: "Yandex Images (RU)",
+    folder: "tp-moteurs",
+    defaultChecked: false,
+    url: "https://yandex.ru/images/search?text={q}"
+  },
+  {
+    id: "baidu-images",
+    name: "Baidu Images (CN)",
+    folder: "tp-moteurs",
+    defaultChecked: false,
+    url: "https://image.baidu.com/search/index?tn=baiduimage&word={q}"
+  },
+  {
+    id: "sogou-images",
+    name: "Sogou Images (CN)",
+    folder: "tp-moteurs",
+    defaultChecked: false,
+    url: "https://pic.sogou.com/pics?query={q}"
+  },
+  {
+    id: "naver-images",
+    name: "Naver Images (KR)",
+    folder: "tp-moteurs",
+    defaultChecked: false,
+    url: "https://search.naver.com/search.naver?where=image&query={q}"
+  },
+  {
+    id: "seznam-images",
+    name: "Seznam Images (CZ)",
+    folder: "tp-moteurs",
+    defaultChecked: false,
+    url: "https://search.seznam.cz/obrazky/?q={q}"
+  },
+  {
+    id: "bing-images",
+    name: "Bing Images",
+    folder: "tp-moteurs",
+    defaultChecked: false,
+    url: "https://www.bing.com/images/search?q={q}"
+  },
+  {
+    id: "brave-images",
+    name: "Brave Images",
+    folder: "tp-moteurs",
+    defaultChecked: false,
+    url: "https://search.brave.com/images?q={q}"
+  },
+  {
+    id: "ecosia-images",
+    name: "Ecosia Images",
+    folder: "tp-moteurs",
+    defaultChecked: false,
+    url: "https://www.ecosia.org/images?q={q}"
+  },
+  {
+    id: "mojeek-images",
+    name: "Mojeek Images (GB)",
+    folder: "tp-moteurs",
+    defaultChecked: false,
+    url: "https://www.mojeek.com/search?q={q}&fmt=images"
   }
 ];
 

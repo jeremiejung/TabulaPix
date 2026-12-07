@@ -7,6 +7,9 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 ## [Non publié]
 
 - Pied de la fenêtre : le lien « Code source sur GitHub » devient **tabulapix.com** (le site, dans la langue de l'interface ; le code source y est en lien).
+- Nouvelles agences fournies (décochées, avec la pastille « Nouveau ») : Connected Archives dans Stock ; un dossier **Services presse** (M6, StudioCanal, Netflix, Disney, Warner Bros. Discovery, Greenpeace) et un dossier **Moteurs de recherche** (Google, Bing, Brave, Ecosia, Qwant, Yandex, Baidu, Sogou, Naver, Seznam, Mojeek ; recherche d'images).
+- Mise à jour : un dossier fourni nouveau est créé chez vous avec ses agences (ou elles vont dans votre dossier du même nom) ; un dossier fourni que vous avez supprimé n'est pas recréé.
+- Couleurs des dossiers fournis revues (nouvelle installation seulement : les vôtres gardent leurs couleurs).
 
 ## 3.11.3 — 7 décembre 2026 (Chrome Web Store)
 

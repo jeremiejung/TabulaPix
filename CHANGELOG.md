@@ -7,6 +7,9 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 ## [Unreleased]
 
 - Window footer: the “Source code on GitHub” link becomes **tabulapix.com** (the site, in the interface language; it links to the source code).
+- New built-in agencies (unticked, with the “New” badge): Connected Archives in Stock; a **Press services** folder (M6, StudioCanal, Netflix, Disney, Warner Bros. Discovery, Greenpeace) and a **Search engines** folder (Google, Bing, Brave, Ecosia, Qwant, Yandex, Baidu, Sogou, Naver, Seznam, Mojeek; image search).
+- Update: a new built-in folder is created in your list with its agencies (or they go into your folder of the same name); a built-in folder you deleted is not created again.
+- Built-in folder colours revised (new installations only: your folders keep their colours).
 
 ## 3.11.3 — 7 December 2026 (Chrome Web Store)
 
