@@ -43,11 +43,11 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   check('dossier du même nom réutilisé', !st.agencyFolders.some((f) => f.id === 'tp-presse') && st.agencyFolderOf.netflix === 'f-mine', JSON.stringify(st.agencyFolders));
   check('Moteurs créé quand même', st.agencyFolders.some((f) => f.id === 'tp-moteurs'));
 
-  // Sa propre version (autre domaine, drapeau, singulier) : la sienne est gardée, rangée, sans doublon.
+  // Sa propre version (autre domaine, drapeau, singulier) : rattachée à la livrée, rangée, sans doublon.
   st = await v3113({ customAgencies: [{ id: 'custom-abcd1234', name: 'Qwant Image 🇫🇷', url: 'https://www.qwant.com/?client=x&t=images&q={q}' },
     { id: 'custom-abcd5678', name: 'Google Image', url: 'https://www.google.fr/search?q={q}&tbm=isch' }] });
-  check('versions perso reconnues : livrées mises de côté', st.removedAgencies.includes('qwant-images') && st.removedAgencies.includes('google-images'), JSON.stringify(st.removedAgencies));
-  check('versions perso rangées dans Moteurs', st.agencyFolderOf['custom-abcd1234'] === 'tp-moteurs' && st.agencyFolderOf['custom-abcd5678'] === 'tp-moteurs', JSON.stringify(st.agencyFolderOf));
+  check('versions perso rattachées aux livrées (pas mises de côté, plus d’agence ajoutée)', !st.removedAgencies.includes('qwant-images') && !st.removedAgencies.includes('google-images') && !(st.customAgencies || []).length, JSON.stringify(st.removedAgencies));
+  check('rattachées rangées dans Moteurs', st.agencyFolderOf['qwant-images'] === 'tp-moteurs' && st.agencyFolderOf['google-images'] === 'tp-moteurs', JSON.stringify(st.agencyFolderOf));
   check('Bing (pas de version perso) : livrée', !st.removedAgencies.includes('bing-images'));
 
   // Première installation : tous les dossiers livrés, dans l'ordre.

@@ -250,10 +250,101 @@ const MAX_SELECTIONS = 50;
 const TG_OFFER_KEY = "tabGroupsOffer"; // proposition des groupes d'onglets : { shown, pending } ou "done"
 // Cochées par défaut jusqu'à la 3.7.1, décochées ensuite (autorisation de site).
 const PREVIOUSLY_DEFAULT_CHECKED = ["abacapress", "bloomberg", "pixpalace"];
+// Agence ajoutée à la main qui est aussi une agence fournie (même adresse, même site
+// et même nom, ou même marque et même nom) : elle est rattachée à l'agence fournie.
+// Ses réglages deviennent une modification de celle-ci (« Rétablir l'original »,
+// mises à jour signalées), sous l'identifiant de l'agence fournie partout où elle
+// apparaît (cases, ordre, dossier, masquage, sélections). Se fait à l'arrivée d'une
+// nouvelle agence fournie et, une fois, pour celles mises de côté avant la 3.11.5.
+const ADOPTED_KEY = "twinsAdopted";
+function overrideFromCustom(a, c, options) {
+  const same = (x, y) => JSON.stringify(x === undefined ? null : x) === JSON.stringify(y === undefined ? null : y);
+  const ov = {};
+  if (c.url !== a.url || !same(c.payload, a.payload) || !same(c.encode, a.encode)) {
+    ov.url = c.url;
+    if (c.payload !== undefined) { ov.payload = c.payload; ov.encode = c.encode; }
+  }
+  if (c.fill && !same(c.fill, a.fill && { input: a.fill.input, ...(a.fill.submit ? { submit: a.fill.submit } : {}) })) ov.fill = c.fill;
+  else if (!c.fill && a.fill) ov.fill = false;
+  if (c.name !== a.name) ov.name = c.name;
+  const shipped = loginPage(a, options);
+  // Sans page de connexion chez lui : celle de l'agence fournie s'ajoute (rien à retirer).
+  if (c.login && c.login !== a.login && c.login !== shipped) ov.login = c.login;
+  if (!Object.keys(ov).length) return {};
+  if (ov.url === undefined) { ov.url = a.url; if (a.payload !== undefined) { ov.payload = a.payload; ov.encode = a.encode; } }
+  const applied = applyOverride(a, ov, options);
+  // Réglages que l'agence fournie ne peut pas prendre (adresse refusée…) : pas de rattachement.
+  if (!applied.modified || applied.url !== ov.url || (ov.fill && !applied.fill) || (ov.fill === false && applied.fill)) return null;
+  return ov;
+}
+async function adoptTwins() {
+  const keys = { [CUSTOM_KEY]: [], [OVERRIDES_KEY]: {}, [REMOVED_KEY]: [], [SEEN_KEY]: [], [HIDDEN_KEY]: [], [FOLDER_OF_KEY]: {},
+    [STORAGE_KEYS.order]: [], [SELECTIONS_KEY]: [], [SEL_ORIGIN_KEY]: null, [NEW_KEY]: {}, [OVERRIDE_SEEN_KEY]: {}, [ADOPTED_KEY]: false };
+  const d = await chrome.storage.local.get({ ...keys, [STORAGE_KEYS.checked]: null });
+  const adopted = new Set();
+  let custom = (Array.isArray(d[CUSTOM_KEY]) ? d[CUSTOM_KEY] : []).filter((x) => x && typeof x.url === "string");
+  const seen = new Set(Array.isArray(d[SEEN_KEY]) ? d[SEEN_KEY] : []);
+  const removed = new Set(Array.isArray(d[REMOVED_KEY]) ? d[REMOVED_KEY] : []);
+  const update = {};
+  if (!d[ADOPTED_KEY]) update[ADOPTED_KEY] = true;
+  if (!custom.length || !seen.size) { if (Object.keys(update).length) await chrome.storage.local.set(update); return adopted; }
+  const options = await loadOptions();
+  const map = new Map(); // id de l'agence ajoutée → id de l'agence fournie
+  const overrides = { ...(d[OVERRIDES_KEY] || {}) };
+  for (const a of AGENCIES) {
+    if (seen.has(a.id) && !(removed.has(a.id) && !d[ADOPTED_KEY])) continue;
+    const c = custom.find((x) => !map.has(x.id) && sameAgencySite(a, x, options)) || custom.find((x) => !map.has(x.id) && sameAgencyBrand(a, x, options));
+    if (!c) continue;
+    const ov = overrideFromCustom(a, cleanCustomAgency(c) || c, options);
+    if (!ov) continue;
+    map.set(c.id, a.id); adopted.add(a.id);
+    if (Object.keys(ov).length) overrides[a.id] = ov; else delete overrides[a.id];
+  }
+  if (!map.size) { if (Object.keys(update).length) await chrome.storage.local.set(update); return adopted; }
+  const to = (id) => map.get(id) || id;
+  const swap = (list) => { // l'agence fournie prend la place de l'agence ajoutée, sans doublon
+    if (!Array.isArray(list)) return list;
+    const out = [];
+    for (const id of list.filter((x) => !adopted.has(x)).map(to)) if (!out.includes(id)) out.push(id);
+    return out;
+  };
+  const folderOf = {};
+  for (const [id, f] of Object.entries(d[FOLDER_OF_KEY] || {})) if (!adopted.has(id)) folderOf[to(id)] = f;
+  const newMarks = {};
+  for (const [id, n] of Object.entries(d[NEW_KEY] || {})) if (!map.has(id)) newMarks[id] = n;
+  const seenOv = { ...(d[OVERRIDE_SEEN_KEY] || {}) };
+  for (const id of adopted) { if (overrides[id]) seenOv[id] = chrome.runtime.getManifest().version; else delete seenOv[id]; }
+  Object.assign(update, {
+    [CUSTOM_KEY]: custom.filter((x) => !map.has(x.id)),
+    [OVERRIDES_KEY]: overrides,
+    [REMOVED_KEY]: [...removed].filter((id) => !adopted.has(id)),
+    [HIDDEN_KEY]: swap(d[HIDDEN_KEY]),
+    [FOLDER_OF_KEY]: folderOf,
+    [STORAGE_KEYS.order]: swap(d[STORAGE_KEYS.order]),
+    [SELECTIONS_KEY]: (Array.isArray(d[SELECTIONS_KEY]) ? d[SELECTIONS_KEY] : []).map((s) => s && Array.isArray(s.agencies) ? { ...s, agencies: swap(s.agencies) } : s),
+    [NEW_KEY]: newMarks,
+    [OVERRIDE_SEEN_KEY]: seenOv,
+  });
+  if (Array.isArray(d[STORAGE_KEYS.checked])) update[STORAGE_KEYS.checked] = swap(d[STORAGE_KEYS.checked]);
+  if (Array.isArray(d[SEL_ORIGIN_KEY])) update[SEL_ORIGIN_KEY] = swap(d[SEL_ORIGIN_KEY]);
+  await chrome.storage.local.set(update);
+  // Onglets déjà ouverts pour l'agence ajoutée : désormais ceux de l'agence fournie.
+  try {
+    const { agencyTabs: owners } = await chrome.storage.session.get({ agencyTabs: null });
+    if (owners && typeof owners === "object") {
+      let changed = false;
+      for (const o of Object.values(owners)) if (o && map.has(o.id)) { o.id = map.get(o.id); changed = true; }
+      if (changed) await chrome.storage.session.set({ agencyTabs: owners });
+    }
+  } catch (_) { /* stockage de session indisponible ici */ }
+  return adopted;
+}
+
 async function applyNewAgencyDefaults() {
   // Utilisateur existant qui n'a jamais changé ses cases : rien n'est enregistré
   // et la liste suit les cases par défaut. On enregistre celles d'avant, pour
   // qu'un changement des valeurs par défaut ne décoche rien chez lui.
+  const adopted = await adoptTwins();
   const prior = await chrome.storage.local.get([STORAGE_KEYS.checked, SEEN_KEY]);
   if (Array.isArray(prior[SEEN_KEY]) && prior[SEEN_KEY].length && !Array.isArray(prior[STORAGE_KEYS.checked])) {
     const seenIds = new Set(prior[SEEN_KEY]);
@@ -267,7 +358,7 @@ async function applyNewAgencyDefaults() {
   const knownFolders = Array.isArray(data[SEEN_FOLDERS_KEY]) ? data[SEEN_FOLDERS_KEY] : LEGACY_FOLDERS;
   if (!fresh.length && data[FOLDERS_DONE_KEY] && FOLDERS.every((f) => knownFolders.includes(f.id))) return;
   const hidden = new Set(Array.isArray(data[HIDDEN_KEY]) ? data[HIDDEN_KEY] : []);
-  for (const a of fresh) if (a.defaultHidden) hidden.add(a.id);
+  for (const a of fresh) if (a.defaultHidden && !adopted.has(a.id)) hidden.add(a.id);
   // Agence livrée que l'utilisateur avait déjà ajoutée lui-même (même adresse,
   // paramètres compris, ou même site et même nom) : on garde la sienne, et la
   // livrée est mise de côté comme une agence supprimée (« Restaurer » dans les options).
@@ -292,14 +383,16 @@ async function applyNewAgencyDefaults() {
   // regroupées (et non intercalées entre les siennes, qui gardent leur place).
   const stored = Array.isArray(data[STORAGE_KEYS.order]) ? data[STORAGE_KEYS.order] : [];
   if (seen.size && fresh.length) {
-    const freshIds = new Set(fresh.map((a) => a.id));
+    // (Agence rattachée à celle de l'utilisateur : elle garde la place de la sienne.)
+    const freshIds = new Set(fresh.filter((a) => !adopted.has(a.id)).map((a) => a.id));
     // Jamais réordonné : sa liste suivait l'ordre livré — celui de la 3.4.1 s'il
     // arrive d'avant les dossiers livrés, sinon celui de config.js (sans les nouvelles).
     const shipped = AGENCIES.map((a) => a.id).filter((id) => !freshIds.has(id));
     const base = stored.length ? stored
       : data[FOLDERS_DONE_KEY] ? shipped
       : LEGACY_ORDER.concat(shipped.filter((id) => !LEGACY_ORDER.includes(id)));
-    update[STORAGE_KEYS.order] = base.filter((id) => !freshIds.has(id)).concat(fresh.map((a) => a.id));
+    const kept = base.filter((id) => !freshIds.has(id));
+    update[STORAGE_KEYS.order] = kept.concat([...adopted].filter((id) => !kept.includes(id)), [...freshIds]);
   }
 
   // Dossiers livrés (FOLDERS, config.js).
@@ -357,7 +450,7 @@ async function applyNewAgencyDefaults() {
   if (!data[FOLDERS_DONE_KEY] || fresh.length) update[FOLDER_OF_KEY] = folderOf;
   // Pastille « Nouveau » sur les agences arrivées avec une mise à jour (pas à
   // la première installation, où tout est nouveau), pour quelques ouvertures.
-  const arrived = seen.size ? fresh.filter((a) => !removed.has(a.id)) : [];
+  const arrived = seen.size ? fresh.filter((a) => !removed.has(a.id) && !adopted.has(a.id)) : [];
   if (arrived.length) {
     const marks = data[NEW_KEY] && typeof data[NEW_KEY] === "object" ? { ...data[NEW_KEY] } : {};
     for (const a of arrived) marks[a.id] = NEW_OPENS;

@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- A built-in agency you had already added yourself: your version is now attached to it, instead of staying an added agency beside the built-in one set aside. Your settings become an edit of the built-in agency (same name, address, folder, tick, selections), with **Restore the original** and future updates flagged. Agencies set aside by 3.11.4 are attached on first opening; they no longer show in “Removed agencies”, where some would have made a duplicate.
+
 ## 3.11.4 — 7 December 2026 (Chrome Web Store)
 
 - New built-in agencies (unticked, with the “New” badge): Connected Archives in Stock; a **Press services** folder (M6, StudioCanal, Netflix, Disney, Warner Bros. Discovery, Greenpeace) and a **Search engines** folder (Google, Bing, Brave, Ecosia, Qwant, Yandex, Baidu, Sogou, Naver, Seznam, Mojeek; image search).

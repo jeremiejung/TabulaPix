@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Agence fournie que vous aviez déjà ajoutée vous-même : votre version lui est désormais rattachée, au lieu de rester une agence ajoutée à côté de l'agence fournie mise de côté. Vos réglages deviennent une modification de l'agence fournie (même nom, adresse, dossier, case, sélections), avec **Rétablir l'original** et les futures mises à jour signalées. Les agences mises de côté par la 3.11.4 sont rattachées à la première ouverture ; elles n'apparaissent plus dans « Agences supprimées », où certaines auraient fait un doublon.
+
 ## 3.11.4 — 7 décembre 2026 (Chrome Web Store)
 
 - Nouvelles agences fournies (décochées, avec la pastille « Nouveau ») : Connected Archives dans Stock ; un dossier **Services presse** (M6, StudioCanal, Netflix, Disney, Warner Bros. Discovery, Greenpeace) et un dossier **Moteurs de recherche** (Google, Bing, Brave, Ecosia, Qwant, Yandex, Baidu, Sogou, Naver, Seznam, Mojeek ; recherche d'images).
