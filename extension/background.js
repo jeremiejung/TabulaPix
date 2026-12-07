@@ -157,7 +157,7 @@ function validJobs(jobs, options, agencies) {
       ? { id: String(job.folder.id), name: String(job.folder.name || "").slice(0, 60), color: FOLDER_COLORS.includes(job.folder.color) ? job.folder.color : "gray" }
       : null;
     out.push({ id: agency.id, url: job.url, host, fill: agency.fill || null, folder,
-      login: cleanLogin(agency.login), wallTitle: agency.login && typeof agency.loggedOutTitle === "string" ? agency.loggedOutTitle : null });
+      login: loginPage(agency, options), wallTitle: agency.login && typeof agency.loggedOutTitle === "string" ? agency.loggedOutTitle : null });
   }
   return out;
 }
@@ -466,7 +466,7 @@ async function watchLogin(tabId, tab) {
 async function openLogin(id) {
   const options = await loadOptions();
   const agency = (await loadAgencies(options)).all.find((a) => a.id === id);
-  const page = agency && cleanLogin(agency.login);
+  const page = loginPage(agency, options);
   if (!page) return { ok: false };
   const owners = (await chrome.storage.session.get({ [OWNERS]: {} }))[OWNERS];
   const { [PICK_KEY]: pick } = await chrome.storage.session.get(PICK_KEY);
@@ -706,7 +706,18 @@ function pickerUI(agencyName, T) {
       if (/^[A-Za-z0-9]+$/.test(part) && unstableNameToken(part)) break;
       out += part;
     }
-    return out;
+    // Un début fait seulement de lettres isolées et de séparateurs (« a4. ») n'est pas un repère.
+    return /[A-Za-z]{3,}/.test(out) ? out : "";
+  };
+  // Fin stable d'un identifiant dont le début est généré : « a4.1.6.14.4.2:MainAutoComp »
+  // (le « a4 » change d'un chargement à l'autre) → « :MainAutoComp ».
+  const stableSuffix = (v) => {
+    let out = "";
+    for (const part of (String(v).match(/[A-Za-z0-9]+|[^A-Za-z0-9]+/g) || []).reverse()) {
+      if (/^[A-Za-z0-9]+$/.test(part) && unstableNameToken(part)) break;
+      out = part + out;
+    }
+    return /[A-Za-z]{4,}/.test(out) ? out : "";
   };
   const quote = (v) => `"${String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 
@@ -720,10 +731,18 @@ function pickerUI(agencyName, T) {
     if (stableName(el.id)) parts.push("#" + CSS.escape(el.id));
     for (const attr of ["name", "aria-label", "placeholder", "data-testid", "title", "type", "role", "value"]) {
       const v = el.getAttribute(attr);
-      if (v && stable(v) && !(attr === "value" && !/^(submit|button)$/i.test(el.type || ""))) parts.push(`[${attr}=${quote(v)}]`);
+      // Un name qui recopie un identifiant généré (« a4.1.6:MainAutoComp », formulaires
+      // ASP.NET) change avec lui ; sinon c'est un nom de paramètre, stable.
+      const ok = stable(v) && !(attr === "name" && v === el.id && !stableName(el.id));
+      if (v && ok && !(attr === "value" && !/^(submit|button)$/i.test(el.type || ""))) parts.push(`[${attr}=${quote(v)}]`);
     }
     for (const c of [...el.classList].filter(stableName).slice(0, 4)) parts.push("." + CSS.escape(c));
-    if (el.id && !stableName(el.id) && stablePrefix(el.id).length >= 3) parts.push(`[id^=${quote(stablePrefix(el.id))}]`);
+    if (el.id && !stableName(el.id)) {
+      if (stablePrefix(el.id).length >= 3) parts.push(`[id^=${quote(stablePrefix(el.id))}]`);
+      if (stableSuffix(el.id).length >= 4) parts.push(`[id$=${quote(stableSuffix(el.id))}]`);
+    }
+    const nm = el.getAttribute("name");
+    if (nm && nm === el.id && !stableName(nm) && stableSuffix(nm).length >= 4) parts.push(`[name$=${quote(stableSuffix(nm))}]`);
 
     const candidates = [];
     parts.forEach((a, i) => {
@@ -879,22 +898,32 @@ async function fillAndSubmit(q, fill) {
   Object.getOwnPropertyDescriptor(proto, "value").set.call(input, q);
   input.dispatchEvent(new Event("input", { bubbles: true }));
   input.dispatchEvent(new Event("change", { bubbles: true }));
+  // Une touche, comme une vraie frappe : certains champs à suggestions ne retiennent
+  // le texte qu'au relâchement d'une touche (Greenpeace / Orange Logic).
+  const last = q.slice(-1) || " ";
+  const code = last.toUpperCase().charCodeAt(0);
+  for (const type of ["keydown", "keyup"]) input.dispatchEvent(new KeyboardEvent(type, { key: last, keyCode: code, which: code, bubbles: true }));
   await sleep(delay);
 
   // Bouton repéré ; s'il a disparu, un bouton de validation de SON formulaire (jamais
-  // un autre bouton de la page). « Pas de bouton » choisi au repérage : le formulaire
-  // (s'il est valide : sinon rien ne partirait, c'est un échec), sinon la touche Entrée.
+  // un autre bouton de la page). « Pas de bouton » choisi au repérage : la touche Entrée,
+  // comme au clavier — le script du site la traite, sinon le formulaire part (s'il est
+  // valide : sinon rien ne partirait, c'est un échec).
   const FORM_SUBMITS = "button[type=submit], input[type=submit], input[type=image], button:not([type])"; // dans un formulaire, un bouton sans type valide
   const button = fill.submit ? (nearest(fill.submit, input) || (input.form ? first(all(FORM_SUBMITS, input.form)) : null)) : null;
   if (button) {
     button.click();
-  } else if (input.form) {
+    return true;
+  }
+  let handled = false; // Entrée prise en charge par le site (preventDefault)
+  for (const type of ["keydown", "keypress", "keyup"]) {
+    const ev = new KeyboardEvent(type, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true });
+    if (!input.dispatchEvent(ev) && type !== "keyup") handled = true;
+    if (handled || !input.isConnected) break; // le site a lancé sa recherche
+  }
+  if (!handled && input.isConnected && input.form) { // Entrée « normale » : le formulaire part
     if (!input.form.checkValidity()) return false;
     input.form.requestSubmit();
-  } else {
-    for (const type of ["keydown", "keypress", "keyup"]) {
-      input.dispatchEvent(new KeyboardEvent(type, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true }));
-    }
   }
   return true;
 }

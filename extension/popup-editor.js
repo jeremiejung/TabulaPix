@@ -137,9 +137,10 @@ function validate() {
   // …et sur le même site que l'agence (une page de connexion ailleurs serait un piège possible).
   const loginRaw = ed.login.value.trim();
   const agencySite = spec ? hostOf(spec.url, cachedOptions) : null;
+  const loginOpts = draft.builtin ? cachedOptions || {} : null; // {opt:id} : agences fournies seulement
   const loginError = !loginRaw ? ""
-    : !cleanLogin(loginRaw) ? t("spec.login")
-    : agencySite && !cleanLogin(loginRaw, agencySite) ? t("spec.loginSite", { site: siteOfHost(agencySite) }) : "";
+    : !cleanLogin(loginRaw, null, loginOpts) ? t("spec.login")
+    : agencySite && !cleanLogin(loginRaw, agencySite, loginOpts) ? t("spec.loginSite", { site: siteOfHost(agencySite) }) : "";
   const showLogin = Boolean(loginError && touched.has("login"));
   ed.loginErr.textContent = showLogin ? loginError : "";
   if (showLogin) ed.login.setAttribute("aria-invalid", "true"); else ed.login.removeAttribute("aria-invalid");
@@ -499,7 +500,7 @@ addForm.addEventListener("submit", async (e) => {
     }
     const renamed = name !== original.name;
     // Page de connexion : undefined = celle de l'original, false = aucune.
-    const login = cleanLogin(ed.login.value);
+    const login = cleanLogin(ed.login.value, null, cachedOptions || {});
     // (Agence déplacée sur un autre site : la page de connexion livrée n'y suit que si on la garde explicitement.)
     const movedSite = hostOf(spec.url, cachedOptions) !== hostOf(original.url, cachedOptions);
     const loginOverride = login ? (login === original.login && !movedSite ? undefined : login) : (original.login ? false : undefined);

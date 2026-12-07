@@ -288,7 +288,8 @@ const I18N = {
     "opt.lang": "Langue",
     "opt.lang.auto": "Automatique (langue du navigateur)",
     "footer.version": "Version {v}",
-    "footer.source": "Code source sur GitHub",
+    "footer.site": "tabulapix.com",
+    "footer.siteUrl": "https://tabulapix.com/",
     "opt.pixpalaceSubdomain.label": "Sous-domaine Pixpalace",
     "opt.pixpalaceSubdomain.help": "La partie avant « .pixpalace.com » dans l'adresse de votre espace Pixpalace (ex. « www » ou le nom de votre rédaction).",
 
@@ -693,7 +694,8 @@ const I18N = {
     "opt.lang": "Language",
     "opt.lang.auto": "Automatic (browser language)",
     "footer.version": "Version {v}",
-    "footer.source": "Source code on GitHub",
+    "footer.site": "tabulapix.com",
+    "footer.siteUrl": "https://tabulapix.com/en/",
     "opt.pixpalaceSubdomain.label": "Pixpalace subdomain",
     "opt.pixpalaceSubdomain.help": "The part before “.pixpalace.com” in your Pixpalace address (e.g. “www” or your newsroom's name).",
 

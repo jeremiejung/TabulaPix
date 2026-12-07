@@ -462,6 +462,8 @@ document.getElementById("edBack").addEventListener("click", () => leaveEditor())
 
 // Version en cours, dans le pied de page (avant le lien vers le code source).
 function renderVersion() {
+  const site = document.getElementById("siteLink"); // le site, dans la langue de l'interface
+  if (site) site.href = t("footer.siteUrl");
   const el = document.getElementById("appVersion");
   if (!el) return;
   // Les points du numéro dans le rouge des pixels, comme le ♡ et le point final.
