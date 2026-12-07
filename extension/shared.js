@@ -105,15 +105,24 @@ const sameSiteHost = (a, b) => Boolean(a && b) && siteOfHost(a) === siteOfHost(b
 // Page de connexion d'une agence : adresse https complète, ou null. Avec siteHost
 // (le site de l'agence), elle doit être sur ce même site : un code de partage ou
 // un fichier ne peut pas faire ouvrir une page de connexion ailleurs.
-function cleanLogin(v, siteHost) {
-  const url = String(v || "").trim();
-  if (!url || url.length > 2000 || /[{}]/.test(url)) return null;
+// Avec options (agence fournie seulement), elle peut contenir des {opt:id} : elle
+// est vérifiée une fois les options appliquées, et rendue telle quelle (modèle).
+function cleanLogin(v, siteHost, options) {
+  const raw = String(v || "").trim();
+  const template = Boolean(options) && /\{opt:[A-Za-z0-9_]+\}/.test(raw);
+  const url = template ? applyOptions(raw, options) : raw;
+  if (!url || raw.length > 2000 || /[{}]/.test(url)) return null;
   try {
     const u = new URL(url);
     if (u.protocol !== "https:" || !u.hostname) return null;
     if (siteHost && !sameSiteHost(u.hostname, siteHost)) return null;
-    return u.href;
+    return template ? raw : u.href;
   } catch (_) { return null; }
+}
+// Page de connexion à ouvrir pour une agence (options appliquées), ou null.
+function loginPage(agency, options) {
+  const login = agency && cleanLogin(agency.login, null, agency.custom ? null : options || {});
+  return login ? cleanLogin(applyOptions(login, options || {})) : null;
 }
 
 // Agence ajoutée par l'utilisateur : copie propre, ou null.
@@ -169,7 +178,7 @@ function applyOverride(agency, override, options) {
   delete out.payload; delete out.encode;
   if (spec.payload !== undefined) { out.payload = spec.payload; out.encode = spec.encode; }
   if (!sameHost) { delete out.login; delete out.loggedOutTitle; }
-  const login = cleanLogin(override.login, hostOf(spec.url, options)); // sur le site de l'agence seulement
+  const login = cleanLogin(override.login, hostOf(spec.url, options), options); // sur le site de l'agence seulement
   if (override.login === false) { delete out.login; delete out.loggedOutTitle; }
   else if (login && (login !== agency.login || !sameHost)) { out.login = login; delete out.loggedOutTitle; }
   if (override.fill === false) delete out.fill;
@@ -268,7 +277,7 @@ async function applyNewAgencyDefaults() {
   if (seen.size && custom.length) { // pas à la première installation : rien d'ajouté à la main
     const options = await loadOptions();
     for (const a of fresh) {
-      const twin = custom.find((c) => sameAgencySite(a, c, options));
+      const twin = custom.find((c) => sameAgencySite(a, c, options)) || custom.find((c) => sameAgencyBrand(a, c, options));
       if (twin) { removed.add(a.id); twinOf.set(a.id, twin.id); }
     }
   }
@@ -373,6 +382,16 @@ function siteOf(url, options) {
 }
 // Même agence ? Même site, et même adresse (paramètres compris) ou même nom.
 // Dans le doute, non : un doublon visible vaut mieux qu'une agence mise de côté à tort.
+// Plus souple, pour une agence livrée par une mise à jour : même marque (« google.fr » et
+// « google.com », « imgdata.baidu.com » et « image.baidu.com ») et même nom, sans casse,
+// accents, pluriels, drapeaux ni précision entre parenthèses (« Qwant Image 🇫🇷 » = « Qwant Images (FR) »).
+function sameAgencyBrand(builtin, custom, options) {
+  const brand = (url) => { const h = hostOf(url, options); return h ? siteOfHost(h).split(".")[0] : null; };
+  const name = (s) => String(s || "").replace(/\([^)]*\)/g, " ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .split(/[^a-z0-9]+/).filter(Boolean).map((w) => w.replace(/s$/, "")).join(" ");
+  const b = brand(builtin.url);
+  return Boolean(b) && b === brand(custom.url) && Boolean(name(builtin.name)) && name(builtin.name) === name(custom.name);
+}
 function sameAgencySite(builtin, custom, options) {
   const a = siteOf(builtin.url, options), b = siteOf(custom.url, options);
   if (!a || !b || a.host !== b.host) return false;
@@ -584,7 +603,7 @@ function parseConfigImport(file) {
         const name = String(e.name || "").trim();
         if (name && name !== original.name && name.length <= 40) ov.name = name;
         if (e.login === false && original.login) ov.login = false; // page de connexion livrée retirée
-        else { const login = cleanLogin(e.login); if (login && login !== original.login) ov.login = login; }
+        else { const login = cleanLogin(e.login, null, {}); if (login && login !== original.login) ov.login = login; }
         const applied = applyOverride(original, ov, options);
         if (applied.modified) {
           const { spec } = checkSpec(ov, { allowOptions: true });

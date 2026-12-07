@@ -157,7 +157,7 @@ function validJobs(jobs, options, agencies) {
       ? { id: String(job.folder.id), name: String(job.folder.name || "").slice(0, 60), color: FOLDER_COLORS.includes(job.folder.color) ? job.folder.color : "gray" }
       : null;
     out.push({ id: agency.id, url: job.url, host, fill: agency.fill || null, folder,
-      login: cleanLogin(agency.login), wallTitle: agency.login && typeof agency.loggedOutTitle === "string" ? agency.loggedOutTitle : null });
+      login: loginPage(agency, options), wallTitle: agency.login && typeof agency.loggedOutTitle === "string" ? agency.loggedOutTitle : null });
   }
   return out;
 }
@@ -466,7 +466,7 @@ async function watchLogin(tabId, tab) {
 async function openLogin(id) {
   const options = await loadOptions();
   const agency = (await loadAgencies(options)).all.find((a) => a.id === id);
-  const page = agency && cleanLogin(agency.login);
+  const page = loginPage(agency, options);
   if (!page) return { ok: false };
   const owners = (await chrome.storage.session.get({ [OWNERS]: {} }))[OWNERS];
   const { [PICK_KEY]: pick } = await chrome.storage.session.get(PICK_KEY);

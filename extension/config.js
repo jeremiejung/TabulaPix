@@ -250,6 +250,7 @@ const AGENCIES = [
     folder: "tp-agregateurs",
     defaultChecked: false, // autorisation de site : demandée quand on la coche
     url: "https://{opt:pixpalaceSubdomain}.pixpalace.com/home",
+    login: "https://{opt:pixpalaceSubdomain}.pixpalace.com/", // votre espace, avec le sous-domaine réglé dans ⚙
     fill: {
       input: "#search-field",
       submit: "#pw_search_form input[type=submit]"
