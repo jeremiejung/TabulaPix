@@ -6,7 +6,7 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
-- Agences à autoriser : le bandeau jaune devient une seule ligne (« 2 agences sont à autoriser · Autoriser »), avec une croix pour la masquer ; elle revient si une autre agence est à autoriser. Après une recherche, c'est cette ligne qui nomme les agences sautées.
+- Agences à autoriser : le bandeau jaune a une croix pour le fermer ; il revient si une autre agence est à autoriser. Après une recherche, c'est lui qui nomme les agences sautées (plus de second message sous le bouton).
 - Les erreurs sous le bouton (« Tapez au moins un mot-clé », « Cochez au moins une agence »…) restent affichées jusqu'à la correction ; seules les informations se replient après 15 s.
 - Clavier : dans la liste, ↑ / ↓ passent d'une case à l'autre, Début / Fin vont aux extrémités, ← / → replient ou déplient un dossier (← depuis une agence remonte à son dossier).
 - Accessibilité : le champ des mots-clés a un vrai nom pour les lecteurs d'écran ; en mode sombre, le ♡ et le point rouges du pied de page sont éclaircis pour rester lisibles.

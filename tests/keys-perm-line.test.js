@@ -27,7 +27,7 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   // Ligne des autorisations
   const line = () => p.evaluate(() => ({ shown: !document.getElementById('permBanner').hidden, text: document.getElementById('permText').textContent, oldBanner: !!document.querySelector('.perm-banner') }));
   await p.check('.agency-box[value="abacapress"]'); await p.waitForTimeout(400);
-  let l = await line(); check('une agence à autoriser : une ligne, pas de bandeau', l.shown && /Abacapress/.test(l.text) && !l.oldBanner, JSON.stringify(l));
+  let l = await line(); check('une agence à autoriser : le bandeau, avec sa croix', l.shown && /Abacapress/.test(l.text) && !l.oldBanner && true, JSON.stringify(l));
   await p.screenshot({ path: `${OUT}/perm-line.png`, clip: { x: 0, y: 0, width: 360, height: 300 } });
   await p.click('#permHide'); await p.waitForTimeout(500);
   check('× : masquée', !(await line()).shown);

@@ -6,7 +6,7 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
-- Agencies to allow: the yellow banner becomes a single line (“2 agencies to allow · Allow”), with a cross to hide it; it comes back if another agency needs allowing. After a search, this line names the skipped agencies.
+- Agencies to allow: the yellow banner has a cross to close it; it comes back if another agency needs allowing. After a search, the banner names the skipped agencies (no second message under the button).
 - Errors under the button (“Type at least one keyword”, “Tick at least one agency”…) stay until fixed; only information messages fold after 15 s.
 - Keyboard: in the list, ↑ / ↓ go from one box to the next, Home / End to the ends, ← / → fold or unfold a folder (← from an agency goes up to its folder).
 - Accessibility: the keyword field has a real name for screen readers; in dark mode, the footer's red ♡ and dot are lightened to stay readable.
