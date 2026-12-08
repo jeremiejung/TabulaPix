@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Nouvelle agence fournie, masquée par défaut, dans Agrégateurs : **Sirius**, le système éditorial de presse (fil AFP et productions maison). Son sous-domaine se règle dans ⚙ › Options (`www` par défaut). Si l'onglet affiché est un article Sirius, la recherche s'ouvre dans le panneau de recherche d'images de l'article, sans recharger la page ; sinon, dans la page de recherche d'images. Un onglet d'article n'est jamais réutilisé pour une autre recherche.
+
 ## 3.11.6 — 8 décembre 2026 (Chrome Web Store)
 
 - Retour à la liste (crayon d'une agence, options) : la liste reste là où vous l'aviez laissée au lieu de remonter tout en haut, et l'agence modifiée reste à l'écran. Quitter le mode Modifier ne fait plus remonter la liste non plus.

@@ -10,7 +10,7 @@ async function missingFillOrigins(agencies) {
   const options = await loadOptions();
   const out = new Map();
   for (const a of agencies) {
-    if (!a.fill) continue;
+    if (!needsSiteAccess(a)) continue;
     const host = hostOf(a.url, options);
     if (!host) continue;
     const origin = originPattern(host);

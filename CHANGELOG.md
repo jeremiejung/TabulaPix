@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- New built-in agency, hidden by default, in Aggregators: **Sirius**, the newsroom editorial system (AFP feed and in-house photos). Its subdomain is set in ⚙ › Settings (`www` by default). If the tab you are on is a Sirius article, the search opens in the article's image search panel without reloading the page; otherwise, in the image search page. An article tab is never reused for another search.
+
 ## 3.11.6 — 8 December 2026 (Chrome Web Store)
 
 - Back to the list (an agency's pencil, settings): the list stays where you left it instead of jumping back to the top, and the edited agency stays on screen. Leaving Edit mode no longer jumps to the top either.

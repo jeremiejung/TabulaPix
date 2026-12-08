@@ -156,7 +156,11 @@ function validJobs(jobs, options, agencies) {
     const folder = job.folder && typeof job.folder === "object" && /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(String(job.folder.id))
       ? { id: String(job.folder.id), name: String(job.folder.name || "").slice(0, 60), color: FOLDER_COLORS.includes(job.folder.color) ? job.folder.color : "gray" }
       : null;
-    out.push({ id: agency.id, url: job.url, host, fill: agency.fill || null, folder,
+    // Recherche dans l'article affiché (Sirius) : chemin des articles et adresse du panneau,
+    // de l'agence fournie seulement (config.js), options appliquées.
+    const article = agency.article && !agency.custom && typeof agency.article.path === "string" && typeof agency.article.url === "string"
+      ? { path: agency.article.path, url: applyOptions(agency.article.url, options) } : null;
+    out.push({ id: agency.id, url: job.url, host, fill: agency.fill || null, folder, article,
       login: loginPage(agency, options), wallTitle: agency.login && typeof agency.loggedOutTitle === "string" ? agency.loggedOutTitle : null });
   }
   return out;
@@ -174,6 +178,8 @@ function sweep(jobs, q) {
 }
 
 async function runSweep(jobs, q) {
+  jobs = await searchInArticle(jobs, q); // Sirius : dans l'article affiché, s'il y en a un
+  if (!jobs.length) return;
   // L'onglet d'un repérage en cours n'est jamais réutilisé.
   const { [PICK_KEY]: pick } = await chrome.storage.session.get(PICK_KEY);
   const existing = (await chrome.tabs.query({ windowType: "normal" })).filter((tab) => !pick || tab.id !== pick.tabId);
@@ -183,6 +189,14 @@ async function runSweep(jobs, q) {
   // même site. Un onglet ne sert qu'à une seule agence (ex. Getty Creative
   // et Getty Actu partagent le même site).
   const claimed = new Set();
+  // Un onglet ouvert sur un article (Sirius) est un travail en cours : jamais réutilisé
+  // pour la recherche normale de l'agence, qui s'ouvre à côté.
+  for (const job of jobs) {
+    if (!job.article) continue;
+    for (const tab of existing) {
+      try { const u = new URL(tab.url || tab.pendingUrl); if (u.hostname === job.host && new RegExp(job.article.path).test(u.pathname)) claimed.add(tab.id); } catch (_) { /* adresse illisible */ }
+    }
+  }
   const reuse = new Array(jobs.length).fill(null);
   // D'abord l'onglet déjà ouvert par TabulaPix pour cette agence, même s'il a
   // été redirigé (ex. page de connexion) sur une autre adresse.
@@ -312,6 +326,49 @@ async function groupTabs(byFolder) {
     }
   }
   await chrome.storage.session.set({ [GROUP_IDS]: known });
+}
+
+// Onglet affiché sur un article d'une agence qui sait chercher dans ses articles (Sirius :
+// …/articles/185013/) : sa recherche s'ouvre dans le panneau de cet article
+// (…/articles/185013/medias/search/images?search=…) au lieu d'un onglet à part. Renvoie
+// les autres recherches, à ouvrir comme d'habitude.
+async function searchInArticle(jobs, q) {
+  if (!jobs.some((j) => j.article)) return jobs;
+  let active = null, here = null;
+  try { [active] = await chrome.tabs.query({ active: true, lastFocusedWindow: true, windowType: "normal" }); } catch (_) { /* rien */ }
+  try { here = new URL(active.url); } catch (_) { return jobs; }
+  const rest = [];
+  for (const job of jobs) {
+    let m = null;
+    try { m = job.article && here.protocol === "https:" && here.hostname === job.host && new RegExp(job.article.path).exec(here.pathname); } catch (_) { /* motif invalide */ }
+    if (!m || !/^\d{1,12}$/.test(m[1] || "")) { rest.push(job); continue; }
+    let u = null;
+    try { u = new URL(job.article.url.split("{article}").join(m[1]).split("{q}").join(encodeURIComponent(q))); } catch (_) { /* adresse invalide */ }
+    if (!u || u.protocol !== "https:" || u.hostname !== job.host) { rest.push(job); continue; }
+    await openInArticle(active.id, u);
+  }
+  return rest;
+}
+// Comme le bouton de recherche de Sirius : l'adresse change sans recharger la page, et
+// l'application (React Router) affiche le panneau. Sans autorisation du site, ou si la page
+// ne l'accepte pas : l'onglet charge l'adresse (la page de l'article est rechargée).
+async function openInArticle(tabId, u) {
+  try {
+    const [res] = await chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", func: navigateInApp, args: [u.pathname + u.search] });
+    if (res && res.result === true) return;
+  } catch (_) { /* pas d'autorisation, page protégée… */ }
+  try { await chrome.tabs.update(tabId, { url: u.href }); } catch (_) { /* onglet fermé */ }
+}
+// Exécutée DANS la page : navigation interne (history + popstate, que React Router écoute).
+function navigateInApp(path) {
+  try {
+    const st = history.state && typeof history.state === "object" ? history.state : {};
+    const next = { usr: null, key: Math.random().toString(36).slice(2, 10) };
+    if (typeof st.idx === "number") next.idx = st.idx + 1;
+    history.pushState(next, "", path);
+    dispatchEvent(new PopStateEvent("popstate", { state: next }));
+    return location.pathname + location.search === path;
+  } catch (_) { return false; }
 }
 
 // Score 2 : même site et même chemin ; 1 : même site ; 0 : autre site.

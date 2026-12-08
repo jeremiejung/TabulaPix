@@ -150,6 +150,9 @@ function twinHost(host) {
 }
 const sameOrTwinHost = (a, b) => Boolean(a && b) && (a === b || a === twinHost(b));
 // Origines à demander pour un site : lui et, s'il existe, son jumeau (www / sans www).
+// Agence qui doit agir dans les pages de son site (remplir le champ, ou ouvrir la recherche
+// dans l'article affiché, comme Sirius) : l'autorisation de Chrome pour ce site est demandée.
+const needsSiteAccess = (a) => Boolean(a && (a.fill || a.article));
 const fillOriginPatterns = (host) => [host, twinHost(host)].filter(Boolean).map(originPattern);
 
 // Nom de domaine d'une adresse (marqueurs neutralisés, options appliquées).
@@ -177,7 +180,7 @@ function applyOverride(agency, override, options) {
   if (name && name.length <= 40) out.name = name; // agence fournie renommée
   delete out.payload; delete out.encode;
   if (spec.payload !== undefined) { out.payload = spec.payload; out.encode = spec.encode; }
-  if (!sameHost) { delete out.login; delete out.loggedOutTitle; }
+  if (!sameHost) { delete out.login; delete out.loggedOutTitle; delete out.article; } // l'article d'un autre site n'a pas de sens
   const login = cleanLogin(override.login, hostOf(spec.url, options), options); // sur le site de l'agence seulement
   if (override.login === false) { delete out.login; delete out.loggedOutTitle; }
   else if (login && (login !== agency.login || !sameHost)) { out.login = login; delete out.loggedOutTitle; }
@@ -894,7 +897,7 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
           if (parsed.share && fileOverrides[a.id] && !overrides[a.id]) {
             overrides = { ...overrides, [a.id]: fileOverrides[a.id] };
             const effective = applyOverride(a, overrides[a.id], options);
-            if (effective.fill) { const h = hostOf(effective.url, options); if (h) hosts.push(h); }
+            if (needsSiteAccess(effective)) { const h = hostOf(effective.url, options); if (h) hosts.push(h); }
             report.taken.push(effective.name);
           } else report.present++;
           continue;
@@ -909,7 +912,7 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
         if (fileHidden.has(a.id)) hidden = hidden.concat(a.id);
         const target = folderMap.get(fileFolderOf[a.id]);
         if (target) folderOf[a.id] = target;
-        if (effective.fill) { const h = hostOf(effective.url, options); if (h) hosts.push(h); }
+        if (needsSiteAccess(effective)) { const h = hostOf(effective.url, options); if (h) hosts.push(h); }
         report.restored++;
         report.added.push(effective.name);
       }

@@ -29,7 +29,7 @@ let draft = null;
 // cours est gardé.
 async function releaseUnusedOrigins() {
   const options = await loadOptions();
-  const keep = new Set((await loadAgencies(options)).all.filter((a) => a.fill)
+  const keep = new Set((await loadAgencies(options)).all.filter(needsSiteAccess)
     .map((a) => hostOf(a.url, options)).filter(Boolean).flatMap(fillOriginPatterns)); // avec ou sans « www. »
   const { fillDraft, [AGENCY_DRAFT_KEY]: agencyDraft } = await chrome.storage.session.get(["fillDraft", AGENCY_DRAFT_KEY]);
   const pickHost = fillDraft && hostOf(String(fillDraft.url || ""), {});
