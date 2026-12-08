@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- The undo arrow (↶) is now drawn by TabulaPix instead of being a font character, so it looks the same on macOS, Windows, Linux and ChromeOS.
+
 ## 3.11.9 — 8 December 2026 (Chrome Web Store)
 
 - **All** and **None** can be undone: after a click, the button shows a countdown (↶ 15) on a dark fill that fades; clicking again restores the previous boxes. Ticking a box, applying a selection or searching keeps the new state.

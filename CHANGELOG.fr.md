@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- La flèche d'annulation (↶) est désormais dessinée par TabulaPix au lieu d'être un caractère de police : elle a le même aspect sur macOS, Windows, Linux et ChromeOS.
+
 ## 3.11.9 — 8 décembre 2026 (Chrome Web Store)
 
 - **Tout** et **Aucune** s'annulent : après un clic, le bouton affiche un compte à rebours (↶ 15) sur fond foncé qui pâlit ; un nouveau clic rétablit les cases d'avant. Cocher une case, appliquer une sélection ou lancer une recherche garde la nouvelle situation.

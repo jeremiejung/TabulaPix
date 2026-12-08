@@ -189,10 +189,8 @@ function countdownContent(el, key, label) {
   el.textContent = "";
   el.dataset.cd = key;
   el.classList.add("cd");
-  const arrow = document.createElement("span");
-  arrow.className = "cd-arrow";
-  arrow.setAttribute("aria-hidden", "true");
-  arrow.textContent = "↶";
+  const arrow = icon("undo"); // flèche dessinée (le caractère ↶ change d'un système à l'autre)
+  arrow.classList.add("cd-arrow");
   const n = document.createElement("span");
   n.className = "cd-n";
   n.setAttribute("aria-hidden", "true");

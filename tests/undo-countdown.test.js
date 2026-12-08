@@ -13,12 +13,12 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li');
   await p.evaluate(() => document.documentElement.classList.add('panel'));
   const ticked = () => p.evaluate(() => checkedIds().sort().join());
-  const none = () => p.evaluate(() => { const b = document.querySelector('[data-sel="none"]'); return { text: b.textContent, label: b.getAttribute('aria-label'), cd: b.dataset.cd || '' }; });
+  const none = () => p.evaluate(() => { const b = document.querySelector('[data-sel="none"]'); return { text: b.textContent, arrow: !!b.querySelector('svg.cd-arrow'), label: b.getAttribute('aria-label'), cd: b.dataset.cd || '' }; });
   const w0 = await p.evaluate(() => document.querySelector('[data-sel="none"]').getBoundingClientRect().width);
   await p.evaluate(() => document.querySelector('[data-sel="none"]').click());
   let b = await none();
   check('Aucune : tout décoché', (await ticked()) === '', await ticked());
-  check('Aucune devient « ↶ 15 », nommé « Annuler »', b.text === '↶15' && b.cd === 'bulk' && /Annuler/.test(b.label), JSON.stringify(b));
+  check('Aucune devient « ↶ 15 », nommé « Annuler »', b.text === '15' && b.arrow && b.cd === 'bulk' && /Annuler/.test(b.label), JSON.stringify(b));
   check('même largeur', Math.abs((await p.evaluate(() => document.querySelector('[data-sel="none"]').getBoundingClientRect().width)) - w0) < 1);
   await p.evaluate(() => document.querySelector('[data-sel="none"]').click());
   check('re-clic : cases d’avant rétablies', (await ticked()) === 'afp,reuters', await ticked());
@@ -49,8 +49,8 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   await p.click('#organize'); await p.waitForTimeout(300);
   await p.evaluate(async () => { const a = (await loadAgencies()).all.find((x) => x.id === 'ap'); await deleteAgency(a); });
   await p.waitForTimeout(400);
-  const row = await p.evaluate(() => { const b = document.querySelector('.undo-row .cd-btn'); return b && { text: b.textContent, cd: b.dataset.cd, label: b.getAttribute('aria-label') }; });
-  check('ligne supprimée : « ↶ Annuler · 15 »', row && row.text === '↶Annuler·15' && row.cd === 'undo' && row.label === 'Annuler', JSON.stringify(row));
+  const row = await p.evaluate(() => { const b = document.querySelector('.undo-row .cd-btn'); return b && { text: b.textContent, arrow: !!b.querySelector('svg.cd-arrow'), cd: b.dataset.cd, label: b.getAttribute('aria-label') }; });
+  check('ligne supprimée : « ↶ Annuler · 15 »', row && row.text === 'Annuler·15' && row.arrow && row.cd === 'undo' && row.label === 'Annuler', JSON.stringify(row));
   await p.click('.undo-row .cd-btn'); await p.waitForTimeout(500);
   check('Annuler : l’agence revient', await p.evaluate(() => !!document.querySelector('li.agency[data-id="ap"]')));
   // Focus clavier (Tab) : le décompte attend aussi.
