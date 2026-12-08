@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.11.6 — 8 December 2026 (Chrome Web Store)
+
 - Back to the list (an agency's pencil, settings): the list stays where you left it instead of jumping back to the top, and the edited agency stays on screen. Leaving Edit mode no longer jumps to the top either.
 
 ## 3.11.5 — 7 December 2026 (Chrome Web Store)
