@@ -35,7 +35,8 @@ function applyFresh() {
   if (!el) return;
   el.style.animationDelay = `${-Math.round(elapsed)}ms`;
   el.classList.add("fresh");
-  if (!fresh.scrolled) { el.scrollIntoView({ block: "nearest" }); fresh.scrolled = true; }
+  // Ramenée à l'écran une fois, quand la liste est affichée (cachée, rien ne défilerait).
+  if (!fresh.scrolled && el.getClientRects().length) { el.scrollIntoView({ block: "nearest" }); fresh.scrolled = true; }
   // Le surlignage fini, la marque s'en va : sinon, déplacer la ligne (glisser,
   // Alt + flèches) la réinsère dans la page et relance l'animation à chaque fois.
   clearTimeout(el._freshEnd);

@@ -99,5 +99,5 @@ document.getElementById("tgYes").addEventListener("click", async () => {
 document.getElementById("tgNo").addEventListener("click", async () => {
   await chrome.storage.local.set({ [TG_OFFER_KEY]: "done" });
   hideTabGroupsOffer();
-  input.focus();
+  input.focus({ preventScroll: true });
 });

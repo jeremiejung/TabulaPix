@@ -332,12 +332,18 @@ function dismissMessages(view) {
     el.classList.remove("unfold", "folding");
   }
 }
+// Position de la liste quand on la quitte (crayon d'une agence en bas, options…) :
+// rétablie au retour, pour ne pas se retrouver tout en haut.
+let mainScroll = 0;
 function showView(view) {
+  const wasMain = !mainForm.hidden;
+  if (wasMain && view !== mainForm) mainScroll = scrollY;
   for (const v of [mainForm, editorView, settingsView]) if (v !== view && !v.hidden) dismissMessages(v);
   mainForm.hidden = view !== mainForm;
   editorView.hidden = view !== editorView;
   settingsView.hidden = view !== settingsView;
-  scrollTo(0, 0);
+  if (view === mainForm && wasMain) return; // déjà sur la liste (ex. fin du mode Modifier) : on ne bouge pas
+  scrollTo(0, view === mainForm ? mainScroll : 0);
 }
 
 // Onglets en groupes (un par dossier) : enregistré dès qu'on coche.
@@ -400,7 +406,8 @@ async function showSettings() {
 async function showMain() {
   await refreshList();
   showView(mainForm);
-  if (!organizing) input.focus();
+  applyFresh(); // agence ajoutée ou modifiée : ramenée à l'écran si elle n'y est plus (liste enfin visible)
+  if (!organizing) input.focus({ preventScroll: true }); // le champ est dans l'en-tête toujours visible
 }
 
 // Éditeur d'agence : a = agence à modifier ; sans a, ajout (ou brouillon repris).

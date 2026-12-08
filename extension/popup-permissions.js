@@ -63,7 +63,7 @@ document.getElementById("permHide").addEventListener("click", () => {
   permSkipped = null;
   fold(permBanner, () => { permBanner.hidden = true; });
   chrome.storage.session.set({ [PERM_HIDDEN_KEY]: permKey }).catch(() => {});
-  input.focus();
+  input.focus({ preventScroll: true });
 });
 // Recherche qui a sauté des agences à autoriser : la ligne les nomme (même masquée avant).
 function showSkippedPerm(names) {
