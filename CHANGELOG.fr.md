@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.11.9 — 8 décembre 2026 (Chrome Web Store)
+
 - **Tout** et **Aucune** s'annulent : après un clic, le bouton affiche un compte à rebours (↶ 15) sur fond foncé qui pâlit ; un nouveau clic rétablit les cases d'avant. Cocher une case, appliquer une sélection ou lancer une recherche garde la nouvelle situation.
 - Les annulations de suppression (agence, dossier, sélection) montrent le même compte à rebours : « ↶ Annuler · 15 ». Le décompte attend tant que la souris est dessus ou que le bouton a le focus clavier.
 

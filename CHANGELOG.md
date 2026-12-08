@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.11.9 — 8 December 2026 (Chrome Web Store)
+
 - **All** and **None** can be undone: after a click, the button shows a countdown (↶ 15) on a dark fill that fades; clicking again restores the previous boxes. Ticking a box, applying a selection or searching keeps the new state.
 - Deletion undos (agency, folder, selection) show the same countdown: “↶ Undo · 15”. The countdown waits while the pointer is over it or the button has keyboard focus.
 
