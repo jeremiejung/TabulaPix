@@ -47,8 +47,13 @@ function tabCloseButton(a) {
     const ids = openTabs.get(a.id) || [];
     try { await chrome.tabs.remove(ids); } catch (_) { /* déjà fermé */ }
     openTabs.delete(a.id);
+    // Onglet fermé : on ne cherche plus là, a priori. L'agence est décochée (comme un clic
+    // sur sa case : enregistré, dossier et bouton à jour) ; cochez-la pour la reprendre.
+    const box = b.closest("li.agency")?.querySelector("input.agency-box");
+    const unticked = Boolean(box && box.checked && !box.disabled);
+    if (unticked) { box.checked = false; box.dispatchEvent(new Event("change", { bubbles: true })); }
     b.remove();
-    announce(t("tab.closed", { name: a.name }));
+    announce(t(unticked ? "tab.closed.unticked" : "tab.closed", { name: a.name }));
     syncTabClose();
   });
   return b;

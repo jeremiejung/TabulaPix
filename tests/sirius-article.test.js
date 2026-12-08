@@ -5,9 +5,26 @@ const fs = require('fs'), os = require('os'), path = require('path');
 const [EXT] = process.argv.slice(2);
 const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 // Fausse application Sirius : l'écran suit l'adresse (pushState / popstate), compte ses chargements.
+// Comme le vrai Sirius (constaté) : le panneau de recherche, monté par un changement d'adresse,
+// réécrit l'adresse sans la recherche et ne la lance pas ; déjà monté, il suit l'adresse.
 const APP = `<!doctype html><title>Sirius</title><div id=app></div><script>
   sessionStorage.loads = String(Number(sessionStorage.loads || 0) + 1);
-  const render = () => { document.getElementById('app').textContent = 'route:' + location.pathname + location.search; };
+  let panel = null;
+  const render = () => {
+    const onPanel = location.pathname.endsWith('/medias/search/images');
+    if (onPanel && !panel) {
+      panel = document.createElement('div'); panel.setAttribute('role', 'dialog');
+      panel.innerHTML = '<form><input type=search name=search></form><p id=res></p>';
+      document.body.append(panel);
+      panel.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); document.getElementById('res').textContent = 'results:' + panel.querySelector('input').value; });
+      setTimeout(() => history.replaceState(history.state, '', location.pathname), 50); // la recherche disparaît
+    } else if (onPanel) {
+      const q = new URLSearchParams(location.search).get('search') || '';
+      panel.querySelector('input').value = q;
+      document.getElementById('res').textContent = q ? 'results:' + q : '';
+    } else if (panel) { panel.remove(); panel = null; }
+    document.getElementById('app').textContent = 'route:' + location.pathname;
+  };
   addEventListener('popstate', render); render();</script>`;
 async function run(extDir, granted) {
   const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`] });
@@ -24,9 +41,9 @@ async function run(extDir, granted) {
   // L'onglet affiché est un article.
   const art = await ctx.newPage(); await art.goto('https://test.sirius.press/articles/185013/'); await art.bringToFront();
   await sweepSirius('mélenchon'); await art.waitForTimeout(1200);
-  const st = await art.evaluate(() => ({ url: location.href, route: document.getElementById('app').textContent, loads: sessionStorage.loads }));
-  const want = 'https://test.sirius.press/articles/185013/medias/search/images?search=m%C3%A9lenchon';
-  check(`${granted ? 'site autorisé' : 'sans autorisation'} : recherche dans l'article`, st.url === want && st.route === 'route:/articles/185013/medias/search/images?search=m%C3%A9lenchon', JSON.stringify(st));
+  const st = await art.evaluate(() => ({ route: document.getElementById('app').textContent, res: document.getElementById('res')?.textContent, input: document.querySelector('[role=dialog] input')?.value, loads: sessionStorage.loads }));
+  check(`${granted ? 'site autorisé' : 'sans autorisation'} : panneau de l'article ouvert`, st.route === 'route:/articles/185013/medias/search/images', JSON.stringify(st));
+  if (granted) check('…et la recherche lancée du premier coup (mot-clé dans le champ, résultats)', st.input === 'mélenchon' && st.res === 'results:mélenchon', JSON.stringify(st));
   check(granted ? 'sans recharger la page' : 'sans autorisation : la page est rechargée (repli)', granted ? st.loads === '1' : st.loads === '2', st.loads);
   check('pas d’autre onglet Sirius', (await siriusTabs()).length === 1, JSON.stringify(await siriusTabs()));
   // Onglet affiché ailleurs : la page d'images, dans un onglet à part.
@@ -34,7 +51,7 @@ async function run(extDir, granted) {
   await sweepSirius('macron'); await other.waitForTimeout(1200);
   const tabs = await siriusTabs();
   check('hors article : la page de recherche d’images', tabs.includes('https://test.sirius.press/search/images?search=macron'), JSON.stringify(tabs));
-  check('l’article n’a pas bougé', (await art.evaluate(() => location.href)) === want);
+  check('l’article n’a pas bougé', (await art.evaluate(() => location.pathname)) === '/articles/185013/medias/search/images');
   await ctx.close();
 }
 (async () => {

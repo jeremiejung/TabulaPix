@@ -27,6 +27,8 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   check('Reuters : l’onglet de TabulaPix fermé', !urls.some((u) => u.startsWith('https://www.reutersconnect.com/all')), JSON.stringify(urls));
   check('Reuters : l’onglet ouvert à la main reste', urls.some((u) => u.startsWith('https://www.reutersconnect.com/lightbox')));
   check('× de Reuters retiré, celui d’AFP reste', (await xs()) === 'afp', await xs());
+  const after = await p.evaluate(async () => ({ box: document.querySelector('.agency-box[value="reuters"]').checked, saved: (await chrome.storage.local.get('checkedAgencies')).checkedAgencies, afp: document.querySelector('.agency-box[value="afp"]').checked }));
+  check('Reuters décochée (et enregistré), AFP toujours cochée', !after.box && !after.saved.includes('reuters') && after.saved.includes('afp') && after.afp, JSON.stringify(after));
   // Onglet AFP emmené sur un autre site : plus de × (il n'est plus celui de l'agence).
   // (au-delà des 15 s où un changement de site compte comme une redirection de l'agence)
   await sw.evaluate(async () => { const o = (await chrome.storage.session.get('agencyTabs')).agencyTabs; for (const k in o) o[k].at -= 20000; await chrome.storage.session.set({ agencyTabs: o }); });
