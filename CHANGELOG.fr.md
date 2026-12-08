@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.11.8 — 8 décembre 2026 (Chrome Web Store)
+
 - Sirius : dans un article, la recherche part du premier coup. Sirius ouvrait le panneau de recherche mais effaçait les mots-clés de l'adresse ; TabulaPix les renvoie une fois le panneau ouvert (et, au besoin, les tape dans son champ).
 - Fermer l'onglet d'une agence avec sa croix décoche aussi l'agence : on ne cherche a priori plus là. Cochez-la pour la reprendre.
 

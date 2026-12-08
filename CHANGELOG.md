@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.11.8 — 8 December 2026 (Chrome Web Store)
+
 - Sirius: in an article, the search runs the first time. Sirius opened its search panel but cleared the keywords from the address; TabulaPix sends them again once the panel is open (and, if needed, types them in its field).
 - Closing an agency's tab with its cross also unticks the agency: you most likely no longer want to search there. Tick it again to bring it back.
 
