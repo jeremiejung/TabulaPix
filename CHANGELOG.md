@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.11.10 — 8 December 2026 (Chrome Web Store)
+
 - The undo arrow (↶) is now drawn by TabulaPix instead of being a font character, so it looks the same on macOS, Windows, Linux and ChromeOS, and it sits on the text baseline, level with the countdown digits.
 - The time to undo (All, None, deletions) can be set in the options, **Undo** section: 5, 10, 15 or 20 seconds. The default is now 10 seconds (instead of 15). It is part of the exported and imported settings.
 
