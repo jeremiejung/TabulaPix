@@ -6,6 +6,7 @@ let sweeping = false; // évite un double lancement (double Entrée)
 document.getElementById("form").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (sweeping || organizing) return;
+  cancelBulkUndo(); // on cherche avec ces cases : plus rien à annuler
   const q = input.value.trim();
   const ids = readyIds();
   msg.classList.remove("err");

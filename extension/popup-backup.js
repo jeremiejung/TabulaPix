@@ -369,7 +369,9 @@ input.addEventListener("input", () => {
 });
 // Cocher ou décocher une agence (ou un dossier) corrige aussi « Cochez au moins une agence ».
 list.addEventListener("change", (e) => {
-  if (e.target.matches("input[type=checkbox]") && msg.classList.contains("err")) clearSweepMsg();
+  if (!e.target.matches("input[type=checkbox]")) return;
+  if (msg.classList.contains("err")) clearSweepMsg();
+  cancelBulkUndo(); // une case touchée à la main : la nouvelle situation est gardée
 });
 
 // Consigne clavier (Alt + ↑ / ↓) annoncée une seule fois, au premier focus d'une case
