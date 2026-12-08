@@ -256,6 +256,23 @@ const AGENCIES = [
       submit: "#pw_search_form input[type=submit]"
     }
   },
+  {
+    // Sirius : CMS de presse (circuit copie) avec un moteur d'images (fil AFP, productions
+    // maison…). Sous-domaine propre à chaque rédaction, réglé dans ⚙ (www par défaut).
+    // Onglet actif sur un article Sirius : la recherche s'ouvre dans le panneau de
+    // l'article, sans recharger la page (autorisation du site : demandée quand on la coche).
+    id: "sirius",
+    name: "Sirius",
+    folder: "tp-agregateurs",
+    defaultChecked: false,
+    defaultHidden: true,
+    url: "https://{opt:siriusSubdomain}.sirius.press/search/images?search={q}",
+    login: "https://{opt:siriusSubdomain}.sirius.press/login",
+    article: {
+      path: "^/articles/(\\d+)(?:/|$)",
+      url: "https://{opt:siriusSubdomain}.sirius.press/articles/{article}/medias/search/images?search={q}"
+    }
+  },
 
   /* ---------- People ---------- */
   {
@@ -510,6 +527,13 @@ const OPTIONS = [
     id: "pixpalaceSubdomain",
     label: "Sous-domaine Pixpalace",
     help: "La partie avant « .pixpalace.com » dans l'adresse de votre espace Pixpalace (ex. « www » ou le nom de votre rédaction).",
+    default: "www",
+    pattern: "^[a-z0-9]([a-z0-9\\-]{0,61}[a-z0-9])?$"
+  },
+  {
+    id: "siriusSubdomain",
+    label: "Sous-domaine Sirius",
+    help: "La partie avant « .sirius.press » dans l'adresse de votre Sirius (ex. « www » ou le nom de votre rédaction).",
     default: "www",
     pattern: "^[a-z0-9]([a-z0-9\\-]{0,61}[a-z0-9])?$"
   }
