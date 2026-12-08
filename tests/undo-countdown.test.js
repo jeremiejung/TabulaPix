@@ -1,0 +1,66 @@
+// Compte à rebours des annulations : Tout / Aucune (↶ 15 dans le bouton, un clic rétablit les
+// cases d'avant) et ligne « supprimée » (↶ Annuler · 15). En pause sous la souris.
+const { chromium } = require('playwright');
+const [EXT] = process.argv.slice(2);
+const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
+(async () => {
+  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
+  const id = sw.url().split('/')[2];
+  await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done', checkedAgencies: ['reuters', 'afp'] })));
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await p.setViewportSize({ width: 360, height: 700 });
+  await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li');
+  await p.evaluate(() => document.documentElement.classList.add('panel'));
+  const ticked = () => p.evaluate(() => checkedIds().sort().join());
+  const none = () => p.evaluate(() => { const b = document.querySelector('[data-sel="none"]'); return { text: b.textContent, label: b.getAttribute('aria-label'), cd: b.dataset.cd || '' }; });
+  const w0 = await p.evaluate(() => document.querySelector('[data-sel="none"]').getBoundingClientRect().width);
+  await p.evaluate(() => document.querySelector('[data-sel="none"]').click());
+  let b = await none();
+  check('Aucune : tout décoché', (await ticked()) === '', await ticked());
+  check('Aucune devient « ↶ 15 », nommé « Annuler »', b.text === '↶15' && b.cd === 'bulk' && /Annuler/.test(b.label), JSON.stringify(b));
+  check('même largeur', Math.abs((await p.evaluate(() => document.querySelector('[data-sel="none"]').getBoundingClientRect().width)) - w0) < 1);
+  await p.evaluate(() => document.querySelector('[data-sel="none"]').click());
+  check('re-clic : cases d’avant rétablies', (await ticked()) === 'afp,reuters', await ticked());
+  check('le bouton redevient « Aucune »', (await none()).text === 'Aucune', JSON.stringify(await none()));
+  // Tout puis Aucune pendant le décompte : l'annulation ramène aux cases d'origine.
+  await p.evaluate(() => document.querySelector('[data-sel="all"]').click());
+  await p.evaluate(() => document.querySelector('[data-sel="none"]').click());
+  await p.evaluate(() => document.querySelector('[data-sel="none"]').click());
+  check('Tout puis Aucune puis annuler : cases d’origine', (await ticked()) === 'afp,reuters', await ticked());
+  // Une case cochée à la main : plus rien à annuler.
+  await p.evaluate(() => document.querySelector('[data-sel="all"]').click());
+  await p.uncheck('.agency-box[value="sipa"]');
+  check('case touchée à la main : Tout redevient « Tout »', (await p.evaluate(() => document.querySelector('[data-sel="all"]').textContent)) === 'Tout');
+  // Fin du décompte (accéléré) : le bouton revient.
+  await p.click('[data-sel="none"]');
+  await p.mouse.move(350, 690);
+  await p.evaluate(() => { countdowns.get('bulk').left = 300; });
+  await p.waitForTimeout(700);
+  check('décompte écoulé : « Aucune » revient', (await none()).text === 'Aucune', JSON.stringify(await none()));
+  // Pause sous la souris.
+  await p.click('[data-sel="all"]');
+  await p.evaluate(() => { countdowns.get('bulk').left = 400; });
+  await p.waitForTimeout(900);
+  check('souris dessus : le décompte attend', await p.evaluate(() => countdowns.has('bulk')));
+  await p.mouse.move(350, 690); await p.waitForTimeout(800);
+  check('souris partie : il reprend et finit', !(await p.evaluate(() => countdowns.has('bulk'))));
+  // Ligne « supprimée » en mode Modifier.
+  await p.click('#organize'); await p.waitForTimeout(300);
+  await p.evaluate(async () => { const a = (await loadAgencies()).all.find((x) => x.id === 'ap'); await deleteAgency(a); });
+  await p.waitForTimeout(400);
+  const row = await p.evaluate(() => { const b = document.querySelector('.undo-row .cd-btn'); return b && { text: b.textContent, cd: b.dataset.cd, label: b.getAttribute('aria-label') }; });
+  check('ligne supprimée : « ↶ Annuler · 15 »', row && row.text === '↶Annuler·15' && row.cd === 'undo' && row.label === 'Annuler', JSON.stringify(row));
+  await p.click('.undo-row .cd-btn'); await p.waitForTimeout(500);
+  check('Annuler : l’agence revient', await p.evaluate(() => !!document.querySelector('li.agency[data-id="ap"]')));
+  // Focus clavier (Tab) : le décompte attend aussi.
+  await p.click('#organize'); await p.waitForTimeout(300);
+  await p.focus('#q'); await p.keyboard.press('Tab'); await p.keyboard.press('Tab');
+  await p.keyboard.press('Enter');
+  const focused = await p.evaluate(() => document.activeElement.dataset.sel);
+  await p.evaluate(() => { if (countdowns.has('bulk')) countdowns.get('bulk').left = 300; });
+  await p.waitForTimeout(700);
+  check('focus clavier sur le bouton : le décompte attend', focused && await p.evaluate(() => countdowns.has('bulk')), focused);
+  check('pas d’erreur', !errs.length, JSON.stringify(errs));
+  await ctx.close();
+})();

@@ -146,17 +146,73 @@ async function deleteAgency(a) {
 /* La ligne supprimée laisse place, au même endroit, à « X supprimée —
    Annuler » pendant quelques secondes (annoncé aux lecteurs d'écran). */
 const UNDO_MS = 15000; // le temps de remarquer une suppression par mégarde
+
+/* Compte à rebours des annulations (15 s), montré dans le bouton : « ↶ 15 », fond foncé qui
+   pâlit jusqu'à l'aspect normal. L'état vit ici, hors de la page (la ligne ou le bouton peut
+   être redessiné). En pause tant que la souris est dessus ou qu'il a le focus clavier. */
+const countdowns = new Map(); // clé → { left (ms), onEnd }
+const cdReduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+function startCountdown(key, onEnd, ms = UNDO_MS) {
+  countdowns.set(key, { left: ms, onEnd });
+  paintCountdowns();
+  if (!cdTimer) { cdLast = performance.now(); cdTimer = setInterval(tickCountdowns, 200); }
+}
+function stopCountdown(key) { countdowns.delete(key); }
+const countdownActive = (key) => countdowns.has(key);
+let cdTimer = null, cdLast = 0;
+function tickCountdowns() {
+  const now = performance.now(), dt = now - cdLast;
+  cdLast = now;
+  for (const [key, c] of [...countdowns]) {
+    const zone = document.querySelector(`[data-cd="${key}"]`)?.closest(".cd-zone, [data-cd]");
+    if (zone && zone.matches(":hover, :focus-visible, :has(:focus-visible)")) continue; // souris dessus ou focus clavier : on attend
+    c.left -= dt;
+    if (c.left <= 0) { countdowns.delete(key); c.onEnd(); }
+  }
+  paintCountdowns();
+  if (!countdowns.size) { clearInterval(cdTimer); cdTimer = null; }
+}
+// Chiffre (secondes restantes) et couleur (du gris foncé du bouton de recherche à l'aspect normal).
+function paintCountdowns() {
+  for (const el of document.querySelectorAll("[data-cd]")) {
+    const c = countdowns.get(el.dataset.cd);
+    if (!c) continue;
+    const p = cdReduceMotion.matches ? 1 : Math.max(0, Math.min(1, c.left / UNDO_MS));
+    el.style.setProperty("--cd-p", String(p));
+    el.classList.toggle("cd-dark", p > 0.7); // texte clair tant que le fond est assez foncé (contraste)
+    const n = el.querySelector(".cd-n");
+    if (n) n.textContent = String(Math.max(1, Math.ceil(c.left / 1000)));
+  }
+}
+// Contenu d'un bouton en compte à rebours : « ↶ 15 » ou « ↶ Annuler · 15 ».
+function countdownContent(el, key, label) {
+  el.textContent = "";
+  el.dataset.cd = key;
+  el.classList.add("cd");
+  const arrow = document.createElement("span");
+  arrow.className = "cd-arrow";
+  arrow.setAttribute("aria-hidden", "true");
+  arrow.textContent = "↶";
+  const n = document.createElement("span");
+  n.className = "cd-n";
+  n.setAttribute("aria-hidden", "true");
+  el.append(arrow);
+  if (label) { const l = document.createElement("span"); l.textContent = label; el.append(l, Object.assign(document.createElement("span"), { className: "cd-sep", textContent: "·", ariaHidden: "true" })); }
+  el.append(n);
+  paintCountdowns();
+}
 const UNDO_KEYS = ["customAgencies", "checkedAgencies", "agencyOrder", "hiddenAgencies", "agencyFolderOf", "agencyFolders", "removedAgencies", "agencyOverrides"];
 let undo = null; // { label, snapshot, place, restored, timer }
 function offerUndo(label, snapshot, place, restored) {
   if (undo) finishUndo();
-  undo = { label, snapshot, place, restored, timer: setTimeout(finishUndo, UNDO_MS) };
+  undo = { label, snapshot, place, restored };
+  startCountdown("undo", finishUndo);
   applyUndo();
   announce(`${label} ${t("undo.hint")}`);
 }
 function finishUndo() {
   if (!undo) return;
-  clearTimeout(undo.timer);
+  stopCountdown("undo");
   undo = null;
   list.querySelector(".undo-row")?.remove();
   releaseUnusedOrigins();
@@ -164,7 +220,7 @@ function finishUndo() {
 async function doUndo() {
   const u = undo;
   if (!u) return;
-  clearTimeout(u.timer);
+  stopCountdown("undo");
   undo = null;
   const absent = UNDO_KEYS.filter((k) => !(k in u.snapshot)); // clés créées par la suppression
   if (absent.length) await chrome.storage.local.remove(absent);
@@ -177,13 +233,14 @@ function applyUndo() {
   list.querySelector(".undo-row")?.remove();
   if (!undo || !undo.place) return;
   const row = document.createElement("li");
-  row.className = "undo-row";
+  row.className = "undo-row cd-zone";
   const text = document.createElement("span");
   text.textContent = undo.label;
   const btn = document.createElement("button");
   btn.type = "button";
-  btn.className = "link inline";
-  btn.textContent = t("undo.action");
+  btn.className = "cd-btn";
+  countdownContent(btn, "undo", t("undo.action"));
+  btn.setAttribute("aria-label", t("undo.action"));
   btn.dataset.key = "undo";
   btn.addEventListener("click", doUndo);
   row.append(text, btn);

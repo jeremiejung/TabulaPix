@@ -478,7 +478,7 @@ input[type=search]::-webkit-search-cancel-button:hover { opacity: .9; }
 /* Ligne « supprimée — Annuler », à la place de ce qui vient d'être supprimé */
 .undo-row { display: flex; align-items: center; gap: 8px; min-height: 30px; margin: 2px 0; padding: 0 10px; font-size: 12px; color: var(--muted); border: 1px dashed color-mix(in srgb, CanvasText 30%, transparent); border-radius: var(--r-control); }
 .undo-row { padding-top: 4px; padding-bottom: 4px; }
-.undo-row span { flex: 1; min-width: 0; overflow-wrap: anywhere; } /* sur deux lignes plutôt que de couper « supprimée » */
+.undo-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } /* sur deux lignes plutôt que de couper « supprimée » */
 .undo-row .link { color: CanvasText; font-weight: 600; }
 
 /* Options : titres de section nettement au-dessus des libellés de champ */
@@ -657,3 +657,15 @@ html.sel-editing #go { display: none; }
   .group-head label { min-width: 22px; }
   .count { padding: 2px 4px; }
 }
+
+/* Compte à rebours d'annulation (Tout / Aucune, lignes « supprimée ») : « ↶ 15 » sur le gris
+   foncé du bouton de recherche, qui pâlit jusqu'à l'aspect normal (--cd-p : 1 → 0). */
+.cd { --cd-p: 1; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--ink-btn) calc(var(--cd-p) * 100%), Canvas) !important; border-color: color-mix(in srgb, var(--ink-btn) calc(var(--cd-p) * 100%), color-mix(in srgb, CanvasText 28%, Canvas)) !important; color: CanvasText !important; }
+.cd.cd-dark { color: var(--on-accent) !important; }
+.sel-pill.cd { display: inline-flex; justify-content: center; align-items: center; gap: 3px; padding: 0 6px; overflow: visible; }
+.cd .cd-arrow { font-weight: 700; }
+.cd .cd-n { display: inline-block; min-width: 2ch; text-align: left; }
+.cd .cd-sep { opacity: .7; }
+.cd-btn { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border: 1px solid; border-radius: var(--r-pill); font: 600 12px system-ui, sans-serif; cursor: pointer; }
+.cd-btn .cd-n { min-width: 1.6ch; }
+@media (forced-colors: active) { .cd { background: ButtonFace !important; color: ButtonText !important; border-color: ButtonText !important; } }

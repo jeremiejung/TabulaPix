@@ -6,6 +6,9 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- **Tout** et **Aucune** s'annulent : après un clic, le bouton affiche un compte à rebours (↶ 15) sur fond foncé qui pâlit ; un nouveau clic rétablit les cases d'avant. Cocher une case, appliquer une sélection ou lancer une recherche garde la nouvelle situation.
+- Les annulations de suppression (agence, dossier, sélection) montrent le même compte à rebours : « ↶ Annuler · 15 ». Le décompte attend tant que la souris est dessus ou que le bouton a le focus clavier.
+
 ## 3.11.8 — 8 décembre 2026 (Chrome Web Store)
 
 - Sirius : dans un article, la recherche part du premier coup. Sirius ouvrait le panneau de recherche mais effaçait les mots-clés de l'adresse ; TabulaPix les renvoie une fois le panneau ouvert (et, au besoin, les tape dans son champ).

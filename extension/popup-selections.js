@@ -50,6 +50,7 @@ function applyTicks(ids) {
 }
 function clickSelection(s) {
   if (organizing) return;
+  cancelBulkUndo();
   hideSweepErr();
   if (selLit(s)) {
     // Re-clic : retour aux cases d'avant (rien à défaire si on n'en vient pas).
@@ -76,6 +77,34 @@ function hideSweepErr() {
 let selMenuOpen = false;
 let selRoving = null; // clé de l'élément de la barre atteint au clavier (Tab y revient)
 function selKey(el) { return el && el.dataset ? el.dataset.sel : undefined; }
+/* Tout / Aucune : un clic coche ou décoche tout ; pendant 15 s le bouton affiche « ↶ 15 » et
+   un nouveau clic rétablit les cases d'avant. Cocher une case, appliquer une sélection ou
+   lancer une recherche garde la nouvelle situation (plus rien à annuler). */
+let bulkUndo = null; // { which: "all" | "none", before: [ids] }
+function bulkClick(which) {
+  if (bulkUndo && countdownActive("bulk") && bulkUndo.which === which) {
+    const before = new Set(bulkUndo.before);
+    cancelBulkUndo(false);
+    boxes().forEach((b) => { if (!b.disabled) b.checked = before.has(b.value); });
+    save();
+    drawSelBar();
+    announce(t("bulk.undone"));
+    return;
+  }
+  const before = bulkUndo && countdownActive("bulk") ? bulkUndo.before : checkedIds(); // les cases d'origine
+  setAll(which === "all");
+  bulkUndo = { which, before };
+  startCountdown("bulk", () => { bulkUndo = null; drawSelBar(); });
+  drawSelBar();
+  selPills.querySelector(`[data-sel="${which}"]`)?.focus({ preventScroll: true });
+  announce(`${t(which === "all" ? "sel.allDone" : "sel.noneDone")} ${t("bulk.hint")}`);
+}
+function cancelBulkUndo(redraw = true) {
+  if (!bulkUndo) return;
+  stopCountdown("bulk");
+  bulkUndo = null;
+  if (redraw) drawSelBar();
+}
 function drawSelBar() {
   if (!selNaming.hidden) return;
   hidePeek();
@@ -122,8 +151,8 @@ function drawSelBar() {
   selBar.classList.remove("capped", "squeeze");
   selPills.textContent = "";
   selMore.hidden = true;
-  const all = button("sel-pill bulk", "all", t("main.all"), t("sel.all"), () => { setAll(true); announce(t("sel.allDone")); });
-  const none = button("sel-pill bulk", "none", t("main.none"), t("sel.none"), () => { setAll(false); announce(t("sel.noneDone")); });
+  const all = button("sel-pill bulk", "all", t("main.all"), t("sel.all"), () => bulkClick("all"));
+  const none = button("sel-pill bulk", "none", t("main.none"), t("sel.none"), () => bulkClick("none"));
   selPills.append(all, none, sep, ...pills.map((p) => p.b), add);
   // Ligne trop courte : Tout et Aucune deviennent deux icônes (case cochée, case vide),
   // comme « + Sélection » devient « + » ; leur nom reste dans l'infobulle et pour les lecteurs d'écran.
@@ -134,6 +163,14 @@ function drawSelBar() {
       b.classList.add("icon");
       b.setAttribute("aria-label", label);
     }
+  }
+  // Tout ou Aucune qui vient de servir : « ↶ 15 », même largeur (la ligne ne bouge pas).
+  const active = bulkUndo && countdownActive("bulk") && (bulkUndo.which === "all" ? all : none);
+  if (active) {
+    active.style.width = active.getBoundingClientRect().width + "px";
+    countdownContent(active, "bulk");
+    active.title = t("bulk.undo");
+    active.setAttribute("aria-label", t("bulk.undo"));
   }
   if (!fits()) selBar.classList.add("capped");
   const over = [];
@@ -466,15 +503,15 @@ function applySelRestore() {
 
 let selUndo = null; // { id, label, removed (la sélection supprimée), index, timer }
 function offerSelUndo(s, label, index) {
-  if (selUndo) clearTimeout(selUndo.timer);
-  selUndo = { id: s.id, label, removed: JSON.parse(JSON.stringify(s)), index, timer: setTimeout(() => { selUndo = null; renderSelBlock(); }, UNDO_MS) };
+  selUndo = { id: s.id, label, removed: JSON.parse(JSON.stringify(s)), index };
+  startCountdown("sel-undo", () => { selUndo = null; renderSelBlock(); });
   announce(`${label} ${t("undo.hint")}`);
 }
 const sameSet = (a, b) => a.length === b.length && a.every((id) => b.includes(id));
 function renderSelBlock(focusKey) {
   drawSelStrip();
   selBlock.hidden = !organizing;
-  if (!organizing) { if (selUndo) { clearTimeout(selUndo.timer); selUndo = null; } return; }
+  if (!organizing) { if (selUndo) { stopCountdown("sel-undo"); selUndo = null; } return; }
   const key = focusKey || (selBlock.contains(document.activeElement) ? document.activeElement.dataset.key : undefined);
   const ul = selBlock.querySelector("ul");
   ul.textContent = "";
@@ -593,17 +630,18 @@ function renderSelBlock(focusKey) {
 }
 function selUndoRow() {
   const row = document.createElement("li");
-  row.className = "undo-row";
+  row.className = "undo-row cd-zone";
   const text = document.createElement("span");
   text.textContent = selUndo.label;
   const btn = document.createElement("button");
   btn.type = "button";
-  btn.className = "link inline";
-  btn.textContent = t("undo.action");
+  btn.className = "cd-btn";
+  countdownContent(btn, "sel-undo", t("undo.action"));
+  btn.setAttribute("aria-label", t("undo.action"));
   btn.dataset.key = "sel-undo";
   btn.addEventListener("click", () => {
     const u = selUndo;
-    clearTimeout(u.timer);
+    stopCountdown("sel-undo");
     selUndo = null;
     // Elle revient à sa place ; ce qui a changé depuis (autres sélections) est gardé.
     if (!selections.some((x) => x.id === u.removed.id || sameName(x.name, u.removed.name))) {

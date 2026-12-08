@@ -6,6 +6,9 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- **All** and **None** can be undone: after a click, the button shows a countdown (↶ 15) on a dark fill that fades; clicking again restores the previous boxes. Ticking a box, applying a selection or searching keeps the new state.
+- Deletion undos (agency, folder, selection) show the same countdown: “↶ Undo · 15”. The countdown waits while the pointer is over it or the button has keyboard focus.
+
 ## 3.11.8 — 8 December 2026 (Chrome Web Store)
 
 - Sirius: in an article, the search runs the first time. Sirius opened its search panel but cleared the keywords from the address; TabulaPix sends them again once the panel is open (and, if needed, types them in its field).
