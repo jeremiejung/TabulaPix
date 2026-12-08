@@ -61,6 +61,18 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   await p.evaluate(() => { if (countdowns.has('bulk')) countdowns.get('bulk').left = 300; });
   await p.waitForTimeout(700);
   check('focus clavier sur le bouton : le décompte attend', focused && await p.evaluate(() => countdowns.has('bulk')), focused);
+  // Délai réglable dans les options (5 / 10 / 15 / 20 s), appliqué tout de suite et gardé.
+  await p.keyboard.press('Escape'); await p.evaluate(() => { stopCountdown('bulk'); bulkUndo = null; drawSelBar(); });
+  check('options : 10 s par défaut', (await p.evaluate(() => document.getElementById('undoSelect').value)) === '10');
+  await p.evaluate(() => { const s = document.getElementById('undoSelect'); s.value = '5'; s.dispatchEvent(new Event('change')); });
+  await p.waitForTimeout(300);
+  check('options : 5 s enregistré', (await sw.evaluate(() => chrome.storage.local.get('undoSeconds'))).undoSeconds === 5);
+  await p.evaluate(() => document.querySelector('[data-sel="none"]').click());
+  check('Aucune avec 5 s : « ↶ 5 »', (await none()).text === '5', JSON.stringify(await none()));
+  await sw.evaluate(() => chrome.storage.local.set({ undoSeconds: 20 })); await p.waitForTimeout(300);
+  check('changé ailleurs (autre fenêtre) : suivi', (await p.evaluate(() => document.getElementById('undoSelect').value)) === '20');
+  await sw.evaluate(() => chrome.storage.local.set({ undoSeconds: 7 })); await p.waitForTimeout(300);
+  check('valeur inconnue : 10 s', (await p.evaluate(() => [document.getElementById('undoSelect').value, undoMs].join())) === '10,10000');
   check('pas d’erreur', !errs.length, JSON.stringify(errs));
   await ctx.close();
 })();

@@ -126,10 +126,11 @@ function addedLines(r) {
 function settingValue(id, v) {
   if (v === null || v === undefined) return t("backup.fx.absent");
   if (id === "language") return t("backup.lang." + v);
+  if (id === "undoSeconds") return t("backup.undo.value", { n: v });
   if (id === "tabGroups") return t(v.enabled ? "backup.tg.on" : "backup.tg.off") + (v.enabled && v.collapsed ? t("backup.tg.collapsed") : "");
   return v;
 }
-const settingLabel = (id) => (id === "language" ? t("backup.set.language") : id === "tabGroups" ? t("backup.set.tabGroups") : t("backup.set." + id.slice(4)));
+const settingLabel = (id) => (id === "language" ? t("backup.set.language") : id === "tabGroups" ? t("backup.set.tabGroups") : id === "undoSeconds" ? t("backup.set.undoSeconds") : t("backup.set." + id.slice(4)));
 // Texte de chaque partie et nombre de changements qu'elle apporte.
 function importPartFx(part, e, add, pick) {
   // Agences fournies que le fichier envoie sur un autre site : non reprises, et dit.
@@ -153,7 +154,7 @@ function renderImportChoice() {
   const settingsOn = $id("importParts").querySelector('.import-part input[value="settings"]');
   // Réglages choisis : cochés, et présents dans le fichier (un fichier ancien n'a pas les groupes d'onglets).
   const F = pendingImport.storage;
-  const inFile = (id) => (id === "language" ? true : id === "tabGroups" ? Boolean(F[TAB_GROUPS_KEY]) : (F[OPTIONS_KEY] || {})[id.slice(4)] !== undefined);
+  const inFile = (id) => (id === "language" ? true : id === "tabGroups" ? Boolean(F[TAB_GROUPS_KEY]) : id === "undoSeconds" ? Boolean(F[UNDO_DELAY_KEY]) : (F[OPTIONS_KEY] || {})[id.slice(4)] !== undefined);
   const pick = [...$id("importSettings").querySelectorAll("input")].filter((b) => b.checked && inFile(b.value)).map((b) => b.value);
   const boxes = [...$id("importParts").querySelectorAll(".import-part input")];
   // Partie absente d'un fichier partiel : grisée, jamais prise.

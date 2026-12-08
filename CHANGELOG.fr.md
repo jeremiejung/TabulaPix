@@ -7,7 +7,7 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 ## [Non publié]
 
 - La flèche d'annulation (↶) est désormais dessinée par TabulaPix au lieu d'être un caractère de police : elle a le même aspect sur macOS, Windows, Linux et ChromeOS, et elle est posée sur la ligne de base du texte, à la hauteur des chiffres du compte à rebours.
-- Les annulations (Tout, Aucune, suppressions) durent 10 secondes au lieu de 15.
+- Le délai pour annuler (Tout, Aucune, suppressions) se règle dans les options, section **Annulation** : 5, 10, 15 ou 20 secondes. Il passe à 10 secondes par défaut (au lieu de 15). Il fait partie des réglages exportés et importés.
 
 ## 3.11.9 — 8 décembre 2026 (Chrome Web Store)
 

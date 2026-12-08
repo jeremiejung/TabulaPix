@@ -245,6 +245,9 @@ async function markOverrideSeen(id, keep = true) {
   await chrome.storage.local.set({ [OVERRIDE_SEEN_KEY]: seen });
 }
 const NEW_OPENS = 5;
+const UNDO_DELAY_KEY = "undoSeconds"; // délai des annulations (Tout, Aucune, suppressions), en secondes
+const UNDO_DELAYS = [5, 10, 15, 20], UNDO_DEFAULT = 10;
+const undoDelay = (v) => (UNDO_DELAYS.includes(v) ? v : UNDO_DEFAULT);
 const TAB_GROUPS_KEY = "tabGroups"; // { enabled, collapsed } : onglets regroupés par dossier (désactivé par défaut)
 const TAB_GROUPS_PERMISSION = { permissions: ["tabGroups"] }; // facultative : demandée en cochant l'option
 const SELECTIONS_KEY = "selections"; // [ { id, name, agencies: [ids] } ] : sélections enregistrées, dans l'ordre affiché
@@ -502,7 +505,7 @@ function sameAgencySite(builtin, custom, options) {
  * Format JSON versionné, pour sauvegarder la configuration hors de
  * l'extension ou la partager entre collègues :
  *   { format: "tabulapix-config", formatVersion, minReaderVersion,
- *     exportedAt, app, settings: { language, options, tabGroups? },
+ *     exportedAt, app, settings: { language, options, tabGroups?, undoSeconds? },
  *     folders: [ { id, name, color?, collapsed?, hidden? } ], // dossiers d'agences
  *     selections: [ { id, name, agencies: [ids], hidden? } ], // sélections enregistrées (format 6 ; hidden : format 7)
  *     agencies: [ … dans l'ordre de la liste … ],
@@ -591,7 +594,7 @@ async function buildConfigExport(parts = EXPORT_PARTS) {
   const data = await chrome.storage.local.get({
     [STORAGE_KEYS.checked]: null, [STORAGE_KEYS.order]: [], [CUSTOM_KEY]: [], [OVERRIDES_KEY]: {},
     [HIDDEN_KEY]: [], [REMOVED_KEY]: [], [OPTIONS_KEY]: {}, [LANG_KEY]: "auto",
-    [FOLDERS_KEY]: [], [FOLDER_OF_KEY]: {}, [TAB_GROUPS_KEY]: {}, [SELECTIONS_KEY]: []
+    [FOLDERS_KEY]: [], [FOLDER_OF_KEY]: {}, [TAB_GROUPS_KEY]: {}, [SELECTIONS_KEY]: [], [UNDO_DELAY_KEY]: UNDO_DEFAULT
   });
   const folders = cleanFolders(data[FOLDERS_KEY]);
   const folderIds = new Set(folders.map((f) => f.id));
@@ -636,7 +639,7 @@ async function buildConfigExport(parts = EXPORT_PARTS) {
     exportedAt: new Date().toISOString(),
     app: { name: "TabulaPix", version: chrome.runtime.getManifest().version }
   };
-  if (want.has("settings")) file.settings = { language: data[LANG_KEY], options: data[OPTIONS_KEY] || {}, tabGroups: await exportedTabGroups(data[TAB_GROUPS_KEY]) };
+  if (want.has("settings")) file.settings = { language: data[LANG_KEY], options: data[OPTIONS_KEY] || {}, tabGroups: await exportedTabGroups(data[TAB_GROUPS_KEY]), undoSeconds: undoDelay(data[UNDO_DELAY_KEY]) };
   file.folders = want.has("folders") ? folders : [];
   file.agencies = agencies;
   if (want.has("selections")) file.selections = cleanSelections(data[SELECTIONS_KEY], kept);
@@ -674,6 +677,8 @@ function parseConfigImport(file) {
   // Groupes d'onglets (format 5) : absent d'un fichier plus ancien.
   const tg = settings.tabGroups && typeof settings.tabGroups === "object" ? settings.tabGroups : null;
   const tabGroups = tg ? { enabled: tg.enabled === true, collapsed: tg.collapsed === true } : null;
+  // Délai d'annulation : absent d'un fichier plus ancien, ou valeur inconnue → ignoré.
+  const undoSeconds = UNDO_DELAYS.includes(settings.undoSeconds) ? settings.undoSeconds : null;
 
   // Agences
   const builtinById = new Map(AGENCIES.map((a) => [a.id, a]));
@@ -749,6 +754,7 @@ function parseConfigImport(file) {
       [REMOVED_KEY]: [...removed], [CUSTOM_KEY]: custom, [OVERRIDES_KEY]: overrides,
       [OPTIONS_KEY]: options, [LANG_KEY]: lang, [STORAGE_KEYS.seen]: [...seen],
       [FOLDERS_KEY]: folders, [FOLDER_OF_KEY]: folderOf, ...(tabGroups ? { [TAB_GROUPS_KEY]: tabGroups } : {}),
+      ...(undoSeconds ? { [UNDO_DELAY_KEY]: undoSeconds } : {}),
       ...(selections ? { [SELECTIONS_KEY]: selections } : {})
     },
     // Retirées « pour de vrai » : sans compter les doublons d'une agence ajoutée du fichier.
@@ -789,7 +795,7 @@ const IMPORT_ADD_PARTS = ["agencies", "folders", "selections"]; // parties qui o
 // Cochées d'emblée en mode « ajouter » : les sélections du fichier seulement si on le demande.
 const IMPORT_ADD_DEFAULT = ["agencies", "folders"];
 // Réglages qu'on peut remplacer un par un : langue, chaque option, groupes d'onglets.
-const IMPORT_SETTINGS = ["language", ...OPTIONS.map((o) => "opt:" + o.id), "tabGroups"];
+const IMPORT_SETTINGS = ["language", ...OPTIONS.map((o) => "opt:" + o.id), "tabGroups", "undoSeconds"];
 
 function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SETTINGS }) {
   const F = parsed.storage;
@@ -1011,6 +1017,7 @@ function mergeConfigImport(current, parsed, { mode, parts, settings = IMPORT_SET
       }
       out[OPTIONS_KEY] = opts;
       if (pick.has("tabGroups") && F[TAB_GROUPS_KEY]) out[TAB_GROUPS_KEY] = F[TAB_GROUPS_KEY]; // fichier plus ancien : option gardée
+      if (pick.has("undoSeconds") && F[UNDO_DELAY_KEY]) out[UNDO_DELAY_KEY] = F[UNDO_DELAY_KEY];
     }
     for (const id of Object.keys(folderOf)) if (!after.has(id)) delete folderOf[id];
   }
@@ -1085,7 +1092,8 @@ function importEffects(current, parsed, { mode, settings = IMPORT_SETTINGS, part
       e = { items: [
         { id: "language", from: current[LANG_KEY] || "auto", to: parsed.storage[LANG_KEY] },
         ...OPTIONS.map((o) => ({ id: "opt:" + o.id, from: mine[o.id] || o.default, to: fileOpts[o.id] || o.default })),
-        { id: "tabGroups", from: tg(current[TAB_GROUPS_KEY]) || { enabled: false, collapsed: false }, to: tg(parsed.storage[TAB_GROUPS_KEY]) }
+        { id: "tabGroups", from: tg(current[TAB_GROUPS_KEY]) || { enabled: false, collapsed: false }, to: tg(parsed.storage[TAB_GROUPS_KEY]) },
+        { id: "undoSeconds", from: undoDelay(current[UNDO_DELAY_KEY]), to: parsed.storage[UNDO_DELAY_KEY] || null }
       ].map((x) => ({ ...x, same: x.to === null || same(x.from, x.to) })) };
     }
     effects[part] = e;

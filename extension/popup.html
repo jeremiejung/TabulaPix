@@ -190,6 +190,18 @@
     <label class="check-line"><input type="checkbox" id="tabGroupsOn"> <span data-i18n="tabs.group">Ouvrir les onglets en groupes, un par dossier</span> <span id="tabGroupsSaved" class="saved" role="status"></span></label>
     <label class="check-line sub"><input type="checkbox" id="tabGroupsCollapse"> <span data-i18n="tabs.collapse">Replier les groupes après la recherche</span></label>
 
+    <h2 data-i18n="opt.undo">Annulation</h2>
+    <div class="field undo-delay">
+      <label for="undoSelect" data-i18n="opt.undo.label">Délai pour annuler</label>
+      <select id="undoSelect" aria-describedby="undoHelp">
+        <option value="5">5 s</option>
+        <option value="10">10 s</option>
+        <option value="15">15 s</option>
+        <option value="20">20 s</option>
+      </select>
+      <p id="undoHelp" class="help" data-i18n="opt.undo.help">Après Tout, Aucune ou une suppression d'agence, de dossier ou de sélection. Le décompte attend tant que la souris est sur le bouton.</p>
+    </div>
+
     <h2 data-i18n="access.title">Accès rapide</h2>
     <p class="help access-line"><span id="shortcutText"></span> <button type="button" id="shortcutBtn" class="link inline" data-i18n="access.change">Changer le raccourci</button></p>
 
