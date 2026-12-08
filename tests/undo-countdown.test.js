@@ -1,5 +1,5 @@
-// Compte à rebours des annulations : Tout / Aucune (↶ 15 dans le bouton, un clic rétablit les
-// cases d'avant) et ligne « supprimée » (↶ Annuler · 15). En pause sous la souris.
+// Compte à rebours des annulations : Tout / Aucune (↶ 10 dans le bouton, un clic rétablit les
+// cases d'avant) et ligne « supprimée » (↶ Annuler · 10). En pause sous la souris.
 const { chromium } = require('playwright');
 const [EXT] = process.argv.slice(2);
 const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
@@ -13,12 +13,12 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li');
   await p.evaluate(() => document.documentElement.classList.add('panel'));
   const ticked = () => p.evaluate(() => checkedIds().sort().join());
-  const none = () => p.evaluate(() => { const b = document.querySelector('[data-sel="none"]'); return { text: b.textContent, label: b.getAttribute('aria-label'), cd: b.dataset.cd || '' }; });
+  const none = () => p.evaluate(() => { const b = document.querySelector('[data-sel="none"]'); return { text: b.textContent, arrow: !!b.querySelector('svg.cd-arrow'), label: b.getAttribute('aria-label'), cd: b.dataset.cd || '' }; });
   const w0 = await p.evaluate(() => document.querySelector('[data-sel="none"]').getBoundingClientRect().width);
   await p.evaluate(() => document.querySelector('[data-sel="none"]').click());
   let b = await none();
   check('Aucune : tout décoché', (await ticked()) === '', await ticked());
-  check('Aucune devient « ↶ 15 », nommé « Annuler »', b.text === '↶15' && b.cd === 'bulk' && /Annuler/.test(b.label), JSON.stringify(b));
+  check('Aucune devient « ↶ 10 », nommé « Annuler »', b.text === '10' && b.arrow && b.cd === 'bulk' && /Annuler/.test(b.label), JSON.stringify(b));
   check('même largeur', Math.abs((await p.evaluate(() => document.querySelector('[data-sel="none"]').getBoundingClientRect().width)) - w0) < 1);
   await p.evaluate(() => document.querySelector('[data-sel="none"]').click());
   check('re-clic : cases d’avant rétablies', (await ticked()) === 'afp,reuters', await ticked());
@@ -49,8 +49,8 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   await p.click('#organize'); await p.waitForTimeout(300);
   await p.evaluate(async () => { const a = (await loadAgencies()).all.find((x) => x.id === 'ap'); await deleteAgency(a); });
   await p.waitForTimeout(400);
-  const row = await p.evaluate(() => { const b = document.querySelector('.undo-row .cd-btn'); return b && { text: b.textContent, cd: b.dataset.cd, label: b.getAttribute('aria-label') }; });
-  check('ligne supprimée : « ↶ Annuler · 15 »', row && row.text === '↶Annuler·15' && row.cd === 'undo' && row.label === 'Annuler', JSON.stringify(row));
+  const row = await p.evaluate(() => { const b = document.querySelector('.undo-row .cd-btn'); return b && { text: b.textContent, arrow: !!b.querySelector('svg.cd-arrow'), cd: b.dataset.cd, label: b.getAttribute('aria-label') }; });
+  check('ligne supprimée : « ↶ Annuler · 10 »', row && row.text === 'Annuler·10' && row.arrow && row.cd === 'undo' && row.label === 'Annuler', JSON.stringify(row));
   await p.click('.undo-row .cd-btn'); await p.waitForTimeout(500);
   check('Annuler : l’agence revient', await p.evaluate(() => !!document.querySelector('li.agency[data-id="ap"]')));
   // Focus clavier (Tab) : le décompte attend aussi.
@@ -61,6 +61,18 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   await p.evaluate(() => { if (countdowns.has('bulk')) countdowns.get('bulk').left = 300; });
   await p.waitForTimeout(700);
   check('focus clavier sur le bouton : le décompte attend', focused && await p.evaluate(() => countdowns.has('bulk')), focused);
+  // Délai réglable dans les options (5 / 10 / 15 / 20 s), appliqué tout de suite et gardé.
+  await p.keyboard.press('Escape'); await p.evaluate(() => { stopCountdown('bulk'); bulkUndo = null; drawSelBar(); });
+  check('options : 10 s par défaut', (await p.evaluate(() => document.getElementById('undoSelect').value)) === '10');
+  await p.evaluate(() => { const s = document.getElementById('undoSelect'); s.value = '5'; s.dispatchEvent(new Event('change')); });
+  await p.waitForTimeout(300);
+  check('options : 5 s enregistré', (await sw.evaluate(() => chrome.storage.local.get('undoSeconds'))).undoSeconds === 5);
+  await p.evaluate(() => document.querySelector('[data-sel="none"]').click());
+  check('Aucune avec 5 s : « ↶ 5 »', (await none()).text === '5', JSON.stringify(await none()));
+  await sw.evaluate(() => chrome.storage.local.set({ undoSeconds: 20 })); await p.waitForTimeout(300);
+  check('changé ailleurs (autre fenêtre) : suivi', (await p.evaluate(() => document.getElementById('undoSelect').value)) === '20');
+  await sw.evaluate(() => chrome.storage.local.set({ undoSeconds: 7 })); await p.waitForTimeout(300);
+  check('valeur inconnue : 10 s', (await p.evaluate(() => [document.getElementById('undoSelect').value, undoMs].join())) === '10,10000');
   check('pas d’erreur', !errs.length, JSON.stringify(errs));
   await ctx.close();
 })();

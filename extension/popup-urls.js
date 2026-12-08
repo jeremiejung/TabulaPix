@@ -68,6 +68,7 @@ function orderedAgencies(order) {
 
 /* ---------- Icônes (SVG dessinés, même trait partout) ---------- */
 const ICONS = {
+  undo: '<path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.8 6.5h6.7a3.5 3.5 0 0 1 0 7H7"/>', // annuler : dessinée ici, identique sur tous les systèmes
   chevron: '<path d="M4 6l4 4 4-4"/>',
   grip: '<g fill="currentColor" stroke="none"><circle cx="6" cy="3.5" r="1.1"/><circle cx="10" cy="3.5" r="1.1"/><circle cx="6" cy="8" r="1.1"/><circle cx="10" cy="8" r="1.1"/><circle cx="6" cy="12.5" r="1.1"/><circle cx="10" cy="12.5" r="1.1"/></g>',
   trash: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5"/>',

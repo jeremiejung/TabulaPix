@@ -6,6 +6,11 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.11.10 — 8 décembre 2026 (Chrome Web Store)
+
+- La flèche d'annulation (↶) est désormais dessinée par TabulaPix au lieu d'être un caractère de police : elle a le même aspect sur macOS, Windows, Linux et ChromeOS, et elle est posée sur la ligne de base du texte, à la hauteur des chiffres du compte à rebours.
+- Le délai pour annuler (Tout, Aucune, suppressions) se règle dans les options, section **Annulation** : 5, 10, 15 ou 20 secondes. Il passe à 10 secondes par défaut (au lieu de 15). Il fait partie des réglages exportés et importés.
+
 ## 3.11.9 — 8 décembre 2026 (Chrome Web Store)
 
 - **Tout** et **Aucune** s'annulent : après un clic, le bouton affiche un compte à rebours (↶ 15) sur fond foncé qui pâlit ; un nouveau clic rétablit les cases d'avant. Cocher une case, appliquer une sélection ou lancer une recherche garde la nouvelle situation.

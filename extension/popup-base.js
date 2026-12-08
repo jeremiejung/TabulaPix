@@ -145,15 +145,20 @@ async function deleteAgency(a) {
 /* ---------- Suppression annulable ---------- */
 /* La ligne supprimée laisse place, au même endroit, à « X supprimée —
    Annuler » pendant quelques secondes (annoncé aux lecteurs d'écran). */
-const UNDO_MS = 15000; // le temps de remarquer une suppression par mégarde
+let undoMs = UNDO_DEFAULT * 1000; // le temps de remarquer une suppression par mégarde (réglable dans les options)
+const undoSelect = document.getElementById("undoSelect");
+function applyUndoDelay(v) { undoMs = undoDelay(v) * 1000; undoSelect.value = String(undoDelay(v)); }
+chrome.storage.local.get(UNDO_DELAY_KEY).then((d) => applyUndoDelay(d[UNDO_DELAY_KEY]));
+chrome.storage.local.onChanged.addListener((c) => { if (c[UNDO_DELAY_KEY]) applyUndoDelay(c[UNDO_DELAY_KEY].newValue); }); // autre fenêtre, import, configuration d'usine
+undoSelect.addEventListener("change", () => chrome.storage.local.set({ [UNDO_DELAY_KEY]: Number(undoSelect.value) }));
 
-/* Compte à rebours des annulations (15 s), montré dans le bouton : « ↶ 15 », fond foncé qui
+/* Compte à rebours des annulations (10 s par défaut), montré dans le bouton : « ↶ 10 », fond foncé qui
    pâlit jusqu'à l'aspect normal. L'état vit ici, hors de la page (la ligne ou le bouton peut
    être redessiné). En pause tant que la souris est dessus ou qu'il a le focus clavier. */
-const countdowns = new Map(); // clé → { left (ms), onEnd }
+const countdowns = new Map(); // clé → { left, total (ms), onEnd }
 const cdReduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-function startCountdown(key, onEnd, ms = UNDO_MS) {
-  countdowns.set(key, { left: ms, onEnd });
+function startCountdown(key, onEnd, ms = undoMs) {
+  countdowns.set(key, { left: ms, total: ms, onEnd });
   paintCountdowns();
   if (!cdTimer) { cdLast = performance.now(); cdTimer = setInterval(tickCountdowns, 200); }
 }
@@ -177,22 +182,20 @@ function paintCountdowns() {
   for (const el of document.querySelectorAll("[data-cd]")) {
     const c = countdowns.get(el.dataset.cd);
     if (!c) continue;
-    const p = cdReduceMotion.matches ? 1 : Math.max(0, Math.min(1, c.left / UNDO_MS));
+    const p = cdReduceMotion.matches ? 1 : Math.max(0, Math.min(1, c.left / c.total));
     el.style.setProperty("--cd-p", String(p));
     el.classList.toggle("cd-dark", p > 0.7); // texte clair tant que le fond est assez foncé (contraste)
     const n = el.querySelector(".cd-n");
     if (n) n.textContent = String(Math.max(1, Math.ceil(c.left / 1000)));
   }
 }
-// Contenu d'un bouton en compte à rebours : « ↶ 15 » ou « ↶ Annuler · 15 ».
+// Contenu d'un bouton en compte à rebours : « ↶ 10 » ou « ↶ Annuler · 10 ».
 function countdownContent(el, key, label) {
   el.textContent = "";
   el.dataset.cd = key;
   el.classList.add("cd");
-  const arrow = document.createElement("span");
-  arrow.className = "cd-arrow";
-  arrow.setAttribute("aria-hidden", "true");
-  arrow.textContent = "↶";
+  const arrow = icon("undo"); // flèche dessinée (le caractère ↶ change d'un système à l'autre)
+  arrow.classList.add("cd-arrow");
   const n = document.createElement("span");
   n.className = "cd-n";
   n.setAttribute("aria-hidden", "true");
