@@ -145,7 +145,7 @@ async function deleteAgency(a) {
 /* ---------- Suppression annulable ---------- */
 /* La ligne supprimée laisse place, au même endroit, à « X supprimée —
    Annuler » pendant quelques secondes (annoncé aux lecteurs d'écran). */
-const UNDO_MS = 15000; // le temps de remarquer une suppression par mégarde
+const UNDO_MS = 10000; // le temps de remarquer une suppression par mégarde
 
 /* Compte à rebours des annulations (15 s), montré dans le bouton : « ↶ 15 », fond foncé qui
    pâlit jusqu'à l'aspect normal. L'état vit ici, hors de la page (la ligne ou le bouton peut

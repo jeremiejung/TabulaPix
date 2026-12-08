@@ -6,7 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
-- La flèche d'annulation (↶) est désormais dessinée par TabulaPix au lieu d'être un caractère de police : elle a le même aspect sur macOS, Windows, Linux et ChromeOS.
+- La flèche d'annulation (↶) est désormais dessinée par TabulaPix au lieu d'être un caractère de police : elle a le même aspect sur macOS, Windows, Linux et ChromeOS, et elle est posée sur la ligne de base du texte, à la hauteur des chiffres du compte à rebours.
+- Les annulations (Tout, Aucune, suppressions) durent 10 secondes au lieu de 15.
 
 ## 3.11.9 — 8 décembre 2026 (Chrome Web Store)
 

@@ -6,7 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
-- The undo arrow (↶) is now drawn by TabulaPix instead of being a font character, so it looks the same on macOS, Windows, Linux and ChromeOS.
+- The undo arrow (↶) is now drawn by TabulaPix instead of being a font character, so it looks the same on macOS, Windows, Linux and ChromeOS, and it sits on the text baseline, level with the countdown digits.
+- Undo (All, None, deletions) now lasts 10 seconds instead of 15.
 
 ## 3.11.9 — 8 December 2026 (Chrome Web Store)
 

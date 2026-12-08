@@ -1,5 +1,5 @@
-// Compte à rebours des annulations : Tout / Aucune (↶ 15 dans le bouton, un clic rétablit les
-// cases d'avant) et ligne « supprimée » (↶ Annuler · 15). En pause sous la souris.
+// Compte à rebours des annulations : Tout / Aucune (↶ 10 dans le bouton, un clic rétablit les
+// cases d'avant) et ligne « supprimée » (↶ Annuler · 10). En pause sous la souris.
 const { chromium } = require('playwright');
 const [EXT] = process.argv.slice(2);
 const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
@@ -18,7 +18,7 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   await p.evaluate(() => document.querySelector('[data-sel="none"]').click());
   let b = await none();
   check('Aucune : tout décoché', (await ticked()) === '', await ticked());
-  check('Aucune devient « ↶ 15 », nommé « Annuler »', b.text === '15' && b.arrow && b.cd === 'bulk' && /Annuler/.test(b.label), JSON.stringify(b));
+  check('Aucune devient « ↶ 10 », nommé « Annuler »', b.text === '10' && b.arrow && b.cd === 'bulk' && /Annuler/.test(b.label), JSON.stringify(b));
   check('même largeur', Math.abs((await p.evaluate(() => document.querySelector('[data-sel="none"]').getBoundingClientRect().width)) - w0) < 1);
   await p.evaluate(() => document.querySelector('[data-sel="none"]').click());
   check('re-clic : cases d’avant rétablies', (await ticked()) === 'afp,reuters', await ticked());
@@ -50,7 +50,7 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   await p.evaluate(async () => { const a = (await loadAgencies()).all.find((x) => x.id === 'ap'); await deleteAgency(a); });
   await p.waitForTimeout(400);
   const row = await p.evaluate(() => { const b = document.querySelector('.undo-row .cd-btn'); return b && { text: b.textContent, arrow: !!b.querySelector('svg.cd-arrow'), cd: b.dataset.cd, label: b.getAttribute('aria-label') }; });
-  check('ligne supprimée : « ↶ Annuler · 15 »', row && row.text === 'Annuler·15' && row.arrow && row.cd === 'undo' && row.label === 'Annuler', JSON.stringify(row));
+  check('ligne supprimée : « ↶ Annuler · 10 »', row && row.text === 'Annuler·10' && row.arrow && row.cd === 'undo' && row.label === 'Annuler', JSON.stringify(row));
   await p.click('.undo-row .cd-btn'); await p.waitForTimeout(500);
   check('Annuler : l’agence revient', await p.evaluate(() => !!document.querySelector('li.agency[data-id="ap"]')));
   // Focus clavier (Tab) : le décompte attend aussi.
