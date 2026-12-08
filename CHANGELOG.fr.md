@@ -6,6 +6,11 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.11.8 — 8 décembre 2026 (Chrome Web Store)
+
+- Sirius : dans un article, la recherche part du premier coup. Sirius ouvrait le panneau de recherche mais effaçait les mots-clés de l'adresse ; TabulaPix les renvoie une fois le panneau ouvert (et, au besoin, les tape dans son champ).
+- Fermer l'onglet d'une agence avec sa croix décoche aussi l'agence : on ne cherche a priori plus là. Cochez-la pour la reprendre.
+
 ## 3.11.7 — 8 décembre 2026 (Chrome Web Store)
 
 - Nouvelle agence fournie, masquée par défaut, dans Agrégateurs : **Sirius**, le système éditorial de presse (fil AFP et productions maison). Son sous-domaine se règle dans ⚙ › Options (`www` par défaut). Si l'onglet affiché est un article Sirius, la recherche s'ouvre dans le panneau de recherche d'images de l'article, sans recharger la page ; sinon, dans la page de recherche d'images. Un onglet d'article n'est jamais réutilisé pour une autre recherche.

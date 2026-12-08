@@ -345,29 +345,56 @@ async function searchInArticle(jobs, q) {
     let u = null;
     try { u = new URL(job.article.url.split("{article}").join(m[1]).split("{q}").join(encodeURIComponent(q))); } catch (_) { /* adresse invalide */ }
     if (!u || u.protocol !== "https:" || u.hostname !== job.host) { rest.push(job); continue; }
-    await openInArticle(active.id, u);
+    await openInArticle(active.id, u, q);
   }
   return rest;
 }
 // Comme le bouton de recherche de Sirius : l'adresse change sans recharger la page, et
 // l'application (React Router) affiche le panneau. Sans autorisation du site, ou si la page
 // ne l'accepte pas : l'onglet charge l'adresse (la page de l'article est rechargée).
-async function openInArticle(tabId, u) {
+async function openInArticle(tabId, u, q) {
   try {
-    const [res] = await chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", func: navigateInApp, args: [u.pathname + u.search] });
+    const [res] = await chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", func: navigateInApp, args: [u.pathname + u.search, q] });
     if (res && res.result === true) return;
   } catch (_) { /* pas d'autorisation, page protégée… */ }
   try { await chrome.tabs.update(tabId, { url: u.href }); } catch (_) { /* onglet fermé */ }
 }
 // Exécutée DANS la page : navigation interne (history + popstate, que React Router écoute).
-function navigateInApp(path) {
-  try {
+// Sirius ouvre son panneau au premier changement d'adresse mais efface alors la recherche :
+// une fois le panneau là, l'adresse est renvoyée (comme un second clic), puis, si le champ
+// n'a toujours pas les mots-clés, ils y sont tapés et la recherche est validée.
+async function navigateInApp(path, q) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const go = () => {
     const st = history.state && typeof history.state === "object" ? history.state : {};
     const next = { usr: null, key: Math.random().toString(36).slice(2, 10) };
     if (typeof st.idx === "number") next.idx = st.idx + 1;
     history.pushState(next, "", path);
     dispatchEvent(new PopStateEvent("popstate", { state: next }));
-    return location.pathname + location.search === path;
+  };
+  const field = () => [...document.querySelectorAll('[role="dialog"] input[type="search"], [role="dialog"] input[name="search"]')]
+    .find((el) => el.getClientRects().length) || null;
+  try {
+    const target = path.split("?")[0];
+    go();
+    if (location.pathname !== target) return false;
+    let input = null;
+    for (let i = 0; i < 40 && !(input = field()); i++) await sleep(150); // panneau affiché (6 s au plus)
+    if (!input) return true; // pas de champ repérable : l'adresse est la bonne, rien de plus à faire
+    await sleep(250);
+    if ((field() || input).value !== q) { go(); await sleep(400); }
+    input = field() || input;
+    if (input.value !== q) {
+      const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+      input.focus();
+      proto.set.call(input, q);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      const enter = (type) => input.dispatchEvent(new KeyboardEvent(type, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true }));
+      if (enter("keydown") && enter("keypress") && input.form) input.form.requestSubmit();
+      enter("keyup");
+    }
+    return true;
   } catch (_) { return false; }
 }
 
