@@ -9,7 +9,7 @@ document.getElementById("form").addEventListener("submit", async (e) => {
   const q = input.value.trim();
   const ids = readyIds();
   msg.classList.remove("err");
-  if (!q) { showMsg(t("main.noKeywords"), "err"); return input.focus(); }
+  if (!q) { showMsg(t("main.noKeywords"), "err"); return input.focus({ preventScroll: true }); }
   if (!ids.length) { showMsg(t(checkedIds().length ? "main.allBlocked" : "main.noAgency"), "err"); return; }
 
   const selected = ids.map((id) => AGENCY_BY_ID.get(id)); // dans l'ordre affiché

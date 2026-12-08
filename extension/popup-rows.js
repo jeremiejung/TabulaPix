@@ -19,7 +19,7 @@ function setOrganizing(on) {
   closeSelMenu(false);
   if (on && !selNaming.hidden) { selNaming.hidden = true; selBar.hidden = false; }
   enterSelEdit(on);
-  return refreshList().then(() => { if (!on) input.focus(); });
+  return refreshList().then(() => { if (!on) input.focus({ preventScroll: true }); }); // le champ est dans l'en-tête toujours visible : la liste ne remonte pas
 }
 organizeBtn.addEventListener("click", () => setOrganizing(!organizing));
 document.addEventListener("keydown", (e) => {
