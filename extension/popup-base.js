@@ -152,11 +152,11 @@ chrome.storage.local.get(UNDO_DELAY_KEY).then((d) => applyUndoDelay(d[UNDO_DELAY
 chrome.storage.local.onChanged.addListener((c) => { if (c[UNDO_DELAY_KEY]) applyUndoDelay(c[UNDO_DELAY_KEY].newValue); }); // autre fenêtre, import, configuration d'usine
 undoSelect.addEventListener("change", () => chrome.storage.local.set({ [UNDO_DELAY_KEY]: Number(undoSelect.value) }));
 
-/* Compte à rebours des annulations (10 s par défaut), montré dans le bouton : « ↶ 10 », fond foncé qui
-   pâlit jusqu'à l'aspect normal. L'état vit ici, hors de la page (la ligne ou le bouton peut
-   être redessiné). En pause tant que la souris est dessus ou qu'il a le focus clavier. */
+/* Compte à rebours des annulations (10 s par défaut), montré dans le bouton : « ↶ 10 » sur une
+   jauge qui se vide (la flèche seule si le bouton est réduit à une icône). L'état vit ici, hors de
+   la page (la ligne ou le bouton peut être redessiné). En pause tant que la souris est dessus ou
+   qu'il a le focus clavier. */
 const countdowns = new Map(); // clé → { left, total (ms), onEnd }
-const cdReduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 function startCountdown(key, onEnd, ms = undoMs) {
   countdowns.set(key, { left: ms, total: ms, onEnd });
   paintCountdowns();
@@ -182,9 +182,7 @@ function paintCountdowns() {
   for (const el of document.querySelectorAll("[data-cd]")) {
     const c = countdowns.get(el.dataset.cd);
     if (!c) continue;
-    const p = cdReduceMotion.matches ? 1 : Math.max(0, Math.min(1, c.left / c.total));
-    el.style.setProperty("--cd-p", String(p));
-    el.classList.toggle("cd-dark", p > 0.7); // texte clair tant que le fond est assez foncé (contraste)
+    el.style.setProperty("--cd-p", String(Math.max(0, Math.min(1, c.left / c.total)))); // jauge
     const n = el.querySelector(".cd-n");
     if (n) n.textContent = String(Math.max(1, Math.ceil(c.left / 1000)));
   }
@@ -200,6 +198,7 @@ function countdownContent(el, key, label) {
   n.className = "cd-n";
   n.setAttribute("aria-hidden", "true");
   el.append(arrow);
+  if (el.classList.contains("icon")) return paintCountdowns(); // bouton réduit à une icône : la flèche seule, la jauge dit le temps
   if (label) { const l = document.createElement("span"); l.textContent = label; el.append(l, Object.assign(document.createElement("span"), { className: "cd-sep", textContent: "·", ariaHidden: "true" })); }
   el.append(n);
   paintCountdowns();
