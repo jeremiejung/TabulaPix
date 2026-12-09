@@ -77,7 +77,7 @@ function hideSweepErr() {
 let selMenuOpen = false;
 let selRoving = null; // clé de l'élément de la barre atteint au clavier (Tab y revient)
 function selKey(el) { return el && el.dataset ? el.dataset.sel : undefined; }
-/* Tout / Aucune : un clic coche ou décoche tout ; pendant 15 s le bouton affiche « ↶ 15 » et
+/* Tout / Aucune : un clic coche ou décoche tout ; pendant le délai d'annulation (10 s par défaut) le bouton affiche « ↶ 10 » et
    un nouveau clic rétablit les cases d'avant. Cocher une case, appliquer une sélection ou
    lancer une recherche garde la nouvelle situation (plus rien à annuler). */
 let bulkUndo = null; // { which: "all" | "none", before: [ids] }
@@ -97,7 +97,7 @@ function bulkClick(which) {
   startCountdown("bulk", () => { bulkUndo = null; drawSelBar(); });
   drawSelBar();
   selPills.querySelector(`[data-sel="${which}"]`)?.focus({ preventScroll: true });
-  announce(`${t(which === "all" ? "sel.allDone" : "sel.noneDone")} ${t("bulk.hint")}`);
+  announce(`${t(which === "all" ? "sel.allDone" : "sel.noneDone")} ${t("bulk.hint", { n: undoMs / 1000 })}`);
 }
 function cancelBulkUndo(redraw = true) {
   if (!bulkUndo) return;
@@ -406,7 +406,7 @@ selNameInput.addEventListener("keydown", (e) => {
    normales (qui se cochent comme d'habitude, et sont gardées). À « Terminé » :
    si une pastille était allumée en entrant, on y revient (avec son contenu
    modifié) ; sinon les cases sont celles d'avant, retouches comprises.
-   Renommer, supprimer (Annuler 15 s), ranger : comme les agences. */
+   Renommer, supprimer (Annuler, délai réglable), ranger : comme les agences. */
 let selEdit = null;    // { litId, normalChanged } : état à l'entrée du mode Modifier
 let selOpen = null;    // { id, before } : sélection ouverte, et son contenu à l'ouverture
 let selNormal = [];    // cases normales, pendant qu'une sélection est ouverte
@@ -505,7 +505,7 @@ let selUndo = null; // { id, label, removed (la sélection supprimée), index, t
 function offerSelUndo(s, label, index) {
   selUndo = { id: s.id, label, removed: JSON.parse(JSON.stringify(s)), index };
   startCountdown("sel-undo", () => { selUndo = null; renderSelBlock(); });
-  announce(`${label} ${t("undo.hint")}`);
+  announce(`${label} ${t("undo.hint", { n: undoMs / 1000 })}`); // délai réglé dans les options
 }
 const sameSet = (a, b) => a.length === b.length && a.every((id) => b.includes(id));
 function renderSelBlock(focusKey) {
