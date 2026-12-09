@@ -14,7 +14,7 @@ const ed = {
   name: $id("newName"), url: $id("newUrl"), urlLabel: $id("urlLabel"), urlHelp: $id("urlHelp"),
   fillBox: $id("fillBox"), chkField: $id("chkField"), chkButton: $id("chkButton"),
   pickBtn: $id("pickBtn"), backToUrl: $id("backToUrl"), advanced: $id("advanced"),
-  techUrl: $id("techUrl"), techFill: $id("techFill"), payload: $id("newPayload"), encode: $id("newEncode"),
+  techUrl: $id("techUrl"), techFill: $id("techFill"), payload: $id("newPayload"), encode: $id("newEncode"), ascii: $id("newAscii"),
   tryBtn: $id("tryBtn"), submit: $id("agencySubmit"), reset: $id("resetAgency"), cancel: $id("cancelEdit"),
   folder: $id("newFolder"), login: $id("newLogin"), loginErr: $id("loginErr"), share: $id("shareAgency"),
   form: addForm
@@ -204,7 +204,7 @@ async function saveDraft() {
   if (!draft) return chrome.storage.session.remove(AGENCY_DRAFT_KEY);
   await chrome.storage.session.set({
     [AGENCY_DRAFT_KEY]: {
-      ...draft, name: ed.name.value, url: ed.url.value, payload: ed.payload.value, encode: ed.encode.value, folder: ed.folder.value, login: ed.login.value,
+      ...draft, name: ed.name.value, url: ed.url.value, payload: ed.payload.value, encode: ed.encode.value, ascii: ed.ascii.checked, folder: ed.folder.value, login: ed.login.value,
       detUrl: ed.detUrl.value, detQ: ed.detQ.value, step2: !ed.form.hidden, step2Msg: ed.step2Msg.innerText // innerText : garde les retours à la ligne des avertissements
     }
   });
@@ -272,6 +272,7 @@ function startEdit(a) {
   ed.url.value = a.url;
   ed.payload.value = a.payload || "";
   ed.encode.value = (a.encode || []).join(", ");
+  ed.ascii.checked = Boolean(a.ascii);
   ed.login.value = a.login || "";
   ed.reset.hidden = !a.modified;
   showUpdateBox(a);
@@ -296,6 +297,7 @@ async function restoreDraft() {
   ed.url.value = saved.url || "";
   ed.payload.value = saved.payload || "";
   ed.encode.value = saved.encode || "";
+  ed.ascii.checked = Boolean(saved.ascii);
   ed.login.value = saved.login || "";
   ed.submit.textContent = saved.editing ? t("ed.saveEdit") : t("ed.add");
   ed.reset.hidden = !(saved.builtin && ORIGINAL_BY_ID.has(saved.id) && saved.editing);
@@ -384,6 +386,8 @@ for (const el of [ed.name, ed.url, ed.payload, ed.encode, ed.login]) {
   });
 }
 
+ed.ascii.addEventListener("change", () => { if (draft) saveDraft(); });
+
 const pickMsg = $id("pickMsg"); // messages du repérage, sous son bouton
 
 /* Repérage sur le site : autorisation Chrome, puis le script d'arrière-plan
@@ -416,7 +420,7 @@ ed.pickBtn.addEventListener("click", () => {
 ed.tryBtn.addEventListener("click", async () => {
   const builtin = draft.builtin ? ORIGINAL_BY_ID.get(draft.id) : null;
   const { spec, error } = checkSpec(
-    { url: ed.url.value, payload: draft.mode === "url" ? ed.payload.value : "", encode: draft.mode === "url" ? ed.encode.value : "" },
+    { url: ed.url.value, payload: draft.mode === "url" ? ed.payload.value : "", encode: draft.mode === "url" ? ed.encode.value : "", ascii: draft.mode === "url" && ed.ascii.checked },
     { allowOptions: Boolean(builtin) }
   );
   if (error) return flash(error, addMsg, "err");
@@ -479,13 +483,15 @@ addForm.addEventListener("submit", async (e) => {
   if (error) return flash(error, addMsg, "err");
   const id = draft.id;
   const name = ed.name.value.trim();
-  const raw = { url: ed.url.value, payload: draft.mode === "url" ? ed.payload.value : "", encode: draft.mode === "url" ? ed.encode.value : "" };
+  const raw = { url: ed.url.value, payload: draft.mode === "url" ? ed.payload.value : "", encode: draft.mode === "url" ? ed.encode.value : "", ascii: draft.mode === "url" && ed.ascii.checked };
 
   if (draft.builtin) {
     // Agence fournie, modifiée comme une agence ajoutée : on n'enregistre que
     // l'écart avec l'original (fill : repères, ou false = « adresse de recherche »).
     const original = ORIGINAL_BY_ID.get(id);
-    const { spec } = checkSpec(raw, { allowOptions: true });
+    const { spec: full } = checkSpec(raw, { allowOptions: true });
+    const { ascii: _ascii, ...spec } = full; // « sans accents » : seulement l'écart avec l'original, ci-dessous
+    const asciiOverride = raw.ascii !== Boolean(original.ascii) ? raw.ascii : undefined;
     const { [OVERRIDES_KEY]: overrides = {} } = await chrome.storage.local.get(OVERRIDES_KEY);
     let fillOverride; // undefined : comme l'original
     if (draft.mode === "url") {
@@ -506,10 +512,10 @@ addForm.addEventListener("submit", async (e) => {
     const loginOverride = login ? (login === original.login && !movedSite ? undefined : login) : (original.login ? false : undefined);
     const same = spec.url === original.url && (spec.payload || "") === (original.payload || "")
       && (spec.encode || []).join() === (original.encode || []).join() && fillOverride === undefined && !renamed
-      && loginOverride === undefined;
+      && loginOverride === undefined && asciiOverride === undefined;
     if (same) delete overrides[id];
     else overrides[id] = { ...spec, ...(fillOverride !== undefined ? { fill: fillOverride } : {}), ...(renamed ? { name } : {}),
-      ...(loginOverride !== undefined ? { login: loginOverride } : {}) };
+      ...(loginOverride !== undefined ? { login: loginOverride } : {}), ...(asciiOverride !== undefined ? { ascii: asciiOverride } : {}) };
     await chrome.storage.local.set({ [OVERRIDES_KEY]: overrides });
     await markOverrideSeen(id, !same); // version enregistrée maintenant : plus de « Mise à jour »
 
