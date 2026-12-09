@@ -505,7 +505,7 @@ let selUndo = null; // { id, label, removed (la sélection supprimée), index, t
 function offerSelUndo(s, label, index) {
   selUndo = { id: s.id, label, removed: JSON.parse(JSON.stringify(s)), index };
   startCountdown("sel-undo", () => { selUndo = null; renderSelBlock(); });
-  announce(`${label} ${t("undo.hint")}`);
+  announce(`${label} ${t("undo.hint", { n: undoMs / 1000 })}`); // délai réglé dans les options
 }
 const sameSet = (a, b) => a.length === b.length && a.every((id) => b.includes(id));
 function renderSelBlock(focusKey) {

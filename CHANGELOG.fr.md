@@ -6,6 +6,9 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Lecteurs d'écran : l'annonce d'une annulation possible donne le délai réellement réglé dans les options (5, 10, 15 ou 20 secondes), au lieu de toujours dire « quinze secondes ».
+- Éditeur d'agence : le titre « Réglages de « … » » passe à la ligne au lieu de couper le nom de l'agence.
+
 ## 3.11.14 — 9 décembre 2026 (Chrome Web Store)
 
 - Sécurité : un fichier de configuration ou un code de partage piégé (une valeur d'un type inattendu, par exemple) est refusé proprement, avec le message habituel du fichier ou du code non reconnu, au lieu d'interrompre l'import sans rien dire.

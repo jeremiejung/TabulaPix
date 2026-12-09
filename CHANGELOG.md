@@ -6,6 +6,9 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- Screen readers: the undo announcement gives the delay actually set in the options (5, 10, 15 or 20 seconds), instead of always saying “fifteen seconds”.
+- Agency editor: the “Configure “…”” title wraps instead of cutting off the agency's name.
+
 ## 3.11.14 — 9 December 2026 (Chrome Web Store)
 
 - Security: a tampered configuration file or share code (a value of an unexpected type, for example) is cleanly refused, with the usual message for an unrecognised file or code, instead of stopping the import silently.

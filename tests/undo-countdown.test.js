@@ -50,6 +50,7 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   await p.evaluate(async () => { const a = (await loadAgencies()).all.find((x) => x.id === 'ap'); await deleteAgency(a); });
   await p.waitForTimeout(400);
   const row = await p.evaluate(() => { const b = document.querySelector('.undo-row .cd-btn'); return b && { text: b.textContent, arrow: !!b.querySelector('svg.cd-arrow'), cd: b.dataset.cd, label: b.getAttribute('aria-label') }; });
+  check('annonce vocale : le délai réglé (10 s par défaut)', (await p.evaluate(() => document.getElementById('live').textContent)).includes('pendant 10 secondes'), await p.evaluate(() => document.getElementById('live').textContent));
   check('ligne supprimée : « ↶ Annuler · 10 »', row && row.text === 'Annuler·10' && row.arrow && row.cd === 'undo' && row.label === 'Annuler', JSON.stringify(row));
   await p.click('.undo-row .cd-btn'); await p.waitForTimeout(500);
   check('Annuler : l’agence revient', await p.evaluate(() => !!document.querySelector('li.agency[data-id="ap"]')));
@@ -80,6 +81,12 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   await p.evaluate(() => { const s = document.getElementById('undoSelect'); s.value = '5'; s.dispatchEvent(new Event('change')); });
   await p.waitForTimeout(300);
   check('options : 5 s enregistré', (await sw.evaluate(() => chrome.storage.local.get('undoSeconds'))).undoSeconds === 5);
+  await p.evaluate(() => document.querySelector('[data-sel="none"]').click());
+  await p.evaluate(() => { const b = document.querySelector('[data-sel="none"]'); if (countdownActive('bulk')) { stopCountdown('bulk'); bulkUndo = null; drawSelBar(); } });
+  await p.click('#organize'); await p.waitForTimeout(300);
+  await p.evaluate(async () => { const a = (await loadAgencies()).all.find((x) => x.id === 'sipa'); await deleteAgency(a); }); await p.waitForTimeout(400);
+  check('annonce vocale : suit le réglage (5 s)', (await p.evaluate(() => document.getElementById('live').textContent)).includes('pendant 5 secondes'), await p.evaluate(() => document.getElementById('live').textContent));
+  await p.click('.undo-row .cd-btn'); await p.waitForTimeout(400); await p.click('#organize'); await p.waitForTimeout(300);
   await p.evaluate(() => document.querySelector('[data-sel="none"]').click());
   check('Aucune avec 5 s : « ↶ 5 »', (await none()).text === '5', JSON.stringify(await none()));
   await sw.evaluate(() => chrome.storage.local.set({ undoSeconds: 20 })); await p.waitForTimeout(300);

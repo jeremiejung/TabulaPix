@@ -210,7 +210,7 @@ function offerUndo(label, snapshot, place, restored) {
   undo = { label, snapshot, place, restored };
   startCountdown("undo", finishUndo);
   applyUndo();
-  announce(`${label} ${t("undo.hint")}`);
+  announce(`${label} ${t("undo.hint", { n: undoMs / 1000 })}`); // délai réglé dans les options
 }
 function finishUndo() {
   if (!undo) return;

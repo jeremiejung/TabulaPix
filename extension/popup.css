@@ -324,7 +324,9 @@ summary:hover { color: color-mix(in srgb, CanvasText 80%, var(--focus)); }
 .primary { min-height: 30px; padding: 0 14px; font: 600 13px system-ui, sans-serif; color: var(--on-accent); background: var(--accent); border: 0; border-radius: var(--r-control); cursor: pointer; }
 #back, #edBack { display: inline-flex; align-items: center; gap: 5px; flex: none; margin-left: auto; height: 28px; padding: 0 10px; font: 600 12px system-ui, sans-serif; color: inherit; background: Canvas; border: 1px solid var(--line); border-radius: var(--r-control); cursor: pointer; }
 #back:hover, #edBack:hover { background: color-mix(in srgb, CanvasText 7%, Canvas); }
-#editorTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Le nom de l'agence modifiée se lit en entier : le titre passe à la ligne (jamais coupé par « … »). */
+#editorView > header { align-items: flex-start; }
+#editorTitle { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
 .bar button.primary { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
 /* Bouton principal pas encore utilisable : neutre (pas un second rouge à l'écran) */
 .bar button.primary:disabled, .primary:disabled { opacity: 1; color: var(--muted); background: color-mix(in srgb, CanvasText 7%, Canvas); border-color: transparent; }
