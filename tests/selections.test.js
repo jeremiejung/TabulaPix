@@ -190,6 +190,8 @@ const [EXT, OUT] = process.argv.slice(2);
   await p.fill('.sel-row[data-id=s0] .sel-input', 'Infos'); await p.keyboard.press('Enter');
   check('renommage', await p.evaluate(() => selections[0].name === 'Infos'));
   await p.focus('.sel-row[data-id=s0] .sel-input'); await p.keyboard.press('Alt+ArrowDown');
+  // Le déplacement est enregistré puis redessiné : on attend qu'il soit fait (échec intermittent sinon).
+  await p.waitForFunction(() => selections[1] && selections[1].id === 's0', null, { timeout: 2000 }).catch(() => {});
   check('Alt+↓ range', await p.evaluate(() => selections[1].id === 's0'));
   await p.click('#organize'); await p.waitForTimeout(250);
   check('Terminé : bloc caché, pastilles actives', await p.evaluate(() => selBlock.hidden && !selMore.disabled));
