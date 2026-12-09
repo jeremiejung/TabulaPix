@@ -6,6 +6,11 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.11.12 — 9 December 2026 (Chrome Web Store)
+
+- New option in ⚙, under the Sirius subdomain: **Search in the Sirius article on screen** (ticked by default). Unticked, the Sirius search always opens in a separate tab, even from an article, which is handier on a small screen. It is part of the exported and imported settings.
+- Typing keywords while the list is scrolled to the bottom no longer moves it up with each keystroke.
+
 ## 3.11.11 — 9 December 2026 (Chrome Web Store)
 
 - The undo countdown is a gauge that empties inside the button, instead of a dark fill that fades. When **All** and **None** are shrunk to icons (narrow panel), the button shows only the undo arrow: the gauge tells the time left, and nothing spills out of the button any more.

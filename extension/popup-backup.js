@@ -126,6 +126,7 @@ function addedLines(r) {
 function settingValue(id, v) {
   if (v === null || v === undefined) return t("backup.fx.absent");
   if (id === "language") return t("backup.lang." + v);
+  if (OPTION_BY_ID.get(id.slice(4))?.type === "check") return t(v === "on" ? "backup.check.on" : "backup.check.off");
   if (id === "undoSeconds") return t("backup.undo.value", { n: v });
   if (id === "tabGroups") return t(v.enabled ? "backup.tg.on" : "backup.tg.off") + (v.enabled && v.collapsed ? t("backup.tg.collapsed") : "");
   return v;

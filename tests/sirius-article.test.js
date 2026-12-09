@@ -52,6 +52,14 @@ async function run(extDir, granted) {
   const tabs = await siriusTabs();
   check('hors article : la page de recherche d’images', tabs.includes('https://test.sirius.press/search/images?search=macron'), JSON.stringify(tabs));
   check('l’article n’a pas bougé', (await art.evaluate(() => location.pathname)) === '/articles/185013/medias/search/images');
+  // Option décochée dans ⚙ : même depuis un article, la recherche s'ouvre dans un onglet à part.
+  if (granted) {
+    await sw.evaluate(() => chrome.storage.local.set({ options: { siriusSubdomain: 'test', siriusInArticle: 'off' } }));
+    const art2 = await ctx.newPage(); await art2.goto('https://test.sirius.press/articles/42/'); await art2.bringToFront();
+    await sweepSirius('chirac'); await art2.waitForTimeout(1200);
+    const t2 = await siriusTabs();
+    check('option décochée : onglet à part, article intact', t2.includes('https://test.sirius.press/search/images?search=chirac') && (await art2.evaluate(() => location.pathname)) === '/articles/42/', JSON.stringify(t2));
+  }
   await ctx.close();
 }
 (async () => {
