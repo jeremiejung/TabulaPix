@@ -6,7 +6,9 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
-- Screen readers: the undo announcement gives the delay actually set in the options (5, 10, 15 or 20 seconds), instead of always saying “fifteen seconds”.
+## 3.11.15 — 9 December 2026 (Chrome Web Store)
+
+- Screen readers: the undo announcement gives the delay actually set in the options (5, 10, 15 or 20 seconds), instead of always saying “fifteen seconds”. Same for the **All** and **None** announcement.
 - Agency editor: the “Configure “…”” title wraps instead of cutting off the agency's name.
 
 ## 3.11.14 — 9 December 2026 (Chrome Web Store)

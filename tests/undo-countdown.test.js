@@ -18,6 +18,7 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   await p.evaluate(() => document.querySelector('[data-sel="none"]').click());
   let b = await none();
   check('Aucune : tout décoché', (await ticked()) === '', await ticked());
+  check('Aucune : annonce du délai réglé', (await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(document.getElementById('live').textContent))))).includes('pendant 10 secondes'), await p.evaluate(() => document.getElementById('live').textContent));
   check('Aucune devient « ↶ 10 », nommé « Annuler »', b.text === '10' && b.arrow && b.cd === 'bulk' && /Annuler/.test(b.label), JSON.stringify(b));
   check('même largeur', Math.abs((await p.evaluate(() => document.querySelector('[data-sel="none"]').getBoundingClientRect().width)) - w0) < 1);
   await p.evaluate(() => document.querySelector('[data-sel="none"]').click());
