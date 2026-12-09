@@ -374,6 +374,15 @@ const AGENCIES = [
     defaultChecked: false,
     url: "https://www.photo12.com/fr/images?search={q}"
   },
+  {
+    // Le formulaire du site envoie la recherche en POST, mais recherche.php accepte aussi
+    // l'adresse (?s=) et ouvre la même page de résultats : pas de champ à remplir.
+    id: "roger-viollet",
+    name: "Roger-Viollet",
+    folder: "tp-archives",
+    defaultChecked: false,
+    url: "https://www.roger-viollet.fr/recherche.php?s={q}"
+  },
 
   /* ---------- Services presse ---------- */
   /* Espaces presse des diffuseurs et des studios : décochés à l'installation. */

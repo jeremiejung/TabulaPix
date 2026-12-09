@@ -8,6 +8,7 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## 3.11.13 — 9 décembre 2026 (Chrome Web Store)
 
+- Nouvelle agence livrée : **Roger-Viollet**, dans le dossier Archives (décochée à l'installation). Si vous l'aviez déjà ajoutée vous-même, elle est rattachée à l'agence livrée, sans doublon et avec vos réglages.
 - Warner Bros. Discovery : une recherche avec des accents ne donne plus d'erreur 403. Le site refuse tout caractère accentué dans l'adresse, alors que sa recherche n'en tient pas compte : les mots-clés y partent sans accents (é devient e, à devient a, etc.), et œ, ’ ou « » sont remplacés par oe, ' et ". Les autres agences reçoivent toujours les accents.
 - Nouveau réglage d'agence, dans ses **Détails techniques** : **Mots-clés sans accents ni caractères spéciaux** (décoché par défaut, coché pour Warner Bros. Discovery). Il permet de corriger soi-même une agence ajoutée qui répond par une erreur dès qu'un mot-clé contient un accent. Il suit l'agence dans l'export, l'import et le code de partage.
 
