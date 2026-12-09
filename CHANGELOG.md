@@ -6,6 +6,11 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.11.14 — 9 December 2026 (Chrome Web Store)
+
+- Security: a tampered configuration file or share code (a value of an unexpected type, for example) is cleanly refused, with the usual message for an unrecognised file or code, instead of stopping the import silently.
+- Security: while locating the search field on a site, only the user's real clicks count; a click simulated by the page's script no longer picks anything.
+
 ## 3.11.13 — 9 December 2026 (Chrome Web Store)
 
 - New built-in agency: **Roger-Viollet**, in the Archives folder (unticked on install). If you had already added it yourself, it is attached to the built-in agency, without a duplicate and with your settings.

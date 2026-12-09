@@ -890,7 +890,9 @@ function pickerUI(agencyName, T) {
     Object.assign(box.style, { display: "block", left: r.left - 3 + "px", top: r.top - 3 + "px", width: r.width + "px", height: r.height + "px" });
   }
 
-  const inPanel = (e) => e.composedPath().includes(host);
+  // Seuls les gestes de l'utilisateur comptent : un clic simulé par le script de la page
+  // (isTrusted faux) ne choisit rien, et n'est pas bloqué non plus (la page reste à elle).
+  const inPanel = (e) => !e.isTrusted || e.composedPath().includes(host);
   const target = (e) => (step === "input" ? (isField(e.target) ? e.target : null) : asButton(e.target));
 
   function onMove(e) { if (step === "done" || inPanel(e)) return; highlight(target(e)); }

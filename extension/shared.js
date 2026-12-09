@@ -663,7 +663,12 @@ async function buildConfigExport(parts = EXPORT_PARTS) {
 // Vérifie un fichier importé (il peut venir d'un collègue : rien n'est pris
 // tel quel) et le traduit en valeurs à enregistrer.
 // Renvoie { storage, summary, hosts } ou { error }.
+// Fichier venu d'ailleurs : toute valeur piégée qui ferait échouer la lecture (objet à la
+// place d'un texte…) donne « fichier non reconnu », jamais une erreur non gérée.
 function parseConfigImport(file) {
+  try { return readConfigImport(file); } catch (_) { return { error: "backup.err.format" }; }
+}
+function readConfigImport(file) {
   if (!file || typeof file !== "object" || file.format !== CONFIG_FORMAT || !Array.isArray(file.agencies)) {
     return { error: "backup.err.format" };
   }
