@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Sécurité : pendant le repérage du champ de recherche sur un site, seuls les vrais clics de l'utilisateur comptent ; un clic simulé par le script de la page ne choisit plus rien.
+
 ## 3.11.13 — 9 décembre 2026 (Chrome Web Store)
 
 - Nouvelle agence livrée : **Roger-Viollet**, dans le dossier Archives (décochée à l'installation). Si vous l'aviez déjà ajoutée vous-même, elle est rattachée à l'agence livrée, sans doublon et avec vos réglages.
