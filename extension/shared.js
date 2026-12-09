@@ -17,6 +17,15 @@ function optionValue(id, values) {
   return new RegExp(def.pattern).test(raw) ? raw : def.default;
 }
 
+// Mots-clés sans accents ni caractères spéciaux (agences « ascii ») : accents retirés,
+// ligatures et ponctuation typographique remplacées, tout autre caractère non ASCII
+// remplacé par une espace.
+function asciiQuery(q) {
+  const map = { "œ": "oe", "Œ": "OE", "æ": "ae", "Æ": "AE", "ß": "ss", "’": "'", "‘": "'", "«": '"', "»": '"', "“": '"', "”": '"' };
+  return q.normalize("NFD").replace(/\p{M}/gu, "").replace(/[œŒæÆß’‘«»“”]/g, (c) => map[c])
+    .replace(/[^\x20-\x7e]/g, " ").replace(/\s+/g, " ").trim();
+}
+
 // Remplace les {opt:id} d'une adresse.
 function applyOptions(url, values) {
   return url.replace(/\{opt:([A-Za-z0-9_]+)\}/g, (_, id) => encodeURIComponent(optionValue(id, values)));

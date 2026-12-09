@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.11.13 — 9 December 2026 (Chrome Web Store)
+
 - Warner Bros. Discovery: a search with accents no longer returns a 403 error. The site refuses any accented character in the address, while its search ignores accents: keywords are sent there without accents (é becomes e, à becomes a, and so on), and œ, ’ or « » become oe, ' and ". Other agencies still receive the accents.
 - New agency setting, in its **Technical details**: **Keywords without accents or special characters** (unticked by default, ticked for Warner Bros. Discovery). It lets you fix an added agency that answers with an error as soon as a keyword has an accent. It follows the agency in export, import and share codes.
 

@@ -58,6 +58,17 @@ async function run(extDir, granted) {
     const art2 = await ctx.newPage(); await art2.goto('https://test.sirius.press/articles/42/'); await art2.bringToFront();
     await sweepSirius('chirac'); await art2.waitForTimeout(1200);
     const t2 = await siriusTabs();
+    // Case « sans accents » cochée sur Sirius : la recherche dans l'article part sans accents aussi.
+    await sw.evaluate(() => chrome.storage.local.set({ options: { siriusSubdomain: 'test' }, agencyOverrides: { sirius: { url: 'https://{opt:siriusSubdomain}.sirius.press/search/images?search={q}', ascii: true } } }));
+    const art3 = await ctx.newPage(); await art3.goto('https://test.sirius.press/articles/7/'); await art3.bringToFront();
+    await sw.evaluate(async () => {
+      const options = await loadOptions(); const agencies = (await loadAgencies(options)).all;
+      const a = agencies.find((x) => x.id === 'sirius');
+      await sweep(validJobs([{ id: 'sirius', url: applyOptions(a.url, options).split('{q}').join('cafe') }], options, agencies), 'café');
+    }); await art3.waitForTimeout(1200);
+    const in3 = await art3.evaluate(() => document.querySelector('[role=dialog] input')?.value);
+    check('case « sans accents » : dans l’article aussi', in3 === 'cafe', in3);
+    await sw.evaluate(() => chrome.storage.local.set({ agencyOverrides: {}, options: { siriusSubdomain: 'test', siriusInArticle: 'off' } }));
     check('option décochée : onglet à part, article intact', t2.includes('https://test.sirius.press/search/images?search=chirac') && (await art2.evaluate(() => location.pathname)) === '/articles/42/', JSON.stringify(t2));
   }
   await ctx.close();

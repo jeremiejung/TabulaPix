@@ -26,15 +26,6 @@ async function applySteps(text, steps) {
   return typeof value === "string" ? value : bytesToBase64(value);
 }
 
-// Mots-clés sans accents ni caractères spéciaux (agences « ascii ») : accents retirés,
-// ligatures et ponctuation typographique remplacées, tout autre caractère non ASCII
-// remplacé par une espace.
-function asciiQuery(q) {
-  const map = { "œ": "oe", "Œ": "OE", "æ": "ae", "Æ": "AE", "ß": "ss", "’": "'", "‘": "'", "«": '"', "»": '"', "“": '"', "”": '"' };
-  return q.normalize("NFD").replace(/\p{M}/gu, "").replace(/[œŒæÆß’‘«»“”]/g, (c) => map[c])
-    .replace(/[^\x20-\x7e]/g, " ").replace(/\s+/g, " ").trim();
-}
-
 async function buildUrl(agency, q, options) {
   if (agency.ascii) q = asciiQuery(q);
   // {q:slug} : mots séparés par des tirets (ex. « estonie-frontière »).
