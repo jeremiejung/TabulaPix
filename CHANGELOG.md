@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.11.12 — 9 December 2026 (Chrome Web Store)
+
 - Typing keywords while the list is scrolled to the bottom no longer moves it up with each keystroke.
 
 ## 3.11.11 — 9 December 2026 (Chrome Web Store)

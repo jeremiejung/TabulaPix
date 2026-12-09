@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.11.12 — 9 décembre 2026 (Chrome Web Store)
+
 - Taper des mots-clés alors que la liste est défilée jusqu'en bas ne la fait plus remonter à chaque frappe.
 
 ## 3.11.11 — 9 décembre 2026 (Chrome Web Store)
