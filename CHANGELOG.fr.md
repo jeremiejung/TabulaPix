@@ -6,6 +6,7 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Sécurité : un fichier de configuration ou un code de partage piégé (une valeur d'un type inattendu, par exemple) est refusé proprement, avec le message habituel du fichier ou du code non reconnu, au lieu d'interrompre l'import sans rien dire.
 - Sécurité : pendant le repérage du champ de recherche sur un site, seuls les vrais clics de l'utilisateur comptent ; un clic simulé par le script de la page ne choisit plus rien.
 
 ## 3.11.13 — 9 décembre 2026 (Chrome Web Store)

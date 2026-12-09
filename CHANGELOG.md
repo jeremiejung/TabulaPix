@@ -6,6 +6,7 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- Security: a tampered configuration file or share code (a value of an unexpected type, for example) is cleanly refused, with the usual message for an unrecognised file or code, instead of stopping the import silently.
 - Security: while locating the search field on a site, only the user's real clicks count; a click simulated by the page's script no longer picks anything.
 
 ## 3.11.13 — 9 December 2026 (Chrome Web Store)
