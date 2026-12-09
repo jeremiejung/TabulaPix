@@ -27,6 +27,10 @@
  *                           du fichier), réglable par chacun via le bouton ⚙
  *            Sans {q} ni {payload} (et sans « fill »), la page est simplement
  *            ouverte et les mots-clés sont copiés dans le presse-papiers.
+ *   ascii    (facultatif) true = mots-clés sans accents ni caractères spéciaux
+ *            (« mélanaia » → « melanaia », œ → oe, ’ → ') : pour les sites qui
+ *            refusent ces caractères dans l'adresse (erreur 403) alors que
+ *            leur recherche ne tient pas compte des accents.
  *
  * Champs avancés (pour les sites qui « emballent » la recherche dans l'URL) :
  *   payload  texte modèle (souvent du JSON) contenant {q}. Ici {q} est inséré
@@ -408,6 +412,9 @@ const AGENCIES = [
     name: "Warner Bros. Discovery",
     folder: "tp-presse",
     defaultChecked: false,
+    // Le pare-feu du site refuse tout caractère accentué dans l'adresse (erreur 403) ;
+    // sa recherche ignore les accents (« cafe » = « café ») : on les retire.
+    ascii: true,
     url: "https://press.wbd.com/fr-fr/search?search_api_fulltext={q}&type=image"
   },
   {

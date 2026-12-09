@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- Warner Bros. Discovery: a search with accents (“mélanaia”) no longer returns a 403 error. The site refuses any accented character in the address, while its search ignores accents: keywords are sent there without accents (“melanaia”), and œ, ’ or « » become oe, ' and ". Other agencies still receive the accents.
+
 ## 3.11.12 — 9 December 2026 (Chrome Web Store)
 
 - New option in ⚙, under the Sirius subdomain: **Search in the Sirius article on screen** (ticked by default). Unticked, the Sirius search always opens in a separate tab, even from an article, which is handier on a small screen. It is part of the exported and imported settings.
