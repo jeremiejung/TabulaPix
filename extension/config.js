@@ -27,6 +27,10 @@
  *                           du fichier), réglable par chacun via le bouton ⚙
  *            Sans {q} ni {payload} (et sans « fill »), la page est simplement
  *            ouverte et les mots-clés sont copiés dans le presse-papiers.
+ *   ascii    (facultatif) true = mots-clés sans accents ni caractères spéciaux
+ *            (é → e, à → a, œ → oe, ’ → ', etc.) : pour les sites qui
+ *            refusent ces caractères dans l'adresse (erreur 403) alors que
+ *            leur recherche ne tient pas compte des accents.
  *
  * Champs avancés (pour les sites qui « emballent » la recherche dans l'URL) :
  *   payload  texte modèle (souvent du JSON) contenant {q}. Ici {q} est inséré
@@ -370,6 +374,15 @@ const AGENCIES = [
     defaultChecked: false,
     url: "https://www.photo12.com/fr/images?search={q}"
   },
+  {
+    // Le formulaire du site envoie la recherche en POST, mais recherche.php accepte aussi
+    // l'adresse (?s=) et ouvre la même page de résultats : pas de champ à remplir.
+    id: "roger-viollet",
+    name: "Roger-Viollet",
+    folder: "tp-archives",
+    defaultChecked: false,
+    url: "https://www.roger-viollet.fr/recherche.php?s={q}"
+  },
 
   /* ---------- Services presse ---------- */
   /* Espaces presse des diffuseurs et des studios : décochés à l'installation. */
@@ -408,6 +421,9 @@ const AGENCIES = [
     name: "Warner Bros. Discovery",
     folder: "tp-presse",
     defaultChecked: false,
+    // Le pare-feu du site refuse tout caractère accentué dans l'adresse (erreur 403) ;
+    // sa recherche ignore les accents (« cafe » = « café ») : on les retire.
+    ascii: true,
     url: "https://press.wbd.com/fr-fr/search?search_api_fulltext={q}&type=image"
   },
   {

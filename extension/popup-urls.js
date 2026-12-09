@@ -27,6 +27,7 @@ async function applySteps(text, steps) {
 }
 
 async function buildUrl(agency, q, options) {
+  if (agency.ascii) q = asciiQuery(q);
   // {q:slug} : mots séparés par des tirets (ex. « estonie-frontière »).
   const slug = q.split(/\s+/).filter(Boolean).map(encodeURIComponent).join("-");
   let url = applyOptions(agency.url, options).split("{q:slug}").join(slug).split("{q}").join(encodeURIComponent(q));

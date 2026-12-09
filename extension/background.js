@@ -161,7 +161,7 @@ function validJobs(jobs, options, agencies) {
     const article = agency.article && !agency.custom && typeof agency.article.path === "string" && typeof agency.article.url === "string"
       && (!agency.article.option || optionValue(agency.article.option, options) === "on") // désactivée dans ⚙ : onglet à part
       ? { path: agency.article.path, url: applyOptions(agency.article.url, options) } : null;
-    out.push({ id: agency.id, url: job.url, host, fill: agency.fill || null, folder, article,
+    out.push({ id: agency.id, url: job.url, host, fill: agency.fill || null, folder, article, ascii: Boolean(agency.ascii),
       login: loginPage(agency, options), wallTitle: agency.login && typeof agency.loggedOutTitle === "string" ? agency.loggedOutTitle : null });
   }
   return out;
@@ -344,9 +344,10 @@ async function searchInArticle(jobs, q) {
     try { m = job.article && here.protocol === "https:" && here.hostname === job.host && new RegExp(job.article.path).exec(here.pathname); } catch (_) { /* motif invalide */ }
     if (!m || !/^\d{1,12}$/.test(m[1] || "")) { rest.push(job); continue; }
     let u = null;
-    try { u = new URL(job.article.url.split("{article}").join(m[1]).split("{q}").join(encodeURIComponent(q))); } catch (_) { /* adresse invalide */ }
+    const words = job.ascii ? asciiQuery(q) : q; // agence « sans accents » : aussi dans l'article
+    try { u = new URL(job.article.url.split("{article}").join(m[1]).split("{q}").join(encodeURIComponent(words))); } catch (_) { /* adresse invalide */ }
     if (!u || u.protocol !== "https:" || u.hostname !== job.host) { rest.push(job); continue; }
-    await openInArticle(active.id, u, q);
+    await openInArticle(active.id, u, words);
   }
   return rest;
 }

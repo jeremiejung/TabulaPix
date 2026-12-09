@@ -17,6 +17,15 @@ function optionValue(id, values) {
   return new RegExp(def.pattern).test(raw) ? raw : def.default;
 }
 
+// Mots-clés sans accents ni caractères spéciaux (agences « ascii ») : accents retirés,
+// ligatures et ponctuation typographique remplacées, tout autre caractère non ASCII
+// remplacé par une espace.
+function asciiQuery(q) {
+  const map = { "œ": "oe", "Œ": "OE", "æ": "ae", "Æ": "AE", "ß": "ss", "’": "'", "‘": "'", "«": '"', "»": '"', "“": '"', "”": '"' };
+  return q.normalize("NFD").replace(/\p{M}/gu, "").replace(/[œŒæÆß’‘«»“”]/g, (c) => map[c])
+    .replace(/[^\x20-\x7e]/g, " ").replace(/\s+/g, " ").trim();
+}
+
 // Remplace les {opt:id} d'une adresse.
 function applyOptions(url, values) {
   return url.replace(/\{opt:([A-Za-z0-9_]+)\}/g, (_, id) => encodeURIComponent(optionValue(id, values)));
@@ -65,6 +74,7 @@ function checkSpec(raw, { allowOptions = false } = {}) {
   if (u.protocol !== "https:" || !u.hostname) return { error: t("spec.https") };
   const spec = { url };
   if (url.includes("{payload}")) { spec.payload = payload; spec.encode = encode; }
+  if (raw.ascii === true) spec.ascii = true; // mots-clés sans accents ni caractères spéciaux
   return { spec };
 }
 
@@ -167,6 +177,7 @@ function hostOf(url, options) {
 // Le délai propre au site (Bloomberg) n'est gardé que sur le même site, comme
 // la page de connexion livrée et la détection de la page « sans session ».
 // override.login : autre page de connexion, ou false = aucune.
+// override.ascii : true = mots-clés sans accents, false = avec (contre l'agence fournie).
 function applyOverride(agency, override, options) {
   if (!override || typeof override !== "object") return agency;
   const { spec } = checkSpec(override, { allowOptions: true });
@@ -184,6 +195,7 @@ function applyOverride(agency, override, options) {
   const login = cleanLogin(override.login, hostOf(spec.url, options), options); // sur le site de l'agence seulement
   if (override.login === false) { delete out.login; delete out.loggedOutTitle; }
   else if (login && (login !== agency.login || !sameHost)) { out.login = login; delete out.loggedOutTitle; }
+  if (override.ascii === false) delete out.ascii; else if (override.ascii === true) out.ascii = true;
   if (override.fill === false) delete out.fill;
   else if (picked) {
     delete picked.delay;
@@ -273,6 +285,7 @@ function overrideFromCustom(a, c, options) {
   if (c.fill && !same(c.fill, a.fill && { input: a.fill.input, ...(a.fill.submit ? { submit: a.fill.submit } : {}) })) ov.fill = c.fill;
   else if (!c.fill && a.fill) ov.fill = false;
   if (c.name !== a.name) ov.name = c.name;
+  if (c.ascii && !a.ascii) ov.ascii = true; // sans accents chez lui : gardé (l'inverse : l'agence fournie sait mieux)
   const shipped = loginPage(a, options);
   // Sans page de connexion chez lui : celle de l'agence fournie s'ajoute (rien à retirer).
   if (c.login && c.login !== a.login && c.login !== shipped) ov.login = c.login;
@@ -624,9 +637,9 @@ async function buildConfigExport(parts = EXPORT_PARTS) {
     if (!want.has("agencies")) return entry;
     const src = builtin ? overrides[id] : a;
     if (builtin && src && typeof src === "object") {
-      for (const k of ["name", "url", "payload", "encode", "fill", "login"]) if (src[k] !== undefined) entry[k] = src[k];
+      for (const k of ["name", "url", "payload", "encode", "fill", "login", "ascii"]) if (src[k] !== undefined) entry[k] = src[k];
     } else if (!builtin) {
-      for (const k of ["url", "payload", "encode", "fill", "login"]) if (a[k] !== undefined) entry[k] = a[k];
+      for (const k of ["url", "payload", "encode", "fill", "login", "ascii"]) if (a[k] !== undefined) entry[k] = a[k];
     }
     return entry;
   });
@@ -696,8 +709,8 @@ function parseConfigImport(file) {
       if (!original) { unknown++; continue; } // agence fournie par une autre version
       if (removed.has(e.id) || order.includes(e.id)) { skipped++; continue; }
       seen.add(e.id);
-      const hasOverride = ["name", "url", "payload", "encode", "fill", "login"].some((k) => e[k] !== undefined)
-        && (e.name !== original.name || e.url !== undefined || e.fill !== undefined || e.login !== undefined);
+      const hasOverride = ["name", "url", "payload", "encode", "fill", "login", "ascii"].some((k) => e[k] !== undefined)
+        && (e.name !== original.name || e.url !== undefined || e.fill !== undefined || e.login !== undefined || (typeof e.ascii === "boolean" && e.ascii !== Boolean(original.ascii)));
       if (hasOverride) {
         const ov = { url: e.url !== undefined ? e.url : original.url };
         if (e.payload !== undefined) { ov.payload = e.payload; ov.encode = e.encode; }
@@ -708,10 +721,11 @@ function parseConfigImport(file) {
         if (name && name !== original.name && name.length <= 40) ov.name = name;
         if (e.login === false && original.login) ov.login = false; // page de connexion livrée retirée
         else { const login = cleanLogin(e.login, null, {}); if (login && login !== original.login) ov.login = login; }
+        if (typeof e.ascii === "boolean" && e.ascii !== Boolean(original.ascii)) ov.ascii = e.ascii; // sans accents : seulement l'écart
         const applied = applyOverride(original, ov, options);
         if (applied.modified) {
-          const { spec } = checkSpec(ov, { allowOptions: true });
-          overrides[e.id] = { ...spec, ...(ov.fill !== undefined ? { fill: ov.fill } : {}), ...(ov.name ? { name: ov.name } : {}), ...(ov.login !== undefined ? { login: ov.login } : {}) };
+          const { spec } = checkSpec({ ...ov, ascii: undefined }, { allowOptions: true });
+          overrides[e.id] = { ...spec, ...(ov.fill !== undefined ? { fill: ov.fill } : {}), ...(ov.name ? { name: ov.name } : {}), ...(ov.login !== undefined ? { login: ov.login } : {}), ...(ov.ascii !== undefined ? { ascii: ov.ascii } : {}) };
         }
       }
     } else {

@@ -148,6 +148,10 @@
             <input id="newEncode" autocomplete="off" spellcheck="false" placeholder="ex. hex   ou   uri, gzip, base64, uri" data-i18n-placeholder="ed.encode.placeholder" aria-describedby="encodeErr">
             <p class="status err field-err" id="encodeErr"></p>
           </div>
+          <div class="field check-field">
+            <label class="check-line"><input type="checkbox" id="newAscii" aria-describedby="asciiHelp"> <span data-i18n="ed.ascii">Mots-clés sans accents ni caractères spéciaux</span></label>
+            <p class="help" id="asciiHelp" data-i18n="ed.ascii.help">Pour les sites qui répondent par une erreur (403…) dès qu'un mot-clé contient un accent : é part en e, à en a, œ en oe, ’ en ', etc.</p>
+          </div>
         </div>
         <p class="help" id="techFill" hidden></p>
       </details>
