@@ -61,6 +61,19 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   await p.evaluate(() => { if (countdowns.has('bulk')) countdowns.get('bulk').left = 300; });
   await p.waitForTimeout(700);
   check('focus clavier sur le bouton : le décompte attend', focused && await p.evaluate(() => countdowns.has('bulk')), focused);
+  // Jauge : pleine au départ, elle se vide avec le temps.
+  await p.evaluate(() => { stopCountdown('bulk'); bulkUndo = null; drawSelBar(); document.querySelector('[data-sel="none"]').click(); });
+  const g0 = await p.evaluate(() => Number(document.querySelector('[data-cd="bulk"]').style.getPropertyValue('--cd-p')));
+  await p.evaluate(() => { countdowns.get('bulk').left = countdowns.get('bulk').total / 2; paintCountdowns(); });
+  const g1 = await p.evaluate(() => Number(document.querySelector('[data-cd="bulk"]').style.getPropertyValue('--cd-p')));
+  check('jauge : pleine puis à moitié', g0 > 0.95 && Math.abs(g1 - 0.5) < 0.01, g0 + ' ' + g1);
+  // Ligne trop étroite (Tout / Aucune en icônes) : la flèche seule, sans chiffre, dans le bouton.
+  await p.setViewportSize({ width: 240, height: 700 }); await p.evaluate(() => drawSelBar()); await p.waitForTimeout(200);
+  const ic = await p.evaluate(() => { const b = document.querySelector('[data-sel="none"]'), r = b.getBoundingClientRect(), a = b.querySelector('svg.cd-arrow').getBoundingClientRect();
+    return { icon: b.classList.contains('icon'), text: b.textContent, n: !!b.querySelector('.cd-n'), inside: a.left >= r.left && a.right <= r.right, w: r.width }; });
+  check('bouton en icône : flèche seule, dans le bouton', ic.icon && ic.text === '' && !ic.n && ic.inside, JSON.stringify(ic));
+  await p.setViewportSize({ width: 360, height: 700 });
+  await p.evaluate(() => { stopCountdown('bulk'); bulkUndo = null; drawSelBar(); });
   // Délai réglable dans les options (5 / 10 / 15 / 20 s), appliqué tout de suite et gardé.
   await p.keyboard.press('Escape'); await p.evaluate(() => { stopCountdown('bulk'); bulkUndo = null; drawSelBar(); });
   check('options : 10 s par défaut', (await p.evaluate(() => document.getElementById('undoSelect').value)) === '10');

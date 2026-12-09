@@ -658,14 +658,19 @@ html.sel-editing #go { display: none; }
   .count { padding: 2px 4px; }
 }
 
-/* Compte à rebours d'annulation (Tout / Aucune, lignes « supprimée ») : « ↶ 15 » sur le gris
-   foncé du bouton de recherche, qui pâlit jusqu'à l'aspect normal (--cd-p : 1 → 0). */
-.cd { --cd-p: 1; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--ink-btn) calc(var(--cd-p) * 100%), Canvas) !important; border-color: color-mix(in srgb, var(--ink-btn) calc(var(--cd-p) * 100%), color-mix(in srgb, CanvasText 28%, Canvas)) !important; color: CanvasText !important; }
-.cd.cd-dark { color: var(--on-accent) !important; }
-.sel-pill.cd { display: inline-flex; justify-content: center; align-items: baseline; gap: 3px; padding: 0 6px; overflow: visible; }
+/* Compte à rebours d'annulation (Tout / Aucune, lignes « supprimée ») : « ↶ 10 » sur une jauge
+   qui se vide (--cd-p : 1 → 0). */
+.cd { --cd-p: 1; position: relative; isolation: isolate; overflow: hidden !important; font-variant-numeric: tabular-nums; background: Canvas !important; color: CanvasText !important; border-color: color-mix(in srgb, CanvasText 45%, Canvas) !important; }
+.cd:hover { background: color-mix(in srgb, CanvasText 7%, Canvas) !important; }
+/* La jauge : remplie au départ, elle se vide de droite à gauche jusqu'à la fin du délai. */
+.cd::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--cd-p) * 100%); background: color-mix(in srgb, CanvasText 16%, transparent); z-index: -1; transition: width .2s linear; }
+@media (prefers-reduced-motion: reduce) { .cd::before { transition: none; } }
+.sel-pill.cd { display: inline-flex; justify-content: center; align-items: baseline; gap: 3px; padding: 0 6px; }
+.sel-pill.icon.cd { align-items: center; } /* Tout / Aucune en icônes : la flèche seule, la jauge dit le temps */
+.sel-pill.icon.cd .cd-arrow { top: 0; width: 14px; height: 14px; stroke-width: 1.6; }
 .cd .cd-arrow { flex: none; width: 12px; height: 12px; stroke-width: 2; position: relative; top: .1em; } /* posée sur la ligne de base : le bas de la boucle sur la base des chiffres, la pointe à hauteur des capitales, quelle que soit la police */
 .cd .cd-n { display: inline-block; min-width: 2ch; text-align: left; }
 .cd .cd-sep { opacity: .7; }
 .cd-btn { flex: none; white-space: nowrap; display: inline-flex; align-items: baseline; gap: 4px; height: 24px; padding: 0 9px; border: 1px solid; border-radius: var(--r-pill); font: 600 12px/22px system-ui, sans-serif; cursor: pointer; }
 .cd-btn .cd-n { min-width: 1.6ch; }
-@media (forced-colors: active) { .cd { background: ButtonFace !important; color: ButtonText !important; border-color: ButtonText !important; } }
+@media (forced-colors: active) { .cd { background: ButtonFace !important; color: ButtonText !important; border-color: ButtonText !important; } .cd::before { inset: auto auto 0 0; height: 3px; background: Highlight; forced-color-adjust: none; } }
