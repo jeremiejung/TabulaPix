@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.11.11 — 9 December 2026 (Chrome Web Store)
+
 - The undo countdown is a gauge that empties inside the button, instead of a dark fill that fades. When **All** and **None** are shrunk to icons (narrow panel), the button shows only the undo arrow: the gauge tells the time left, and nothing spills out of the button any more.
 
 ## 3.11.10 — 8 December 2026 (Chrome Web Store)

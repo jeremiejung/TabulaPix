@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.11.11 — 9 décembre 2026 (Chrome Web Store)
+
 - Le compte à rebours d'annulation est une jauge qui se vide dans le bouton, au lieu d'un fond foncé qui pâlit. Quand **Tout** et **Aucune** sont réduits à des icônes (colonne étroite), le bouton montre seulement la flèche d'annulation : la jauge dit le temps restant, et rien ne dépasse plus du bouton.
 
 ## 3.11.10 — 8 décembre 2026 (Chrome Web Store)

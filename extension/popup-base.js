@@ -152,9 +152,10 @@ chrome.storage.local.get(UNDO_DELAY_KEY).then((d) => applyUndoDelay(d[UNDO_DELAY
 chrome.storage.local.onChanged.addListener((c) => { if (c[UNDO_DELAY_KEY]) applyUndoDelay(c[UNDO_DELAY_KEY].newValue); }); // autre fenêtre, import, configuration d'usine
 undoSelect.addEventListener("change", () => chrome.storage.local.set({ [UNDO_DELAY_KEY]: Number(undoSelect.value) }));
 
-/* Compte à rebours des annulations (10 s par défaut), montré dans le bouton : « ↶ 10 » sur une jauge
-   qui se vide (la flèche seule si le bouton est réduit à une icône). L'état vit ici, hors de la page (la ligne ou le bouton peut
-   être redessiné). En pause tant que la souris est dessus ou qu'il a le focus clavier. */
+/* Compte à rebours des annulations (10 s par défaut), montré dans le bouton : « ↶ 10 » sur une
+   jauge qui se vide (la flèche seule si le bouton est réduit à une icône). L'état vit ici, hors de
+   la page (la ligne ou le bouton peut être redessiné). En pause tant que la souris est dessus ou
+   qu'il a le focus clavier. */
 const countdowns = new Map(); // clé → { left, total (ms), onEnd }
 function startCountdown(key, onEnd, ms = undoMs) {
   countdowns.set(key, { left: ms, total: ms, onEnd });
