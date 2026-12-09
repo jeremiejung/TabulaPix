@@ -290,7 +290,9 @@ html.organizing #go > .go-paused { display: inline; }
 .masthead { position: sticky; top: 0; z-index: 5; margin: -12px -12px 0; padding: 12px 12px 8px; background: Canvas; }
 .masthead.stuck { box-shadow: 0 1px 0 var(--line), 0 6px 10px -8px color-mix(in srgb, CanvasText 35%, transparent); }
 /* Ce qui reçoit le focus ou est mis en avant n'est pas caché sous l'en-tête. */
-html { scroll-padding-top: var(--masthead-h, 0px); }
+/* Pas quand le focus est dans l'en-tête lui-même (toujours visible) : sinon Chrome croit le
+   champ des mots-clés caché sous l'en-tête et fait remonter la liste à chaque frappe. */
+html:not(:has(.masthead :focus)) { scroll-padding-top: var(--masthead-h, 0px); }
 #msg:empty { display: none; }
 
 /* Vue Options */
