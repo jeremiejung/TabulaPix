@@ -28,7 +28,7 @@
  *            Sans {q} ni {payload} (et sans « fill »), la page est simplement
  *            ouverte et les mots-clés sont copiés dans le presse-papiers.
  *   ascii    (facultatif) true = mots-clés sans accents ni caractères spéciaux
- *            (« mélanaia » → « melanaia », œ → oe, ’ → ') : pour les sites qui
+ *            (é → e, à → a, œ → oe, ’ → ', etc.) : pour les sites qui
  *            refusent ces caractères dans l'adresse (erreur 403) alors que
  *            leur recherche ne tient pas compte des accents.
  *

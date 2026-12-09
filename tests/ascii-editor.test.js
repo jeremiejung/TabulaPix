@@ -26,14 +26,14 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   await save();
   const custom = (await st()).customAgencies.find((a) => a.name === 'Test 403');
   check('ajout : réglage enregistré', custom && custom.ascii === true, JSON.stringify(custom));
-  check('ajout : mots-clés sans accents', (await urlFor(custom.id, 'mélanaia')).endsWith('q=melanaia'));
+  check('ajout : mots-clés sans accents', (await urlFor(custom.id, 'mélania')).endsWith('q=melania'));
 
   // 2. Warner : cochée d'origine ; décochée → écart enregistré ; recochée → plus d'écart.
   await p.evaluate(async () => showEditor((await loadAgencies()).all.find((a) => a.id === "wbd"))); await p.waitForTimeout(300);
   check('Warner : cochée d’origine', await p.isChecked('#newAscii'));
   await p.click('#advanced > summary'); await p.uncheck('#newAscii'); await save();
   check('Warner décochée : écart « false » enregistré', (await st()).agencyOverrides.wbd?.ascii === false, JSON.stringify((await st()).agencyOverrides));
-  check('Warner décochée : accents gardés', (await urlFor('wbd', 'mélanaia')).includes('m%C3%A9lanaia'));
+  check('Warner décochée : accents gardés', (await urlFor('wbd', 'mélania')).includes('m%C3%A9lania'));
   await p.evaluate(async () => showEditor((await loadAgencies()).all.find((a) => a.id === "wbd"))); await p.waitForTimeout(300);
   check('Warner rouverte : décochée', !(await p.isChecked('#newAscii')));
   await p.click('#advanced > summary'); await p.check('#newAscii'); await save();
