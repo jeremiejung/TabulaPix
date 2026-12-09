@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Nouvelle option dans ⚙, sous le sous-domaine Sirius : **Chercher dans l'article Sirius affiché** (cochée par défaut). Décochée, la recherche Sirius s'ouvre toujours dans un onglet à part, même depuis un article, ce qui est plus pratique sur un petit écran. Elle fait partie des réglages exportés et importés.
+
 ## 3.11.12 — 9 décembre 2026 (Chrome Web Store)
 
 - Taper des mots-clés alors que la liste est défilée jusqu'en bas ne la fait plus remonter à chaque frappe.

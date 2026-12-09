@@ -270,7 +270,8 @@ const AGENCIES = [
     login: "https://{opt:siriusSubdomain}.sirius.press/login",
     article: {
       path: "^/articles/(\\d+)(?:/|$)",
-      url: "https://{opt:siriusSubdomain}.sirius.press/articles/{article}/medias/search/images?search={q}"
+      url: "https://{opt:siriusSubdomain}.sirius.press/articles/{article}/medias/search/images?search={q}",
+      option: "siriusInArticle" // désactivable dans ⚙ (petit écran : le panneau de l'article est à l'étroit)
     }
   },
 
@@ -536,5 +537,14 @@ const OPTIONS = [
     help: "La partie avant « .sirius.press » dans l'adresse de votre Sirius (ex. « www » ou le nom de votre rédaction).",
     default: "www",
     pattern: "^[a-z0-9]([a-z0-9\\-]{0,61}[a-z0-9])?$"
+  },
+  {
+    // Case à cocher (valeur « on » / « off ») : rechercher dans l'article Sirius affiché.
+    id: "siriusInArticle",
+    type: "check",
+    label: "Chercher dans l'article Sirius affiché",
+    help: "Si l'onglet affiché est un article Sirius, la recherche s'ouvre dans son panneau d'images. Décochée : elle s'ouvre toujours dans un onglet à part.",
+    default: "on",
+    pattern: "^(on|off)$"
   }
 ];

@@ -283,6 +283,7 @@ async function renderRemoved() {
 function renderOptionFields(values) {
   fields.textContent = "";
   for (const o of OPTIONS) {
+    if (o.type === "check") { fields.append(optionCheck(o, values)); continue; }
     const div = document.createElement("div");
     div.className = "field";
     const label = document.createElement("label");
@@ -315,6 +316,38 @@ function renderOptionFields(values) {
   }
 }
 
+// Option en case à cocher (« on » / « off »), enregistrée dès qu'on la coche ou la décoche.
+function optionCheck(o, values) {
+  const div = document.createElement("div");
+  div.className = "field check-field";
+  const label = document.createElement("label");
+  label.className = "check-line";
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.id = "opt-" + o.id;
+  box.checked = optionValue(o.id, values) === "on";
+  const text = document.createElement("span");
+  text.textContent = t(`opt.${o.id}.label`);
+  const saved = document.createElement("span");
+  saved.className = "saved";
+  saved.setAttribute("role", "status");
+  label.append(box, " ", text, " ", saved);
+  const help = document.createElement("p");
+  help.className = "help";
+  help.id = `opt-${o.id}-help`;
+  help.textContent = t(`opt.${o.id}.help`);
+  box.setAttribute("aria-describedby", help.id);
+  box.addEventListener("change", async () => {
+    const v = { ...(await loadOptions()), [o.id]: box.checked ? "on" : "off" };
+    await chrome.storage.local.set({ [OPTIONS_KEY]: v });
+    cachedOptions = v;
+    saved.textContent = t("opt.saved");
+    setTimeout(() => { if (saved.textContent === t("opt.saved")) saved.textContent = ""; }, 2500);
+  });
+  div.append(label, help);
+  return div;
+}
+
 async function saveOption(o, field, saved, err) {
   const v = field.value.trim();
   if (v !== "" && !new RegExp(o.pattern).test(v)) {
@@ -332,7 +365,7 @@ async function saveOption(o, field, saved, err) {
 // Valeurs affichées (non perdues si l'on change de langue en cours de saisie).
 async function currentOptionValues() {
   const values = { ...(await loadOptions()) };
-  for (const o of OPTIONS) { const f = document.getElementById("opt-" + o.id); if (f) values[o.id] = f.value; }
+  for (const o of OPTIONS) { const f = document.getElementById("opt-" + o.id); if (f) values[o.id] = f.type === "checkbox" ? (f.checked ? "on" : "off") : f.value; }
   return values;
 }
 

@@ -159,6 +159,7 @@ function validJobs(jobs, options, agencies) {
     // Recherche dans l'article affiché (Sirius) : chemin des articles et adresse du panneau,
     // de l'agence fournie seulement (config.js), options appliquées.
     const article = agency.article && !agency.custom && typeof agency.article.path === "string" && typeof agency.article.url === "string"
+      && (!agency.article.option || optionValue(agency.article.option, options) === "on") // désactivée dans ⚙ : onglet à part
       ? { path: agency.article.path, url: applyOptions(agency.article.url, options) } : null;
     out.push({ id: agency.id, url: job.url, host, fill: agency.fill || null, folder, article,
       login: loginPage(agency, options), wallTitle: agency.login && typeof agency.loggedOutTitle === "string" ? agency.loggedOutTitle : null });
