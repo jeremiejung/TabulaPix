@@ -1,0 +1,117 @@
+// Mise en scène : faux navigateur (browser.js), infobulles près des actions, curseur,
+// défilement doux, enregistrement CDP 1920×1080 (fenêtre 1280×720 à 1,5×), montage ffmpeg.
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const { buildBrowser } = require('./browser.js');
+const { artSVG } = require('./art.js');
+const { render } = require('./montage.js');
+const EXT = path.resolve(__dirname, '../../extension');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function launch({ lang, storage = {}, out, T, prep }) {
+  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, deviceScaleFactor: 1.5, viewport: { width: 1280, height: 720 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
+  const id = sw.url().split('/')[2];
+  await sw.evaluate((s) => chrome.storage.local.set(s), { lang, tabGroupsOffer: 'done', ...storage });
+  if (prep) await sw.evaluate(prep);
+  if (prep) await new Promise((r) => setTimeout(r, 200));
+  const p = await ctx.newPage();
+  await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li');
+  await p.evaluate(`window.artSVG = ${artSVG.toString()}; (${buildBrowser.toString()})(${JSON.stringify(T)})`);
+  await sleep(300);
+  fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
+  const cdp = await ctx.newCDPSession(p);
+  const frames = [];
+  cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
+    const f = path.join(out, `f${String(frames.length).padStart(5, '0')}.jpg`);
+    fs.writeFileSync(f, Buffer.from(data, 'base64'));
+    frames.push({ f, t: metadata.timestamp });
+    cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
+  });
+  const S = { ctx, sw, id, p, frames, out, lang };
+  S.start = () => cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 1920, maxHeight: 1080 });
+  S.stop = () => cdp.send('Page.stopScreencast');
+  return S;
+}
+
+// Rend visible dans la colonne (défilement doux) puis donne le rectangle à l'écran.
+async function rect(S, sel) {
+  const r0 = await S.p.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, inBody: document.body.contains(e) }; }, sel);
+  if (!r0) throw new Error('introuvable : ' + sel);
+  if (r0.inBody && (r0.y < 205 || r0.y + r0.h > 700)) {
+    // défilement doux ; tout en haut plutôt qu'à moitié (l'en-tête collant mordrait sur la liste)
+    await S.p.evaluate((sel) => { const e = document.querySelector(sel), b = document.body, r = e.getBoundingClientRect(); let top = b.scrollTop + r.top - 330; if (top < 240) top = 0; b.scrollTo({ top, behavior: 'smooth' }); }, sel);
+    // attendre la fin du défilement doux (position stable)
+    let last = -1;
+    for (let i = 0; i < 40; i++) { await sleep(120); const y = await S.p.evaluate(() => document.body.scrollTop); if (y === last) break; last = y; }
+    await sleep(150);
+  }
+  return S.p.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }, sel);
+}
+async function point(S, sel, { dx = 0.5, dy = 0.5 } = {}) {
+  const r = await rect(S, sel);
+  const x = r.x + r.w * dx, y = r.y + r.h * dy;
+  await S.p.evaluate(([x, y]) => { const c = document.getElementById('fb-cur'); c.style.left = x + 'px'; c.style.top = y + 'px'; }, [x, y]);
+  await S.p.mouse.move(x, y, { steps: 5 });
+  await sleep(850);
+  return r;
+}
+async function click(S, sel, opts) {
+  const r = await point(S, sel, opts);
+  await S.p.evaluate(() => { const r = document.querySelector('#fb-cur .r'); r.classList.remove('go'); void r.offsetWidth; r.classList.add('go'); });
+  try { await S.p.click(sel, { timeout: 2500, position: undefined }); } // clic réel sur l'élément (fiable)
+  catch (_) { await S.p.mouse.click(r.x + r.w * ((opts && opts.dx) ?? 0.5), r.y + r.h * ((opts && opts.dy) ?? 0.5)); }
+  await sleep(550);
+}
+async function type(S, sel, text) { await click(S, sel); await S.p.keyboard.type(text, { delay: 85 }); await sleep(350); }
+// Infobulle à côté d'un élément (à droite par défaut), avec cadre de mise en avant.
+async function tip(S, sel, c, { place = 'auto', hl = true } = {}) {
+  if (sel) await rect(S, sel); // rend l'élément visible dans la colonne
+  await S.p.evaluate(([sel, c, place, hl]) => {
+    const tip = document.getElementById('fb-tip');
+    tip.querySelector('.k').textContent = c.k || ''; tip.querySelector('.h').textContent = c.h || ''; tip.querySelector('.t').textContent = c.t || '';
+    window.__fbTip = { sel, place, hl };
+    if (!sel) { tip.className = 'fb on'; tip.style.left = (944 - tip.offsetWidth) / 2 + 'px'; tip.style.top = '330px'; document.getElementById('fb-hl').style.opacity = 0; }
+  }, [sel, c, place, hl]);
+  await sleep(500);
+}
+async function untip(S) { await S.p.evaluate(() => { window.__fbTip = null; document.getElementById('fb-tip').classList.remove('on'); document.getElementById('fb-hl').style.opacity = 0; }); await sleep(300); }
+async function title(S, c, ms = 5200) {
+  await S.p.evaluate((c) => { const t = document.getElementById('fb-title'); t.querySelector('.k').textContent = c.k; t.querySelector('.h').textContent = c.h; t.querySelector('.t').textContent = c.t; t.classList.add('on'); }, c);
+  await sleep(ms);
+  await S.p.evaluate(() => document.getElementById('fb-title').classList.remove('on'));
+  await sleep(600);
+}
+const read = (c) => 2100 + ((c.h || '').length + (c.t || '').length) * 60; // ×1,2 au montage
+// Repère un élément choisi par une fonction. Lignes d'agence et dossiers : par leur identifiant
+// (stable quand la liste est redessinée) ; sinon par un attribut data-tp.
+async function mark(S, name, fn) {
+  return S.p.evaluate(([name, src]) => {
+    document.querySelectorAll(`[data-tp="${name}"]`).forEach((e) => e.removeAttribute('data-tp'));
+    const el = (0, eval)(src)(); if (!el) throw new Error('rien pour ' + name);
+    const li = el.closest('li.agency, li.group');
+    const base = li && li.classList.contains('agency') && li.dataset.id ? `li.agency[data-id="${li.dataset.id}"]` : li && li.dataset.folder != null ? `li.group[data-folder="${li.dataset.folder}"]` : null;
+    if (base && el === li) return base;
+    if (base && el.classList.contains('group-head')) return `${base} > .group-head`;
+    if (base && el.classList.length) { const cls = '.' + [...el.classList].join('.'); if (document.querySelectorAll(`${base} ${cls}`).length === 1) return `${base} ${cls}`; }
+    el.setAttribute('data-tp', name); return `[data-tp="${name}"]`;
+  }, [name, fn.toString()]);
+}
+// Menu déroulant visible : la liste s'ouvre sous le champ, le curseur choisit l'option.
+async function choose(S, sel, value) {
+  await click(S, sel);
+  const opt = await S.p.evaluate(([sel, value]) => {
+    const s = document.querySelector(sel), r = s.getBoundingClientRect();
+    const d = document.createElement('div'); d.id = 'fb-drop';
+    [...s.options].forEach((o) => { const x = document.createElement('div'); x.textContent = o.textContent; if (o.selected) x.className = 'cur'; x.dataset.v = o.value; d.append(x); });
+    Object.assign(d.style, { left: r.left + 'px', top: r.bottom + 2 + 'px', minWidth: r.width + 'px' }); document.documentElement.append(d);
+    const t = d.querySelector(`[data-v="${value}"]`); t.classList.add('fb-target'); return true;
+  }, [sel, value]);
+  await sleep(500);
+  await point(S, '#fb-drop .fb-target');
+  await S.p.evaluate(() => { document.querySelectorAll('#fb-drop div').forEach((x) => x.classList.toggle('on', x.classList.contains('fb-target'))); });
+  await sleep(350);
+  await S.p.evaluate(() => { const r = document.querySelector('#fb-cur .r'); r.classList.remove('go'); void r.offsetWidth; r.classList.add('go'); document.getElementById('fb-drop').remove(); });
+  await S.p.selectOption(sel, value); await sleep(400);
+}
+module.exports = { choose, launch, rect, point, click, type, tip, untip, title, read, mark, sleep, render };
