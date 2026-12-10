@@ -23,8 +23,8 @@ SPEED=1.2 node tools/video/tutos.js setup fr docs/assets/video/setup-fr.mp4
 ## Fichiers
 
 - `tutos.js` : les scénarios (chapitres, bulles, actions), FR et EN.
-- `stage2.js` : lancement de Chromium avec l'extension, curseur, clics, bulles, titres, enregistrement des images.
-- `stage.js` : montage ffmpeg (durées réelles des images, accélération, 1920×1080).
+- `stage.js` : lancement de Chromium avec l'extension, curseur, clics, bulles, titres, enregistrement des images.
+- `montage.js` : montage ffmpeg (durées réelles des images, accélération, 1920×1080).
 - `browser.js` : le faux navigateur injecté dans la page de l'extension.
 - `art.js` : les illustrations stylisées des faux sites d'agences.
 
