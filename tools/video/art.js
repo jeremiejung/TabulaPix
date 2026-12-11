@@ -21,7 +21,8 @@ function artSVG(seed) {
     g += `<rect y="120" width="300" height="80" fill="${mid}"/>` + sun;
     for (let x = 6; x < 300; x += 26) g += `<rect x="${x}" y="88" width="4" height="48" fill="${dark}"/>`;
     for (let y = 92; y < 132; y += 9) g += `<path d="M0 ${y} H300" stroke="${dark}" stroke-width="1.4" stroke-dasharray="5 3"/>`;
-    g += `<rect x="${200 + r() * 40}" y="58" width="26" height="78" fill="${dark}"/><rect x="${196 + r() * 40}" y="52" width="34" height="10" fill="${accent}"/>`;
+    const tx = 200 + r() * 40; r(); // mirador : le toit est centré sur la tour
+    g += `<rect x="${tx}" y="58" width="26" height="78" fill="${dark}"/><rect x="${tx - 4}" y="52" width="34" height="10" fill="${accent}"/><path d="M${tx - 6} 52 L${tx + 13} 40 L${tx + 32} 52 Z" fill="${dark}"/>`;
   } else if (kind === 'crowd') {
     g += `<rect y="150" width="300" height="50" fill="${mid}"/>`;
     // foule : des personnages ; certains tiennent une pancarte (manche depuis la main, un peu de travers)

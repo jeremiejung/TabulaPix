@@ -114,4 +114,33 @@ async function choose(S, sel, value) {
   await S.p.evaluate(() => { const r = document.querySelector('#fb-cur .r'); r.classList.remove('go'); void r.offsetWidth; r.classList.add('go'); document.getElementById('fb-drop').remove(); });
   await S.p.selectOption(sel, value); await sleep(400);
 }
-module.exports = { choose, launch, rect, point, click, type, tip, untip, title, read, mark, sleep, render };
+// Glisser-déposer : vrai glisser à la souris (Chromium envoie dragstart / dragover / drop /
+// dragend à la liste), pendant que le faux curseur et une étiquette au nom de l'agence suivent.
+async function drag(S, from, to, { dy = 0.5 } = {}) {
+  await rect(S, to);
+  const a = await point(S, from);
+  const b = await S.p.evaluate((to) => { const r = document.querySelector(to).getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }, to);
+  const [x0, y0, x1, y1] = [a.x + a.w / 2, a.y + a.h / 2, b.x + b.w * 0.35, b.y + b.h * dy];
+  await S.p.evaluate(([from, x0, y0]) => {
+    const li = document.querySelector(from).closest('li.agency');
+    const name = (li.querySelector('input.aname-input') || {}).value || li.textContent.trim();
+    const g = document.createElement('div'); g.id = 'fb-ghost'; g.textContent = name;
+    Object.assign(g.style, { position: 'fixed', left: x0 - 150 + 'px', top: y0 - 13 + 'px', width: '160px', padding: '5px 10px', font: '13px Inter, system-ui, sans-serif', background: '#fff', border: '1px solid #C7CACF', borderRadius: '6px', boxShadow: '0 6px 18px rgba(0,0,0,.22)', zIndex: 98, pointerEvents: 'none', opacity: 0, transition: 'opacity .2s', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' });
+    document.documentElement.append(g); requestAnimationFrame(() => { g.style.opacity = 0.95; });
+    document.getElementById('fb-cur').style.transition = 'none';
+  }, [from, x0, y0]);
+  await S.p.mouse.move(x0, y0); await S.p.mouse.down(); await sleep(300);
+  const N = 40;
+  for (let i = 1; i <= N; i++) {
+    const k = i / N, e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    const x = x0 + (x1 - x0) * e, y = y0 + (y1 - y0) * e;
+    await S.p.mouse.move(x, y);
+    await S.p.evaluate(([x, y, dx, dy]) => { const c = document.getElementById('fb-cur'); c.style.left = x + 'px'; c.style.top = y + 'px'; document.getElementById('fb-ghost').style.transform = `translate(${dx}px, ${dy}px)`; }, [x, y, x - x0, y - y0]);
+    await sleep(18);
+  }
+  await sleep(450);
+  await S.p.mouse.up();
+  await S.p.evaluate(() => { document.getElementById('fb-ghost').remove(); document.getElementById('fb-cur').style.transition = ''; });
+  await sleep(700);
+}
+module.exports = { drag, choose, launch, rect, point, click, type, tip, untip, title, read, mark, sleep, render };

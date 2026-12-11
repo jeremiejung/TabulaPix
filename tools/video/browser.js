@@ -85,7 +85,7 @@ function buildBrowser(T) {
   /* infobulle */
   #fb-tip { position: fixed; max-width: 330px; background: #232427; color: #fff; border-radius: 10px; padding: 12px 15px 13px; z-index: 70; box-shadow: 0 8px 26px rgba(0,0,0,.28); opacity: 0; transform: translateX(-6px); transition: opacity .3s ease, transform .3s ease; pointer-events: none; }
   #fb-tip.on { opacity: 1; transform: none; }
-  #fb-tip .k { font: 700 10.5px Inter, sans-serif; letter-spacing: .09em; text-transform: uppercase; color: #F2A39E; margin-bottom: 5px; }
+  #fb-tip .k { font: 700 10.5px Inter, sans-serif; letter-spacing: .09em; text-transform: uppercase; color: #F2A39E; margin-bottom: 5px; } #fb-tip .k:empty { display: none; }
   #fb-tip .h { font: 700 16px/1.25 Inter, sans-serif; margin-bottom: 4px; }
   #fb-tip .t { font: 400 13.5px/1.42 Inter, sans-serif; color: #E3E3E6; }
   #fb-tip::before { content: ""; position: absolute; width: 12px; height: 12px; background: #232427; transform: rotate(45deg); }

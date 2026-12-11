@@ -1,6 +1,6 @@
 # Tutoriels vidéo
 
-Scripts qui filment les tutoriels de TabulaPix : la vraie extension, chargée dans Chromium, est placée dans un faux navigateur (onglets, barre d'adresse, sites d'agences simulés, fenêtres d'autorisation simulées), avec un curseur, des bulles d'aide et des titres de chapitre.
+Scripts qui filment les tutoriels de TabulaPix : la vraie extension, chargée dans Chromium, est placée dans un faux navigateur (onglets, barre d'adresse, sites d'agences simulés, fenêtres d'autorisation simulées), avec un curseur, des bulles d'aide et des titres de section.
 
 Trois vidéos, en français et en anglais :
 
@@ -22,7 +22,7 @@ SPEED=1.2 node tools/video/tutos.js setup fr docs/assets/video/setup-fr.mp4
 
 ## Fichiers
 
-- `tutos.js` : les scénarios (chapitres, bulles, actions), FR et EN.
+- `tutos.js` : les scénarios (sections, bulles, actions), FR et EN.
 - `stage.js` : lancement de Chromium avec l'extension, curseur, clics, bulles, titres, enregistrement des images.
 - `montage.js` : montage ffmpeg (durées réelles des images, accélération, 1920×1080).
 - `browser.js` : le faux navigateur injecté dans la page de l'extension.
