@@ -21,6 +21,12 @@ SPEED=1.2 node tools/video/tutos.js setup fr docs/assets/video/setup-fr.mp4
 
 `SPEED` accélère le montage (1 par défaut) ; `DARK=1` filme la version sombre (extension et navigateur en thème sombre, fichiers `-dark` sur le site). Les images sont gardées dans `tools/video/out-<vidéo>-<langue>/` (ignoré par git). Les tutoriels publiés sont dans `docs/assets/video/`, la promo dans `store/`.
 
+## Mise en forme
+
+- Les étapes de chaque vidéo s'affichent dans une barre de progression sous l'image (ajoutée au montage, à partir des vraies durées).
+- Pendant les réglages, un zoom doux suit les bulles (images-clés notées au tournage, transitions de 1,5 s, 1,22 au plus).
+- Les vignettes des faux sites sont en camaïeu doux, une teinte par site.
+
 ## Fichiers
 
 - `tutos.js` : les scénarios (sections, bulles, actions), FR et EN.
