@@ -231,6 +231,11 @@ section.block { padding: 30px 0 34px; border-bottom: 1px solid var(--rule); }
   background: linear-gradient(var(--pix), var(--pix)) 0 0 / 3px 3px no-repeat, linear-gradient(var(--pix), var(--pix)) 3px 3px / 3px 3px no-repeat;
 }
 .videos .play:hover::after, .videos .play:active::after { display: none; }
+/* Écran de fin : sur l'image de la vidéo, le bouton d'installation du haut de page (le même)
+   et un lien vers la vidéo suivante */
+.videos .end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: color-mix(in srgb, var(--paper) 90%, transparent); }
+.videos .more-video { padding: 6px 4px; border: 0; background: none; font: 650 0.95rem/1.3 var(--sans); color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.videos .more-video:hover { text-decoration-thickness: 2px; }
 .videos .play svg { width: 12px; height: 12px; fill: currentColor; flex: none; }
 .videos .play:hover .face { background: var(--btn-hover); }
 .videos .play:active .face { background: var(--btn-active); transform: translateY(1px); }

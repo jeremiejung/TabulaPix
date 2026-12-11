@@ -195,7 +195,7 @@ const DAILY = async (S) => {
   const xrow = await st.mark(S, 'xrow', () => [...document.querySelectorAll('li.agency')].filter((li) => li.querySelector(':scope > .tab-close') && li.getClientRects().length)[2]);
   await st.tip(S, `${xrow} > .tab-close`, c); await sleep(st.read(c) - 1600); await st.click(S, `${xrow} > .tab-close`); await sleep(500); await st.tip(S, `${xrow} input.agency-box`, c); await sleep(1300);
   // 3. Partager
-  await chapter(S, 3, L({ fr: 'Partager des agences', en: 'Share agencies' }), L({ fr: 'Une agence ou un dossier d’agences avec un collègue — pas une recherche.', en: 'An agency or a folder of agencies with a colleague — not a search.' }));
+  await chapter(S, 3, L({ fr: 'Partager des agences', en: 'Share agencies' }), L({ fr: 'Une agence ou tout un dossier, avec un collègue.', en: 'An agency or a whole folder, with a colleague.' }));
   await S.p.evaluate(() => window.__fb.activate(window.__fb.tabs[0].id));
   const own = await rowNamed(S, 'own', L({ fr: 'Photothèque Exemple', en: 'Example Photos' }));
   await st.point(S, own);
