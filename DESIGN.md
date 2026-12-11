@@ -19,6 +19,9 @@ colors:
   folder-amber: "#b98900"
   folder-pink: "#c43f86"
   folder-violet: "#7b52c7"
+  folder-teal: "#17908b"
+  folder-orange: "#d0661c"
+  folder-gray: "#7b8089"
   dark-paper: "#141516"
   dark-card: "#1d1e20"
   dark-ink: "#ecebe7"
@@ -99,13 +102,13 @@ components:
 
 ## Overview
 
-The page reads like a sober newspaper front page and shows the product itself, briefly. A masthead (thick rule, logo, name, language link, thin rule), the main title, one lede sentence under a rule, the install button, and the extension's window as a working demo — no caption, no instructions. Then two short sections only: "Dossiers et partage" (a capture and three short paragraphs) and "Confidentialité" (one paragraph). No shadows, no cards, no décor that does not belong to the tool. The visitor is a professional: say each thing once, never guide them step by step. Light by default with a dark theme; no request beyond the page's own files.
+The page reads like a sober newspaper front page and shows the product itself, briefly. A masthead (thick rule, logo, name, language link, thin rule), the main title, one lede sentence under a rule, the install button, and the extension's window as a working demo — no caption, no instructions. Then three short sections only: "Dossiers et partage" (a capture and three short paragraphs), "Prise en main" (three tutorial videos, played on demand) and "Confidentialité" (one paragraph). No shadows, no cards, no décor that does not belong to the tool. The visitor is a professional: say each thing once, never guide them step by step in the text — the step-by-step lives in the opt-in videos. Light by default with a dark theme; no request beyond the page's own files.
 
 ## Colors
 
 - **Paper / ink**: `paper` ground, `ink` text and rules, `ink-2` body text, `muted` fine print (6:1), `hair` for thin rules and around screenshots.
 - **btn / pix**: the extension's button grey and the red of its two pixels.
-- **Folder colours**, copied from the extension: blue (News), green (Documentary), amber (Aggregators), pink (Celebrity), violet (Stock), gray (Archives, unticked). They appear only where a folder or its tab is shown.
+- **Folder colours**, copied from the extension: blue (Actualité / News), violet (Reportage & auteurs / Documentary), teal (Agrégateurs / Aggregators), green (Stock), pink (People / Celebrity), orange (Services presse / Press services), amber (Archives), gray (Moteurs de recherche / Search engines). They appear only where a folder or its tab is shown.
 
 ### Named Rules
 - **Red is a touch, never a field.** Logo and the button's two pixels only.
@@ -118,7 +121,7 @@ One self-hosted OFL variable face, **Libre Franklin** (`docs/assets/fonts/`, rom
 - **Display** (h1): 850, very tight, at most 11 characters per line wide.
 - **Headline** (h2): 800.
 - **Lede**: 650 in ink, one sentence under a rule.
-- Standard typographic rules: no numbered steps, no check icons, no badges, no run-in bold leads, no three-column feature grids.
+- Standard typographic rules: no numbered steps, no check icons, no badges, no run-in bold leads, no three-column feature grids. One exception: the three "Prise en main" videos carry a muted numeral (1, 2, 3), because they are a sequence (first use 1/2, 2/2, then daily use).
 
 ## Layout
 
@@ -131,8 +134,9 @@ One self-hosted OFL variable face, **Libre Franklin** (`docs/assets/fonts/`, rom
 
 - **Masthead**: thick top rule, logo + "TabulaPix", language link, thin bottom rule. Nothing else in it.
 - **Install button**: the extension's search button (grey, pixel corner, two red pixels), "Ajouter à Chrome" / "Add to Chrome", alone (the source code link is in the footer only); under it one line of fine print (free, for Chrome on a computer; agency subscriptions still needed).
-- **Demo popup**: icon + name, keywords input (pixel-thick border, staircase corner with the red pixel, as in the extension), the grey search button with the tab count, six tinted folder rows with pixel corners and the same counts as the capture (6 tabs; People and Archives at 0), no checkbox glyph (the rows are not controls). The demo button never disables: a new search restarts the opening and keeps focus (`aria-busy` while tabs open); an empty field puts the example back in the field.
+- **Demo popup**: icon + name, keywords input (pixel-thick border, staircase corner with the red pixel, as in the extension), the grey search button with the tab count, eight tinted folder rows with pixel corners and the same counts as the capture (6 tabs; People, Services presse, Archives and Moteurs de recherche at 0), no checkbox glyph (the rows are not controls). The demo button never disables: a new search restarts the opening and keeps focus (`aria-busy` while tabs open); an empty field puts the example back in the field.
 - **Browser strip**: rounded tabs; "Page en cours" / "Current page" then one tab per agency with a square folder dot and the keywords as the title (folder name as screen-reader text); one row on phones, the last tabs fading out; a line under it with the count only.
+- **Prise en main**: the h2 alone, then three videos in a row (one column below 860px). Under each: a muted numeral, the title and the duration — no description line. Each video shows a poster cropped on the extension's panel and a help bubble, and the site's grey button ("Regarder" / "Watch", a staircase corner cut through to the poster, two red pixels that go away on hover; accessible name with the title and duration). Nothing loads before the click (`preload="none"`); the browser's controls appear on play. The played video spans the row in place (the order does not change; View Transitions, none under reduced motion), one plays at a time, the grid comes back at the end. In dark mode each video and poster has a `-dark` version (swapped before playback only). The videos are silent screencasts made by `tools/video/`.
 - **Footer**: version, links, signature.
 
 ## Do's and Don'ts
@@ -143,5 +147,5 @@ One self-hosted OFL variable face, **Libre Franklin** (`docs/assets/fonts/`, rom
 - Do keep the page dependency-free: no external fonts, scripts, analytics or cookies.
 - Don't add décor that the extension doesn't have (clocks, datelines, codes, terminal bars), nor a tagline in the masthead.
 - Don't put a label above a heading.
-- Motion: one authored moment — the tabs open one after another (clip-path + rise, 0.5s ease-out, 150ms apart) when the strip comes into view and on every new search; off under `prefers-reduced-motion`.
+- Motion: one authored moment — the tabs open one after another (clip-path + rise, 0.5s ease-out, 150ms apart) when the strip comes into view and on every new search; plus the played video growing in place (0.5s). Both off under `prefers-reduced-motion`.
 - The store visuals and the link-preview images (`og-*.png`) are generated in the same style by `node store/visuels/make.js`.

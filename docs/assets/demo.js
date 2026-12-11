@@ -7,14 +7,14 @@
     fr: {
       empty: "estonie frontière",
       sep: " : ",
-      opened: function (n) { return n + " onglets ouverts en arrière-plan"; },
+      opened: function (n) { return "Démonstration : " + n + " onglets ouverts en arrière-plan"; },
       // Un onglet par agence cochée, à la couleur de son dossier (comme dans la popup)
       tabs: [["Actualité", "--c-blue"], ["Actualité", "--c-blue"], ["Actualité", "--c-blue"], ["Reportage & auteurs", "--c-violet"], ["Agrégateurs", "--c-teal"], ["Stock", "--c-green"]]
     },
     en: {
       empty: "estonia border",
       sep: ": ",
-      opened: function (n) { return n + " tabs opened in the background"; },
+      opened: function (n) { return "Demo: " + n + " tabs opened in the background"; },
       tabs: [["News", "--c-blue"], ["News", "--c-blue"], ["News", "--c-blue"], ["Documentary", "--c-violet"], ["Aggregators", "--c-teal"], ["Stock", "--c-green"]]
     }
   }[lang];
@@ -59,6 +59,7 @@
     if (!animate) { tabs.forEach(function (el) { bar.appendChild(el); }); status.textContent = T.opened(tabs.length); return; }
     // Le bouton reste actif (et garde le focus) : relancer recommence simplement l'ouverture.
     form.setAttribute("aria-busy", "true");
+    status.textContent = ""; // le nombre s'affiche (et s'annonce) quand le dernier onglet est ouvert
     tabs.forEach(function (el, i) {
       timers.push(setTimeout(function () {
         bar.appendChild(el);
