@@ -1,7 +1,7 @@
 // Prise en main : chaque vidéo montre son image d'aperçu et un bouton « Regarder » ;
 // les contrôles du navigateur n'apparaissent qu'au lancement. La vidéo lancée passe en
-// grand à sa place (l'ordre ne change pas), puis revient dans la grille à la fin
-// (View Transitions quand Chrome les connaît).
+// grand à sa place (l'ordre ne change pas ; View Transitions quand Chrome les connaît).
+// À la fin, un écran de fin propose d'installer l'extension et la vidéo suivante.
 // En thème sombre, la version sombre de chaque vidéo est utilisée.
 // Sans JavaScript, le lecteur du navigateur reste tel quel.
 const list = document.querySelector(".videos");
@@ -31,8 +31,17 @@ if (list) {
     if (wide.matches && !calm.matches && document.startViewTransition) document.startViewTransition(apply).finished.then(show, show);
     else { apply(); if (wide.matches) show(); }
   };
-  const sep = document.documentElement.lang === "en" ? ": " : " : ";
-  items.forEach((li) => {
+  const en = document.documentElement.lang === "en";
+  const sep = en ? ": " : " : ";
+  // Fin d'une vidéo : un écran de fin sur la vidéo, avec le bouton d'installation du haut de
+  // page (sur ordinateur seulement : la boutique ne s'installe pas sur téléphone) et la vidéo
+  // suivante, ou « Revoir » après la dernière.
+  const desktop = matchMedia("(hover: hover) and (pointer: fine)");
+  const install = document.querySelector(".hero .install");
+  const titleOf = (li) => { const h = li.querySelector("h3"); return h ? [...h.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim() : ""; };
+  const starters = [];
+  const clearEnds = () => list.querySelectorAll(".end").forEach((e) => e.remove());
+  items.forEach((li, i) => {
     const video = li.querySelector("video");
     if (!video) return;
     theme(video);
@@ -56,13 +65,34 @@ if (list) {
       video.play().catch(() => {}); // lecture refusée : les contrôles restent pour la lancer
       video.focus({ preventScroll: true }); // le focus clavier reste sur la vidéo (le bouton disparaît)
     };
+    starters[i] = () => (video.dataset.started ? video.play().catch(() => {}) : start());
     button.addEventListener("click", start);
-    video.addEventListener("click", () => { if (!video.controls) start(); });
+    video.addEventListener("click", () => { if (!video.controls && !video.dataset.started) start(); });
     video.addEventListener("play", () => {
       items.forEach((x) => { const v = x.querySelector("video"); if (v && v !== video) v.pause(); }); // une seule à la fois
+      clearEnds();
+      video.controls = true;
       layout(li);
     });
-    video.addEventListener("ended", () => layout(null)); // fin : la grille revient
+    video.addEventListener("ended", () => {
+      const end = document.createElement("div");
+      end.className = "end";
+      if (desktop.matches && install) end.append(install.cloneNode(true));
+      const more = document.createElement("button");
+      more.type = "button";
+      more.className = "more-video";
+      const next = items[i + 1];
+      if (next) {
+        more.textContent = (en ? "Next video" : "Vidéo suivante") + sep + titleOf(next);
+        more.addEventListener("click", () => { clearEnds(); starters[i + 1](); });
+      } else {
+        more.textContent = en ? "Watch again" : "Revoir";
+        more.addEventListener("click", () => { clearEnds(); video.currentTime = 0; video.play().catch(() => {}); });
+      }
+      end.append(more);
+      video.controls = false; // l'écran de fin remplace les contrôles (ils reviennent à la lecture)
+      video.after(end);
+    });
     video.after(button);
   });
 }
