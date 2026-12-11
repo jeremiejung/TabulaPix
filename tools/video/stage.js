@@ -106,9 +106,17 @@ async function camera(S, sel) {
     return { x0, y0, x1, y1, W: innerWidth, H: innerHeight };
   }, sel);
   if (!box) return;
-  const m = 60, w = box.x1 - box.x0 + 2 * m, h = box.y1 - box.y0 + 2 * m;
-  const z = Math.max(1, Math.min(1.35, box.W / w, box.H / h));
-  S.cam.push({ t: Date.now() / 1000, z, cx: (box.x0 + box.x1) / 2 / box.W, cy: (box.y0 + box.y1) / 2 / box.H });
+  const m = 70, w = box.x1 - box.x0 + 2 * m, h = box.y1 - box.y0 + 2 * m;
+  const z = Math.max(1, Math.min(1.22, box.W / w, box.H / h)); // zoom léger : 1,22 au plus
+  const cx = (box.x0 + box.x1) / 2 / box.W, cy = (box.y0 + box.y1) / 2 / box.H;
+  // La caméra ne bouge pas si le cadre actuel contient déjà la bulle et son élément (moins de mouvements).
+  const last = S.cam[S.cam.length - 1];
+  if (last && last.z > 1.001) {
+    const vw = box.W / last.z, vh = box.H / last.z;
+    const vx = Math.min(Math.max(last.cx * box.W - vw / 2, 0), box.W - vw), vy = Math.min(Math.max(last.cy * box.H - vh / 2, 0), box.H - vh);
+    if (box.x0 - 20 >= vx && box.x1 + 20 <= vx + vw && box.y0 - 20 >= vy && box.y1 + 20 <= vy + vh) return;
+  }
+  S.cam.push({ t: Date.now() / 1000, z, cx, cy });
 }
 async function zoom(S, on) {
   S.zoomOn = on;

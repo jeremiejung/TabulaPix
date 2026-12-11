@@ -3,14 +3,14 @@
 // posée sur le papier du site, barre de progression des étapes, encodage H.264 1920×1080.
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 
-// Valeur qui passe d'une image-clé à la suivante en 0,7 s (montée douce), au temps « it ».
-const ramp = (keys, field, v0, R = 0.7) => {
+// Valeur qui passe d'une image-clé à la suivante en 1,5 s (courbe très douce), au temps « it ».
+const ramp = (keys, field, v0, R = 1.5) => { // transitions lentes (1,5 s), courbe très douce
   let e = v0.toFixed(4), prev = v0;
   for (const k of keys) {
     const d = k[field] - prev; prev = k[field];
     if (Math.abs(d) < 1e-4) continue;
     const u = `clip((it-${k.at.toFixed(2)})/${R},0,1)`;
-    e += `+(${d.toFixed(4)})*(${u})*(${u})*(3-2*(${u}))`;
+    e += `+(${d.toFixed(4)})*(${u})*(${u})*(${u})*((${u})*(6*(${u})-15)+10)`; // 6u⁵ − 15u⁴ + 10u³
   }
   return e;
 };
