@@ -216,22 +216,26 @@ section.block { padding: 30px 0 34px; border-bottom: 1px solid var(--rule); }
 .videos.has-playing > li.playing { grid-column: 1 / -1; order: -1; }
 .videos .player { position: relative; }
 .videos video:not([controls]) { cursor: pointer; }
-/* « Regarder » : le bouton du site posé sur l'image d'aperçu. L'escalier du coin est découpé
-   par un masque (l'image se voit au travers) ; l'ombre, portée par le bouton, suit la découpe. */
-.videos .play { position: absolute; left: 12px; bottom: 12px; padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 2px 6px rgb(0 0 0 / .3)); }
+/* « Regarder » : le bouton du site posé sur l'image d'aperçu. Le bouton est découpé en
+   escalier (l'image se voit au travers) ; les deux pixels rouges sont posés par-dessus et,
+   comme sur « Ajouter à Chrome », disparaissent au survol. L'ombre suit la découpe. */
+.videos .play { position: absolute; left: 12px; bottom: 12px; display: flex; padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 2px 6px rgb(0 0 0 / .3)); }
 .videos .play .face {
-  --bg: var(--fill); --fill: var(--btn); --sq: linear-gradient(#000, #000);
   display: inline-flex; align-items: center; gap: 9px;
   min-height: 42px; padding: 0 18px 0 14px;
+  border-radius: 8px 0 0 8px; background: var(--btn);
+  clip-path: polygon(0 0, calc(100% - 9px) 0, calc(100% - 9px) 3px, calc(100% - 6px) 3px, calc(100% - 6px) 6px, calc(100% - 3px) 6px, calc(100% - 3px) 9px, 100% 9px, 100% 100%, 0 100%);
   font: 700 0.95rem/1 var(--sans); color: #fff; transition: transform .1s;
-  -webkit-mask: var(--sq) right 0 top 0 / 3px 3px no-repeat, var(--sq) right 6px top 0 / 3px 3px no-repeat, var(--sq) right 3px top 3px / 3px 3px no-repeat, var(--sq) right 0 top 6px / 3px 3px no-repeat, var(--sq);
-  -webkit-mask-composite: xor;
-  mask: var(--sq) right 0 top 0 / 3px 3px no-repeat, var(--sq) right 6px top 0 / 3px 3px no-repeat, var(--sq) right 3px top 3px / 3px 3px no-repeat, var(--sq) right 0 top 6px / 3px 3px no-repeat, var(--sq);
-  mask-composite: exclude;
 }
+.videos .play::after {
+  content: ""; position: absolute; top: 0; right: 0; width: 6px; height: 6px; pointer-events: none;
+  background: linear-gradient(var(--pix), var(--pix)) 0 0 / 3px 3px no-repeat, linear-gradient(var(--pix), var(--pix)) 3px 3px / 3px 3px no-repeat;
+}
+.videos .play:hover::after, .videos .play:active::after { display: none; }
 .videos .play svg { width: 12px; height: 12px; fill: currentColor; flex: none; }
-.videos .play:hover .face { --fill: var(--btn-hover); }
-.videos .play:active .face { --fill: var(--btn-active); transform: translateY(1px); }
+.videos .play:hover .face { background: var(--btn-hover); }
+.videos .play:active .face { background: var(--btn-active); transform: translateY(1px); }
+.videos .play:active::after { transform: translateY(1px); }
 .videos h3 { display: flex; align-items: baseline; gap: 8px; margin: 12px 0 4px; font-size: 1.05rem; font-weight: 800; line-height: 1.25; letter-spacing: -0.01em; }
 .videos h3 .n { color: var(--muted); font-variant-numeric: tabular-nums; }
 .videos h3 .dur { margin-left: auto; font-size: 0.8rem; font-weight: 600; letter-spacing: 0; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
