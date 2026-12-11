@@ -292,9 +292,10 @@ const PREP_DAILY = (lang) => {
   }));
 };
 
+T.dark = process.env.DARK === '1'; // DARK=1 : version sombre (extension et navigateur en thème sombre)
 (async () => {
   const prep = video === 'daily' ? `(${PREP_DAILY.toString()})(${JSON.stringify(lang)})` : video === 'organize' ? `(${PREP_ORG.toString()})(${JSON.stringify(lang)})` : video === 'promo' ? `(${PREP_PROMO.toString()})(${JSON.stringify(lang)})` : null;
-  const S = await st.launch({ lang, T, out: __dirname + `/out-${video}-${lang}`, storage: { undoSeconds: 10 }, prep });
+  const S = await st.launch({ lang, T, out: __dirname + `/out-${video}-${lang}${T.dark ? '-dark' : ''}`, storage: { undoSeconds: 10 }, prep });
   await S.ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: `chrome-extension://${S.id}` }).catch(() => {});
   await S.p.evaluate(() => {
     prefillFromActiveTab = async () => null; // tournage : pas de reprise de l'onglet actif
