@@ -8,7 +8,7 @@ const T = {
 const L = (o) => o[lang];
 const KW = L({ fr: 'Estonie frontière', en: 'Estonia border' });
 const sleep = st.sleep;
-const chapter = async (S, n, h, t) => { await st.untip(S); await st.banner(S, { h, t }); }; // bandeau d'étape, sans numéro
+const chapter = async (S, n, h) => { await st.untip(S); st.section(S, h); }; // étape : nom dans la barre de progression du montage
 const say = (fr, en) => { const c = L({ fr, en }); return { k: '', h: c[0], t: c[1] }; }; // bulles sans intitulé
 const tipWait = async (S, sel, c, o) => { await st.tip(S, sel, c, o); await sleep(st.read(c)); };
 const boxOf = (pred) => `() => { const ids = new Set(ALL.filter(${pred}).map((a) => a.id)); return [...document.querySelectorAll('li.agency input.agency-box:not(:disabled)')].find((b) => ids.has(b.value) && b.getClientRects().length); }`;
@@ -318,6 +318,7 @@ T.dark = process.env.DARK === '1'; // DARK=1 : version sombre (extension et navi
   await S.start();
   await ({ setup: SETUP, organize: ORGANIZE, daily: DAILY, promo: PROMO })[video](S);
   await S.stop();
+  if (S.sections.length) await st.bars(S, T.dark);
   st.render(S, outFile);
   console.log(outFile, S.frames.length, 'images');
   await S.ctx.close();
