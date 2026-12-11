@@ -104,7 +104,7 @@ h1, h2, h3 { font-family: var(--sans); color: var(--ink); text-wrap: balance; }
 h1 { margin: 0 0 26px; font-size: clamp(2.75rem, 6.6vw, 5.25rem); font-weight: 850; line-height: 0.98; letter-spacing: -0.035em; max-width: 11ch; }
 h2 { margin: 0 0 18px; font-size: clamp(1.6rem, 2.6vw, 1.9rem); font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
 h3 { margin: 0 0 6px; font-size: 1.0625rem; font-weight: 750; line-height: 1.3; }
-p { max-width: 56ch; margin: 0 0 0.8em; color: var(--ink-2); } /* environ 75 signes par ligne en Libre Franklin */
+p { max-width: 56ch; margin: 0 0 0.8em; color: var(--ink-2); text-wrap: pretty; } /* environ 75 signes par ligne en Libre Franklin */
 p b { color: var(--ink); font-weight: 700; }
 
 /* ---------- Une ---------- */
@@ -150,7 +150,8 @@ p b { color: var(--ink); font-weight: 700; }
 .popup button:hover { --fill: var(--btn-hover); --px: var(--bg); }
 .popup button span { font-weight: 500; }
 .folders { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 5px; }
-.folders li {
+.folders li { cursor: default; user-select: none; /* des données, pas des commandes */
+
   display: flex; align-items: center; gap: 9px;
   min-height: 30px; padding: 0 10px 0 12px;
   /* coin en pixels en haut à droite (l'escalier du bouton, sans les pixels rouges), coin bas-droit droit : comme les dossiers de l'extension */
@@ -191,7 +192,8 @@ section.block { padding: 30px 0 34px; border-bottom: 1px solid var(--rule); }
 
 .split { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: clamp(32px, 6vw, 56px); align-items: start; }
 .shot { margin: 0; width: 100%; max-width: 360px; }
-.shot picture { display: block; border: 1px solid var(--hair); background: var(--card); } /* capture claire ou sombre, selon le thème du visiteur */
+.shot picture { display: block; border: 1px solid var(--hair); background: var(--card); }
+.split .shot picture { max-height: 520px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 84%, transparent); mask-image: linear-gradient(#000 84%, transparent); } /* le haut de la fenêtre suffit ; plus de grand vide à côté du texte */ /* capture claire ou sombre, selon le thème du visiteur */
 .shot img { width: 100%; }
 
 .more { margin: 18px 0 0; font-size: 0.95rem; font-weight: 700; color: var(--ink); }
@@ -233,8 +235,18 @@ section.block { padding: 30px 0 34px; border-bottom: 1px solid var(--rule); }
 .videos .play:hover::after, .videos .play:active::after { display: none; }
 /* Écran de fin : sur l'image de la vidéo, le bouton d'installation du haut de page (le même)
    et un lien vers la vidéo suivante */
-.videos .end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: color-mix(in srgb, var(--paper) 90%, transparent); }
-.videos .more-video { padding: 6px 4px; border: 0; background: none; font: 650 0.95rem/1.3 var(--sans); color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.videos .end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: color-mix(in srgb, var(--paper) 76%, transparent); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); } /* on devine la dernière image derrière */
+.videos .end-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 22px; }
+/* Sur l'écran de fin (fond translucide), le coin du bouton est découpé, comme « Regarder »,
+   au lieu d'être peint couleur papier : il reste transparent, au repos comme au survol. */
+.videos .end-install { position: relative; display: inline-flex; filter: drop-shadow(0 2px 1px rgb(20 20 20 / .22)); }
+.videos .end-install .install { background: var(--fill); box-shadow: none; clip-path: polygon(0 0, calc(100% - 9px) 0, calc(100% - 9px) 3px, calc(100% - 6px) 3px, calc(100% - 6px) 6px, calc(100% - 3px) 6px, calc(100% - 3px) 9px, 100% 9px, 100% 100%, 0 100%); }
+.videos .end-install::after {
+  content: ""; position: absolute; top: 0; right: 0; width: 6px; height: 6px; pointer-events: none;
+  background: linear-gradient(var(--pix), var(--pix)) 0 0 / 3px 3px no-repeat, linear-gradient(var(--pix), var(--pix)) 3px 3px / 3px 3px no-repeat;
+}
+.videos .end-install:hover::after, .videos .end-install:active::after { display: none; }
+.videos .more-video { min-height: 44px; padding: 0 4px; border: 0; background: none; font: 650 0.95rem/1.3 var(--sans); color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.22em; cursor: pointer; } /* 44 px au doigt */
 .videos .more-video:hover { text-decoration-thickness: 2px; }
 .videos .play svg { width: 12px; height: 12px; fill: currentColor; flex: none; }
 .videos .play:hover .face { background: var(--btn-hover); }

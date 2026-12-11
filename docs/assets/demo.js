@@ -68,9 +68,12 @@
     });
   }
 
+  var phone = window.matchMedia && window.matchMedia("(max-width: 560px)");
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     open(input.value, !reduce);
+    // Sur téléphone, la barre d'onglets est sous l'écran : on y descend pour voir le résultat.
+    if (phone && phone.matches) bar.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
   });
 
   // Première ouverture quand la barre arrive à l'écran ; d'ici là, les onglets
