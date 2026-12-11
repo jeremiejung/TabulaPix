@@ -252,7 +252,7 @@ const PROMO = async (S) => {
   await S.p.evaluate(() => { document.documentElement.classList.remove('fb-closed'); document.getElementById('fb-ext').classList.add('on'); });
   await st.title(S, L({ fr: { k: 'TabulaPix', h: 'Une recherche, toutes vos agences photo', t: 'Une extension pour Chrome.' }, en: { k: 'TabulaPix', h: 'One search, all your photo agencies', t: 'An extension for Chrome.' } }), 3400);
   const say1 = (fr, en) => { const c = L({ fr, en }); return { k: '', h: c[0], t: c[1] }; };
-  const NS = L({ fr: 'Ma veille', en: 'My watch' });
+  const NS = L({ fr: 'Forfait', en: 'Plan' });
   const pill = await st.mark(S, 'pill', eval(`() => [...document.querySelectorAll('.sel-pill')].find((b) => b.textContent.trim() === ${JSON.stringify(NS)})`));
   let c = say1(['Choisissez vos agences', 'Une à une, ou d’un clic avec une sélection.'], ['Pick your agencies', 'One by one, or in one click with a selection.']);
   await st.tip(S, pill, c); await st.click(S, pill); await sleep(1900);
@@ -267,7 +267,7 @@ const PROMO = async (S) => {
   for (const i of [5, 8]) { if (i < n) { await st.click(S, await tabSel(i)); await sleep(900); } }
   await sleep(600); await st.untip(S);
   // Titre final : il reste à l'écran jusqu'à la fin (dernière image tenue 3,5 s au montage).
-  const end = L({ fr: { k: 'TabulaPix', h: 'Une recherche, toutes vos agences', t: 'Libre et open source · tabulapix.com' }, en: { k: 'TabulaPix', h: 'One search, all your agencies', t: 'Free and open source · tabulapix.com' } });
+  const end = L({ fr: { k: 'TabulaPix', h: 'Une recherche, toutes vos agences', t: 'Gratuit et open source · tabulapix.com' }, en: { k: 'TabulaPix', h: 'One search, all your agencies', t: 'Free and open source · tabulapix.com' } });
   await S.p.evaluate((c) => { const t = document.getElementById('fb-title'); t.querySelector('.k').textContent = c.k; t.querySelector('.h').textContent = c.h; t.querySelector('.t').textContent = c.t; t.classList.add('on'); }, end);
   await sleep(1200); S.tail = 3.5;
 };
@@ -276,7 +276,7 @@ const PREP_PROMO = (lang) => {
   const plain = (f) => AGENCIES.filter((a) => a.folder === f && !needsSiteAccess(a) && !a.defaultHidden);
   const ids = plain('tp-actu').slice(0, 4).concat(plain('tp-reportage').slice(0, 3), plain('tp-stock').slice(0, 3)).map((a) => a.id);
   return chrome.storage.local.set({
-    selections: [{ id: 's-veille', name: lang === 'fr' ? 'Ma veille' : 'My watch', agencies: ids }],
+    selections: [{ id: 's-veille', name: lang === 'fr' ? 'Forfait' : 'Plan', agencies: ids }],
     tabGroups: { enabled: true, collapsed: false },
   });
 };
