@@ -21,7 +21,7 @@ if (list) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "play";
-    button.innerHTML = '<span class="face pixel-corner"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.2v9.6L10.5 6z"/></svg></span>';
+    button.innerHTML = '<span class="face"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.2v9.6L10.5 6z"/></svg></span>';
     button.firstChild.append(video.dataset.play);
     button.setAttribute("aria-describedby", video.getAttribute("aria-labelledby"));
     const start = () => {
