@@ -77,7 +77,12 @@ if (list) {
     video.addEventListener("ended", () => {
       const end = document.createElement("div");
       end.className = "end";
-      if (desktop.matches && install) end.append(install.cloneNode(true));
+      if (desktop.matches && install) { // dans un cadre : coin découpé (transparent) et pixels rouges posés à part
+        const wrap = document.createElement("span");
+        wrap.className = "end-install";
+        wrap.append(install.cloneNode(true));
+        end.append(wrap);
+      }
       const more = document.createElement("button");
       more.type = "button";
       more.className = "more-video";
