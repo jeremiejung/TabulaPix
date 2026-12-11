@@ -28,7 +28,7 @@ async function launch({ lang, storage = {}, out, T, prep }) {
     frames.push({ f, t: metadata.timestamp });
     cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
   });
-  const S = { ctx, sw, id, p, frames, out, lang };
+  const S = { ctx, sw, id, p, frames, out, lang, cam: [], sections: [], zoomOn: false, pendingOff: null };
   S.start = () => cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 1920, maxHeight: 1080 });
   S.stop = () => cdp.send('Page.stopScreencast');
   return S;
@@ -74,15 +74,108 @@ async function tip(S, sel, c, { place = 'auto', hl = true } = {}) {
     if (!sel) { tip.className = 'fb on'; tip.style.left = (944 - tip.offsetWidth) / 2 + 'px'; tip.style.top = '330px'; document.getElementById('fb-hl').style.opacity = 0; }
   }, [sel, c, place, hl]);
   await sleep(500);
+  if (S.zoomOn) await camera(S, sel);
+  else flushZoomOut(S); // bulle hors d'un passage zoomé : le dé-zoom a bien lieu
 }
 async function untip(S) { await S.p.evaluate(() => { window.__fbTip = null; document.getElementById('fb-tip').classList.remove('on'); document.getElementById('fb-hl').style.opacity = 0; }); await sleep(300); }
 async function title(S, c, ms = 5200) {
+  flushZoomOut(S);
   await S.p.evaluate((c) => { const t = document.getElementById('fb-title'); t.querySelector('.k').textContent = c.k; t.querySelector('.h').textContent = c.h; t.querySelector('.t').textContent = c.t; t.classList.add('on'); }, c);
   await sleep(ms);
   await S.p.evaluate(() => document.getElementById('fb-title').classList.remove('on'));
   await sleep(600);
 }
-const read = (c) => 2100 + ((c.h || '').length + (c.t || '').length) * 60; // ×1,2 au montage
+const read = (c) => 1700 + ((c.h || '').length + (c.t || '').length) * 50; // ×1,2 au montage
+// Bandeau de titre d'étape (en bas à gauche) : l'action continue pendant qu'il s'affiche.
+async function banner(S, c, ms = 3000) {
+  await S.p.evaluate(([c, ms]) => {
+    const b = document.getElementById('fb-banner');
+    b.querySelector('.h').textContent = c.h; b.querySelector('.t').textContent = c.t || '';
+    b.classList.add('on'); clearTimeout(window.__fbBanner); window.__fbBanner = setTimeout(() => b.classList.remove('on'), ms);
+  }, [c, ms]);
+  await sleep(900);
+}
+// Caméra du montage : à chaque bulle (zoom actif), on note le cadre qui contient la bulle et
+// l'élément visé ; le montage zoome au plus près (1,35 au plus) en gardant les deux à l'image.
+async function camera(S, sel) {
+  const box = await S.p.evaluate((sel) => {
+    const rs = [document.getElementById('fb-tip')].concat(sel ? [document.querySelector(sel)] : []).filter(Boolean).map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+    if (!rs.length) return null;
+    const x0 = Math.min(...rs.map((r) => r.left)), y0 = Math.min(...rs.map((r) => r.top)), y1 = Math.max(...rs.map((r) => r.bottom));
+    let x1 = Math.max(...rs.map((r) => r.right));
+    const t = sel && document.querySelector(sel);
+    if (t && document.body.contains(t)) x1 = Math.max(x1, document.body.getBoundingClientRect().right); // élément du panneau : tout le panneau en largeur
+    return { x0, y0, x1, y1, W: innerWidth, H: innerHeight };
+  }, sel);
+  if (!box) return;
+  const m = 70, w = box.x1 - box.x0 + 2 * m, h = box.y1 - box.y0 + 2 * m;
+  const z = Math.max(1, Math.min(1.22, box.W / w, box.H / h)); // zoom léger : 1,22 au plus
+  const cx = (box.x0 + box.x1) / 2 / box.W, cy = (box.y0 + box.y1) / 2 / box.H;
+  // La caméra ne bouge pas si le cadre actuel contient déjà la bulle et son élément (moins de mouvements).
+  const last = S.cam[S.cam.length - 1];
+  if (last && last.z > 1.001) {
+    const vw = box.W / last.z, vh = box.H / last.z;
+    const vx = Math.min(Math.max(last.cx * box.W - vw / 2, 0), box.W - vw), vy = Math.min(Math.max(last.cy * box.H - vh / 2, 0), box.H - vh);
+    if (box.x0 - 20 >= vx && box.x1 + 20 <= vx + vw && box.y0 - 20 >= vy && box.y1 + 20 <= vy + vh) return;
+  }
+  S.cam.push({ t: Date.now() / 1000, z, cx, cy });
+}
+// Fin de zoom différée : si un nouveau passage zoomé suit de près (6 s, sans bulle hors zoom
+// entre les deux), la caméra reste zoomée au lieu de dé-zoomer puis re-zoomer.
+function flushZoomOut(S) {
+  if (S.pendingOff == null) return;
+  S.cam.push({ t: S.pendingOff, z: 1, cx: 0.5, cy: 0.5 }); // dé-zoom au moment où le passage s'est terminé
+  S.pendingOff = null;
+}
+async function zoom(S, on) {
+  S.zoomOn = on;
+  if (on) {
+    if (S.pendingOff != null && Date.now() / 1000 - S.pendingOff > 6) flushZoomOut(S);
+    S.pendingOff = null;
+    await camera(S, null); // cadre sur la bulle affichée, s'il y en a une
+  } else S.pendingOff = Date.now() / 1000;
+  await sleep(300);
+}
+// Étapes de la vidéo, pour la barre de progression ajoutée au montage.
+function section(S, title) { S.sections.push({ t: Date.now() / 1000, title }); }
+// Barre de progression : une image par étape en cours (noms et filets), dessinée dans Chromium
+// avec la police du site ; le remplissage du filet de l'étape en cours est fait au montage.
+async function bars(S, dark) {
+  flushZoomOut(S);
+  const W = 1760, gap = 16, fr = S.frames, t0 = fr[0].t, speed = Number(process.env.SPEED || 1);
+  const T = (fr[fr.length - 1].t - t0) / speed + (S.tail || 1.5);
+  const secs = S.sections.map((x, i, a) => ({ title: x.title, a: i ? (x.t - t0) / speed : 0, b: i + 1 < a.length ? (a[i + 1].t - t0) / speed : T }));
+  // Largeurs proportionnelles aux durées, avec un minimum pour que chaque nom tienne en entier.
+  const page0 = await S.ctx.newPage();
+  await page0.setContent(`<style>@font-face{font-family:LF;src:url('file://${path.resolve(__dirname, '../../docs/assets/fonts/libre-franklin.woff2')}')}</style><span id=m style="font:800 22px LF;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap"></span>`);
+  const minW = [];
+  for (const sec of secs) minW.push(await page0.evaluate(async (t) => { await document.fonts.ready; const m = document.getElementById('m'); m.textContent = t; return Math.ceil(m.getBoundingClientRect().width) + 24; }, sec.title));
+  await page0.close();
+  let ws = secs.map((sec) => (sec.b - sec.a) / T * (W - gap * secs.length));
+  for (let k = 0; k < 5; k++) { // on agrandit les trop courtes et on reprend la place sur les autres
+    const fixed = ws.map((w, i) => w < minW[i]); const need = ws.reduce((a, w, i) => a + (fixed[i] ? minW[i] - w : 0), 0);
+    const free = ws.reduce((a, w, i) => a + (fixed[i] ? 0 : w), 0);
+    ws = ws.map((w, i) => (fixed[i] ? minW[i] : w - need * w / free));
+  }
+  let x = 0;
+  secs.forEach((sec, i) => { sec.w = Math.round(ws[i]); sec.x = x; x += sec.w + gap; });
+  const C = dark ? { ink: '#ecebe7', ink2: '#c9c8c3', muted: '#8f8e89', hair: '#3a3b3d' } : { ink: '#141414', ink2: '#3d3d3d', muted: '#8a8984', hair: '#cfcdc6' };
+  const font = path.resolve(__dirname, '../../docs/assets/fonts/libre-franklin.woff2');
+  const page = await S.ctx.newPage(); await page.setViewportSize({ width: W, height: 46 });
+  for (let i = 0; i < secs.length; i++) {
+    const html = `<style>@font-face{font-family:LF;src:url('file://${font}')} html,body{margin:0;background:transparent}
+      .s{position:absolute;top:0;height:46px} .s i{position:absolute;left:0;right:0;top:0;height:4px;background:${C.hair}} .s.d i{background:${C.ink}}
+      .s span{position:absolute;left:0;top:13px;font:600 22px/1 LF,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:${C.muted};white-space:nowrap;overflow:hidden;max-width:100%;text-overflow:ellipsis}
+      .s.d span{color:${C.ink2}} .s.c span{color:${C.ink};font-weight:800}</style>` +
+      secs.map((sec, j) => `<div class="s ${j < i ? 'd' : j === i ? 'c' : ''}" style="left:${sec.x}px;width:${sec.w}px"><i></i><span>${sec.title.replace(/</g, '&lt;')}</span></div>`).join('');
+    const f = path.join(S.out, `bar-${i}.html`); fs.writeFileSync(f, html);
+    await page.goto('file://' + f); await page.evaluate(() => document.fonts.ready); await sleep(150);
+    const sec_png = path.join(S.out, `bar-${i}.png`); await page.screenshot({ path: sec_png, omitBackground: true, scale: 'css' }); // 1 px CSS = 1 px de vidéo (le contexte est à 1,5×)
+    secs[i].png = sec_png;
+  }
+  await page.close();
+  S.bar = { secs, T, W, dark, ink: C.ink };
+}
 // Repère un élément choisi par une fonction. Lignes d'agence et dossiers : par leur identifiant
 // (stable quand la liste est redessinée) ; sinon par un attribut data-tp.
 async function mark(S, name, fn) {
@@ -143,4 +236,4 @@ async function drag(S, from, to, { dy = 0.5 } = {}) {
   await S.p.evaluate(() => { document.getElementById('fb-ghost').remove(); document.getElementById('fb-cur').style.transition = ''; });
   await sleep(700);
 }
-module.exports = { drag, choose, launch, rect, point, click, type, tip, untip, title, read, mark, sleep, render };
+module.exports = { banner, zoom, section, bars, drag, choose, launch, rect, point, click, type, tip, untip, title, read, mark, sleep, render };

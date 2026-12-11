@@ -7,11 +7,9 @@ const T = {
 }[lang];
 const L = (o) => o[lang];
 const KW = L({ fr: 'Estonie frontière', en: 'Estonia border' });
-const CH = L({ fr: 'Section', en: 'Section' });
 const sleep = st.sleep;
-let chap = '';
-const chapter = async (S, n, h, t) => { chap = `${n} · ${h}`; await st.untip(S); await st.title(S, { k: `${CH} ${n}`, h, t }, 4800); };
-const say = (fr, en) => { const c = L({ fr, en }); return { k: chap, h: c[0], t: c[1] }; };
+const chapter = async (S, n, h) => { await st.untip(S); st.section(S, h); }; // étape : nom dans la barre de progression du montage
+const say = (fr, en) => { const c = L({ fr, en }); return { k: '', h: c[0], t: c[1] }; }; // bulles sans intitulé
 const tipWait = async (S, sel, c, o) => { await st.tip(S, sel, c, o); await sleep(st.read(c)); };
 const boxOf = (pred) => `() => { const ids = new Set(ALL.filter(${pred}).map((a) => a.id)); return [...document.querySelectorAll('li.agency input.agency-box:not(:disabled)')].find((b) => ids.has(b.value) && b.getClientRects().length); }`;
 const rowNamed = (S, tag, name) => st.mark(S, tag, eval(`() => [...document.querySelectorAll('li.agency')].find((li) => li.textContent.includes(${JSON.stringify(name)}) || (li.querySelector('input.aname-input') || {}).value === ${JSON.stringify(name)})`));
@@ -19,8 +17,6 @@ const openAdd = async (S) => { await st.click(S, '.add-btn'); await sleep(700); 
 const copyUrl = async (S, c) => { await st.tip(S, '#fb-url', c, { place: 'below' }); await st.click(S, '#fb-url'); await S.p.evaluate(() => window.__fb.selUrl(true)); await sleep(st.read(c) - 1200); await S.p.evaluate(() => window.__fb.selUrl(false)); };
 
 const SETUP = async (S) => {
-  await st.title(S, L({ fr: { k: 'Première utilisation · 1/2', h: 'Mettre TabulaPix en route', t: 'L’ouvrir, donner les autorisations, régler Pixpalace et Sirius, ajouter vos agences.' },
-                         en: { k: 'First use · 1/2', h: 'Get TabulaPix ready', t: 'Open it, give the permissions, set up Pixpalace and Sirius, add your agencies.' } }));
   // 1. Ouvrir et autoriser
   await chapter(S, 1, L({ fr: 'Ouvrir et autoriser', en: 'Open and allow' }), L({ fr: 'La petite fenêtre, la colonne latérale, puis les sites qui demandent votre accord.', en: 'The small window, the side panel, then the sites that need your OK.' }));
   let c = say(['Cliquez sur l’icône TabulaPix', 'Il s’ouvre d’abord dans une petite fenêtre, sous l’icône.'], ['Click the TabulaPix icon', 'It first opens in a small window, under the icon.']);
@@ -45,11 +41,12 @@ const SETUP = async (S) => {
   c = say(['Pixpalace : l’espace de votre rédaction', 'Son adresse vous est propre, par exemple exemple.pixpalace.com.'], ['Pixpalace: your newsroom’s space', 'Its address is your own, for example exemple.pixpalace.com.']);
   await tipWait(S, px, c);
   await st.untip(S); await st.click(S, '#settings'); await sleep(600);
+  await st.zoom(S, true);
   c = say(['Options › Sous-domaine Pixpalace', 'Tapez la partie avant « .pixpalace.com », puis Entrée.'], ['Settings › Pixpalace subdomain', 'Type the part before “.pixpalace.com”, then Enter.']);
   await st.tip(S, '#opt-pixpalaceSubdomain', c); await st.click(S, '#opt-pixpalaceSubdomain'); await S.p.keyboard.press('Control+A'); await S.p.keyboard.type('exemple', { delay: 90 }); await S.p.keyboard.press('Enter'); await sleep(Math.max(1200, st.read(c) - 2300));
   c = say(['Sirius, si votre rédaction l’utilise', 'Même principe, avec la partie avant « .sirius.press ».'], ['Sirius, if your newsroom uses it', 'Same idea, with the part before “.sirius.press”.']);
   await st.tip(S, '#opt-siriusSubdomain', c); await st.click(S, '#opt-siriusSubdomain'); await S.p.keyboard.press('Control+A'); await S.p.keyboard.type('exemple', { delay: 90 }); await S.p.keyboard.press('Enter'); await sleep(Math.max(1200, st.read(c) - 2300));
-  await st.untip(S); await st.click(S, '#back'); await sleep(500);
+  await st.untip(S); await st.zoom(S, false); await st.click(S, '#back'); await sleep(500);
   c = say(['Sirius est masqué au départ', 'En mode « Modifier », l’œil le fait apparaître dans la liste.'], ['Sirius is hidden at first', 'In “Edit” mode, the eye shows it in the list.']);
   await st.click(S, '#organize'); await sleep(600);
   await st.point(S, sr); await st.tip(S, `${sr} .eye-toggle`, c); await sleep(st.read(c) - 1200); await st.click(S, `${sr} .eye-toggle`); await sleep(700);
@@ -67,6 +64,7 @@ const SETUP = async (S) => {
   await copyUrl(S, c);
   c = say(['« Ajouter une agence »', 'Le bouton est toujours en bas de la liste.'], ['“Add an agency”', 'The button is always at the bottom of the list.']);
   await st.tip(S, '.add-btn', c); await sleep(st.read(c) - 1600); await openAdd(S);
+  await st.zoom(S, true);
   c = say(['Collez l’adresse et vos mots-clés', 'Puis « Détecter ».'], ['Paste the address and your keywords', 'Then “Detect”.']);
   await st.tip(S, '#detUrl', c); await st.click(S, '#detUrl'); await S.p.keyboard.insertText(URL1); await sleep(400);
   await st.type(S, '#detQ', 'estonie'); await st.click(S, '#detectBtn'); await sleep(700);
@@ -75,7 +73,7 @@ const SETUP = async (S) => {
   await st.click(S, '#newName'); await S.p.keyboard.press('Control+A'); await S.p.keyboard.type(N1, { delay: 60 }); await sleep(300);
   c = say(['Rangez-la dans un dossier', 'Ou laissez « Aucun » : vous pourrez la déplacer plus tard.'], ['Put it in a folder', 'Or leave “None”: you can move it later.']);
   await st.tip(S, '#newFolder', c); await sleep(900); await st.choose(S, '#newFolder', 'tp-archives'); await sleep(st.read(c) - 2600);
-  await st.click(S, '#agencySubmit'); await st.untip(S); await sleep(800);
+  await st.click(S, '#agencySubmit'); await st.untip(S); await sleep(800); await st.zoom(S, false);
   // sans mots-clés dans l'adresse
   const URL2 = 'https://archives.exemple.org/catalogue';
   await S.p.evaluate(([t, u, q]) => window.__fb.openFake({ title: t, url: u, q }), [N2, URL2, KW.toLowerCase()]); await sleep(600);
@@ -107,13 +105,12 @@ const SETUP = async (S) => {
 const N1 = L({ fr: 'Photothèque Exemple', en: 'Example Photos' }), N2 = L({ fr: 'Archives Exemple', en: 'Example Archives' });
 const ORGANIZE = async (S) => {
   await S.p.evaluate(() => { document.documentElement.classList.remove('fb-closed'); document.getElementById('fb-ext').classList.add('on'); });
-  await st.title(S, L({ fr: { k: 'Première utilisation · 2/2', h: 'Ranger votre liste', t: 'Créer des dossiers, modifier, masquer ou supprimer, enregistrer des sélections.' },
-                         en: { k: 'First use · 2/2', h: 'Tidy your list', t: 'Create folders, edit, hide or delete, save selections.' } }));
   let c;
   // 1. Ajouter un dossier
   await chapter(S, 1, L({ fr: 'Ajouter un dossier', en: 'Add a folder' }), L({ fr: 'Pour ranger vos agences à votre façon.', en: 'To sort your agencies your way.' }));
   c = say(['« Modifier »', 'Le mode pour ranger la liste : dossiers, ordre, noms.'], ['“Edit”', 'The mode for tidying the list: folders, order, names.']);
   await st.tip(S, '#organize', c); await st.click(S, '#organize'); await sleep(st.read(c) - 1200);
+  await st.zoom(S, true);
   c = say(['Nommez-le, puis « Créer »', 'Tout en bas de la liste.'], ['Name it, then “Create”', 'At the very bottom of the list.']);
   const NF = L({ fr: 'Mes agences', en: 'My agencies' });
   await st.tip(S, 'li.new-folder input', c); await st.type(S, 'li.new-folder input', NF); await S.p.keyboard.press('Enter'); await sleep(st.read(c) - 2500);
@@ -123,11 +120,12 @@ const ORGANIZE = async (S) => {
   await st.tip(S, `${ag1} .grip`, c); await sleep(1800);
   await st.untip(S); await st.drag(S, `${ag1} .grip`, nfh); await sleep(500);
   c = say(['Rangée !', 'Vous pouvez aussi choisir le dossier dans les réglages de l’agence (le crayon).'], ['Filed!', 'You can also pick the folder in the agency’s settings (the pencil).']);
-  await tipWait(S, `${ag1}`, c);
+  await tipWait(S, `${ag1}`, c); await st.untip(S); await st.zoom(S, false);
 
   // 4. Modifier, masquer, supprimer
   await chapter(S, 2, L({ fr: 'Modifier, masquer, supprimer', en: 'Edit, hide, delete' }), L({ fr: 'Agences et dossiers, toujours en mode « Modifier ».', en: 'Agencies and folders, still in “Edit” mode.' }));
   const ag = await rowNamed(S, 'ag', N2);
+  await st.zoom(S, true);
   await st.point(S, ag);
   c = say(['Le crayon : ses réglages', 'Nom, adresse, dossier, page de connexion…'], ['The pencil: its settings', 'Name, address, folder, sign-in page…']);
   await tipWait(S, `${ag} button.tool:not(.fdel):not(.eye-toggle)`, c);
@@ -145,11 +143,12 @@ const ORGANIZE = async (S) => {
   const sw2 = await st.mark(S, 'sw2', () => document.querySelectorAll('.palette:not([hidden]) button')[3]);
   await st.click(S, sw2); await sleep(600);
   c = say(['Masquer ou supprimer un dossier', 'Ses agences restent dans la liste, hors dossier.'], ['Hide or delete a folder', 'Its agencies stay in the list, outside any folder.']);
-  await st.point(S, fh); await tipWait(S, fh, c);
+  await st.point(S, fh); await tipWait(S, fh, c); await st.untip(S); await st.zoom(S, false);
 
   // 5. Sélections
   await chapter(S, 3, L({ fr: 'Les sélections', en: 'Selections' }), L({ fr: 'Vos combinaisons d’agences, rappelées d’un clic.', en: 'Your agency combinations, one click away.' }));
   await st.click(S, '#organize'); await sleep(500);
+  await st.zoom(S, true);
   const NS = L({ fr: 'Actu chaude', en: 'Hot news' });
   c = say(['Enregistrez les cases cochées', '« + Sélection », un nom, Entrée.'], ['Save the ticked boxes', '“+ Selection”, a name, Enter.']);
   await st.tip(S, 'button.sel-pill.add', c); await st.click(S, 'button.sel-pill.add'); await S.p.keyboard.type(NS, { delay: 85 }); await S.p.keyboard.press('Enter'); await sleep(st.read(c) - 2200);
@@ -161,14 +160,12 @@ const ORGANIZE = async (S) => {
   const b2 = await st.mark(S, 'b2', () => [...document.querySelectorAll('li.agency input.agency-box:not(:disabled):not(:checked)')].filter((b) => b.getClientRects().length)[1]);
   await st.click(S, b2); await sleep(500);
   await st.tip(S, '#selStrip', c, { place: 'left' }); await sleep(st.read(c) - 1500); await st.click(S, '#selStripClose'); await sleep(400);
-  await st.untip(S); await st.click(S, '#organize'); await sleep(500);
+  await st.untip(S); await st.click(S, '#organize'); await sleep(500); await st.zoom(S, false);
   await st.title(S, L({ fr: { k: 'C’est prêt', h: 'Tapez vos mots-clés, puis Entrée', t: 'La suite dans la vidéo « Au quotidien ».' }, en: { k: 'All set', h: 'Type your keywords, then Enter', t: 'More in the “Every day” video.' } }), 3600);
 };
 
 const DAILY = async (S) => {
   await S.p.evaluate(() => { document.documentElement.classList.remove('fb-closed'); document.getElementById('fb-ext').classList.add('on'); });
-  await st.title(S, L({ fr: { k: 'Au quotidien', h: 'Une recherche, toutes vos agences', t: 'Choisir les agences, lancer la recherche, partager avec un collègue.' },
-                         en: { k: 'Every day', h: 'One search, all your agencies', t: 'Choose the agencies, run the search, share with a colleague.' } }));
   // 1. Choisir
   await chapter(S, 1, L({ fr: 'Choisir les agences', en: 'Choose the agencies' }), L({ fr: 'Case par case, ou d’un clic avec une sélection.', en: 'Box by box, or in one click with a selection.' }));
   const tick = await st.mark(S, 'tick', eval(boxOf('(a) => !needsSiteAccess(a)')));
@@ -321,6 +318,7 @@ T.dark = process.env.DARK === '1'; // DARK=1 : version sombre (extension et navi
   await S.start();
   await ({ setup: SETUP, organize: ORGANIZE, daily: DAILY, promo: PROMO })[video](S);
   await S.stop();
+  if (S.sections.length) await st.bars(S, T.dark);
   st.render(S, outFile);
   console.log(outFile, S.frames.length, 'images');
   await S.ctx.close();

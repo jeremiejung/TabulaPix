@@ -99,6 +99,12 @@ function buildBrowser(T) {
   #fb-cur .r { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%; background: rgba(224,70,62,.4); transform: scale(0); opacity: 0; }
   #fb-cur .r.go { animation: fbr .45s ease-out; }
   @keyframes fbr { 0% { transform: scale(.2); opacity: 1; } 100% { transform: scale(1.4); opacity: 0; } }
+  /* bandeau de titre d'étape : en bas à gauche, l'interface reste visible */
+  #fb-banner { position: fixed; left: 26px; bottom: 26px; max-width: 470px; background: rgba(32,33,36,.94); color: #fff; border-radius: 10px; padding: 13px 18px 14px; z-index: 76; box-shadow: 0 10px 30px rgba(0,0,0,.3); opacity: 0; transform: translateY(10px); transition: opacity .35s ease, transform .35s ease; pointer-events: none; }
+  #fb-banner.on { opacity: 1; transform: none; }
+  #fb-banner .h { font: 700 20px/1.2 Inter, sans-serif; letter-spacing: -.01em; }
+  #fb-banner .t { margin-top: 4px; font: 400 14px/1.4 Inter, sans-serif; color: #D7D7DB; }
+  html.fb-dark #fb-banner { background: rgba(241,243,244,.96); color: #202124; box-shadow: 0 10px 30px rgba(0,0,0,.6); } html.fb-dark #fb-banner .t { color: #3C4043; }
   #fb-title { position: fixed; inset: 88px 0 0 0; z-index: 80; background: rgba(32,33,36,.86); color: #fff; display: grid; place-items: center; text-align: center; opacity: 0; transition: opacity .5s ease; pointer-events: none; }
   #fb-title.on { opacity: 1; }
   #fb-title .k { font: 700 12px Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #F2A39E; margin-bottom: 10px; }
@@ -151,6 +157,7 @@ function buildBrowser(T) {
     el(`<div id="fb-perm" class="fb"><h3></h3><p></p><div class="b"><button class="no"></button><button class="ok"></button></div></div>`),
     el(`<div id="fb-tip" class="fb"><div class="k"></div><div class="h"></div><div class="t"></div></div>`),
     el(`<div id="fb-hl"></div>`),
+    el(`<div id="fb-banner" class="fb"><div class="h"></div><div class="t"></div></div>`),
     el(`<div id="fb-title" class="fb"><div><div class="k"></div><div class="h"></div><div class="t"></div></div></div>`),
     el(`<div id="fb-cur"><svg viewBox="0 0 22 22" width="22" height="22"><path d="M3 2l15 9.2-6.6 1.4L8.2 19z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg><div class="r"></div></div>`),
   );
@@ -169,7 +176,7 @@ function buildBrowser(T) {
   function siteHtml(t) {
     const q = window.__fbQuery || '';
     const q2 = t.q != null ? t.q : q;
-    const tiles = Array.from({ length: 15 }, (_, i) => `<i>${artSVG(hash(t.title) + i * 977)}</i>`).join('');
+    const tiles = Array.from({ length: 15 }, (_, i) => `<i>${artSVG(hash(t.title) + i * 977, hash(t.title))}</i>`).join('');
     return `<header><span class="logo" style="color:${t.color}">${t.title}</span><span class="sbox fb-sbox">${q2}</span><span class="sbtn fb-sbtn" style="background:${t.color}">${T.searchBtn}</span><span class="sim">${T.sim}</span></header>
       <div class="res">${T.results} <b>« ${q2} »</b></div><div class="grid">${tiles}</div>`;
   }
