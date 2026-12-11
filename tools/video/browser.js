@@ -5,6 +5,7 @@
 function buildBrowser(T) {
   const de = document.documentElement;
   de.classList.add('panel');
+  if (T.dark) de.classList.add('fb-dark'); // thème sombre : couleurs du mode sombre de Chrome
   const css = document.createElement('style');
   css.textContent = `
   html { overflow: hidden !important; background: #DEE1E6 !important; }
@@ -103,6 +104,41 @@ function buildBrowser(T) {
   #fb-title .k { font: 700 12px Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #F2A39E; margin-bottom: 10px; }
   #fb-title .h { font: 700 40px/1.1 "Inter Display", Inter, sans-serif; letter-spacing: -.02em; margin-bottom: 10px; }
   #fb-title .t { font: 400 17px/1.45 Inter, sans-serif; color: #D7D7DB; max-width: 620px; margin: 0 auto; }
+  /* ---- Thème sombre (vidéos sombres) : le navigateur prend les couleurs du mode sombre de Chrome ;
+     les faux sites d'agences restent clairs, comme de vrais sites. ---- */
+  html.fb-dark { background: #202124 !important; }
+  html.fb-dark body { border-left-color: #3C4043; }
+  html.fb-dark.fb-popup body { border-color: #5F6368; box-shadow: 0 10px 32px rgba(0,0,0,.6); }
+  html.fb-dark #fb-tabs { background: #202124; }
+  html.fb-dark .fb-tab { color: #BDC1C6; }
+  html.fb-dark .fb-tab:not(.active)::after { background: #5F6368; }
+  html.fb-dark .fb-tab.active { background: #35363A; color: #E8EAED; }
+  html.fb-dark .fb-tab .x { color: #9AA0A6; }
+  html.fb-dark #fb-bar { background: #35363A; border-bottom-color: #4A4C50; }
+  html.fb-dark #fb-bar .nav { color: #9AA0A6; }
+  html.fb-dark #fb-url { background: #202124; color: #E8EAED; }
+  html.fb-dark #fb-url .host { color: #E8EAED; } html.fb-dark #fb-url .rest, html.fb-dark #fb-url .lock { color: #9AA0A6; }
+  html.fb-dark #fb-url.sel .host, html.fb-dark #fb-url.sel .rest { background: #394457; color: #E8EAED; }
+  html.fb-dark #fb-ext.on { background: #4A4C50; }
+  html.fb-dark #fb-side { background: #292A2D; color: #E8EAED; border-left-color: #3C4043; border-bottom-color: #3C4043; }
+  html.fb-dark #fb-side .x { color: #9AA0A6; }
+  html.fb-dark #fb-page { background: #202124; }
+  html.fb-dark .fb-site { background: #fff; }
+  html.fb-dark .fb-home { background: #202124; color: #9AA0A6; }
+  html.fb-dark #fb-perm { background: #292A2D; box-shadow: 0 2px 6px rgba(0,0,0,.5), 0 14px 38px rgba(0,0,0,.6); }
+  html.fb-dark #fb-perm h3 { color: #E8EAED; } html.fb-dark #fb-perm p { color: #BDC1C6; }
+  html.fb-dark #fb-perm button { background: #292A2D; border-color: #5F6368; color: #8AB4F8; }
+  html.fb-dark #fb-perm button.ok { background: #8AB4F8; border-color: #8AB4F8; color: #202124; }
+  html.fb-dark #fb-drop { background: #292A2D; border-color: #5F6368; color: #E8EAED; box-shadow: 0 8px 22px rgba(0,0,0,.5); }
+  html.fb-dark #fb-drop div.on { background: #8AB4F8; color: #202124; }
+  html.fb-dark .fb-chat { background: #292A2D; border-color: #3C4043; color: #E8EAED; box-shadow: 0 14px 40px rgba(0,0,0,.6); }
+  html.fb-dark .fb-chat .hd { border-bottom-color: #3C4043; }
+  html.fb-dark .fb-chat .msg { background: #33415C; } html.fb-dark .fb-chat .msg code { color: #BDC1C6; }
+  /* bulles claires sur fond sombre, pour rester bien visibles */
+  html.fb-dark #fb-tip, html.fb-dark #fb-tip::before { background: #F1F3F4; }
+  html.fb-dark #fb-tip { color: #202124; box-shadow: 0 8px 26px rgba(0,0,0,.6); }
+  html.fb-dark #fb-tip .k { color: #A8302C; } html.fb-dark #fb-tip .t { color: #3C4043; }
+  html.fb-dark #fb-title { background: rgba(16,17,19,.9); }
   `;
   de.append(css);
   const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };

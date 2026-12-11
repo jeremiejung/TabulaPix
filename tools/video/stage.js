@@ -9,7 +9,7 @@ const EXT = path.resolve(__dirname, '../../extension');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function launch({ lang, storage = {}, out, T, prep }) {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, deviceScaleFactor: 1.5, viewport: { width: 1280, height: 720 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, colorScheme: T.dark ? 'dark' : 'light', deviceScaleFactor: 1.5, viewport: { width: 1280, height: 720 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const id = sw.url().split('/')[2];
   await sw.evaluate((s) => chrome.storage.local.set(s), { lang, tabGroupsOffer: 'done', ...storage });
