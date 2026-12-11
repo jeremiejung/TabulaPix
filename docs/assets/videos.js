@@ -19,7 +19,7 @@ if (list) {
     if (source.getAttribute("src") === want) return;
     source.setAttribute("src", want);
     video.setAttribute("poster", dark.matches ? poster.replace(/\.jpg$/, "-dark.jpg") : poster);
-    video.load();
+    video.dataset.reload = "1"; // la nouvelle source est prise au lancement (rien n'est téléchargé avant)
   };
   dark.addEventListener("change", () => items.forEach((li) => { const v = li.querySelector("video"); if (v) theme(v); }));
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -45,6 +45,7 @@ if (list) {
       video.dataset.started = "1";
       button.remove();
       video.controls = true;
+      if (video.dataset.reload) { delete video.dataset.reload; video.load(); }
       video.play().catch(() => {}); // lecture refusée : les contrôles restent pour la lancer
     };
     button.addEventListener("click", start);

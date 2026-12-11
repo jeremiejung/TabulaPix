@@ -19,7 +19,7 @@ Il faut Node, Playwright avec Chromium, et ffmpeg. Depuis la racine du dépôt :
 SPEED=1.2 node tools/video/tutos.js setup fr docs/assets/video/setup-fr.mp4
 ```
 
-`SPEED` accélère le montage (1 par défaut). Les images sont gardées dans `tools/video/out-<vidéo>-<langue>/` (ignoré par git). Les tutoriels publiés sont dans `docs/assets/video/`, la promo dans `store/`.
+`SPEED` accélère le montage (1 par défaut) ; `DARK=1` filme la version sombre (extension et navigateur en thème sombre, fichiers `-dark` sur le site). Les images sont gardées dans `tools/video/out-<vidéo>-<langue>/` (ignoré par git). Les tutoriels publiés sont dans `docs/assets/video/`, la promo dans `store/`.
 
 ## Fichiers
 
