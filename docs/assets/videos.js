@@ -1,6 +1,7 @@
 // Prise en main : chaque vidéo montre son image d'aperçu et un bouton « Regarder » ;
 // les contrôles du navigateur n'apparaissent qu'au lancement. La vidéo lancée passe en
-// grand et les deux autres glissent dessous (View Transitions quand Chrome les connaît).
+// grand à sa place (l'ordre ne change pas), puis revient dans la grille à la fin
+// (View Transitions quand Chrome les connaît).
 // En thème sombre, la version sombre de chaque vidéo est utilisée.
 // Sans JavaScript, le lecteur du navigateur reste tel quel.
 const list = document.querySelector(".videos");
@@ -23,13 +24,14 @@ if (list) {
   };
   dark.addEventListener("change", () => items.forEach((li) => { const v = li.querySelector("video"); if (v) theme(v); }));
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
-  const enlarge = (li) => {
-    if (li.classList.contains("playing")) return;
-    const apply = () => { items.forEach((x) => x.classList.toggle("playing", x === li)); list.classList.add("has-playing"); };
-    const show = () => li.scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "nearest" });
+  const layout = (li) => { // li : la vidéo à montrer en grand ; null : retour à la grille
+    if (li ? li.classList.contains("playing") : !list.querySelector(".playing")) return;
+    const apply = () => items.forEach((x) => x.classList.toggle("playing", x === li));
+    const show = () => li && li.scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "nearest" });
     if (wide.matches && !calm.matches && document.startViewTransition) document.startViewTransition(apply).finished.then(show, show);
     else { apply(); if (wide.matches) show(); }
   };
+  const sep = document.documentElement.lang === "en" ? ": " : " : ";
   items.forEach((li) => {
     const video = li.querySelector("video");
     if (!video) return;
@@ -40,20 +42,27 @@ if (list) {
     button.className = "play";
     button.innerHTML = '<span class="face"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.2v9.6L10.5 6z"/></svg></span>';
     button.firstChild.append(video.dataset.play);
-    button.setAttribute("aria-describedby", video.getAttribute("aria-labelledby"));
+    // Nom complet pour les lecteurs d'écran : « Regarder : Mise en route, 3 min 47 s »
+    const h = document.getElementById(video.getAttribute("aria-labelledby"));
+    if (h) {
+      const dur = h.querySelector(".dur"), title = [...h.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
+      button.setAttribute("aria-label", video.dataset.play + sep + title + (dur ? ", " + dur.textContent : ""));
+    }
     const start = () => {
       video.dataset.started = "1";
       button.remove();
       video.controls = true;
       if (video.dataset.reload) { delete video.dataset.reload; video.load(); }
       video.play().catch(() => {}); // lecture refusée : les contrôles restent pour la lancer
+      video.focus({ preventScroll: true }); // le focus clavier reste sur la vidéo (le bouton disparaît)
     };
     button.addEventListener("click", start);
     video.addEventListener("click", () => { if (!video.controls) start(); });
     video.addEventListener("play", () => {
       items.forEach((x) => { const v = x.querySelector("video"); if (v && v !== video) v.pause(); }); // une seule à la fois
-      enlarge(li);
+      layout(li);
     });
+    video.addEventListener("ended", () => layout(null)); // fin : la grille revient
     video.after(button);
   });
 }
