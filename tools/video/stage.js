@@ -28,7 +28,7 @@ async function launch({ lang, storage = {}, out, T, prep }) {
     frames.push({ f, t: metadata.timestamp });
     cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
   });
-  const S = { ctx, sw, id, p, frames, out, lang };
+  const S = { ctx, sw, id, p, frames, out, lang, zooms: [] };
   S.start = () => cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 1920, maxHeight: 1080 });
   S.stop = () => cdp.send('Page.stopScreencast');
   return S;
@@ -82,7 +82,24 @@ async function title(S, c, ms = 5200) {
   await S.p.evaluate(() => document.getElementById('fb-title').classList.remove('on'));
   await sleep(600);
 }
-const read = (c) => 2100 + ((c.h || '').length + (c.t || '').length) * 60; // ×1,2 au montage
+const read = (c) => 1700 + ((c.h || '').length + (c.t || '').length) * 50; // ×1,2 au montage
+// Bandeau de titre d'étape (en bas à gauche) : l'action continue pendant qu'il s'affiche.
+async function banner(S, c, ms = 3000) {
+  await S.p.evaluate(([c, ms]) => {
+    const b = document.getElementById('fb-banner');
+    b.querySelector('.h').textContent = c.h; b.querySelector('.t').textContent = c.t || '';
+    b.classList.add('on'); clearTimeout(window.__fbBanner); window.__fbBanner = setTimeout(() => b.classList.remove('on'), ms);
+  }, [c, ms]);
+  await sleep(900);
+}
+// Zoom doux au montage vers le panneau (bord droit), centré en hauteur sur un élément.
+async function zoom(S, on, sel) {
+  if (on) {
+    const y = sel ? await S.p.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return (r.top + r.height / 2) / innerHeight; }, sel) : 0.56;
+    S.zooms.push({ a: Date.now() / 1000, y });
+  } else if (S.zooms.length && !S.zooms[S.zooms.length - 1].b) S.zooms[S.zooms.length - 1].b = Date.now() / 1000;
+  await sleep(on ? 700 : 600);
+}
 // Repère un élément choisi par une fonction. Lignes d'agence et dossiers : par leur identifiant
 // (stable quand la liste est redessinée) ; sinon par un attribut data-tp.
 async function mark(S, name, fn) {
@@ -143,4 +160,4 @@ async function drag(S, from, to, { dy = 0.5 } = {}) {
   await S.p.evaluate(() => { document.getElementById('fb-ghost').remove(); document.getElementById('fb-cur').style.transition = ''; });
   await sleep(700);
 }
-module.exports = { drag, choose, launch, rect, point, click, type, tip, untip, title, read, mark, sleep, render };
+module.exports = { banner, zoom, drag, choose, launch, rect, point, click, type, tip, untip, title, read, mark, sleep, render };
