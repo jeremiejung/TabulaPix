@@ -28,7 +28,7 @@ async function launch({ lang, storage = {}, out, T, prep }) {
     frames.push({ f, t: metadata.timestamp });
     cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
   });
-  const S = { ctx, sw, id, p, frames, out, lang, cam: [], sections: [], zoomOn: false };
+  const S = { ctx, sw, id, p, frames, out, lang, cam: [], sections: [], zoomOn: false, pendingOff: null };
   S.start = () => cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 1920, maxHeight: 1080 });
   S.stop = () => cdp.send('Page.stopScreencast');
   return S;
@@ -75,9 +75,11 @@ async function tip(S, sel, c, { place = 'auto', hl = true } = {}) {
   }, [sel, c, place, hl]);
   await sleep(500);
   if (S.zoomOn) await camera(S, sel);
+  else flushZoomOut(S); // bulle hors d'un passage zoomé : le dé-zoom a bien lieu
 }
 async function untip(S) { await S.p.evaluate(() => { window.__fbTip = null; document.getElementById('fb-tip').classList.remove('on'); document.getElementById('fb-hl').style.opacity = 0; }); await sleep(300); }
 async function title(S, c, ms = 5200) {
+  flushZoomOut(S);
   await S.p.evaluate((c) => { const t = document.getElementById('fb-title'); t.querySelector('.k').textContent = c.k; t.querySelector('.h').textContent = c.h; t.querySelector('.t').textContent = c.t; t.classList.add('on'); }, c);
   await sleep(ms);
   await S.p.evaluate(() => document.getElementById('fb-title').classList.remove('on'));
@@ -118,17 +120,28 @@ async function camera(S, sel) {
   }
   S.cam.push({ t: Date.now() / 1000, z, cx, cy });
 }
+// Fin de zoom différée : si un nouveau passage zoomé suit de près (6 s, sans bulle hors zoom
+// entre les deux), la caméra reste zoomée au lieu de dé-zoomer puis re-zoomer.
+function flushZoomOut(S) {
+  if (S.pendingOff == null) return;
+  S.cam.push({ t: S.pendingOff, z: 1, cx: 0.5, cy: 0.5 }); // dé-zoom au moment où le passage s'est terminé
+  S.pendingOff = null;
+}
 async function zoom(S, on) {
   S.zoomOn = on;
-  if (on) await camera(S, null); // cadre sur la bulle affichée, s'il y en a une
-  else S.cam.push({ t: Date.now() / 1000, z: 1, cx: 0.5, cy: 0.5 });
-  await sleep(on ? 300 : 700);
+  if (on) {
+    if (S.pendingOff != null && Date.now() / 1000 - S.pendingOff > 6) flushZoomOut(S);
+    S.pendingOff = null;
+    await camera(S, null); // cadre sur la bulle affichée, s'il y en a une
+  } else S.pendingOff = Date.now() / 1000;
+  await sleep(300);
 }
 // Étapes de la vidéo, pour la barre de progression ajoutée au montage.
 function section(S, title) { S.sections.push({ t: Date.now() / 1000, title }); }
 // Barre de progression : une image par étape en cours (noms et filets), dessinée dans Chromium
 // avec la police du site ; le remplissage du filet de l'étape en cours est fait au montage.
 async function bars(S, dark) {
+  flushZoomOut(S);
   const W = 1760, gap = 16, fr = S.frames, t0 = fr[0].t, speed = Number(process.env.SPEED || 1);
   const T = (fr[fr.length - 1].t - t0) / speed + (S.tail || 1.5);
   const secs = S.sections.map((x, i, a) => ({ title: x.title, a: i ? (x.t - t0) / speed : 0, b: i + 1 < a.length ? (a[i + 1].t - t0) / speed : T }));
