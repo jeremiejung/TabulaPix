@@ -34,13 +34,18 @@ if (list) {
   const en = document.documentElement.lang === "en";
   const sep = en ? ": " : " : ";
   // Fin d'une vidéo : un écran de fin sur la vidéo, avec le bouton d'installation du haut de
-  // page (sur ordinateur seulement : la boutique ne s'installe pas sur téléphone) et la vidéo
-  // suivante, ou « Revoir » après la dernière.
+  // page (sur ordinateur seulement : la boutique ne s'installe pas sur téléphone), la vidéo
+  // suivante et « Revoir ».
   const desktop = matchMedia("(hover: hover) and (pointer: fine)");
   const install = document.querySelector(".hero .install");
   const titleOf = (li) => { const h = li.querySelector("h3"); return h ? [...h.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim() : ""; };
   const starters = [];
-  const clearEnds = () => list.querySelectorAll(".end").forEach((e) => e.remove());
+  // Retire les écrans de fin et rend ses contrôles à chaque vidéo terminée (jamais de vignette inerte).
+  const clearEnds = () => list.querySelectorAll(".end").forEach((e) => {
+    const v = e.parentElement.querySelector("video");
+    if (v) v.controls = true;
+    e.remove();
+  });
   items.forEach((li, i) => {
     const video = li.querySelector("video");
     if (!video) return;
@@ -77,26 +82,32 @@ if (list) {
     video.addEventListener("ended", () => {
       const end = document.createElement("div");
       end.className = "end";
+      end.setAttribute("role", "group");
+      end.setAttribute("aria-label", (en ? "End of the video" : "Fin de la vidéo") + sep + titleOf(li));
       if (desktop.matches && install) { // dans un cadre : coin découpé (transparent) et pixels rouges posés à part
         const wrap = document.createElement("span");
         wrap.className = "end-install";
         wrap.append(install.cloneNode(true));
         end.append(wrap);
       }
-      const more = document.createElement("button");
-      more.type = "button";
-      more.className = "more-video";
+      const links = document.createElement("span");
+      links.className = "end-links";
+      const link = (text, go) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "more-video";
+        b.textContent = text;
+        b.addEventListener("click", () => { clearEnds(); go(); });
+        links.append(b);
+      };
       const next = items[i + 1];
-      if (next) {
-        more.textContent = (en ? "Next video" : "Vidéo suivante") + sep + titleOf(next);
-        more.addEventListener("click", () => { clearEnds(); starters[i + 1](); });
-      } else {
-        more.textContent = en ? "Watch again" : "Revoir";
-        more.addEventListener("click", () => { clearEnds(); video.currentTime = 0; video.play().catch(() => {}); });
-      }
-      end.append(more);
-      video.controls = false; // l'écran de fin remplace les contrôles (ils reviennent à la lecture)
+      if (next) link((en ? "Next video" : "Vidéo suivante") + sep + titleOf(next), () => starters[i + 1]());
+      link(en ? "Watch again" : "Revoir", () => { video.currentTime = 0; video.play().catch(() => {}); });
+      end.append(links);
+      video.controls = false; // l'écran de fin remplace les contrôles (ils reviennent avec clearEnds)
       video.after(end);
+      // le focus passe au premier bouton de l'écran de fin, annoncé par son groupe
+      end.querySelector("a, button").focus({ preventScroll: true });
     });
     video.after(button);
   });
