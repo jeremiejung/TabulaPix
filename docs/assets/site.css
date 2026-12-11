@@ -196,6 +196,14 @@ section.block { padding: 30px 0 34px; border-bottom: 1px solid var(--rule); }
 
 .more { margin: 18px 0 0; font-size: 0.95rem; font-weight: 700; color: var(--ink); }
 
+/* ---------- Prise en main : trois vidéos, lancées à la demande ---------- */
+.videos { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px clamp(20px, 3vw, 32px); }
+.videos video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--tabbar); border: 1px solid var(--hair); }
+.videos h3 { display: flex; align-items: baseline; gap: 8px; margin: 12px 0 4px; font-size: 1.05rem; font-weight: 800; line-height: 1.25; letter-spacing: -0.01em; }
+.videos h3 .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.videos h3 .dur { margin-left: auto; font-size: 0.8rem; font-weight: 600; letter-spacing: 0; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.videos p { margin: 0; font-size: 0.92rem; line-height: 1.5; }
+
 /* ---------- Pied de page ---------- */
 footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: baseline; padding-top: 20px; padding-bottom: 40px; font-size: 0.85rem; color: var(--muted); }
 footer nav { display: flex; flex-wrap: wrap; gap: 6px 18px; }
@@ -207,6 +215,7 @@ footer .px { color: var(--pix); } /* ♡, point final et points de la version : 
 @media (max-width: 860px) {
   .hero, .split { grid-template-columns: minmax(0, 1fr); }
   .demo { max-width: 340px; }
+  .videos { grid-template-columns: minmax(0, 1fr); max-width: 600px; }
 }
 @media (max-width: 560px) {
   /* Barre d'onglets : une seule rangée, comme dans le navigateur ; les derniers onglets sortent du cadre */
