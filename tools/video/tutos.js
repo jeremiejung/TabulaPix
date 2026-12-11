@@ -266,7 +266,10 @@ const PROMO = async (S) => {
   const t1 = await tabSel(Math.min(2, n - 1)); await st.tip(S, t1, c, { place: 'below' }); await st.click(S, t1); await sleep(900);
   for (const i of [5, 8]) { if (i < n) { await st.click(S, await tabSel(i)); await sleep(900); } }
   await sleep(600); await st.untip(S);
-  await st.title(S, L({ fr: { k: 'TabulaPix', h: 'Une recherche, toutes vos agences', t: 'Libre et open source · tabulapix.com' }, en: { k: 'TabulaPix', h: 'One search, all your agencies', t: 'Free and open source · tabulapix.com' } }), 4200);
+  // Titre final : il reste à l'écran jusqu'à la fin (dernière image tenue 3,5 s au montage).
+  const end = L({ fr: { k: 'TabulaPix', h: 'Une recherche, toutes vos agences', t: 'Libre et open source · tabulapix.com' }, en: { k: 'TabulaPix', h: 'One search, all your agencies', t: 'Free and open source · tabulapix.com' } });
+  await S.p.evaluate((c) => { const t = document.getElementById('fb-title'); t.querySelector('.k').textContent = c.k; t.querySelector('.h').textContent = c.h; t.querySelector('.t').textContent = c.t; t.classList.add('on'); }, end);
+  await sleep(1200); S.tail = 3.5;
 };
 
 const PREP_PROMO = (lang) => {

@@ -7,7 +7,7 @@ function render(S, file) {
   const fr = S.frames;
   let txt = '';
   for (let i = 0; i < fr.length; i++) {
-    const d = i + 1 < fr.length ? Math.max(0.001, fr[i + 1].t - fr[i].t) : 1.5;
+    const d = i + 1 < fr.length ? Math.max(0.001, fr[i + 1].t - fr[i].t) : (S.tail || 1.5) * (process.env.SPEED || 1); // dernière image : tenue S.tail s après accélération
     txt += `file '${fr[i].f}'\nduration ${d.toFixed(3)}\n`;
   }
   txt += `file '${fr[fr.length - 1].f}'\n`;

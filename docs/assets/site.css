@@ -199,6 +199,20 @@ section.block { padding: 30px 0 34px; border-bottom: 1px solid var(--rule); }
 /* ---------- Prise en main : trois vidéos, lancées à la demande ---------- */
 .videos { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px clamp(20px, 3vw, 32px); }
 .videos video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--tabbar); border: 1px solid var(--hair); }
+.videos .player { position: relative; }
+.videos video:not([controls]) { cursor: pointer; }
+/* « Regarder » : le bouton du site posé sur l'image d'aperçu ; l'escalier du coin laisse voir l'image */
+.videos .play {
+  --bg: transparent; --fill: var(--btn);
+  position: absolute; left: 12px; bottom: 12px;
+  display: inline-flex; align-items: center; gap: 9px;
+  min-height: 42px; padding: 0 18px 0 14px; border: 0;
+  font: 700 0.95rem/1 var(--sans); color: #fff; cursor: pointer;
+  box-shadow: 0 2px 12px rgb(0 0 0 / .28); transition: transform .1s;
+}
+.videos .play svg { width: 12px; height: 12px; fill: currentColor; flex: none; }
+.videos .play:hover { --fill: var(--btn-hover); --px: transparent; }
+.videos .play:active { --fill: var(--btn-active); transform: translateY(1px); }
 .videos h3 { display: flex; align-items: baseline; gap: 8px; margin: 12px 0 4px; font-size: 1.05rem; font-weight: 800; line-height: 1.25; letter-spacing: -0.01em; }
 .videos h3 .n { color: var(--muted); font-variant-numeric: tabular-nums; }
 .videos h3 .dur { margin-left: auto; font-size: 0.8rem; font-weight: 600; letter-spacing: 0; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -230,5 +244,5 @@ footer .px { color: var(--pix); } /* ♡, point final et points de la version : 
 }
 @media (prefers-reduced-motion: reduce) {
   .tab.opening { animation: none; }
-  .install:active, .popup button:active { transform: none; }
+  .install:active, .popup button:active, .videos .play:active { transform: none; }
 }
