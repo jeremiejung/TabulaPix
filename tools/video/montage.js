@@ -26,16 +26,20 @@ function render(S, file) {
   txt += `file '${fr[fr.length - 1].f}'\n`;
   fs.writeFileSync(list, txt);
 
-  const bar = S.bar, dark = bar ? bar.dark : false;
+  const bar = S.bar, dark = bar ? bar.dark : false, framed = !!bar; // sans étapes (promo) : image plein cadre
   const PAPER = dark ? '0x141516' : '0xf6f5f1', HAIR = dark ? '0x3a3b3d' : '0xcfcdc6';
   // Caméra : images-clés (temps de sortie), au repos z = 1 centré.
-  const keys = (S.cam || []).map((k) => ({ ...k, at: (k.t - fr[0].t) / speed })).sort((a, b) => a.at - b.at);
+  // Pour chaque image-clé : bord gauche et bord haut du cadre (fractions de l'image). On fait
+  // glisser ces bords, et non le centre : le cadre va toujours dans le même sens, sans aller-retour.
+  const keys = (S.cam || []).map((k) => ({ ...k, at: (k.t - fr[0].t) / speed,
+    lx: Math.min(Math.max(k.cx - 0.5 / k.z, 0), 1 - 1 / k.z), ly: Math.min(Math.max(k.cy - 0.5 / k.z, 0), 1 - 1 / k.z) })).sort((a, b) => a.at - b.at);
+  if (process.env.CAMLOG) console.log(JSON.stringify(keys.map((k) => ({ at: +k.at.toFixed(2), z: +k.z.toFixed(3), lx: +k.lx.toFixed(3), ly: +k.ly.toFixed(3) }))));
   let content;
   if (keys.some((k) => k.z > 1.001)) {
-    const Z = ramp(keys, 'z', 1), CX = ramp(keys, 'cx', 0.5), CY = ramp(keys, 'cy', 0.5);
-    content = `fps=30,scale=2880:1620:flags=lanczos,zoompan=z='${Z}':x='clip((${CX})*iw-iw/zoom/2,0,iw-iw/zoom)':y='clip((${CY})*ih-ih/zoom/2,0,ih-ih/zoom)':d=1:s=1760x990:fps=30`;
-  } else content = 'fps=30,scale=1760:990:flags=lanczos';
-  let g = `[0:v]setpts=PTS/${speed},${content},pad=1920:1080:80:18:color=${PAPER},drawbox=x=79:y=17:w=1762:h=992:color=${HAIR}:t=1`;
+    const Z = ramp(keys, 'z', 1), LX = ramp(keys, 'lx', 0), LY = ramp(keys, 'ly', 0);
+    content = `fps=30,scale=2880:1620:flags=lanczos,zoompan=z='${Z}':x='clip((${LX})*iw,0,iw-iw/zoom)':y='clip((${LY})*ih,0,ih-ih/zoom)':d=1:s=${framed ? '1760x990' : '1920x1080'}:fps=30`;
+  } else content = `fps=30,scale=${framed ? '1760:990' : '1920:1080'}:flags=lanczos`;
+  let g = `[0:v]setpts=PTS/${speed},${content}` + (framed ? `,pad=1920:1080:80:18:color=${PAPER},drawbox=x=79:y=17:w=1762:h=992:color=${HAIR}:t=1` : '');
   const inputs = ['-f', 'concat', '-safe', '0', '-i', list];
   if (bar) {
     g += '[b0]';

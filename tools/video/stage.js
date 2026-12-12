@@ -99,7 +99,9 @@ async function banner(S, c, ms = 3000) {
 // l'élément visé ; le montage zoome au plus près (1,35 au plus) en gardant les deux à l'image.
 async function camera(S, sel) {
   const box = await S.p.evaluate((sel) => {
-    const rs = [document.getElementById('fb-tip')].concat(sel ? [document.querySelector(sel)] : []).filter(Boolean).map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+    const tip = document.getElementById('fb-tip');
+    if (!tip || !tip.classList.contains('on')) return null; // seulement une bulle réellement affichée (jamais l'ancienne, cachée)
+    const rs = [tip].concat(sel ? [document.querySelector(sel)] : []).filter(Boolean).map((e) => e.getBoundingClientRect()).filter((r) => r.width);
     if (!rs.length) return null;
     const x0 = Math.min(...rs.map((r) => r.left)), y0 = Math.min(...rs.map((r) => r.top)), y1 = Math.max(...rs.map((r) => r.bottom));
     let x1 = Math.max(...rs.map((r) => r.right));
