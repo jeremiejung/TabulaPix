@@ -77,7 +77,10 @@ async function tip(S, sel, c, { place = 'auto', hl = true } = {}) {
   if (S.zoomOn) await camera(S, sel);
   else flushZoomOut(S); // bulle hors d'un passage zoomé : le dé-zoom a bien lieu
 }
-async function untip(S) { await S.p.evaluate(() => { window.__fbTip = null; document.getElementById('fb-tip').classList.remove('on'); document.getElementById('fb-hl').style.opacity = 0; }); await sleep(300); }
+async function untip(S) {
+  const shown = await S.p.evaluate(() => { const on = document.getElementById('fb-tip').classList.contains('on'); window.__fbTip = null; document.getElementById('fb-tip').classList.remove('on'); document.getElementById('fb-hl').style.opacity = 0; return on; });
+  if (shown) await sleep(300); // rien à cacher : pas d'attente (début de vidéo plus vif)
+}
 async function title(S, c, ms = 5200) {
   flushZoomOut(S);
   await S.p.evaluate((c) => { const t = document.getElementById('fb-title'); t.querySelector('.k').textContent = c.k; t.querySelector('.h').textContent = c.h; t.querySelector('.t').textContent = c.t; t.classList.add('on'); }, c);
