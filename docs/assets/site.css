@@ -148,6 +148,7 @@ p b { color: var(--ink); font-weight: 700; }
   box-shadow: var(--btn-shadow); transition: transform .1s, box-shadow .1s;
 }
 .popup button:hover { --fill: var(--btn-hover); --px: var(--bg); }
+.popup button.pressed { --fill: var(--btn-active); --px: var(--bg); transform: translateY(1px); box-shadow: none; } /* la démo automatique « appuie » sur le bouton */
 .popup button span { font-weight: 500; }
 .folders { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 5px; }
 .folders li { cursor: default; user-select: none; /* des données, pas des commandes */
