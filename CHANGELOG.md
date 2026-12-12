@@ -6,6 +6,10 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.11.16 — 12 December 2026 (Chrome Web Store)
+
+- All / None: during the undo countdown, hovering the button no longer shows a black label with only the number on top of it (the arrow disappeared); the button keeps its look. It happened when the system font is slightly wider, for example on macOS.
+
 ## 3.11.15 — 9 December 2026 (Chrome Web Store)
 
 - Screen readers: the undo announcement gives the delay actually set in the options (5, 10, 15 or 20 seconds), instead of always saying “fifteen seconds”. Same for the **All** and **None** announcement.

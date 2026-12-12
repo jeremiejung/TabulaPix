@@ -44,6 +44,11 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   await p.evaluate(() => { countdowns.get('bulk').left = 400; });
   await p.waitForTimeout(900);
   check('souris dessus : le décompte attend', await p.evaluate(() => countdowns.has('bulk')));
+  // Police système plus large (macOS) : la flèche et le chiffre débordent du bouton ; simulé en le rétrécissant.
+  await p.evaluate(() => { document.querySelector('[data-sel="all"]').style.width = '24px'; });
+  await p.mouse.move(350, 690); await p.hover('[data-sel="all"]'); await p.waitForTimeout(150);
+  check('survol du compte à rebours : pas d’étiquette de nom par-dessus (la flèche reste visible)', !(await p.evaluate(() => document.querySelector('.sel-peek'))), await p.evaluate(() => document.querySelector('.sel-peek')?.outerHTML));
+  await p.evaluate(() => { document.querySelector('[data-sel="all"]').style.width = ''; });
   await p.mouse.move(350, 690); await p.waitForTimeout(800);
   check('souris partie : il reprend et finit', !(await p.evaluate(() => countdowns.has('bulk'))));
   // Ligne « supprimée » en mode Modifier.
