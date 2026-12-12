@@ -252,9 +252,10 @@ const PROMO = async (S) => {
   const NS = L({ fr: 'Forfait', en: 'Plan' });
   const pill = await st.mark(S, 'pill', eval(`() => [...document.querySelectorAll('.sel-pill')].find((b) => b.textContent.trim() === ${JSON.stringify(NS)})`));
   let c = say1(['Choisissez vos agences', 'Une à une, ou d’un clic avec une sélection.'], ['Pick your agencies', 'One by one, or in one click with a selection.']);
+  await st.zoom(S, true); // zoom léger sur la sélection et le champ des mots-clés
   await st.tip(S, pill, c); await st.click(S, pill); await sleep(1900);
   c = say1(['Tapez vos mots-clés une seule fois', 'Puis Entrée.'], ['Type your keywords once', 'Then Enter.']);
-  await st.tip(S, '#q', c); await st.type(S, '#q', KW); await sleep(300); await S.p.keyboard.press('Enter'); await st.untip(S); await sleep(2600);
+  await st.tip(S, '#q', c); await st.type(S, '#q', KW); await sleep(300); await st.zoom(S, false); await S.p.keyboard.press('Enter'); await st.untip(S); await sleep(2600);
   c = say1(['Chaque agence s’ouvre sur ses résultats', 'Rangées en groupes, un par dossier.'], ['Each agency opens on its results', 'Sorted into groups, one per folder.']);
   await st.tip(S, '.fb-grp', c, { place: 'below' }); await sleep(3000);
   const tabSel = async (i) => `.fb-tab[data-tab="${await S.p.evaluate((i) => document.querySelectorAll('.fb-tab')[i].dataset.tab, i)}"]`;
