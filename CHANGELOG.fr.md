@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Tout / Aucune : pendant le compte à rebours d'annulation, le survol du bouton n'affiche plus par-dessus une étiquette noire avec le seul chiffre (la flèche disparaissait) ; le bouton garde son aspect. Cela arrivait quand la police du système est un peu plus large, par exemple sur macOS.
+
 ## 3.11.15 — 9 décembre 2026 (Chrome Web Store)
 
 - Lecteurs d'écran : l'annonce d'une annulation possible donne le délai réellement réglé dans les options (5, 10, 15 ou 20 secondes), au lieu de toujours dire « quinze secondes ». Même chose pour l'annonce de **Tout** et **Aucune**.

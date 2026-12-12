@@ -233,7 +233,7 @@ const selBarItems = () => [...selPills.querySelectorAll("button")].concat(selMor
 let selPeek = null;
 function showPeek(b, focus = false) {
   hidePeek();
-  if (!b || b.disabled || b.scrollWidth <= b.clientWidth) return;
+  if (!b || b.disabled || b.classList.contains("cd") || b.scrollWidth <= b.clientWidth) return; // pas d'étiquette sur un bouton en compte à rebours (Tout / Aucune : flèche et jauge)
   selPeek = document.createElement("span");
   selPeek.className = "sel-peek" + (b.getAttribute("aria-pressed") === "true" ? " on" : "") + (focus ? " focus" : "");
   selPeek.setAttribute("aria-hidden", "true"); // le nom est déjà celui du bouton
