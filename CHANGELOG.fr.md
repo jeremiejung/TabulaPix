@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.11.16 — 12 décembre 2026 (Chrome Web Store)
+
 - Tout / Aucune : pendant le compte à rebours d'annulation, le survol du bouton n'affiche plus par-dessus une étiquette noire avec le seul chiffre (la flèche disparaissait) ; le bouton garde son aspect. Cela arrivait quand la police du système est un peu plus large, par exemple sur macOS.
 
 ## 3.11.15 — 9 décembre 2026 (Chrome Web Store)
