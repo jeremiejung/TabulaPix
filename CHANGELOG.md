@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.11.18 — 14 December 2026 (Chrome Web Store)
+
 - The selections row (**All**, **None**, your selections) stays at the top with the field and the button when the list scrolls: the search scope and the undo countdown stay within reach.
 - **Edit** mode: selection names take all the room; the bin and the eye show on hover.
 - Agency editor: when editing, the “Cancel” button is gone (“Back” at the top does the same); the sign-in page help is shorter.
