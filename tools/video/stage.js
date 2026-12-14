@@ -216,8 +216,10 @@ async function mark(S, name, fn) {
   }, [name, fn.toString()]);
 }
 // Menu déroulant visible : la liste s'ouvre sous le champ, le curseur choisit l'option.
-async function choose(S, sel, value) {
-  await click(S, sel);
+async function choose(S, sel, value) { // pas de clic réel : la liste native bloquerait la souris (échelle forcée)
+  await point(S, sel);
+  await S.p.evaluate(() => { const r = document.querySelector('#fb-cur .r'); r.classList.remove('go'); void r.offsetWidth; r.classList.add('go'); });
+  await S.p.focus(sel); await sleep(550);
   const opt = await S.p.evaluate(([sel, value]) => {
     const s = document.querySelector(sel), r = s.getBoundingClientRect();
     const d = document.createElement('div'); d.id = 'fb-drop';
