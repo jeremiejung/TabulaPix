@@ -224,7 +224,16 @@ section.block { padding: 30px 0 34px; border-bottom: 1px solid var(--rule); }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 ::view-transition-old(pm-v1), ::view-transition-old(pm-v2), ::view-transition-old(pm-v3) { display: none; }
 ::view-transition-new(pm-v1), ::view-transition-new(pm-v2), ::view-transition-new(pm-v3) { animation: none; width: 100%; height: 100%; }
-.videos > li.playing { grid-column: 1 / -1; } /* en grand à sa place : l'ordre 1, 2, 3 ne change pas, les autres gardent leur taille */
+.videos > li.playing { grid-column: 1 / -1; }
+/* Pendant la lecture : la vidéo lancée en grand, en tête ; les deux autres en fiches compactes
+   dessous (petite vignette, numéro, titre, durée), dans l'ordre : plus de vignette orpheline. */
+.videos.has-playing { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px clamp(20px, 3vw, 32px); }
+.videos.has-playing > li.playing { order: -1; }
+.videos.has-playing > li:not(.playing) { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; align-items: center; }
+.videos.has-playing > li:not(.playing) h3 { margin: 0; flex-wrap: wrap; row-gap: 2px; }
+.videos.has-playing > li:not(.playing) .play { right: 8px; bottom: 8px; }
+.videos.has-playing > li:not(.playing) .play .face { min-height: 28px; padding: 0 10px 0 9px; font-size: 0.74rem; gap: 6px; }
+.videos.has-playing > li:not(.playing) .play svg { width: 9px; height: 9px; }
 .videos .player { position: relative; }
 .videos video:not([controls]) { cursor: pointer; }
 /* « Regarder » : le bouton du site posé sur l'image d'aperçu. Le bouton est découpé en
@@ -278,6 +287,10 @@ footer .px { color: var(--pix); } /* ♡, point final et points de la version : 
   .hero, .split { grid-template-columns: minmax(0, 1fr); }
   .demo { max-width: 340px; }
   .videos { grid-template-columns: minmax(0, 1fr); max-width: 600px; }
+  .videos.has-playing { grid-template-columns: minmax(0, 1fr); }
+  .videos.has-playing > li.playing { order: 0; } /* téléphone : une colonne, l'ordre ne bouge pas */
+  .videos.has-playing > li:not(.playing) { display: block; }
+  .videos.has-playing > li:not(.playing) h3 { margin: 12px 0 4px; }
   /* « Dossiers et partage » : le titre et le texte d'abord, puis une capture moins haute
      (la démo vient de montrer la même fenêtre juste au-dessus) */
   .split > .shot { order: 2; max-width: 300px; }

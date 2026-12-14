@@ -1,6 +1,7 @@
 // Prise en main : chaque vidéo montre son image d'aperçu et un bouton « Regarder » ;
 // les contrôles du navigateur n'apparaissent qu'au lancement. La vidéo lancée passe en
-// grand à sa place (l'ordre ne change pas ; View Transitions quand Chrome les connaît).
+// grand, en tête ; les deux autres passent dessous en fiches compactes, dans l'ordre (View
+// Transitions quand Chrome les connaît).
 // À la fin, un écran de fin propose d'installer l'extension et la vidéo suivante.
 // En thème sombre, la version sombre de chaque vidéo est utilisée.
 // Sans JavaScript, le lecteur du navigateur reste tel quel.
@@ -26,7 +27,7 @@ if (list) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const layout = (li) => { // li : la vidéo à montrer en grand ; null : retour à la grille
     if (li ? li.classList.contains("playing") : !list.querySelector(".playing")) return;
-    const apply = () => items.forEach((x) => x.classList.toggle("playing", x === li));
+    const apply = () => { items.forEach((x) => x.classList.toggle("playing", x === li)); list.classList.toggle("has-playing", !!li); };
     const show = () => li && li.scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "nearest" });
     if (wide.matches && !calm.matches && document.startViewTransition) document.startViewTransition(apply).finished.then(show, show);
     else { apply(); if (wide.matches) show(); }
@@ -56,7 +57,7 @@ if (list) {
     button.className = "play";
     button.innerHTML = '<span class="face"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.2v9.6L10.5 6z"/></svg></span>';
     button.firstChild.append(video.dataset.play);
-    // Nom complet pour les lecteurs d'écran : « Regarder : Mise en route, 3 min 47 s »
+    // Nom complet pour les lecteurs d'écran : « Regarder : Mise en route, 3 min 02 s »
     const h = document.getElementById(video.getAttribute("aria-labelledby"));
     if (h) {
       const dur = h.querySelector(".dur"), title = [...h.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
