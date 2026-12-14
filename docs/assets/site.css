@@ -121,6 +121,15 @@ p b { color: var(--ink); font-weight: 700; }
 }
 .install:hover { --fill: var(--btn-hover); --px: var(--bg); }
 .install:active, .popup button:active { --fill: var(--btn-active); --px: var(--bg); transform: translateY(1px); box-shadow: none; }
+/* Téléphone ou tablette (tactile, sans souris) : la boutique n'y installe rien ; à la place
+   de « Ajouter à Chrome », un bouton pour s'envoyer le lien (sans JavaScript : un mail prérempli). */
+.on-touch { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .on-desk { display: none; }
+  span.on-touch { display: inline; }
+  a.on-touch { display: inline-flex; }
+  .send-link { max-width: 100%; box-sizing: border-box; white-space: normal; text-align: center; line-height: 1.25; padding-block: 10px; } /* petit écran : sur deux lignes plutôt que coupé */
+}
 .fineprint { font-size: 0.85rem; line-height: 1.5; color: var(--muted); max-width: 52ch; margin: 0; }
 
 /* La fenêtre de démonstration, dessinée comme celle de l'extension */

@@ -140,3 +140,15 @@ document.querySelectorAll("footer .ver").forEach(function (el) {
     el.append(dot, parts[i]);
   }
 });
+
+// Téléphone : « Recevoir le lien sur mon ordinateur » ouvre la feuille de partage du téléphone
+// (mail, messages…) ; sans elle, le lien garde son mail prérempli. Rien n'est envoyé par le site.
+document.querySelectorAll(".send-link").forEach(function (a) {
+  a.addEventListener("click", function (e) {
+    if (!navigator.share) return; // le mail prérempli s'ouvre
+    e.preventDefault();
+    navigator.share({ title: a.dataset.title, url: a.dataset.url }).catch(function (err) {
+      if (err && err.name !== "AbortError") window.location.href = a.href; // partage indisponible : le mail
+    });
+  });
+});
