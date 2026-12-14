@@ -6,6 +6,7 @@ function buildBrowser(T) {
   const de = document.documentElement;
   de.classList.add('panel');
   if (T.dark) de.classList.add('fb-dark'); // thème sombre : couleurs du mode sombre de Chrome
+  if (T.phone) de.classList.add('fb-phone'); // prise téléphone : bulles plus étroites, texte plus grand
   const css = document.createElement('style');
   css.textContent = `
   html { overflow: hidden !important; background: #DEE1E6 !important; }
@@ -86,6 +87,8 @@ function buildBrowser(T) {
   /* infobulle */
   #fb-tip { position: fixed; max-width: 330px; background: #232427; color: #fff; border-radius: 10px; padding: 12px 15px 13px; z-index: 70; box-shadow: 0 8px 26px rgba(0,0,0,.28); opacity: 0; transform: translateX(-6px); transition: opacity .3s ease, transform .3s ease; pointer-events: none; }
   #fb-tip.on { opacity: 1; transform: none; }
+  html.fb-phone #fb-tip { max-width: 240px; } html.fb-phone #fb-tip .h { font-size: 19px; } html.fb-phone #fb-tip .t { font-size: 15.5px; }
+  html.fb-phone #fb-banner { max-width: 380px; } html.fb-phone #fb-title > * { max-width: 520px; margin-left: auto; margin-right: auto; }
   #fb-tip .k { font: 700 10.5px Inter, sans-serif; letter-spacing: .09em; text-transform: uppercase; color: #F2A39E; margin-bottom: 5px; } #fb-tip .k:empty { display: none; }
   #fb-tip .h { font: 700 16px/1.25 Inter, sans-serif; margin-bottom: 4px; }
   #fb-tip .t { font: 400 13.5px/1.42 Inter, sans-serif; color: #E3E3E6; }
@@ -107,7 +110,7 @@ function buildBrowser(T) {
   html.fb-dark #fb-banner { background: rgba(241,243,244,.96); color: #202124; box-shadow: 0 10px 30px rgba(0,0,0,.6); } html.fb-dark #fb-banner .t { color: #3C4043; }
   #fb-title { position: fixed; inset: 88px 0 0 0; z-index: 80; background: rgba(32,33,36,.86); color: #fff; display: grid; place-items: center; text-align: center; opacity: 0; transition: opacity .5s ease; pointer-events: none; }
   #fb-title.on { opacity: 1; }
-  #fb-title .k { font: 700 12px Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #F2A39E; margin-bottom: 10px; }
+  #fb-title .k { font: 700 12px Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #F2A39E; margin-bottom: 10px; } #fb-title .k:empty { display: none; }
   #fb-title .h { font: 700 40px/1.1 "Inter Display", Inter, sans-serif; letter-spacing: -.02em; margin-bottom: 10px; }
   #fb-title .t { font: 400 17px/1.45 Inter, sans-serif; color: #D7D7DB; max-width: 620px; margin: 0 auto; }
   /* ---- Thème sombre (vidéos sombres) : le navigateur prend les couleurs du mode sombre de Chrome ;
@@ -273,7 +276,7 @@ function buildBrowser(T) {
       else {
         const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
         let place = cfg.place === 'auto' ? (r.left > 900 ? 'left' : 'right') : cfg.place, x, y;
-        if (place === 'left') { x = Math.min(r.left, r.left > 900 ? 944 : r.left) - w - 18; y = Math.min(Math.max(r.top + r.height / 2 - 28, 96), 712 - h); }
+        if (place === 'left') { x = Math.min(r.left, r.left > 900 ? 944 : r.left) - w - (de.classList.contains('fb-phone') ? 12 : 18); y = Math.min(Math.max(r.top + r.height / 2 - 28, 96), 712 - h); }
         else if (place === 'right') { x = r.right + 18; y = Math.min(Math.max(r.top + r.height / 2 - 28, 96), 712 - h); }
         else if (place === 'below') { x = Math.min(Math.max(r.left + r.width / 2 - 40, 12), 1268 - w); y = r.bottom + 14; }
         else { x = Math.min(Math.max(r.left + r.width / 2 - 40, 12), 1268 - w); y = r.top - h - 14; }
@@ -281,7 +284,7 @@ function buildBrowser(T) {
         tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px';
         tipEl.style.setProperty('--ay', Math.min(Math.max(r.top + r.height / 2 - y - 6, 10), h - 22) + 'px');
         tipEl.style.setProperty('--ax', Math.min(Math.max(r.left + r.width / 2 - x - 6, 10), w - 22) + 'px');
-        if (cfg.hl) Object.assign(hlEl.style, { left: r.left - 5 + 'px', top: r.top - 5 + 'px', width: r.width + 10 + 'px', height: r.height + 10 + 'px', opacity: 1 }); else hlEl.style.opacity = 0;
+        if (cfg.hl) Object.assign(hlEl.style, { left: r.left - 4 + 'px', top: r.top - 3 + 'px', width: r.width + 8 + 'px', height: r.height + 6 + 'px', opacity: 1 }); // cadre serré : ne déborde plus sur la ligne d'aide else hlEl.style.opacity = 0;
       }
     }
     requestAnimationFrame(follow);
