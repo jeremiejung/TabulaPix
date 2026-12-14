@@ -135,7 +135,7 @@
   var auto = !reduce && "IntersectionObserver" in window, playing = false, autoTimers = [];
   function later(fn, ms) { autoTimers.push(setTimeout(fn, ms)); }
   function stopAuto() { autoTimers.forEach(clearTimeout); autoTimers = []; playing = false; }
-  var first = true, next = 1, word = T.empty; // le champ montre déjà le premier exemple : la boucle commence au deuxième
+  var first = true, next = 0, word = T.empty;
   function clearTabs() {
     for (var i = 0; i < timers.length; i++) clearTimeout(timers[i]);
     timers = [];
@@ -165,11 +165,15 @@
     })();
   }
   if (auto) {
+    // La page arrive avec l'exemple déjà écrit et ses onglets (sans JavaScript ou sans animation,
+    // elle reste ainsi) ; en lecture automatique, on part d'un champ vide : le premier exemple se tape aussi.
+    input.value = "";
+    clearTabs();
     live.setAttribute("aria-live", "off"); // la démo automatique ne parle pas toute seule
     var io = new IntersectionObserver(function (entries) {
       if (!auto) return;
       if (entries[0].isIntersecting && !document.hidden) {
-        if (!playing) { playing = true; if (first) { first = false; later(cycle, 2500); } else cycle(); } // à l'arrivée : le premier exemple et ses onglets restent un moment
+        if (!playing) { playing = true; if (first) { first = false; later(cycle, 600); } else cycle(); } // à l'arrivée : un court temps avant la première frappe
       } else stopAuto();
     }, { threshold: 0.5 });
     io.observe(bar);
