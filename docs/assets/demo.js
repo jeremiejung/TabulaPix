@@ -7,15 +7,16 @@
     fr: {
       examples: ["Estonie frontière", "Groenland \"terres rares\"", "\"mer baltique\" AND (munition OR pollution)"],
       sep: " : ",
-      opened: function (n) { return "Démonstration : " + n + " onglets ouverts en arrière-plan"; },
-      // Un onglet par agence cochée, à la couleur de son dossier (comme dans la popup)
-      tabs: [["Actualité", "--c-blue"], ["Actualité", "--c-blue"], ["Actualité", "--c-blue"], ["Reportage & auteurs", "--c-violet"], ["Agrégateurs", "--c-teal"], ["Stock", "--c-green"]]
+      opened: function (n) { return n ? "Démonstration : " + n + (n > 1 ? " onglets ouverts" : " onglet ouvert") + " en arrière-plan" : "Démonstration : aucune agence cochée"; },
+      tabsLabel: function (n) { return "· " + n + (n > 1 ? " onglets" : " onglet"); },
+      count: function (n, t) { return n + (n > 1 ? " agences cochées sur " : " agence cochée sur ") + t; }
     },
     en: {
       examples: ["Estonia border", "Greenland \"rare earth\"", "\"Baltic Sea\" AND (munitions OR pollution)"],
       sep: ": ",
-      opened: function (n) { return "Demo: " + n + " tabs opened in the background"; },
-      tabs: [["News", "--c-blue"], ["News", "--c-blue"], ["News", "--c-blue"], ["Documentary", "--c-violet"], ["Aggregators", "--c-teal"], ["Stock", "--c-green"]]
+      opened: function (n) { return n ? "Demo: " + n + (n === 1 ? " tab" : " tabs") + " opened in the background" : "Demo: no agency ticked"; },
+      tabsLabel: function (n) { return "· " + n + (n === 1 ? " tab" : " tabs"); },
+      count: function (n, t) { return n + " of " + t + (t === 1 ? " agency" : " agencies") + " ticked"; }
     }
   }[lang];
   T.empty = T.examples[0]; // champ vidé : le premier exemple revient
@@ -27,6 +28,44 @@
   if (!form || !bar) return;
   var input = form.querySelector("input");
   var timers = [];
+  var shown = T.empty; // la recherche que montrent les onglets (null : aucun onglet)
+
+  // Les dossiers de la démo : chacun se coche ou se décoche d'un clic, comme dans l'extension
+  // (coché en partie ou pas du tout : toutes ses agences ; coché en entier : aucune). Le compteur
+  // et le nombre d'onglets du bouton suivent ; les onglets s'ouvrent à la recherche suivante.
+  var label = form.querySelector("button span");
+  var folders = [].map.call(document.querySelectorAll(".folders li"), function (li) {
+    var count = li.querySelector(".count");
+    var nums = count.querySelector("[aria-hidden]").textContent.split("/");
+    var f = { li: li, count: count, name: li.firstChild.textContent.trim(), color: (li.getAttribute("style").match(/--c-[a-z]+/) || ["--c-gray"])[0], on: +nums[0], total: +nums[1] };
+    var b = document.createElement("button");
+    b.type = "button";
+    while (li.firstChild) b.appendChild(li.firstChild);
+    li.appendChild(b);
+    f.button = b;
+    return f;
+  });
+  function tabList() {
+    var list = [];
+    folders.forEach(function (f) { for (var i = 0; i < f.on; i++) list.push([f.name, f.color]); });
+    return list;
+  }
+  function paint(f) {
+    var text = T.count(f.on, f.total);
+    f.li.classList.toggle("off", !f.on);
+    f.count.title = text;
+    f.count.querySelector(".sr").textContent = text;
+    f.count.querySelector("[aria-hidden]").textContent = f.on + "/" + f.total;
+    f.button.setAttribute("aria-pressed", f.on === f.total ? "true" : f.on ? "mixed" : "false");
+  }
+  folders.forEach(function (f) {
+    paint(f);
+    f.button.addEventListener("click", function () {
+      f.on = f.on === f.total ? 0 : f.total;
+      paint(f);
+      if (label) label.textContent = T.tabsLabel(tabList().length);
+    });
+  });
 
   // Le titre de l'onglet est la recherche, comme dans le navigateur ;
   // le dossier se lit à la couleur de la pastille (et en toutes lettres pour les lecteurs d'écran).
@@ -63,8 +102,11 @@
     var keep = bar.querySelector(".current");
     bar.textContent = "";
     bar.appendChild(keep);
-    var tabs = T.tabs.map(function (x) { return tab(q, x[0], x[1], animate); });
-    if (!animate) { tabs.forEach(function (el) { bar.appendChild(el); }); setStatus(tabs.length); return; }
+    shown = q;
+    var list = tabList();
+    bar.style.setProperty("--n", Math.max(6, list.length)); // onglets plus étroits quand il y en a beaucoup, comme dans Chrome
+    var tabs = list.map(function (x) { return tab(q, x[0], x[1], animate); });
+    if (!animate || !tabs.length) { tabs.forEach(function (el) { bar.appendChild(el); }); setStatus(tabs.length); return; }
     // Le bouton reste actif (et garde le focus) : relancer recommence simplement l'ouverture.
     form.setAttribute("aria-busy", "true");
     status.style.visibility = "hidden"; // le nombre s'affiche quand le dernier onglet est ouvert (la ligne garde sa place : pas de saut)
@@ -93,12 +135,22 @@
   var auto = !reduce && "IntersectionObserver" in window, playing = false, autoTimers = [];
   function later(fn, ms) { autoTimers.push(setTimeout(fn, ms)); }
   function stopAuto() { autoTimers.forEach(clearTimeout); autoTimers = []; playing = false; }
-  var next = 1, word = T.empty; // le champ montre déjà le premier exemple : la boucle commence au deuxième
+  var first = true, next = 1, word = T.empty; // le champ montre déjà le premier exemple : la boucle commence au deuxième
+  function clearTabs() {
+    for (var i = 0; i < timers.length; i++) clearTimeout(timers[i]);
+    timers = [];
+    var keep = bar.querySelector(".current");
+    bar.textContent = "";
+    bar.appendChild(keep);
+    status.style.visibility = "hidden"; // la ligne garde sa place : pas de saut
+    shown = null;
+  }
   function cycle() {
     var i = 0;
     word = T.examples[next];
     next = (next + 1) % T.examples.length;
     playing = true;
+    clearTabs(); // le champ va changer : les onglets de la recherche précédente partent (un seul état visible)
     (function erase() { // efface ce qui est dans le champ
       if (input.value) { input.value = input.value.slice(0, -1); later(erase, 35); return; }
       later(function type() { // tape la recherche
@@ -107,7 +159,7 @@
         later(function () {
           button.classList.add("pressed");
           later(function () { button.classList.remove("pressed"); open(word, true); }, 160);
-          later(cycle, 160 + 120 + T.tabs.length * 150 + 500 + 5000); // onglets ouverts, puis 5 s
+          later(cycle, 160 + 120 + tabList().length * 150 + 500 + 5000); // onglets ouverts, puis 5 s
         }, 450);
       }, 500);
     })();
@@ -116,7 +168,9 @@
     live.setAttribute("aria-live", "off"); // la démo automatique ne parle pas toute seule
     var io = new IntersectionObserver(function (entries) {
       if (!auto) return;
-      if (entries[0].isIntersecting && !document.hidden) { if (!playing) cycle(); } else stopAuto();
+      if (entries[0].isIntersecting && !document.hidden) {
+        if (!playing) { playing = true; if (first) { first = false; later(cycle, 2500); } else cycle(); } // à l'arrivée : le premier exemple et ses onglets restent un moment
+      } else stopAuto();
     }, { threshold: 0.5 });
     io.observe(bar);
     document.addEventListener("visibilitychange", function () { if (document.hidden) stopAuto(); });
@@ -124,11 +178,14 @@
       if (!auto) return;
       auto = false; stopAuto(); io.disconnect();
       button.classList.remove("pressed");
-      live.setAttribute("aria-live", "polite");
       if (input.value !== word) { input.value = word; input.select(); } // saisie ou effacement en cours : l'exemple entier, sélectionné (la frappe le remplace)
+      if (shown !== word) open(word, false); // les onglets rattrapent le champ (avant que la ligne d'état ne parle)
+      live.setAttribute("aria-live", "polite");
     };
     form.addEventListener("focusin", takeOver); // champ ou bouton atteint au clavier
     form.addEventListener("pointerdown", takeOver);
+    document.querySelector(".folders").addEventListener("focusin", takeOver); // un dossier coché ou décoché
+    document.querySelector(".folders").addEventListener("pointerdown", takeOver);
   }
 })();
 
