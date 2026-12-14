@@ -504,6 +504,9 @@ async function showMain() {
 
 // Éditeur d'agence : a = agence à modifier ; sans a, ajout (ou brouillon repris).
 async function showEditor(a) {
+  // Réouverture après le repérage sur le site : l'éditeur peut s'ouvrir avant la liste,
+  // donc avant que les dossiers soient chargés ; il les charge lui-même pour son menu.
+  if (!currentFolders.length) currentFolders = (await loadFolders()).folders;
   fillFolderSelect();
   let prefilled = null;
   if (a) startEdit(a);
