@@ -318,7 +318,7 @@ footer .px { color: var(--pix); } /* ♡, point final et points de la version : 
   .videos:not(.has-playing) > li:first-child { grid-column: 1 / -1; }
   .videos.has-playing > li:not(.playing) { display: block; }
   .videos.has-playing > li:not(.playing) h3 { margin: 12px 0 4px; }
-  /* « Dossiers et partage » : le titre et le texte d'abord, puis une capture moins haute
+  /* « Vos agences » : le titre et le texte d'abord, puis une capture moins haute
      (la démo vient de montrer la même fenêtre juste au-dessus) */
   .split > .shot { order: 2; max-width: 300px; }
   .split .shot picture { max-height: 420px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent); }
