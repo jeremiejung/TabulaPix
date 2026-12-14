@@ -106,7 +106,7 @@ components:
 
 ## Overview
 
-The page reads like a sober newspaper front page and shows the product itself, briefly. A masthead (thick rule, logo, name, language link, thin rule), the main title, one lede sentence under a rule, the install button, and the extension's window as a working demo — no caption, no instructions. Then three short sections only: "Dossiers et partage" (a capture and three short paragraphs), "Prise en main" (three tutorial videos, played on demand) and "Confidentialité" (one paragraph). No shadows (except the extension's own one-pixel press shadow under its grey buttons, and a soft one under the Watch button laid on a picture), no cards, no décor that does not belong to the tool. The visitor is a professional: say each thing once, never guide them step by step in the text — the step-by-step lives in the opt-in videos. Light by default with a dark theme; no request beyond the page's own files.
+The page reads like a sober newspaper front page and shows the product itself, briefly. A masthead (thick rule, logo, name, language link, thin rule), the main title, one lede sentence under a rule, the install button, and the extension's window as a working demo — no caption, no instructions. Then three short sections only: "Vos agences" (a capture and three short paragraphs), "Prise en main" (three tutorial videos, played on demand) and "Confidentialité" (one paragraph). No shadows (except the extension's own one-pixel press shadow under its grey buttons, and a soft one under the Watch button laid on a picture), no cards, no décor that does not belong to the tool. The visitor is a professional: say each thing once, never guide them step by step in the text — the step-by-step lives in the opt-in videos. Light by default with a dark theme; no request beyond the page's own files.
 
 ## Colors
 
@@ -131,7 +131,7 @@ One self-hosted OFL variable face, **Libre Franklin** (`docs/assets/fonts/`, rom
 
 - Page width 1136px, gutter `clamp(16px, 4vw, 48px)`.
 - Hero: text column + demo column (300px), with the browser strip across both underneath; stacked below 700px. On phones (560 px or less) the order becomes title, lede, demo, browser strip, then the button and its fine print: nobody installs from a phone, so the demo convinces first.
-- "Dossiers et partage": a real capture of the window in normal mode, a selection lit and the first folder open (light and dark, `popup-{fr,en}[-dark].png`, 360 px wide so all selection pills show), text beside it, no caption (the text names the lit selection) The capture is cut at 520 px high with a fade (420 px below 860px, where the text comes first).
+- "Vos agences" / "Your agencies": a real capture of the window in normal mode, a selection lit and the first folder open (light and dark, `popup-{fr,en}[-dark].png`, 360 px wide so all selection pills show), text beside it, no caption (the text names the lit selection) The capture is cut at 520 px high with a fade (420 px below 860px, where the text comes first).
 - Sections are separated by full-width ink rules. No rule between the hero and the browser strip: the strip is the demo's result, read as its lower deck.
 
 ## Components
