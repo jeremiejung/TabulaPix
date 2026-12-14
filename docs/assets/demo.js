@@ -67,14 +67,16 @@
     });
   });
 
-  // Le titre de l'onglet est la recherche, comme dans le navigateur ;
-  // le dossier se lit à la couleur de la pastille (et en toutes lettres pour les lecteurs d'écran).
-  function tab(words, folder, color, animate) {
+  // Le titre de l'onglet est la recherche, comme dans le navigateur ; chaque onglet a sa petite
+  // icône (une forme abstraite, jamais le logo d'une agence) dans la couleur de son dossier, qui
+  // se lit aussi en toutes lettres pour les lecteurs d'écran.
+  function tab(words, folder, color, animate, shape) {
     var el = document.createElement("span");
     el.className = "tab" + (animate ? " opening" : "");
     el.style.setProperty("--fc", "var(" + color + ")");
     var dot = document.createElement("span");
-    dot.className = "dot";
+    dot.className = "fav";
+    dot.setAttribute("data-s", shape);
     var sr = document.createElement("span");
     sr.className = "sr";
     sr.textContent = folder + T.sep;
@@ -105,7 +107,7 @@
     shown = q;
     var list = tabList();
     bar.style.setProperty("--n", Math.max(6, list.length)); // onglets plus étroits quand il y en a beaucoup, comme dans Chrome
-    var tabs = list.map(function (x) { return tab(q, x[0], x[1], animate); });
+    var tabs = list.map(function (x, i) { return tab(q, x[0], x[1], animate, i % 6 + 1); });
     if (!animate || !tabs.length) { tabs.forEach(function (el) { bar.appendChild(el); }); setStatus(tabs.length); return; }
     // Le bouton reste actif (et garde le focus) : relancer recommence simplement l'ouverture.
     form.setAttribute("aria-busy", "true");
@@ -173,10 +175,10 @@
     var io = new IntersectionObserver(function (entries) {
       if (!auto) return;
       if (entries[0].isIntersecting && !document.hidden) {
-        if (!playing) { playing = true; if (first) { first = false; later(cycle, 600); } else cycle(); } // à l'arrivée : un court temps avant la première frappe
+        if (!playing) { playing = true; if (first) { first = false; later(cycle, 300); } else cycle(); } // à l'arrivée : un court temps avant la première frappe
       } else stopAuto();
     }, { threshold: 0.5 });
-    io.observe(bar);
+    io.observe(form); // la fenêtre de démo : sur téléphone, la barre d'onglets est plus bas, hors de l'écran
     document.addEventListener("visibilitychange", function () { if (document.hidden) stopAuto(); });
     var takeOver = function () { // la personne prend la main : fin de la démo automatique
       if (!auto) return;

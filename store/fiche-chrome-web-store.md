@@ -27,7 +27,7 @@ Une recherche, toutes vos agences photo.
 
 Vous tapez vos mots-clés une fois, TabulaPix ouvre chaque agence dans son onglet, avec vos propres comptes.
 
-Près de trente agences photo sont déjà réglées et rangées en dossiers, à renommer, réordonner ou masquer. Celles qui manquent s'ajoutent en quelques clics.
+Une cinquantaine d'agences photo, de services presse et de moteurs de recherche sont déjà réglés et rangés en dossiers, à renommer, réordonner ou masquer. Celles qui manquent s'ajoutent en quelques clics.
 
 Vos agences peuvent aussi être regroupées en sélections, par exemple selon les forfaits négociés par votre service photo.
 
@@ -45,7 +45,7 @@ One search, all your picture agencies.
 
 You type your keywords once, TabulaPix opens each agency in its own tab, with your own accounts.
 
-Nearly thirty photo agencies come ready, sorted into folders you can rename, reorder or hide. Missing ones are added in a few clicks.
+About fifty photo agencies, press services and search engines come ready, sorted into folders you can rename, reorder or hide. Missing ones are added in a few clicks.
 
 Your agencies can also be grouped into selections, for example matching the plans your photo desk has negotiated.
 
