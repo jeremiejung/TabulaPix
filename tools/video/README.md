@@ -19,13 +19,15 @@ Il faut Node, Playwright avec Chromium, et ffmpeg. Depuis la racine du dépôt :
 SPEED=1.2 node tools/video/tutos.js setup fr docs/assets/video/setup-fr.mp4
 ```
 
-`SPEED` accélère le montage (1 par défaut) ; `DARK=1` filme la version sombre (extension et navigateur en thème sombre, fichiers `-dark` sur le site). Les images sont gardées dans `tools/video/out-<vidéo>-<langue>/` (ignoré par git). Les tutoriels publiés sont dans `docs/assets/video/`, la promo dans `store/`.
+`SPEED` accélère le montage (1 par défaut) ; `DARK=1` filme la version sombre (extension et navigateur en thème sombre, fichiers `-dark` sur le site) ; `PHONE=1` filme la version téléphone (fichiers `-phone`, servis sur les écrans de 560 px au plus). Les images sont gardées dans `tools/video/out-<vidéo>-<langue>[-dark][-phone]/` (ignoré par git), avec `state.json` pour refaire le montage sans refilmer. Les tutoriels publiés sont dans `docs/assets/video/`, la promo dans `store/`.
 
 ## Mise en forme
 
 - Les étapes de chaque vidéo s'affichent dans une barre de progression sous l'image (ajoutée au montage, à partir des vraies durées).
 - Pendant les réglages, un zoom doux suit les bulles (images-clés notées au tournage, transitions de 1,5 s, 1,22 au plus).
 - Les vignettes des faux sites sont en camaïeu doux, une teinte par site.
+- Chromium est lancé avec `--force-device-scale-factor=1.5` : le screencast donne des images de 1920×1080 (il ignore le `deviceScaleFactor` du contexte).
+- Version téléphone (4:5, 1080×1350) : bulles plus étroites et texte plus grand, fenêtre de 600×720 px CSS qui garde la bulle et le panneau ensemble (calée à droite quand tout tient, sinon la bulle entière d'abord), barre d'étapes compacte avec le nom de l'étape en cours.
 
 ## Fichiers
 

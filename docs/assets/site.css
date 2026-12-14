@@ -214,6 +214,7 @@ section.block { padding: 30px 0 34px; border-bottom: 1px solid var(--rule); }
 /* ---------- Prise en main : trois vidéos, lancées à la demande ---------- */
 .videos { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px clamp(20px, 3vw, 32px); }
 .videos video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--tabbar); border: 1px solid var(--hair); }
+.videos video.phone { aspect-ratio: 4 / 5; } /* petit écran : version téléphone, cadrée serré */
 /* Lecture : la vidéo lancée passe en grand, les deux autres glissent dessous (View Transitions).
    Les images (16:9) et les titres se déplacent chacun de leur côté, sans déformation ; le
    reste de la page ne fond pas. */
