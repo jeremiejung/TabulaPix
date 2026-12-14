@@ -314,6 +314,9 @@ footer .px { color: var(--pix); } /* ♡, point final et points de la version : 
   .tabbar .tab { flex: 0 0 auto; width: 118px; }
   .tabbar .tab.current { flex: 0 0 auto; width: 130px; }
   .browser .page { flex-direction: column; }
+  /* Prise en main : sur téléphone, le titre au-dessus de la vidéo (on lit avant de lancer) */
+  .videos > li, .videos.has-playing > li:not(.playing) { display: flex; flex-direction: column; }
+  .videos h3, .videos.has-playing > li:not(.playing) h3 { order: -1; margin: 0 0 10px; }
   /* Liens du pied de page : cibles de 44 px au doigt */
   footer nav { gap: 0 20px; }
   footer nav a, footer .sig a, .lang, .more a { display: inline-block; padding: 11px 0; } /* cibles de 44 px au doigt */
