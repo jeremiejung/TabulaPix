@@ -64,7 +64,7 @@ if (list) {
     button.className = "play";
     button.innerHTML = '<span class="face"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.2v9.6L10.5 6z"/></svg></span>';
     button.firstChild.append(video.dataset.play);
-    // Nom complet pour les lecteurs d'écran : « Regarder : Mise en route, 3 min 02 s »
+    // Nom complet pour les lecteurs d'écran : « Regarder : Mise en route, 3 min 05 s »
     const h = document.getElementById(video.getAttribute("aria-labelledby"));
     if (h) {
       const dur = h.querySelector(".dur"), title = [...h.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
