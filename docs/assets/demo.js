@@ -12,7 +12,7 @@
       tabs: [["Actualité", "--c-blue"], ["Actualité", "--c-blue"], ["Actualité", "--c-blue"], ["Reportage & auteurs", "--c-violet"], ["Agrégateurs", "--c-teal"], ["Stock", "--c-green"]]
     },
     en: {
-      examples: ["Estonia border", "Greenland \"rare earths\"", "\"Baltic Sea\" AND (munitions OR pollution)"],
+      examples: ["Estonia border", "Greenland \"rare earth\"", "\"Baltic Sea\" AND (munitions OR pollution)"],
       sep: ": ",
       opened: function (n) { return "Demo: " + n + " tabs opened in the background"; },
       tabs: [["News", "--c-blue"], ["News", "--c-blue"], ["News", "--c-blue"], ["Documentary", "--c-violet"], ["Aggregators", "--c-teal"], ["Stock", "--c-green"]]
