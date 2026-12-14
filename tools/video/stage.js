@@ -4,12 +4,12 @@ const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const { buildBrowser } = require('./browser.js');
 const { artSVG } = require('./art.js');
-const { render } = require('./montage.js');
+const { render, renderPhone } = require('./montage.js');
 const EXT = path.resolve(__dirname, '../../extension');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function launch({ lang, storage = {}, out, T, prep }) {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, colorScheme: T.dark ? 'dark' : 'light', deviceScaleFactor: 1.5, viewport: { width: 1280, height: 720 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, colorScheme: T.dark ? 'dark' : 'light', viewport: { width: 1280, height: 720 }, args: ['--force-device-scale-factor=1.5', `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const id = sw.url().split('/')[2];
   await sw.evaluate((s) => chrome.storage.local.set(s), { lang, tabGroupsOffer: 'done', ...storage });
@@ -28,7 +28,7 @@ async function launch({ lang, storage = {}, out, T, prep }) {
     frames.push({ f, t: metadata.timestamp });
     cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
   });
-  const S = { ctx, sw, id, p, frames, out, lang, cam: [], sections: [], zoomOn: false, pendingOff: null };
+  const S = { ctx, sw, id, p, frames, out, lang, cam: [], sections: [], zoomOn: false, pendingOff: null, phone: [] };
   S.start = () => cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 1920, maxHeight: 1080 });
   S.stop = () => cdp.send('Page.stopScreencast');
   return S;
@@ -76,6 +76,19 @@ async function tip(S, sel, c, { place = 'auto', hl = true } = {}) {
   await sleep(500);
   if (S.zoomOn) await camera(S, sel);
   else flushZoomOut(S); // bulle hors d'un passage zoomé : le dé-zoom a bien lieu
+  await phoneCam(S, sel);
+}
+// Version téléphone : à chaque bulle, on note la bulle et l'élément visé (en px CSS) ; le
+// montage fait glisser une fenêtre verticale qui garde la bulle entière et le plus possible
+// de l'élément.
+async function phoneCam(S, sel) {
+  const k = await S.p.evaluate((sel) => {
+    const box = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom } : null; };
+    const tip = document.getElementById('fb-tip');
+    const ban = document.getElementById('fb-banner');
+    return { tip: tip && tip.classList.contains('on') ? box(tip) : null, tgt: sel ? box(document.querySelector(sel)) : null, ban: ban && getComputedStyle(ban).opacity > 0.5 ? box(ban) : null, W: innerWidth, H: innerHeight };
+  }, sel);
+  if (k.tip || k.tgt) S.phone.push({ t: Date.now() / 1000, ...k });
 }
 async function untip(S) {
   const shown = await S.p.evaluate(() => { const on = document.getElementById('fb-tip').classList.contains('on'); window.__fbTip = null; document.getElementById('fb-tip').classList.remove('on'); document.getElementById('fb-hl').style.opacity = 0; return on; });
@@ -83,6 +96,7 @@ async function untip(S) {
 }
 async function title(S, c, ms = 5200) {
   flushZoomOut(S);
+  S.phone.push({ t: Date.now() / 1000, center: true, W: 1280, H: 720 }); // titre plein écran : fenêtre au centre
   await S.p.evaluate((c) => { const t = document.getElementById('fb-title'); t.querySelector('.k').textContent = c.k; t.querySelector('.h').textContent = c.h; t.querySelector('.t').textContent = c.t; t.classList.add('on'); }, c);
   await sleep(ms);
   await S.p.evaluate(() => document.getElementById('fb-title').classList.remove('on'));
@@ -145,16 +159,16 @@ async function zoom(S, on) {
 function section(S, title) { S.sections.push({ t: Date.now() / 1000, title }); }
 // Barre de progression : une image par étape en cours (noms et filets), dessinée dans Chromium
 // avec la police du site ; le remplissage du filet de l'étape en cours est fait au montage.
-async function bars(S, dark) {
+async function bars(S, dark, phone = false) {
   flushZoomOut(S);
-  const W = 1760, gap = 16, fr = S.frames, t0 = fr[0].t, speed = Number(process.env.SPEED || 1);
+  const W = phone ? 1000 : 1760, gap = 16, fr = S.frames, t0 = fr[0].t, speed = Number(process.env.SPEED || 1);
   const T = (fr[fr.length - 1].t - t0) / speed + (S.tail || 1.5);
   const secs = S.sections.map((x, i, a) => ({ title: x.title, a: i ? (x.t - t0) / speed : 0, b: i + 1 < a.length ? (a[i + 1].t - t0) / speed : T }));
   // Largeurs proportionnelles aux durées, avec un minimum pour que chaque nom tienne en entier.
   const page0 = await S.ctx.newPage();
   await page0.setContent(`<style>@font-face{font-family:LF;src:url('file://${path.resolve(__dirname, '../../docs/assets/fonts/libre-franklin.woff2')}')}</style><span id=m style="font:800 22px LF;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap"></span>`);
   const minW = [];
-  for (const sec of secs) minW.push(await page0.evaluate(async (t) => { await document.fonts.ready; const m = document.getElementById('m'); m.textContent = t; return Math.ceil(m.getBoundingClientRect().width) + 24; }, sec.title));
+  for (const sec of secs) minW.push(phone ? 24 : await page0.evaluate(async (t) => { await document.fonts.ready; const m = document.getElementById('m'); m.textContent = t; return Math.ceil(m.getBoundingClientRect().width) + 24; }, sec.title));
   await page0.close();
   let ws = secs.map((sec) => (sec.b - sec.a) / T * (W - gap * secs.length));
   for (let k = 0; k < 5; k++) { // on agrandit les trop courtes et on reprend la place sur les autres
@@ -166,20 +180,26 @@ async function bars(S, dark) {
   secs.forEach((sec, i) => { sec.w = Math.round(ws[i]); sec.x = x; x += sec.w + gap; });
   const C = dark ? { ink: '#ecebe7', ink2: '#c9c8c3', muted: '#8f8e89', hair: '#3a3b3d' } : { ink: '#141414', ink2: '#3d3d3d', muted: '#8a8984', hair: '#cfcdc6' };
   const font = path.resolve(__dirname, '../../docs/assets/fonts/libre-franklin.woff2');
-  const page = await S.ctx.newPage(); await page.setViewportSize({ width: W, height: 46 });
+  const H = 46;
+  const page = await S.ctx.newPage(); await page.setViewportSize({ width: W, height: H });
   for (let i = 0; i < secs.length; i++) {
     const html = `<style>@font-face{font-family:LF;src:url('file://${font}')} html,body{margin:0;background:transparent}
       .s{position:absolute;top:0;height:46px} .s i{position:absolute;left:0;right:0;top:0;height:4px;background:${C.hair}} .s.d i{background:${C.ink}}
       .s span{position:absolute;left:0;top:13px;font:600 22px/1 LF,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:${C.muted};white-space:nowrap;overflow:hidden;max-width:100%;text-overflow:ellipsis}
-      .s.d span{color:${C.ink2}} .s.c span{color:${C.ink};font-weight:800}</style>` +
-      secs.map((sec, j) => `<div class="s ${j < i ? 'd' : j === i ? 'c' : ''}" style="left:${sec.x}px;width:${sec.w}px"><i></i><span>${sec.title.replace(/</g, '&lt;')}</span></div>`).join('');
-    const f = path.join(S.out, `bar-${i}.html`); fs.writeFileSync(f, html);
+      .s.d span{color:${C.ink2}} .s.c span{color:${C.ink};font-weight:800}
+      .now{position:absolute;left:0;top:16px;font:800 26px/1 LF,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:${C.ink};white-space:nowrap}
+      .now em{font-style:normal;font-weight:600;color:${C.muted}}</style>` +
+      (phone // téléphone : les filets seuls, et le nom de l'étape en cours en dessous
+        ? secs.map((sec, j) => `<div class="s ${j < i ? 'd' : ''}" style="left:${sec.x}px;width:${sec.w}px"><i></i></div>`).join('') + `<div class="now"><em>${i + 1}/${secs.length}</em> ${secs[i].title.replace(/</g, '&lt;')}</div>`
+        : secs.map((sec, j) => `<div class="s ${j < i ? 'd' : j === i ? 'c' : ''}" style="left:${sec.x}px;width:${sec.w}px"><i></i><span>${sec.title.replace(/</g, '&lt;')}</span></div>`).join(''));
+    const f = path.join(S.out, `bar${phone ? '-phone' : ''}-${i}.html`); fs.writeFileSync(f, html);
     await page.goto('file://' + f); await page.evaluate(() => document.fonts.ready); await sleep(150);
-    const sec_png = path.join(S.out, `bar-${i}.png`); await page.screenshot({ path: sec_png, omitBackground: true, scale: 'css' }); // 1 px CSS = 1 px de vidéo (le contexte est à 1,5×)
+    const sec_png = path.join(S.out, `bar${phone ? '-phone' : ''}-${i}.png`); await page.screenshot({ path: sec_png, omitBackground: true, scale: 'css' }); // 1 px CSS = 1 px de vidéo (le contexte est à 1,5×)
     secs[i].png = sec_png;
   }
   await page.close();
-  S.bar = { secs, T, W, dark, ink: C.ink };
+  const bar = { secs: secs.map((x) => ({ ...x })), T, W, dark, ink: C.ink };
+  if (phone) S.barPhone = bar; else S.bar = bar;
 }
 // Repère un élément choisi par une fonction. Lignes d'agence et dossiers : par leur identifiant
 // (stable quand la liste est redessinée) ; sinon par un attribut data-tp.
@@ -196,8 +216,10 @@ async function mark(S, name, fn) {
   }, [name, fn.toString()]);
 }
 // Menu déroulant visible : la liste s'ouvre sous le champ, le curseur choisit l'option.
-async function choose(S, sel, value) {
-  await click(S, sel);
+async function choose(S, sel, value) { // pas de clic réel : la liste native bloquerait la souris (échelle forcée)
+  await point(S, sel);
+  await S.p.evaluate(() => { const r = document.querySelector('#fb-cur .r'); r.classList.remove('go'); void r.offsetWidth; r.classList.add('go'); });
+  await S.p.focus(sel); await sleep(550);
   const opt = await S.p.evaluate(([sel, value]) => {
     const s = document.querySelector(sel), r = s.getBoundingClientRect();
     const d = document.createElement('div'); d.id = 'fb-drop';
@@ -241,4 +263,4 @@ async function drag(S, from, to, { dy = 0.5 } = {}) {
   await S.p.evaluate(() => { document.getElementById('fb-ghost').remove(); document.getElementById('fb-cur').style.transition = ''; });
   await sleep(700);
 }
-module.exports = { banner, zoom, section, bars, drag, choose, launch, rect, point, click, type, tip, untip, title, read, mark, sleep, render };
+module.exports = { renderPhone, banner, zoom, section, bars, drag, choose, launch, rect, point, click, type, tip, untip, title, read, mark, sleep, render };

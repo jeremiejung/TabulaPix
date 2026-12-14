@@ -28,3 +28,17 @@ Directions considered for future versions, with what has already been decided. N
 - A dedicated security audit before release; a dedicated version.
 
 **Proven alternative to mention to users.** KeePassXC (free, audited) with a `.kdbx` file on the desk's Drive: same principle, if the newsroom accepts installing software.
+
+---
+
+## 2. Boolean search per agency
+
+**Need.** Some agencies understand boolean searches (`AND`, `OR`, `NOT`, parentheses…), others do not. Today the search is sent as is everywhere.
+
+**Planned** (detailed design, in French: [specs/2026-12-14-recherche-booleenne.md](specs/2026-12-14-recherche-booleenne.md)).
+- Nothing changes by default.
+- A checkbox per agency, “does not understand boolean search”, in the technical details.
+- For those agencies, the search is cleaned: operators (`AND`, `OR`, `NOT`, `NEAR`, `ET`, `OU`, `SAUF`, in capitals and outside quotes), parentheses and wildcards (`*`, `?`) are removed; a term after `NOT` goes with it; other words and quoted phrases stay. Example: `"Baltic Sea" AND (munitions OR pollution)` becomes `"Baltic Sea" munitions pollution`.
+- In the popup, a discreet line “Boolean simplified for N agencies”.
+
+**First.** Test the built-in agencies (searches `Macron`, `Macron AND Paris`, `Macron NOT Paris`, `Macron AND (Paris OR Bruxelles)`, `manifest*`) to mark those that do not understand boolean.

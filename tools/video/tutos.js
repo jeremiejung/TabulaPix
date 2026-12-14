@@ -1,5 +1,6 @@
 // Tutoriels en sections, dans un faux navigateur : node tools/video/tutos.js setup|organize|daily|promo fr|en sortie.mp4
 const st = require('./stage.js');
+const fs = require('fs'), path = require('path');
 const [video, lang, outFile] = process.argv.slice(2);
 const T = {
   fr: { sim: 'Site simulé', results: '48 photos pour', home: 'Nouvel onglet', newTab: 'Nouvel onglet', permTitle: 'TabulaPix demande des autorisations', permSites: 'Lire et modifier vos données sur : {sites}', permGroups: 'Gérer vos groupes d’onglets', allow: 'Autoriser', deny: 'Refuser', user: 'Identifiant', pass: 'Mot de passe', signin: 'Se connecter', searchBtn: 'Rechercher', pick1: 'Cliquez sur le champ de recherche du site.', pick2: 'Cliquez maintenant sur le bouton de recherche.' },
@@ -99,7 +100,7 @@ const SETUP = async (S) => {
   await tipWait(S, '#chkField', c);
   await st.click(S, '#agencySubmit'); await st.untip(S); await sleep(800);
 
-  await st.title(S, L({ fr: { k: 'Vos agences sont prêtes', h: 'La suite : ranger votre liste', t: 'Dossiers, modifier, masquer, supprimer, sélections : vidéo 2/2.' }, en: { k: 'Your agencies are ready', h: 'Next: tidy your list', t: 'Folders, edit, hide, delete, selections: video 2/2.' } }));
+  await st.title(S, L({ fr: { k: '', h: 'Vos agences sont prêtes', t: 'La suite : ranger votre liste.' }, en: { k: '', h: 'Your agencies are ready', t: 'Next: tidy your list.' } }));
 };
 
 const N1 = L({ fr: 'Photothèque Exemple', en: 'Example Photos' }), N2 = L({ fr: 'Archives Exemple', en: 'Example Archives' });
@@ -161,7 +162,7 @@ const ORGANIZE = async (S) => {
   await st.click(S, b2); await sleep(500);
   await st.tip(S, '#selStrip', c, { place: 'left' }); await sleep(st.read(c) - 1500); await st.click(S, '#selStripClose'); await sleep(400);
   await st.untip(S); await st.click(S, '#organize'); await sleep(500); await st.zoom(S, false);
-  await st.title(S, L({ fr: { k: 'C’est prêt', h: 'Tapez vos mots-clés, puis Entrée', t: 'La suite dans la vidéo « Au quotidien ».' }, en: { k: 'All set', h: 'Type your keywords, then Enter', t: 'More in the “Every day” video.' } }), 3600);
+  await st.title(S, L({ fr: { k: '', h: 'Tapez vos mots-clés, puis Entrée', t: 'La suite : « Au quotidien ».' }, en: { k: '', h: 'Type your keywords, then Enter', t: 'Next: “Every day”.' } }), 3600);
 };
 
 const DAILY = async (S) => {
@@ -234,7 +235,7 @@ const DAILY = async (S) => {
   c = say(['Ou toute votre configuration', '« Exporter » crée un fichier de sauvegarde ; votre collègue l’ouvre avec « Importer… ».'], ['Or your whole setup', '“Export” creates a backup file; your colleague opens it with “Import…”.']);
   await st.tip(S, '#exportBtn', c); await st.click(S, '#exportBtn'); await sleep(900); await st.tip(S, '#importBtn', c); await sleep(st.read(c) - 1400);
   await st.untip(S); await st.click(S, '#back'); await sleep(400);
-  await st.title(S, L({ fr: { k: 'Et voilà', h: 'Bonnes recherches !', t: 'Plus d’aide sur tabulapix.com.' }, en: { k: 'That’s it', h: 'Happy searching!', t: 'More help at tabulapix.com.' } }), 3200);
+  await st.title(S, L({ fr: { k: '', h: 'Bonnes recherches !', t: 'Plus d’aide sur tabulapix.com.' }, en: { k: '', h: 'Happy searching!', t: 'More help at tabulapix.com.' } }), 3200);
 };
 
 const PREP_ORG = (lang) => chrome.storage.local.set({
@@ -291,9 +292,10 @@ const PREP_DAILY = (lang) => {
 };
 
 T.dark = process.env.DARK === '1'; // DARK=1 : version sombre (extension et navigateur en thème sombre)
+T.phone = process.env.PHONE === '1'; // PHONE=1 : prise téléphone (4:5), bulles adaptées au cadrage serré
 (async () => {
   const prep = video === 'daily' ? `(${PREP_DAILY.toString()})(${JSON.stringify(lang)})` : video === 'organize' ? `(${PREP_ORG.toString()})(${JSON.stringify(lang)})` : video === 'promo' ? `(${PREP_PROMO.toString()})(${JSON.stringify(lang)})` : null;
-  const S = await st.launch({ lang, T, out: __dirname + `/out-${video}-${lang}${T.dark ? '-dark' : ''}`, storage: { undoSeconds: 10 }, prep });
+  const S = await st.launch({ lang, T, out: __dirname + `/out-${video}-${lang}${T.dark ? '-dark' : ''}${T.phone ? '-phone' : ''}`, storage: { undoSeconds: 10 }, prep });
   await S.ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: `chrome-extension://${S.id}` }).catch(() => {});
   await S.p.evaluate(() => {
     prefillFromActiveTab = async () => null; // tournage : pas de reprise de l'onglet actif
@@ -319,8 +321,9 @@ T.dark = process.env.DARK === '1'; // DARK=1 : version sombre (extension et navi
   await S.start();
   await ({ setup: SETUP, organize: ORGANIZE, daily: DAILY, promo: PROMO })[video](S);
   await S.stop();
-  if (S.sections.length) await st.bars(S, T.dark);
-  st.render(S, outFile);
+  if (S.sections.length) await st.bars(S, T.dark, T.phone);
+  const { ctx, sw, p, ...keep } = S; fs.writeFileSync(path.join(S.out, 'state.json'), JSON.stringify(keep)); // pour remonter sans refilmer
+  if (T.phone) st.renderPhone(S, outFile); else st.render(S, outFile);
   console.log(outFile, S.frames.length, 'images');
   await S.ctx.close();
 })().catch((e) => { console.error(e); process.exit(1); });

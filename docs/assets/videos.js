@@ -1,32 +1,40 @@
 // Prise en main : chaque vidéo montre son image d'aperçu et un bouton « Regarder » ;
 // les contrôles du navigateur n'apparaissent qu'au lancement. La vidéo lancée passe en
-// grand à sa place (l'ordre ne change pas ; View Transitions quand Chrome les connaît).
+// grand, en tête ; les deux autres passent dessous en fiches compactes, dans l'ordre (View
+// Transitions quand Chrome les connaît).
 // À la fin, un écran de fin propose d'installer l'extension et la vidéo suivante.
-// En thème sombre, la version sombre de chaque vidéo est utilisée.
+// En thème sombre, la version sombre de chaque vidéo est utilisée ; sur petit écran, la version téléphone.
 // Sans JavaScript, le lecteur du navigateur reste tel quel.
 const list = document.querySelector(".videos");
 if (list) {
   const items = [...list.children];
   const wide = matchMedia("(min-width: 861px)");
   const dark = matchMedia("(prefers-color-scheme: dark)");
-  // Thème sombre : version sombre de la vidéo et de son image d'aperçu (fichiers « -dark »),
-  // tant que la vidéo n'a pas été lancée.
+  // Thème sombre : version sombre de la vidéo et de son image d'aperçu (fichiers « -dark »).
+  // Petit écran : version téléphone, cadrée serré en 4:5 (fichiers « -phone »). Choisies tant
+  // que la vidéo n'a pas été lancée.
+  const small = matchMedia("(max-width: 560px)");
   const theme = (video) => {
     if (video.dataset.started) return;
     const source = video.querySelector("source");
     const src = source.dataset.light || (source.dataset.light = source.getAttribute("src"));
     const poster = video.dataset.lightPoster || (video.dataset.lightPoster = video.getAttribute("poster"));
-    const want = dark.matches ? src.replace(/\.mp4$/, "-dark.mp4") : src;
+    const suffix = (dark.matches ? "-dark" : "") + (small.matches ? "-phone" : "");
+    const want = src.replace(/\.mp4$/, suffix + ".mp4");
+    video.classList.toggle("phone", small.matches);
+    video.setAttribute("height", small.matches ? "800" : "360"); // proportions réservées avant le chargement
     if (source.getAttribute("src") === want) return;
     source.setAttribute("src", want);
-    video.setAttribute("poster", dark.matches ? poster.replace(/\.jpg$/, "-dark.jpg") : poster);
+    video.setAttribute("poster", poster.replace(/\.jpg$/, suffix + ".jpg"));
     video.dataset.reload = "1"; // la nouvelle source est prise au lancement (rien n'est téléchargé avant)
   };
-  dark.addEventListener("change", () => items.forEach((li) => { const v = li.querySelector("video"); if (v) theme(v); }));
+  const retheme = () => items.forEach((li) => { const v = li.querySelector("video"); if (v) theme(v); });
+  dark.addEventListener("change", retheme);
+  small.addEventListener("change", retheme);
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const layout = (li) => { // li : la vidéo à montrer en grand ; null : retour à la grille
     if (li ? li.classList.contains("playing") : !list.querySelector(".playing")) return;
-    const apply = () => items.forEach((x) => x.classList.toggle("playing", x === li));
+    const apply = () => { items.forEach((x) => x.classList.toggle("playing", x === li)); list.classList.toggle("has-playing", !!li); };
     const show = () => li && li.scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "nearest" });
     if (wide.matches && !calm.matches && document.startViewTransition) document.startViewTransition(apply).finished.then(show, show);
     else { apply(); if (wide.matches) show(); }
@@ -56,7 +64,7 @@ if (list) {
     button.className = "play";
     button.innerHTML = '<span class="face"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.2v9.6L10.5 6z"/></svg></span>';
     button.firstChild.append(video.dataset.play);
-    // Nom complet pour les lecteurs d'écran : « Regarder : Mise en route, 3 min 47 s »
+    // Nom complet pour les lecteurs d'écran : « Regarder : Mise en route, 3 min 05 s »
     const h = document.getElementById(video.getAttribute("aria-labelledby"));
     if (h) {
       const dur = h.querySelector(".dur"), title = [...h.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();

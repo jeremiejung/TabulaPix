@@ -28,3 +28,17 @@ Pistes envisagées pour de futures versions, avec ce qui a déjà été décidé
 - Audit de sécurité spécifique avant publication ; version dédiée.
 
 **Alternative éprouvée à mentionner aux utilisateurs.** KeePassXC (gratuit, audité) avec un fichier `.kdbx` sur le Drive du service : même principe, si la rédaction accepte d'installer un logiciel.
+
+---
+
+## 2. Recherche booléenne selon l'agence
+
+**Besoin.** Certaines agences comprennent les recherches booléennes (`AND`, `OR`, `NOT`, parenthèses…), d'autres non. Aujourd'hui, la recherche part telle quelle partout.
+
+**Envisagé** (conception détaillée : [specs/2026-12-14-recherche-booleenne.md](specs/2026-12-14-recherche-booleenne.md)).
+- Par défaut, rien ne change.
+- Une case par agence, « ne comprend pas la recherche booléenne », dans les détails techniques.
+- Pour ces agences, la recherche est nettoyée : opérateurs (`AND`, `OR`, `NOT`, `NEAR`, `ET`, `OU`, `SAUF`, en majuscules et hors guillemets), parenthèses et jokers (`*`, `?`) sont retirés ; un terme précédé de `NOT` disparaît avec lui ; les autres mots et les expressions entre guillemets restent. Exemple : `"mer baltique" AND (munition OR pollution)` donne `"mer baltique" munition pollution`.
+- Dans la popup, une ligne discrète « Booléen simplifié pour N agences ».
+
+**À faire avant.** Tester les agences fournies (recherches `Macron`, `Macron AND Paris`, `Macron NOT Paris`, `Macron AND (Paris OR Bruxelles)`, `manifest*`) pour marquer d'office celles qui ne comprennent pas le booléen.

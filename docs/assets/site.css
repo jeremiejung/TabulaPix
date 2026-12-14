@@ -102,6 +102,8 @@ img { max-width: 100%; height: auto; display: block; }
 /* ---------- Titres ---------- */
 h1, h2, h3 { font-family: var(--sans); color: var(--ink); text-wrap: balance; }
 h1 { margin: 0 0 26px; font-size: clamp(2.75rem, 6.6vw, 5.25rem); font-weight: 850; line-height: 0.98; letter-spacing: -0.035em; max-width: 11ch; }
+h1:lang(en) { max-width: 16ch; } /* « One search, / all your / picture agencies » */
+@media (min-width: 561px) { h1 .nw { white-space: nowrap; } }
 h2 { margin: 0 0 18px; font-size: clamp(1.6rem, 2.6vw, 1.9rem); font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
 h3 { margin: 0 0 6px; font-size: 1.0625rem; font-weight: 750; line-height: 1.3; }
 p { max-width: 56ch; margin: 0 0 0.8em; color: var(--ink-2); text-wrap: pretty; } /* environ 75 signes par ligne en Libre Franklin */
@@ -149,6 +151,7 @@ p b { color: var(--ink); font-weight: 700; }
   clip-path: polygon(0 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px, 100% 100%, 0 100%);
 }
 .popup input:focus { outline: none; border-color: var(--ink); }
+.popup input:focus-visible { box-shadow: inset 0 0 0 2px var(--ink); } /* focus clavier plus net (l'anneau extérieur serait coupé par le coin en escalier) */
 .popup button {
   --bg: var(--card); --fill: var(--btn);
   height: 38px; padding: 0 12px;
@@ -211,6 +214,7 @@ section.block { padding: 30px 0 34px; border-bottom: 1px solid var(--rule); }
 /* ---------- Prise en main : trois vidéos, lancées à la demande ---------- */
 .videos { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px clamp(20px, 3vw, 32px); }
 .videos video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--tabbar); border: 1px solid var(--hair); }
+.videos video.phone { aspect-ratio: 4 / 5; } /* petit écran : version téléphone, cadrée serré */
 /* Lecture : la vidéo lancée passe en grand, les deux autres glissent dessous (View Transitions).
    Les images (16:9) et les titres se déplacent chacun de leur côté, sans déformation ; le
    reste de la page ne fond pas. */
@@ -224,13 +228,28 @@ section.block { padding: 30px 0 34px; border-bottom: 1px solid var(--rule); }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 ::view-transition-old(pm-v1), ::view-transition-old(pm-v2), ::view-transition-old(pm-v3) { display: none; }
 ::view-transition-new(pm-v1), ::view-transition-new(pm-v2), ::view-transition-new(pm-v3) { animation: none; width: 100%; height: 100%; }
-.videos > li.playing { grid-column: 1 / -1; } /* en grand à sa place : l'ordre 1, 2, 3 ne change pas, les autres gardent leur taille */
+.videos > li.playing { grid-column: 1 / -1; }
+/* Pendant la lecture : la vidéo lancée en grand, en tête ; les deux autres en fiches compactes
+   dessous (petite vignette, numéro, titre, durée), dans l'ordre : plus de vignette orpheline. */
+.videos.has-playing { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px clamp(20px, 3vw, 32px); }
+.videos.has-playing > li.playing { order: -1; }
+.videos.has-playing > li:not(.playing) { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; align-items: center; }
+.videos.has-playing > li:not(.playing) h3 { margin: 0; flex-wrap: wrap; row-gap: 2px; }
+.videos.has-playing > li:not(.playing) .play { right: 8px; bottom: 8px; }
+.videos.has-playing > li:not(.playing) .play .face { min-height: 28px; padding: 0 10px 0 9px; font-size: 0.74rem; gap: 6px; }
+.videos.has-playing > li:not(.playing) .play svg { width: 9px; height: 9px; }
 .videos .player { position: relative; }
 .videos video:not([controls]) { cursor: pointer; }
 /* « Regarder » : le bouton du site posé sur l'image d'aperçu. Le bouton est découpé en
    escalier (l'image se voit au travers) ; les deux pixels rouges sont posés par-dessus et,
    comme sur « Ajouter à Chrome », disparaissent au survol. L'ombre suit la découpe. */
-.videos .play { position: absolute; right: 12px; bottom: 12px; /* à droite : la bulle d'aide de l'aperçu est à gauche */ display: flex; padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 2px 6px rgb(0 0 0 / .3)); }
+.videos .play { position: absolute; z-index: 1; right: 12px; bottom: 12px; /* à droite : la bulle d'aide de l'aperçu est à gauche */ display: flex; padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 2px 6px rgb(0 0 0 / .3)); }
+/* Avant la lecture, un voile papier met l'aperçu en retrait du bouton ; il se lève au survol
+   ou au focus (on voit l'image entière avant de lancer). Plus léger que l'écran de fin. */
+.videos .player:has(> .play)::before { content: ""; position: absolute; inset: 1px; z-index: 1; background: color-mix(in srgb, var(--paper) 50%, transparent); pointer-events: none; transition: opacity .2s ease; }
+@media (hover: hover) { .videos .player:has(> .play):hover::before { opacity: 0; } }
+.videos .player:has(> .play:focus-visible)::before { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .videos .player::before { transition: none; } }
 .videos .play .face {
   display: inline-flex; align-items: center; gap: 9px;
   min-height: 42px; padding: 0 18px 0 14px;
@@ -278,6 +297,10 @@ footer .px { color: var(--pix); } /* ♡, point final et points de la version : 
   .hero, .split { grid-template-columns: minmax(0, 1fr); }
   .demo { max-width: 340px; }
   .videos { grid-template-columns: minmax(0, 1fr); max-width: 600px; }
+  .videos.has-playing { grid-template-columns: minmax(0, 1fr); }
+  .videos.has-playing > li.playing { order: 0; } /* téléphone : une colonne, l'ordre ne bouge pas */
+  .videos.has-playing > li:not(.playing) { display: block; }
+  .videos.has-playing > li:not(.playing) h3 { margin: 12px 0 4px; }
   /* « Dossiers et partage » : le titre et le texte d'abord, puis une capture moins haute
      (la démo vient de montrer la même fenêtre juste au-dessus) */
   .split > .shot { order: 2; max-width: 300px; }
