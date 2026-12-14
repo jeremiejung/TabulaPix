@@ -8,8 +8,9 @@ Certaines agences comprennent les recherches booléennes (`AND`, `OR`, `NOT`, pa
 
 - **Par défaut**, rien ne change : la recherche part telle quelle, booléen compris.
 - **Pour une agence marquée** « ne comprend pas le booléen », la recherche est nettoyée (approche A) :
-  - les opérateurs `AND`, `OR`, `NOT` et les parenthèses sont retirés, mais seulement en majuscules et hors guillemets ; « or », « not » ou « Or » dans une phrase ne comptent pas ;
-  - un terme précédé de `NOT` disparaît avec lui (le terme est un mot, une expression entre guillemets ou un groupe entre parenthèses) ; le garder inverserait le sens ;
+  - les opérateurs `AND`, `OR`, `NOT`, `NEAR` (et `NEAR/n`), leurs équivalents français `ET`, `OU`, `SAUF` et les parenthèses sont retirés, mais seulement en majuscules et hors guillemets ; « or », « ou », « not » dans une phrase ne comptent pas (`SAUF` est un choix de Claude, par symétrie avec `NOT`) ;
+  - les jokers `*` et `?` sont retirés des mots (`pollu*` donne `pollu`) ;
+  - un terme précédé de `NOT` ou `SAUF` disparaît avec lui (le terme est un mot, une expression entre guillemets ou un groupe entre parenthèses) ; le garder inverserait le sens ;
   - tous les autres mots restent, ainsi que les expressions entre guillemets (choix de Claude : les guillemets sont bien plus souvent compris que le booléen) ;
   - exemple : `"mer baltique" AND (munition OR pollution)` donne `"mer baltique" munition pollution` ;
   - le nettoyage vaut partout où la recherche part vers l'agence : adresse de recherche, champ rempli sur le site, recherche dans l'article Sirius ;
@@ -35,7 +36,7 @@ Dans la démo en boucle, au troisième exemple, un ou deux onglets montrent la r
 
 ## Hors champ
 
-Le `-mot` d'exclusion, les jokers (`*`, `?`), la proximité (`NEAR`), les opérateurs traduits (`ET`, `OU`, `SAUF`) et une recherche séparée par branche OR.
+Le `-mot` d'exclusion et une recherche séparée par branche OR.
 
 ## Laissé au constructeur
 
