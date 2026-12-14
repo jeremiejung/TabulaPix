@@ -10,14 +10,14 @@ fs.cpSync(path.join(ROOT, 'extension'), EXT, { recursive: true });
 const m = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
 m.host_permissions = ['https://*/*']; // copie de travail : pas de bandeau « Autoriser »
 fs.writeFileSync(path.join(EXT, 'manifest.json'), JSON.stringify(m));
-// Le code de la vidéo « Au quotidien » : une agence reçue d'un collègue
-const CODE = 'TabulaPix:1:H4sIAAAAAAAAE0WQsU4DMQyGX-XkOdcTU1GkLp0ZEEOXawdf4mssklxwkgKq-j68By-G0haYLNv__1n-zzAvErCAhoJT9Zj4ozdLnPkI6r7bkWReIuhHBYHjC6El-Rs-KMgOhUAXqdQ83pJk0ONBAR4pGqbWnYEtaDA1lyX04T0KzllO63UCBVNlXziCntFnUhAxEGjY8uR5Ke77661S7nbsPXWWumcUzqDAODKvZH9PO7aW_iFVPGhwpaSsh2G6s6ih-pzIMHrORHmVGm41y5AJxbihfc7egz4Dx1RbONc6ls9Emz3cZHs4gIJcp8BNMdVSljiiMPYeJ_KbPTxhNCSdx07IOBLjqMsckqdmvlwOCoTCciK7vQVwje3yAxpdsBKVAQAA';
+// Un code reçu d'un collègue : l'agence Signatures
+const CODE = 'TabulaPix:1:H4sIAAAAAAAAE0WQzU7DMBCE32W4Oq24ALLEhRtXQFzaHBx7E6_wT2SvUVCVd0cppT3uNzu7mjlhzCUagYaYoQUz89LZnEaeoC7aJ5XKOUE_KUROb2QclSu8V6jeFIKW0mjzBEelQh96BTNRskzbdAI7aNhWJccuLsnV9ujag7NQGBoH4QQ9mlBJIZlI0HjnKRlphSoUrCf7Re7_j2fn6OZoJUDDi8xV7_eFrKdiPe3q9UQ3-yx5Kmb2THVnc7ytbVk5BOgTOM1tq-NubCF80CKvZ6BQ2xB5U4YmktNBfmZ6Pl7wET3WtVcoFPM3uZe_QOca1l9VPXBvZQEAAA';
 (async () => {
   for (const lang of ['fr', 'en']) for (const dark of [false, true]) {
     const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light', args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
     let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
     const id = sw.url().split('/')[2];
-    await sw.evaluate(async (lang) => { await chrome.storage.local.clear(); await chrome.storage.local.set({ lang, tabGroupsOffer: 'done' }); }, lang);
+    await sw.evaluate(async (lang) => { await chrome.storage.local.clear(); await chrome.storage.local.set({ lang, tabGroupsOffer: 'done', removedAgencies: ['signatures'] }); }, lang); // l'agence du code n'est pas dans la liste : TabulaPix propose de l'ajouter
     const p = await ctx.newPage();
     await p.setViewportSize({ width: 360, height: 900 });
     await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li'); await p.waitForTimeout(400);
