@@ -10,8 +10,9 @@ fs.cpSync(path.join(ROOT, 'extension'), EXT, { recursive: true });
 const m = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
 m.host_permissions = ['https://*/*']; // copie de travail : pas de bandeau « Autoriser »
 fs.writeFileSync(path.join(EXT, 'manifest.json'), JSON.stringify(m));
-// Un code reçu d'un collègue : l'agence Tendance Floue (absente des agences fournies)
-const CODE = 'TabulaPix:1:H4sIAAAAAAAAE4WQS0_DMBCE_woark5LyqONJYTEgR-AEBfUg2Nv6hV-RH5AUdT_jtIWOHLcnfm0OzNhiMmrAomi-urUyPtGxzDwDuKsvVLKHAPkRsBzeCZlKP0uW4FsVSLIkirNjDOUMuTbVkDtKGimeZrABhK65hJ94_eB7uirbdefCQJ9ZVc4QA7KZRIIyhMkXigYFTRdPLlYCQLakn4n83PLsjH0R9XkIGFLGbNcLssZHmZ2MfK-kLaLIS1t9PSQSSVt7zerVXfVrrv16rbrrm_mzOwc5AQOY51ruTw5m4HJGQjk2nuehaNh0ZfQnBw4CLi4m1P8_wMOW4FEPn6QeTyFP1Z2-AY0Z3X2kQEAAA';
+// L'agence fictive des vidéos : son code est fabriqué par l'extension, puis l'agence est retirée
+// de la liste pour que TabulaPix propose de l'ajouter. Aucune vraie agence ni adresse.
+const FAKE = (lang) => ({ id: 'custom-exemple01', name: lang === 'fr' ? 'Photothèque Exemple' : 'Example Photos', url: 'https://photos.exemple.fr/recherche?q={q}' });
 (async () => {
   for (const lang of ['fr', 'en']) for (const dark of [false, true]) {
     const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light', args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
@@ -21,7 +22,13 @@ const CODE = 'TabulaPix:1:H4sIAAAAAAAAE4WQS0_DMBCE_woark5LyqONJYTEgR-AEBfUg2Nv6h
     const p = await ctx.newPage();
     await p.setViewportSize({ width: 360, height: 900 });
     await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li'); await p.waitForTimeout(400);
-    await p.click('#q'); await p.keyboard.insertText(CODE);
+    await p.evaluate((a) => chrome.storage.local.set({ customAgencies: [a] }), FAKE(lang));
+    await p.reload(); await p.waitForSelector('#list li'); await p.waitForTimeout(300);
+    const code = await p.evaluate(async () => (await buildShareCode({ agencyIds: ['custom-exemple01'] })).code);
+    await p.evaluate(() => chrome.storage.local.set({ customAgencies: [] }));
+    await p.reload(); await p.waitForSelector('#list li'); await p.waitForTimeout(300);
+    await p.click('#q'); await p.keyboard.insertText(code);
+    if (lang === 'fr' && !dark) fs.writeFileSync(path.join(tmp, '..', 'tabulapix-share-code.txt'), code); // pour la bulle du site
     await p.waitForSelector('#importConfirm:not([hidden])'); await p.waitForTimeout(500);
     await p.evaluate(() => document.activeElement.blur()); await p.mouse.move(0, 890); await p.waitForTimeout(300);
     const bottom = await p.evaluate(() => Math.ceil(document.getElementById('importConfirm').getBoundingClientRect().bottom) + 14);
