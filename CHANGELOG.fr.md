@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.11.17 — 14 décembre 2026 (Chrome Web Store)
+
 - Ajout d'une agence : après le repérage du champ et du bouton sur le site, le menu **Dossier** proposait seulement « Aucun » (les dossiers n'étaient pas encore chargés à la réouverture) ; tous les dossiers sont de nouveau là, avec celui choisi avant le repérage.
 - Tout / Aucune : à la fin du compte à rebours d'annulation, la liste ne remonte plus tout en haut si on l'avait fait défiler.
 

@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.11.17 — 14 December 2026 (Chrome Web Store)
+
 - Adding an agency: after locating the field and button on the site, the **Folder** menu only offered “None” (folders were not loaded yet when the window reopened); all folders are back, with the one chosen before locating.
 - All / None: when the undo countdown ends, the list no longer jumps back to the top if you had scrolled it.
 
