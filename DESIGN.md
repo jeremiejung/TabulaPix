@@ -131,7 +131,7 @@ One self-hosted OFL variable face, **Libre Franklin** (`docs/assets/fonts/`, rom
 
 - Page width 1136px, gutter `clamp(16px, 4vw, 48px)`.
 - Hero: text column + demo column (300px), with the browser strip across both underneath; stacked below 700px. On phones (560 px or less) the order becomes title, lede, demo, browser strip, then the button and its fine print: nobody installs from a phone, so the demo convinces first.
-- "Dossiers et partage": the sharing, which the demo does not show — a message bubble in the site's style with a received code (truncated), then a real capture of TabulaPix after the code is pasted ("Code de partage" / "Share code": the agency received, where searches will go, Add / Cancel; light and dark, `share-{fr,en}[-dark].png`, made by `store/visuels/share.js`), text beside it, no caption. Below 860px the text comes first.
+- "Dossiers et partage": a real capture of the window in normal mode, a selection lit and the first folder open (light and dark, `popup-{fr,en}[-dark].png`, 360 px wide so all selection pills show), text beside it, no caption (the text names the lit selection) The capture is cut at 520 px high with a fade (420 px below 860px, where the text comes first).
 - Sections are separated by full-width ink rules. No rule between the hero and the browser strip: the strip is the demo's result, read as its lower deck.
 
 ## Components
