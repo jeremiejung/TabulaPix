@@ -37,7 +37,7 @@ if (list) {
     const apply = () => { items.forEach((x) => x.classList.toggle("playing", x === li)); list.classList.toggle("has-playing", !!li); };
     const show = () => li && li.scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "nearest" });
     if (wide.matches && !calm.matches && document.startViewTransition) document.startViewTransition(apply).finished.then(show, show);
-    else { apply(); if (wide.matches) show(); }
+    else { apply(); show(); } // téléphone : rien ne bouge, mais on fait défiler jusqu'à la vidéo lancée (« Vidéo suivante »)
   };
   const en = document.documentElement.lang === "en";
   const sep = en ? ": " : " : ";
