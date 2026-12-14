@@ -243,11 +243,10 @@ section.block { padding: 30px 0 34px; border-bottom: 1px solid var(--rule); }
 /* « Regarder » : le bouton du site posé sur l'image d'aperçu. Le bouton est découpé en
    escalier (l'image se voit au travers) ; les deux pixels rouges sont posés par-dessus et,
    comme sur « Ajouter à Chrome », disparaissent au survol. L'ombre suit la découpe. */
-.videos .play { position: absolute; z-index: 1; right: 12px; bottom: 12px; /* à droite : la bulle d'aide de l'aperçu est à gauche */ display: flex; padding: 0; border: 0; background: none; cursor: pointer;
-  filter: drop-shadow(3px 0 0 var(--paper)) drop-shadow(-3px 0 0 var(--paper)) drop-shadow(0 3px 0 var(--paper)) drop-shadow(0 -3px 0 var(--paper)); } /* liseré papier qui suit la découpe : le bouton est posé sur l'image, sans ombre */
+.videos .play { position: absolute; z-index: 1; right: 12px; bottom: 12px; /* à droite : la bulle d'aide de l'aperçu est à gauche */ display: flex; padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 2px 6px rgb(0 0 0 / .3)); }
 /* Avant la lecture, un voile papier met l'aperçu en retrait du bouton ; il se lève au survol
    ou au focus (on voit l'image entière avant de lancer). Plus léger que l'écran de fin. */
-.videos .player:has(> .play)::before { content: ""; position: absolute; inset: 1px; z-index: 1; background: color-mix(in srgb, var(--paper) 38%, transparent); pointer-events: none; transition: opacity .2s ease; }
+.videos .player:has(> .play)::before { content: ""; position: absolute; inset: 1px; z-index: 1; background: color-mix(in srgb, var(--paper) 50%, transparent); pointer-events: none; transition: opacity .2s ease; }
 @media (hover: hover) { .videos .player:has(> .play):hover::before { opacity: 0; } }
 .videos .player:has(> .play:focus-visible)::before { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .videos .player::before { transition: none; } }
