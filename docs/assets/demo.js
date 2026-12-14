@@ -121,7 +121,7 @@
       auto = false; stopAuto(); io.disconnect();
       button.classList.remove("pressed");
       live.setAttribute("aria-live", "polite");
-      if (!input.value.trim()) input.value = T.empty;
+      if (input.value !== T.empty) { input.value = T.empty; input.select(); } // saisie ou effacement en cours : l'exemple entier, sélectionné (la frappe le remplace)
     };
     form.addEventListener("focusin", takeOver); // champ ou bouton atteint au clavier
     form.addEventListener("pointerdown", takeOver);
