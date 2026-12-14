@@ -6,6 +6,11 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- The selections row (**All**, **None**, your selections) stays at the top with the field and the button when the list scrolls: the search scope and the undo countdown stay within reach.
+- **Edit** mode: selection names take all the room; the bin and the eye show on hover.
+- Agency editor: when editing, the “Cancel” button is gone (“Back” at the top does the same); the sign-in page help is shorter.
+- Options: “Undo” and “Language” no longer repeat their heading above the menu.
+
 ## 3.11.17 — 14 December 2026 (Chrome Web Store)
 
 - Adding an agency: after locating the field and button on the site, the **Folder** menu only offered “None” (folders were not loaded yet when the window reopened); all folders are back, with the one chosen before locating.

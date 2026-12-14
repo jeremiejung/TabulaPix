@@ -21,23 +21,24 @@
       <button type="submit" id="go"><span data-i18n="main.go">Lancer la recherche</span> <span id="goCount" class="go-count"></span><span class="go-paused" data-i18n="main.paused">Recherche en pause</span></button>
       <!-- Mode Modifier, sélection ouverte : ce qu'on modifie, à la place de « Recherche en pause » -->
       <div id="selStrip" class="sel-strip" hidden><span class="txt"></span><span class="acts"><span class="undo"><button type="button" id="selStripUndo" class="link inline" data-i18n="undo.action">Annuler</button> ·</span> <button type="button" id="selStripClose" class="link inline" data-i18n="sel.stripClose">Refermer</button></span></div>
+      <!-- Sélections (Tout, Aucune, pastilles) : dans l'en-tête, toujours à portée, avec le compte à rebours d'annulation -->
+      <div id="selBar" class="sel-bar" role="toolbar" aria-label="Sélections" data-i18n-aria="sel.bar">
+        <div class="sel-pills"></div>
+        <button type="button" id="selMore" class="sel-more" hidden aria-haspopup="menu" aria-expanded="false" aria-controls="selMenu"><span class="lbl" data-i18n="sel.more">Plus</span><svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M2 3.5 5 6.5 8 3.5"/></svg></button>
+        <div id="selMenu" class="sel-menu" role="menu" aria-labelledby="selMore" hidden></div>
+      </div>
+      <div id="selNaming" class="sel-naming" hidden>
+        <input type="text" id="selNameInput" maxlength="40" autocomplete="off" spellcheck="false" aria-describedby="selNameErr" placeholder="Nom de la sélection" aria-label="Nom de la sélection" data-i18n-placeholder="sel.name.label" data-i18n-aria="sel.name.label">
+        <p id="selNameErr" class="sel-name-err" role="alert" hidden></p>
+        <div class="sel-naming-actions">
+          <button type="button" id="selNameCancel" class="link inline" data-i18n="sel.name.cancel">Annuler</button>
+          <button type="button" id="selNameOk" class="sel-ok" data-i18n="sel.name.ok">Enregistrer</button>
+        </div>
+      </div>
       <!-- Ligne d'état : confirmation de recherche, puis proposition des groupes (hauteur réservée dans la colonne) -->
       <div id="statusSlot" class="status-slot">
         <p id="msg" role="status"></p>
         <p id="tgOffer" class="tg-offer" hidden><span data-i18n="tg.offer">Regrouper les onglets par dossier ?</span> <span class="tg-actions"><button type="button" id="tgYes" class="link inline" data-i18n="tg.yes">Activer</button> · <button type="button" id="tgNo" class="link inline" data-i18n="tg.no">Non merci</button></span></p>
-      </div>
-    </div>
-    <div id="selBar" class="sel-bar" role="toolbar" aria-label="Sélections" data-i18n-aria="sel.bar">
-      <div class="sel-pills"></div>
-      <button type="button" id="selMore" class="sel-more" hidden aria-haspopup="menu" aria-expanded="false" aria-controls="selMenu"><span class="lbl" data-i18n="sel.more">Plus</span><svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M2 3.5 5 6.5 8 3.5"/></svg></button>
-      <div id="selMenu" class="sel-menu" role="menu" aria-labelledby="selMore" hidden></div>
-    </div>
-    <div id="selNaming" class="sel-naming" hidden>
-      <input type="text" id="selNameInput" maxlength="40" autocomplete="off" spellcheck="false" aria-describedby="selNameErr" placeholder="Nom de la sélection" aria-label="Nom de la sélection" data-i18n-placeholder="sel.name.label" data-i18n-aria="sel.name.label">
-      <p id="selNameErr" class="sel-name-err" role="alert" hidden></p>
-      <div class="sel-naming-actions">
-        <button type="button" id="selNameCancel" class="link inline" data-i18n="sel.name.cancel">Annuler</button>
-        <button type="button" id="selNameOk" class="sel-ok" data-i18n="sel.name.ok">Enregistrer</button>
       </div>
     </div>
     <div id="permBanner" class="perm-line" role="status" hidden>
@@ -130,7 +131,7 @@
       <div class="field">
         <label for="newLogin" data-i18n="ed.login">Page de connexion (facultatif)</label>
         <input id="newLogin" type="url" autocomplete="off" spellcheck="false" placeholder="https://…/login" aria-describedby="loginHelp loginErr">
-        <p class="help" id="loginHelp" data-i18n="ed.login.help">Ouverte par l'icône « Se connecter », au survol de l'agence dans la liste.</p>
+        <p class="help" id="loginHelp" data-i18n="ed.login.help">Si le site vous déconnecte souvent : l'icône « Se connecter » de la liste ouvre cette page, puis relance votre recherche.</p>
         <p class="status err field-err" id="loginErr"></p>
       </div>
 
@@ -196,7 +197,7 @@
 
     <h2 data-i18n="opt.undo">Annulation</h2>
     <div class="field undo-delay">
-      <label for="undoSelect" data-i18n="opt.undo.label">Délai pour annuler</label>
+      <label for="undoSelect" class="sr-only" data-i18n="opt.undo.label">Délai pour annuler</label>
       <select id="undoSelect" aria-describedby="undoHelp">
         <option value="5">5 s</option>
         <option value="10">10 s</option>
@@ -271,7 +272,7 @@
 
     <h2 data-i18n="opt.lang">Langue</h2>
     <div class="field lang">
-      <label for="langSelect" data-i18n="opt.lang.label">Langue de l'interface</label>
+      <label for="langSelect" class="sr-only" data-i18n="opt.lang.label">Langue de l'interface</label>
       <select id="langSelect">
         <option value="auto" data-i18n="opt.lang.auto">Automatique (langue du navigateur)</option>
         <option value="fr">Français</option>

@@ -589,7 +589,7 @@ html:not(.panel) .sel-sep { margin-inline: 1px; }
 :is(.sel-pill, .sel-more):disabled { opacity: .4; cursor: not-allowed; }
 :is(.sel-pill, .sel-more):disabled:hover { background: Canvas; }
 .sel-pill[aria-pressed="true"]:disabled:hover { background: var(--ink-btn); }
-.sel-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; display: flex; flex-direction: column; min-width: 62%; max-width: 100%; max-height: 60vh; overflow-y: auto; padding: 4px; box-sizing: border-box; background: Canvas; border: 1px solid var(--line); border-radius: var(--r-block); box-shadow: 0 10px 24px -10px color-mix(in srgb, CanvasText 45%, transparent); }
+.sel-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; display: flex; flex-direction: column; min-width: 62%; max-width: 100%; max-height: min(60vh, calc(100vh - var(--masthead-h, 0px) - 8px)); overflow-y: auto; padding: 4px; box-sizing: border-box; background: Canvas; border: 1px solid var(--line); border-radius: var(--r-block); box-shadow: 0 10px 24px -10px color-mix(in srgb, CanvasText 45%, transparent); }
 .sel-menu[hidden] { display: none; }
 .sel-menu button { display: flex; justify-content: space-between; gap: 12px; min-height: 28px; padding: 4px 8px; font: 13px system-ui, sans-serif; text-align: start; color: inherit; background: none; border: 0; border-radius: var(--r-control); cursor: pointer; }
 .sel-menu button > span:first-child { min-width: 0; overflow-wrap: anywhere; }
@@ -639,11 +639,14 @@ html.sel-editing #go { display: none; }
 .sel-row:hover .sel-input { border-color: var(--line); }
 .sel-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .sel-n { flex: none; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.sel-row .tool { color: var(--muted); visibility: hidden; } /* place gardée : le compte ne bouge pas au survol */
-.sel-row:is(:hover, .kbd-tools) .tool { visibility: visible; }
+.sel-row .tool { color: var(--muted); }
+/* Au repos, le nom prend toute la place : la corbeille et l'œil n'apparaissent qu'au survol (ou
+   au clavier), entre le nom et le compte ; le compte et la poignée ne bougent pas. */
+.sel-row:not(:hover):not(.kbd-tools) .tool:not([aria-pressed="true"]) { display: none; }
+.sel-row .sel-n { order: 1; } .sel-row .grip { order: 2; } .sel-row .sel-row-err { order: 3; }
 .sel-row .tool:hover { color: CanvasText; background: var(--line); }
 .sel-row .sel-del:hover { color: var(--err); }
-.sel-row .sel-eye[aria-pressed="true"] { visibility: visible; } /* barré : toujours visible, c'est un état */
+/* L'œil barré reste visible au repos : c'est un état (sélection masquée) */
 .sel-row.is-hidden .sel-input, .sel-row.is-hidden .sel-n { color: var(--muted); font-style: italic; }
 .sel-row .tool[aria-disabled="true"] { opacity: .4; cursor: default; }
 .sel-row .tool[aria-disabled="true"]:hover { color: var(--muted); background: none; }
