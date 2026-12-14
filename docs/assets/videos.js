@@ -114,8 +114,9 @@ if (list) {
       end.append(links);
       video.controls = false; // l'écran de fin remplace les contrôles (ils reviennent avec clearEnds)
       video.after(end);
-      // le focus passe au premier bouton de l'écran de fin, annoncé par son groupe
-      end.querySelector("a, button").focus({ preventScroll: true });
+      // le focus passe à « Vidéo suivante » (ou « Revoir » après la dernière), annoncé par son
+      // groupe : Entrée enchaîne les tutoriels ; le bouton d'installation reste le premier à l'écran
+      end.querySelector(".more-video").focus({ preventScroll: true });
     });
     video.after(button);
   });

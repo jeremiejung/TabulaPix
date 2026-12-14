@@ -28,7 +28,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
 <link rel="apple-touch-icon" href="../assets/icon-128.png">
 <link rel="preload" href="../assets/fonts/libre-franklin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../assets/site.css?v=20261214-12">
+<link rel="stylesheet" href="../assets/site.css?v=20261214-14">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -71,14 +71,14 @@
 <main id="contenu">
   <div class="wrap">
     <section class="hero" aria-labelledby="titre">
-      <div>
+      <div class="hero-text">
         <h1 id="titre">One search,<br> all your <span class="nw">picture agencies</span></h1>
         <p class="lede">You type your keywords once, TabulaPix opens each agency in its own tab, with your own accounts.</p>
         <div class="actions">
           <a class="install pixel-corner on-desk" href="https://chromewebstore.google.com/detail/gdggcpmgjoaobfjlnbfmgfnjfgodgikp?hl=en">Add to Chrome</a>
           <a class="install pixel-corner send-link on-touch" href="mailto:?subject=TabulaPix%20for%20Chrome&amp;body=https%3A%2F%2Ftabulapix.com%2Fen%2F" data-url="https://tabulapix.com/en/" data-title="TabulaPix for Chrome">Send the link to my computer</a>
         </div>
-        <p class="fineprint"><span class="on-desk">Free, for Chrome on a computer.</span><span class="on-touch">Free. TabulaPix installs in Chrome on a computer: send yourself the link.</span> You still need your agency subscriptions.</p>
+        <p class="fineprint"><span class="on-desk">Free, for Chrome on a computer.</span><span class="on-touch">Free. TabulaPix installs in Chrome on a computer: send yourself the link.</span> Nearly thirty agencies come ready; you still need your agency subscriptions.</p>
       </div>
 
       <div class="demo">
@@ -101,26 +101,26 @@
           </ul>
         </div>
       </div>
-    </section>
 
-    <div class="browser">
-      <div class="tabbar" id="tabbar">
-        <span class="tab current"><picture><source media="(prefers-color-scheme: dark)" srcset="../assets/tabulapix-16-dark.svg"><img src="../assets/tabulapix-16.svg" alt="" width="16" height="16"></picture><span class="t">Current page</span></span>
-        <span class="tab" style="--fc: var(--c-blue)"><span class="dot"></span><span class="sr">News: </span><span class="t">Estonia border</span></span>
-        <span class="tab" style="--fc: var(--c-blue)"><span class="dot"></span><span class="sr">News: </span><span class="t">Estonia border</span></span>
-        <span class="tab" style="--fc: var(--c-blue)"><span class="dot"></span><span class="sr">News: </span><span class="t">Estonia border</span></span>
-        <span class="tab" style="--fc: var(--c-violet)"><span class="dot"></span><span class="sr">Documentary: </span><span class="t">Estonia border</span></span>
-        <span class="tab" style="--fc: var(--c-teal)"><span class="dot"></span><span class="sr">Aggregators: </span><span class="t">Estonia border</span></span>
-        <span class="tab" style="--fc: var(--c-green)"><span class="dot"></span><span class="sr">Stock: </span><span class="t">Estonia border</span></span>
+      <div class="browser">
+        <div class="tabbar" id="tabbar">
+          <span class="tab current"><picture><source media="(prefers-color-scheme: dark)" srcset="../assets/tabulapix-16-dark.svg"><img src="../assets/tabulapix-16.svg" alt="" width="16" height="16"></picture><span class="t">Current page</span></span>
+          <span class="tab" style="--fc: var(--c-blue)"><span class="dot"></span><span class="sr">News: </span><span class="t">Estonia border</span></span>
+          <span class="tab" style="--fc: var(--c-blue)"><span class="dot"></span><span class="sr">News: </span><span class="t">Estonia border</span></span>
+          <span class="tab" style="--fc: var(--c-blue)"><span class="dot"></span><span class="sr">News: </span><span class="t">Estonia border</span></span>
+          <span class="tab" style="--fc: var(--c-violet)"><span class="dot"></span><span class="sr">Documentary: </span><span class="t">Estonia border</span></span>
+          <span class="tab" style="--fc: var(--c-teal)"><span class="dot"></span><span class="sr">Aggregators: </span><span class="t">Estonia border</span></span>
+          <span class="tab" style="--fc: var(--c-green)"><span class="dot"></span><span class="sr">Stock: </span><span class="t">Estonia border</span></span>
+        </div>
+        <p class="page" aria-live="polite"><b id="opened">Demo: 6 tabs opened in the background</b></p>
       </div>
-      <p class="page" aria-live="polite"><b id="opened">Demo: 6 tabs opened in the background</b></p>
-    </div>
+    </section>
 
     <section class="block split" aria-labelledby="dossiers">
       <figure class="shot"><picture><source srcset="../assets/popup-en-dark.png" media="(prefers-color-scheme: dark)"><img src="../assets/popup-en.png" width="360" height="685" alt="TabulaPix in the side panel: the keywords field, the “Search · 6 tabs” button, the Plan (lit), Portrait and Business pills, the News folder open with three agencies ticked, then the Documentary, Aggregators, Stock, Celebrity, Press services, Archives and Search engines folders collapsed." loading="lazy"></picture></figure>
       <div>
         <h2 id="dossiers">Folders and sharing</h2>
-        <p>Nearly thirty photo agencies come ready, sorted into folders you can rename, reorder or hide to suit the way you work. Missing ones are added from the extension, which finds the site's search address.</p>
+        <p>The agencies that come ready are sorted into folders you can rename, reorder or hide to suit the way you work. Missing ones are added from the extension, which finds the site's search address.</p>
         <p>Your agencies can also form selections, for example matching the plans your photo desk has negotiated.</p>
         <p>An agency or a folder is shared with a short code, to paste into a message; your colleague pastes it into their TabulaPix. The whole configuration exports to a file.</p>
       </div>
@@ -165,7 +165,7 @@
     <span class="sig">Made with <span class="px">♡</span> and a bit of AI shame by <a href="https://www.jeremie.eu/">Jérémie</a><span class="px">.</span></span>
   </div>
 </footer>
-<script src="../assets/demo.js?v=20261214-12" defer></script>
-<script src="../assets/videos.js?v=20261214-12" defer></script>
+<script src="../assets/demo.js?v=20261214-14" defer></script>
+<script src="../assets/videos.js?v=20261214-14" defer></script>
 </body>
 </html>
