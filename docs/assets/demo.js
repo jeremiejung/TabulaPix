@@ -5,19 +5,20 @@
   var lang = document.documentElement.lang === "en" ? "en" : "fr";
   var T = {
     fr: {
-      empty: "estonie frontière",
+      examples: ["Estonie frontière", "Groenland \"terres rares\"", "\"mer baltique\" AND (munition OR pollution)"],
       sep: " : ",
       opened: function (n) { return "Démonstration : " + n + " onglets ouverts en arrière-plan"; },
       // Un onglet par agence cochée, à la couleur de son dossier (comme dans la popup)
       tabs: [["Actualité", "--c-blue"], ["Actualité", "--c-blue"], ["Actualité", "--c-blue"], ["Reportage & auteurs", "--c-violet"], ["Agrégateurs", "--c-teal"], ["Stock", "--c-green"]]
     },
     en: {
-      empty: "estonia border",
+      examples: ["Estonia border", "Greenland \"rare earths\"", "\"Baltic Sea\" AND (munitions OR pollution)"],
       sep: ": ",
       opened: function (n) { return "Demo: " + n + " tabs opened in the background"; },
       tabs: [["News", "--c-blue"], ["News", "--c-blue"], ["News", "--c-blue"], ["Documentary", "--c-violet"], ["Aggregators", "--c-teal"], ["Stock", "--c-green"]]
     }
   }[lang];
+  T.empty = T.examples[0]; // champ vidé : le premier exemple revient
   var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   var form = document.getElementById("demo");
@@ -83,8 +84,8 @@
     if (phone && phone.matches) bar.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
   });
 
-  // Démo jouée toute seule tant que personne n'y touche : la recherche se tape lettre par
-  // lettre, le bouton s'enfonce, les onglets s'ouvrent, 5 s de pause, puis on efface et on
+  // Démo jouée toute seule tant que personne n'y touche : les exemples se tapent l'un après
+  // l'autre, lettre par lettre, le bouton s'enfonce, les onglets s'ouvrent, 5 s de pause, puis on efface et on
   // recommence. Elle ne tourne que visible à l'écran ; elle s'arrête pour de bon dès qu'on
   // touche au champ ou au bouton. Pas d'animation si l'ordinateur la limite.
   var button = form.querySelector("button");
@@ -92,8 +93,11 @@
   var auto = !reduce && "IntersectionObserver" in window, playing = false, autoTimers = [];
   function later(fn, ms) { autoTimers.push(setTimeout(fn, ms)); }
   function stopAuto() { autoTimers.forEach(clearTimeout); autoTimers = []; playing = false; }
+  var next = 1, word = T.empty; // le champ montre déjà le premier exemple : la boucle commence au deuxième
   function cycle() {
-    var word = T.empty, i = 0;
+    var i = 0;
+    word = T.examples[next];
+    next = (next + 1) % T.examples.length;
     playing = true;
     (function erase() { // efface ce qui est dans le champ
       if (input.value) { input.value = input.value.slice(0, -1); later(erase, 35); return; }
@@ -121,7 +125,7 @@
       auto = false; stopAuto(); io.disconnect();
       button.classList.remove("pressed");
       live.setAttribute("aria-live", "polite");
-      if (input.value !== T.empty) { input.value = T.empty; input.select(); } // saisie ou effacement en cours : l'exemple entier, sélectionné (la frappe le remplace)
+      if (input.value !== word) { input.value = word; input.select(); } // saisie ou effacement en cours : l'exemple entier, sélectionné (la frappe le remplace)
     };
     form.addEventListener("focusin", takeOver); // champ ou bouton atteint au clavier
     form.addEventListener("pointerdown", takeOver);
