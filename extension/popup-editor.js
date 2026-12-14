@@ -216,6 +216,7 @@ const redetect = $id("redetect");
 const detectBtn = $id("detectBtn");
 function layoutEditor(editing) {
   const help = ed.step1.querySelector(".help");
+  ed.cancel.hidden = editing; // en modification, « Annuler » ferait comme « Retour » en haut : un seul suffit
   if (editing) {
     $id("redetectSlot").append(ed.step1);
     redetect.hidden = false;

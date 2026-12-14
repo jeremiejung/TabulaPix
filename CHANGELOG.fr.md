@@ -6,6 +6,13 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.11.18 — 14 décembre 2026 (Chrome Web Store)
+
+- La ligne des sélections (**Tout**, **Aucune**, vos sélections) reste en haut avec le champ et le bouton quand la liste défile : la portée de la recherche et le compte à rebours d'annulation restent à portée.
+- Mode **Modifier** : les noms des sélections prennent toute la place ; la corbeille et l'œil apparaissent au survol.
+- Éditeur d'agence : en modification, le bouton « Annuler » disparaît (« Retour » en haut fait la même chose) ; l'aide de la page de connexion est plus courte.
+- Options : « Annulation » et « Langue » ne répètent plus leur titre au-dessus du menu.
+
 ## 3.11.17 — 14 décembre 2026 (Chrome Web Store)
 
 - Ajout d'une agence : après le repérage du champ et du bouton sur le site, le menu **Dossier** proposait seulement « Aucun » (les dossiers n'étaient pas encore chargés à la réouverture) ; tous les dossiers sont de nouveau là, avec celui choisi avant le repérage.
