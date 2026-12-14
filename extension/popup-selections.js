@@ -225,7 +225,7 @@ function drawSelBar() {
   const items = selBarItems();
   const target = items.find((el) => selKey(el) === (focused || selRoving)) || items.find((el) => el.getAttribute("aria-pressed") === "true") || items[0];
   items.forEach((el) => { el.tabIndex = el === target ? 0 : -1; });
-  if (focused) (items.find((el) => selKey(el) === focused) || (selMore.hidden ? items[0] : selMore)).focus();
+  if (focused) (items.find((el) => selKey(el) === focused) || (selMore.hidden ? items[0] : selMore)).focus({ preventScroll: true }); // la barre redessinée (fin d'un décompte…) ne fait pas défiler la liste
 }
 const selBarItems = () => [...selPills.querySelectorAll("button")].concat(selMore.hidden ? [] : [selMore]);
 // Pastille au nom raccourci (…) : au survol ou au focus, son nom entier s'affiche
