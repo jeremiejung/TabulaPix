@@ -21,7 +21,7 @@ TabulaPix lets them type their keywords once and opens one tab per agency with t
 
 ## Positioning
 
-- Runs entirely in the user's Chrome: no server, no account, no network request from the extension (except map tiles when the optional photographers address book is used), no data collected, no scraping, no API keys, no password stored.
+- Runs entirely in the user's Chrome: no server, no account, no network request from the extension (except map tiles when the optional photographer address book is used), no data collected, no scraping, no API keys, no password stored.
 - Agencies are added from the extension itself, with automatic detection of the search address, or by locating a site's search field; organised in coloured folders; shared with colleagues by a copy/paste code or a configuration file.
 - Independent, free, open source (MIT).
 

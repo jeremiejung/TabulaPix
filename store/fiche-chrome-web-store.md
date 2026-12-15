@@ -53,9 +53,9 @@ Your agencies can also be grouped into selections, for example matching the plan
 
 An agency or a folder is shared with a short code; the whole configuration exports to a file.
 
-An optional photographers address book, off by default, keeps your contacts (name, email, phone, city, notes) encrypted on your computer, with a map and a place search that sorts by distance. Without the passphrase, there is no recovery.
+An optional photographer address book, off by default, keeps your contacts (name, email, phone, city, notes) encrypted on your computer, with a map and a place search that sorts by distance. Without the passphrase, there is no recovery.
 
-TabulaPix works only locally, with no server or account: your settings stay in Chrome. No network request, except for map tiles when you use the photographers address book. Access to your “browsing history” is only used to find an agency tab that is already open.
+TabulaPix works only locally, with no server or account: your settings stay in Chrome. No network request, except for map tiles when you use the photographer address book. Access to your “browsing history” is only used to find an agency tab that is already open.
 
 Free and open source (MIT licence). You still need your agency subscriptions.
 ```
@@ -94,7 +94,7 @@ TabulaPix lets picture editors run the same keyword search on several news pictu
 **storage**
 
 ```text
-Stores the user's settings locally (chrome.storage.local): ticked agencies and their order, saved selections, hidden, added or edited agencies, the last search, the interface language and the Pixpalace subdomain. If the user turns on the optional photographers address book, also stores its entries, encrypted (AES-256-GCM) with a key derived from the user's passphrase; the passphrase is never stored. Nothing is transmitted.
+Stores the user's settings locally (chrome.storage.local): ticked agencies and their order, saved selections, hidden, added or edited agencies, the last search, the interface language and the Pixpalace subdomain. If the user turns on the optional photographer address book, also stores its entries, encrypted (AES-256-GCM) with a key derived from the user's passphrase; the passphrase is never stored. Nothing is transmitted.
 ```
 
 **tabs**
@@ -133,7 +133,7 @@ Requested at runtime, for one single site at a time, only for agencies whose sea
 Réponse : **Non, je n'utilise pas de code distant.**
 
 ```text
-All JavaScript is included in the package. The extension's content security policy (script-src 'self', connect-src 'none') forbids remote scripts and script network requests. The only network traffic is map tiles (images), loaded from tile.openstreetmap.org (address changeable) when the user turns on the optional photographers address book and opens it; no script fetches anything, and no address book entry is ever sent.
+All JavaScript is included in the package. The extension's content security policy (script-src 'self', connect-src 'none') forbids remote scripts and script network requests. The only network traffic is map tiles (images), loaded from tile.openstreetmap.org (address changeable) when the user turns on the optional photographer address book and opens it; no script fetches anything, and no address book entry is ever sent. Opening an entry zooms the map on its place, so the tile server can see roughly which places are looked at.
 ```
 
 ### Utilisation des données (*Data usage*)
