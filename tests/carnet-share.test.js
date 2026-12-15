@@ -284,8 +284,36 @@ const T = { timeout: 15000 };
   check('verrouillé pendant l’aperçu : l’import est refusé et dit', !(await p.isVisible('#importDialog')) && /verrouill/.test(await p.textContent('#lockMsg')), await p.textContent('#lockMsg'));
   check('verrouillé pendant l’aperçu : carnet inchangé', (await stored()) === beforeLock);
 
+  // --- coordonnées hors limites dans un fichier importé : écartées, la fiche s'ouvre et se supprime ---
+  const within = (pr, ms = 20000) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error('délai dépassé (page figée ?)')), ms))]);
+  await p.fill('#pass1', PASS); await p.click('#lockGo');
+  await p.waitForSelector('#bookView', { state: 'visible', ...T });
+  for (const [hid, lat, lon] of [['huge', 1e300, 1e300], ['far', 9999, 5]]) {
+    fs.writeFileSync(share, JSON.stringify(await makeFile([P({ id: hid, lastName: 'Hors' + hid, lat, lon, modified: 5 })])));
+    await p.setInputFiles('#importFile', share);
+    await p.waitForSelector('#importDialog[open]', T);
+    await p.fill('#imPass', FP); await p.click('#imGo');
+    await p.waitForSelector('#imPreview:not([hidden])', T);
+    await p.click('#imAdd');
+    await p.waitForSelector('#importDialog', { state: 'hidden', ...T });
+    const rec = (await ev(() => Carnet.list())).find((x) => x.id === hid);
+    check(`lat ${lat}, lon ${lon} : enregistrée sans coordonnées`, rec && rec.lat === null && rec.lon === null, JSON.stringify(rec));
+    let opened = false, gone = false;
+    try {
+      await within(p.click(`#people li[data-id="${hid}"] .who`, T));
+      await within(p.waitForSelector('#personForm:not([hidden])', T));
+      opened = true;
+      await within(p.click('#pfDelete', T));
+      await within(p.waitForFunction((h) => !Carnet.list().some((x) => x.id === h), hid, T));
+      gone = true;
+    } catch (e) { console.log('  ', e.message); }
+    check(`lat ${lat}, lon ${lon} : le formulaire s’ouvre`, opened);
+    check(`lat ${lat}, lon ${lon} : la fiche se supprime`, gone);
+    if (!opened) break; // page figée : la suite ne répondrait pas
+  }
+
   console.log('erreurs', JSON.stringify(errs));
   for (const f of [junk, share]) { try { fs.unlinkSync(f); } catch {} }
-  await ctx.close();
+  await within(ctx.close(), 10000).catch(() => {});
   process.exit(failed ? 1 : 0);
 })();

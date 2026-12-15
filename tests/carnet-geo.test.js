@@ -51,6 +51,12 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   const zero = await ev(() => sortByDistance([{ id: 'x' }, { id: 'zero', lat: 0, lon: 0 }], { lat: 1, lon: 1 }).map((q) => q.id + ':' + (q.km == null ? '-' : 'km')));
   check('0,0 est un vrai lieu', zero[0] === 'zero:km' && zero[1] === 'x:-', zero);
 
+  const hc = await ev(() => [
+    hasCoords({ lat: 90, lon: -180 }), hasCoords({ lat: -90, lon: 180 }),
+    hasCoords({ lat: 1e300, lon: 1e300 }), hasCoords({ lat: 9999, lon: 5 }), hasCoords({ lat: 5, lon: 181 }), hasCoords({ lat: -90.1, lon: 0 }),
+  ].join());
+  check('hasCoords : bornes comprises, hors limites refusé', hc === 'true,true,false,false,false,false', hc);
+
   check('pays fr', (await ev(() => countryName('DE', 'fr'))) === 'Allemagne');
   check('pays en', (await ev(() => countryName('DE', 'en'))) === 'Germany');
   check('pays inconnu', (await ev(() => countryName('ZZZZ', 'fr'))) === 'ZZZZ');

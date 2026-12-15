@@ -144,12 +144,13 @@ async function applyShare(mode) {
   const btns = ["imAdd", "imReplace", "imReplaceGo"].map($);
   btns.forEach((b) => { b.disabled = true; });
   msg.textContent = "";
-  try { await Carnet.applyImport(env, pass, mode); } catch (err) {
+  try { await writeOp(Carnet.applyImport(env, pass, mode)); } catch (err) {
     if (err && err.message === "locked") { closeShare(); return onLocked(); }
+    if (lockedByOther(err)) return;
     msg.textContent = shareErr(err, "import"); // la fenêtre reste ouverte : rien n'a été modifié
     return;
   } finally { btns.forEach((b) => { b.disabled = false; }); }
-  if (!Carnet.isUnlocked()) { closeShare(); return onLocked(); }
+  if (!Carnet.isUnlocked()) return lockedAfterWrite(t("carnet.lock.importedLocked")); // onLocked ferme la fenêtre
   people = Carnet.list();
   $("importDialog").close();
   render();

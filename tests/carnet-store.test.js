@@ -22,9 +22,19 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   check('create déverrouille', (await ev(() => Carnet.isUnlocked())) === true);
   check('create double', (await errOf(() => Carnet.create('x'))) === 'exists');
 
-  const s1 = await ev(() => Carnet.save({ firstName: ' Anne ', lastName: ' Dupont ', phone: '06 12 34 56 78', lat: '48.5', lon: null, junk: 'x' }));
+  const s1 = await ev(() => Carnet.save({ firstName: ' Anne ', lastName: ' Dupont ', phone: '06 12 34 56 78', lat: '48.5', lon: '7.75', junk: 'x' }));
   check('save trim + id', s1.lastName === 'Dupont' && s1.firstName === 'Anne' && /^p-/.test(s1.id) && s1.created && s1.modified, JSON.stringify(s1));
-  check('lat nombre, champ inconnu retiré', s1.lat === 48.5 && s1.lon === null && !('junk' in s1), JSON.stringify(s1));
+  check('lat nombre, champ inconnu retiré', s1.lat === 48.5 && s1.lon === 7.75 && !('junk' in s1), JSON.stringify(s1));
+  const oob = await ev(async () => {
+    const r = [];
+    for (const [lat, lon] of [[95, 2], [45, -181], [48.5, null], [1e300, 1e300], [90, 180], [-90, -180]]) {
+      const x = await Carnet.save({ lastName: 'Borne', lat, lon });
+      r.push(`${x.lat},${x.lon}`);
+      await Carnet.remove(x.id);
+    }
+    return r.join(' ');
+  });
+  check('coordonnées hors limites : lat et lon écartées ensemble', oob === 'null,null null,null null,null null,null 90,180 -90,-180', oob);
   check('nom obligatoire', (await errOf(() => Carnet.save({ lastName: '   ' }))) === 'name-required');
   const s2 = await ev((id) => Carnet.save({ id, lastName: 'Dupont', notes: 'n' }), s1.id);
   check('modified augmente', s2.modified > s1.modified && s2.created === s1.created, JSON.stringify([s1, s2]));
@@ -114,6 +124,16 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   check('puis verrou auto', (await ev(() => Carnet.isUnlocked())) === false);
   await ev(() => { Carnet.LOCK_MS = 15 * 60 * 1000; });
 
+  // Mise en veille : le minuteur est suspendu, mais l'horloge avance ; checkIdle verrouille.
+  const sleep = await ev(async () => {
+    await Carnet.unlock('p1');
+    const real = Date.now, at = (min) => { Date.now = () => real() + min * 60 * 1000; };
+    try {
+      at(1); Carnet.checkIdle(); const awake = Carnet.isUnlocked();
+      at(16); Carnet.checkIdle(); return [awake, Carnet.isUnlocked()];
+    } finally { Date.now = real; }
+  });
+  check('checkIdle : 1 minute sans action, ouvert ; 16 minutes (veille), verrouillé', sleep.join() === 'true,false', sleep.join());
   await ev(() => Carnet.unlock('p1'));
   const b1 = JSON.stringify(await sw.evaluate(() => chrome.storage.local.get('carnet')));
   check('mauvaise ancienne phrase', (await errOf(() => Carnet.changePassphrase('faux', 'z'))) === 'bad-passphrase');

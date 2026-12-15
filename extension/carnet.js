@@ -48,6 +48,7 @@ function errText(err, action) {
   return t({
     "bad-passphrase": "carnet.err.badPass", "bad-envelope": "carnet.err.badEnvelope", exists: "carnet.err.exists",
     locked: "carnet.err.locked", "name-required": "carnet.err.name",
+    stale: "carnet.lock.changed", erased: "carnet.err.erased",
   }[code] || "carnet.err." + action);
 }
 // Ligne d'état sous la liste ; kind "sr" : annoncée aux lecteurs d'écran seulement (déjà visible ailleurs).
@@ -57,9 +58,32 @@ function say(text, kind = "") {
   el.className = "status" + (kind ? " " + kind : "");
 }
 
+// Écritures en cours (enregistrement, suppression, import…) : un verrou qui tombe pendant ce
+// temps ne dit pas « rien n'a été enregistré », puisque l'écriture peut encore aboutir.
+let writing = 0;
+async function writeOp(pr) {
+  writing++;
+  try { return await pr; } finally { writing--; }
+}
+// L'écriture a abouti mais le carnet s'est verrouillé entre-temps : `text` le dit sur l'écran de verrou.
+function lockedAfterWrite(text) {
+  if (isOpen) return onLocked(text);
+  const m = $("lockMsg");
+  if (!m.textContent || m.textContent === t("carnet.lock.checkAfter")) m.textContent = text;
+}
+// Échec dû à un autre écrivain (autre onglet, Options) : rien n'a été écrit, le carnet est verrouillé.
+function lockedByOther(err) {
+  const code = err && err.message;
+  if (code !== "stale" && code !== "erased") return false;
+  if (isOpen) onLocked(errText(err));
+  else $("lockMsg").textContent = errText(err);
+  return true;
+}
+
 /* ---------- Verrou ---------- */
 
 async function showLock(note = "") {
+  $("lockMsg").textContent = note; // avant la lecture : un message posé entre-temps l'emporte
   lockMode = (await Carnet.exists()) ? "unlock" : "create";
   if (carnetOff) return; // désactivé pendant la lecture : le message reste seul
   const create = lockMode === "create";
@@ -70,7 +94,6 @@ async function showLock(note = "") {
   $("pass1").setAttribute("autocomplete", create ? "new-password" : "current-password");
   $("pass2Row").hidden = !create;
   $("strength").textContent = "";
-  $("lockMsg").textContent = note;
   $("lockView").hidden = false;
   document.body.classList.add("locked");
   $("bookView").inert = true;
@@ -98,7 +121,7 @@ function onLocked(note) {
   map.setView([50, 10], 4, { animate: false }); // la vue ne garde pas la dernière fiche
   say("");
   if ($("eraseDialog").open) $("eraseDialog").close();
-  showLock(note || (lostDraft ? t("carnet.lock.lostDraft") : lostShare ? t("carnet.err.locked") : ""));
+  showLock(note || (writing ? t("carnet.lock.checkAfter") : lostDraft ? t("carnet.lock.lostDraft") : lostShare ? t("carnet.err.locked") : ""));
 }
 
 function openBook() {
@@ -401,12 +424,13 @@ async function onSave(e) {
   };
   $("pfSave").disabled = true; msg.textContent = "";
   let saved;
-  try { saved = await Carnet.save(input); } catch (err) {
+  try { saved = await writeOp(Carnet.save(input)); } catch (err) {
+    if (lockedByOther(err)) return;
     msg.textContent = errText(err, "save"); // l'échec se dit, le formulaire reste ouvert
     $("pfSave").disabled = false;
     return;
   }
-  if (!Carnet.isUnlocked()) return onLocked();
+  if (!Carnet.isUnlocked()) return lockedAfterWrite(t("carnet.lock.savedLocked"));
   people = Carnet.list();
   editing.id = saved.id;
   closeForm();
@@ -419,8 +443,11 @@ async function onDelete() {
   if (!id) return;
   const index = visiblePeople().findIndex((p) => p.id === id);
   let removed;
-  try { removed = await Carnet.remove(id); } catch (err) { $("formMsg").textContent = errText(err, "remove"); return; }
-  if (!Carnet.isUnlocked()) return onLocked();
+  try { removed = await writeOp(Carnet.remove(id)); } catch (err) {
+    if (!lockedByOther(err)) $("formMsg").textContent = errText(err, "remove");
+    return;
+  }
+  if (!Carnet.isUnlocked()) return lockedAfterWrite(t("carnet.lock.checkAfter"));
   people = Carnet.list();
   startUndo(removed, Math.max(0, index));
   editing.id = "";
@@ -474,8 +501,8 @@ function undoRow() {
 async function doUndo() {
   if (!undo) return;
   const { person } = undo;
-  try { await Carnet.restore(person); } catch (err) { say(errText(err, "restore"), "err"); return; } // l'offre reste
-  if (!Carnet.isUnlocked()) return onLocked();
+  try { await writeOp(Carnet.restore(person)); } catch (err) { if (!lockedByOther(err)) say(errText(err, "restore"), "err"); return; } // l'offre reste
+  if (!Carnet.isUnlocked()) return lockedAfterWrite(t("carnet.lock.checkAfter"));
   stopUndo();
   people = Carnet.list();
   render();
@@ -493,11 +520,13 @@ async function onChangePass(e) {
   if (newP !== $("cpNew2").value) { msg.textContent = t("carnet.err.mismatch"); $("cpNew2").focus(); return; }
   const btn = $("cpGo");
   btn.disabled = true; msg.textContent = "";
-  try { await Carnet.changePassphrase(oldP, newP); } catch (err) {
+  try { await writeOp(Carnet.changePassphrase(oldP, newP)); } catch (err) {
+    if (lockedByOther(err)) return;
     msg.textContent = errText(err, "changePass");
     $("cpOld").select();
     return;
   } finally { btn.disabled = false; }
+  if (!Carnet.isUnlocked()) return lockedAfterWrite(t("carnet.cp.done"));
   $("passDialog").close();
   $("cpForm").reset();
   say(t("carnet.cp.done"), "ok");
@@ -546,11 +575,13 @@ function wire() {
   $("lockNow").addEventListener("click", () => { Carnet.lock(); onLocked(); });
   map.on("click", onMapClick);
 
-  // Chaque saisie ou clic repousse le verrou ; un verrou tombé entre-temps est montré tout de suite.
+  // Chaque saisie ou clic repousse le verrou ; un verrou tombé entre-temps (ou dû, au retour de
+  // veille) est montré tout de suite.
+  const idle = () => { Carnet.checkIdle(); return isOpen && !Carnet.isUnlocked(); };
   for (const type of ["input", "click", "keydown"]) {
-    document.addEventListener(type, () => { if (isOpen && !Carnet.isUnlocked()) onLocked(); else Carnet.touch(); }, true);
+    document.addEventListener(type, () => { if (idle()) onLocked(); else Carnet.touch(); }, true);
   }
-  setInterval(() => { if (isOpen && !Carnet.isUnlocked()) onLocked(); }, 1000); // verrou d'inactivité
+  setInterval(() => { if (idle()) onLocked(); }, 1000); // verrou d'inactivité, à l'horloge
   addEventListener("pagehide", () => { Carnet.lock(); onLocked(); });
 
   chrome.storage.local.get(UNDO_DELAY_KEY).then((d) => { undoMs = undoDelay(d[UNDO_DELAY_KEY]) * 1000; });
@@ -628,13 +659,24 @@ function onSettingsChanged(c) {
   if (c[CARNET_KEY] && c[CARNET_KEY].newValue === undefined) {
     if (erasing) erasing = false; // effacé ici : la page a déjà tout fait
     else if (isOpen) { Carnet.lock(); onLocked(); } else if (lockMode === "unlock") showLock();
-  }
+  } else if (c[CARNET_KEY] && !Carnet.isOwnWrite(c[CARNET_KEY].newValue)) onChangedElsewhere();
+}
+
+// Le carnet a été écrit par un autre onglet : la copie en mémoire n'est plus la bonne, la page
+// se verrouille (une écriture en cours ici sera refusée, stale) et demande de déverrouiller à nouveau.
+function onChangedElsewhere() {
+  Carnet.lock();
+  if (isOpen) {
+    const draft = !$("personForm").hidden && !writing; // rien en vol : le brouillon est perdu
+    onLocked(t(draft ? "carnet.lock.changedDraft" : "carnet.lock.changed"));
+  } else if (lockMode === "create") showLock(); // créé dans un autre onglet : proposer de le déverrouiller
 }
 
 (async () => {
   chrome.storage.local.onChanged.addListener(onSettingsChanged); // avant toute lecture : un changement pendant celle-ci n'est pas perdu
   await loadLang();
   applyI18n();
+  document.title = t("carnet.title");
   const st = { ...(await chrome.storage.local.get([CARNET_ON_KEY, CARNET_TILES_KEY])), ...early };
   started = true;
   if (st[CARNET_ON_KEY] !== true) return showOff(); // désactivé : ni carte, ni tuile, ni verrou

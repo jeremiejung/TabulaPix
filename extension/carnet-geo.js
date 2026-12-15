@@ -42,7 +42,8 @@ function distanceKm(a, b) {
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-const hasCoords = (p) => typeof p.lat === 'number' && typeof p.lon === 'number' && isFinite(p.lat) && isFinite(p.lon);
+// Un point n'existe que si lat et lon sont des nombres dans leurs bornes (mêmes règles que Carnet.normalize).
+const hasCoords = (p) => typeof p.lat === 'number' && typeof p.lon === 'number' && p.lat >= -90 && p.lat <= 90 && p.lon >= -180 && p.lon <= 180;
 
 // Les fiches sans coordonnées vont à la fin (km: null), dans leur ordre d'origine.
 function sortByDistance(people, from) {
