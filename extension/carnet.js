@@ -79,6 +79,7 @@ function onLocked() {
   if (!isOpen) return;
   isOpen = false;
   const lostDraft = !$("personForm").hidden;
+  const lostShare = closeShare(); // export ou import en cours : abandonné, rien n'est écrit
   stopUndo();
   closeForm(false);
   if ($("passDialog").open) $("passDialog").close();
@@ -92,7 +93,7 @@ function onLocked() {
   pins.clearLayers();
   map.setView([50, 10], 4, { animate: false }); // la vue ne garde pas la dernière fiche
   say("");
-  showLock(lostDraft ? t("carnet.lock.lostDraft") : "");
+  showLock(lostDraft ? t("carnet.lock.lostDraft") : lostShare ? t("carnet.err.locked") : "");
 }
 
 function openBook() {

@@ -1,0 +1,274 @@
+// Export et import chiffrés du carnet : aller-retour, fusion « la plus récente gagne »,
+// refus nets (sans effet sur le carnet), aperçu, remplacement confirmé, verrou.
+const { chromium } = require('playwright');
+const fs = require('fs');
+const [EXT] = process.argv.slice(2);
+let failed = 0;
+const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '')); };
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+const PASS = 'phrase de test assez longue';
+const FP = 'phrase du fichier longue';
+const T = { timeout: 15000 };
+
+(async () => {
+  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, viewport: { width: 1280, height: 800 }, acceptDownloads: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
+  const id = sw.url().split('/')[2];
+  await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', carnetEnabled: true, undoSeconds: 15 })));
+  await ctx.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({ contentType: 'image/png', body: PNG }));
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await p.goto(`chrome-extension://${id}/carnet.html`);
+  await p.waitForSelector('#lockView:not([hidden])', T);
+  const ev = (fn, arg) => p.evaluate(fn, arg);
+  const errOf = (fn, arg) => p.evaluate(async ([src, a]) => { try { await (0, eval)(src)(a); return 'ok'; } catch (x) { return x.message; } }, [fn.toString(), arg]);
+  const stored = async () => JSON.stringify(await sw.evaluate(() => chrome.storage.local.get('carnet')));
+  // Fichier fabriqué à la main (peu d'itérations : le test reste rapide).
+  const makeFile = (people, over = {}) => ev(async ([people, over, fp]) => ({ kind: 'tabulapix-carnet', ...(await sealCarnet({ people }, fp, 1000)), ...over }), [people, over, FP]);
+  const P = (o) => ({ id: 'x', firstName: '', lastName: 'Z', email: '', phone: '', city: '', country: '', lat: null, lon: null, notes: '', created: 1, modified: 1, ...o });
+
+  await ev((pass) => Carnet.create(pass), PASS);
+
+  // --- aller-retour ---
+  await ev(async () => {
+    await Carnet.save({ firstName: 'Martin', lastName: 'Durand', email: 'm@ex.org', phone: '03 89 11 22 33', city: 'Colmar' });
+    await Carnet.save({ firstName: 'Claire', lastName: 'Petit', phone: '06 99 88 77 66' });
+  });
+  const orig = await ev(() => Carnet.list());
+  const file = await ev((fp) => Carnet.exportSealed(fp), FP);
+  check('export : kind et enveloppe', file.kind === 'tabulapix-carnet' && file.v === 1 && file.kdf.iterations >= 600000 && typeof file.data === 'string', JSON.stringify(file).slice(0, 200));
+  check('export : ni nom ni téléphone en clair', !JSON.stringify(file).includes('Durand') && !JSON.stringify(file).includes('03 89'));
+  check('export : le carnet est inchangé', JSON.stringify(await ev(() => Carnet.list())) === JSON.stringify(orig));
+  await ev(() => Carnet.erase());
+  await ev((pass) => Carnet.create(pass), PASS);
+  await ev(([f, fp]) => Carnet.applyImport(f, fp, 'replace'), [file, FP]);
+  const back = await ev(() => Carnet.list());
+  check('aller-retour : mêmes fiches (replace dans un carnet vide)', JSON.stringify(back) === JSON.stringify(orig), JSON.stringify(back));
+  await ev(() => Carnet.lock());
+  await ev((pass) => Carnet.unlock(pass), PASS);
+  check('après import : scellé avec la phrase de l’utilisateur', (await ev(() => Carnet.list())).length === 2);
+  check('après import : la phrase du fichier n’ouvre pas le carnet', (await errOf((fp) => Carnet.lock() || Carnet.unlock(fp), FP)) === 'bad-passphrase');
+  await ev((pass) => Carnet.unlock(pass), PASS);
+
+  // --- ajouter, la plus récente gagne ---
+  await ev(async () => { Carnet.lock(); });
+  await ev(async (pass) => { await Carnet.unlock(pass); await Carnet.erase(); await Carnet.create(pass); }, PASS);
+  await ev(() => Carnet.restore({ id: 'L1', lastName: 'Durand', firstName: 'Paul', phone: 'B', created: 50, modified: 200 }));
+  let f = await makeFile([P({ id: 'F9', lastName: 'Durand', firstName: 'Paul', phone: 'A', modified: 100 })]);
+  // pas d'email : ids différents, donc pas un doublon
+  let pv = await ev(([f, fp]) => Carnet.previewImport(f, fp), [f, FP]);
+  check('sans email, même nom, ids différents : pas un doublon', pv.added.length === 1 && pv.updated.length === 0 && pv.unchanged === 0, JSON.stringify(pv));
+  // même id : doublon
+  f = await makeFile([P({ id: 'L1', lastName: 'Durand', firstName: 'Paul', phone: 'A', modified: 100 })]);
+  await ev(([f, fp]) => Carnet.applyImport(f, fp, 'add'), [f, FP]);
+  let l = await ev(() => Carnet.list());
+  check('ajouter : le local plus récent reste (téléphone B)', l.length === 1 && l[0].phone === 'B', JSON.stringify(l));
+  pv = await ev(([f, fp]) => Carnet.previewImport(f, fp), [f, FP]);
+  check('aperçu : le local gagne = unchanged', pv.unchanged === 1 && pv.updated.length === 0 && pv.added.length === 0, JSON.stringify(pv));
+  f = await makeFile([P({ id: 'L1', lastName: 'Durand', firstName: 'Paul', phone: 'A', modified: 300 })]);
+  pv = await ev(([f, fp]) => Carnet.previewImport(f, fp), [f, FP]);
+  check('aperçu : le fichier plus récent est dans updated', pv.updated.length === 1 && pv.updated[0].phone === 'A' && pv.added.length === 0 && pv.unchanged === 0, JSON.stringify(pv));
+  check('aperçu : rien n’est appliqué', (await ev(() => Carnet.list()))[0].phone === 'B');
+  await ev(([f, fp]) => Carnet.applyImport(f, fp, 'add'), [f, FP]);
+  l = await ev(() => Carnet.list());
+  check('ajouter : le fichier plus récent gagne (téléphone A)', l.length === 1 && l[0].phone === 'A' && l[0].modified === 300 && l[0].created === 50, JSON.stringify(l));
+
+  // égalité : le local reste
+  f = await makeFile([P({ id: 'L1', lastName: 'Durand', phone: 'T', modified: 300 })]);
+  await ev(([f, fp]) => Carnet.applyImport(f, fp, 'add'), [f, FP]);
+  check('égalité de modified : le local reste', (await ev(() => Carnet.list()))[0].phone === 'A');
+
+  // --- doublon sans id commun ---
+  await ev(() => Carnet.restore({ id: 'L2', firstName: 'Anne', lastName: 'Roux', email: 'anne@ex.org', phone: 'old', modified: 10, created: 10 }));
+  f = await makeFile([P({ id: 'F-other', firstName: ' ANNE ', lastName: 'roux', email: ' Anne@EX.org ', phone: 'new', modified: 99 })]);
+  pv = await ev(([f, fp]) => Carnet.previewImport(f, fp), [f, FP]);
+  check('doublon sans id : une mise à jour, pas deux fiches', pv.updated.length === 1 && pv.added.length === 0, JSON.stringify(pv));
+  await ev(([f, fp]) => Carnet.applyImport(f, fp, 'add'), [f, FP]);
+  l = await ev(() => Carnet.list());
+  const anne = l.filter((x) => x.lastName.toLowerCase() === 'roux');
+  check('doublon sans id : une seule fiche, id local gardé, téléphone du fichier', anne.length === 1 && anne[0].id === 'L2' && anne[0].phone === 'new', JSON.stringify(anne));
+  check('le carnet compte 2 fiches', l.length === 2);
+  // fiche absente : ajoutée
+  f = await makeFile([P({ id: 'N1', lastName: 'Nouveau', modified: 5 })]);
+  await ev(([f, fp]) => Carnet.applyImport(f, fp, 'add'), [f, FP]);
+  check('fiche absente : ajoutée, rien n’est retiré', (await ev(() => Carnet.list())).length === 3);
+  // fiche du fichier sans lastName : refus net
+  const before0 = await stored();
+  f = await makeFile([P({ id: 'N2', lastName: '' })]);
+  check('fiche sans nom : refusée (bad-envelope)', (await errOf(([f, fp]) => Carnet.applyImport(f, fp, 'add'), [f, FP])) === 'bad-envelope' && (await stored()) === before0);
+
+  // --- fichiers refusés : le carnet ne bouge pas, octet pour octet ---
+  const before = await stored();
+  const good = await makeFile([P({ id: 'G', lastName: 'Gentil' })]);
+  const bad = {
+    'config TabulaPix': { app: 'tabulapix', version: 1, settings: { lang: 'fr' } },
+    'kind absent': (({ kind, ...r }) => r)(good),
+    'kind autre': { ...good, kind: 'autre' },
+    'v: 2': { ...good, v: 2 },
+    'null': null,
+  };
+  for (const [name, env] of Object.entries(bad)) {
+    for (const [fn, label] of [[([e, fp]) => Carnet.previewImport(e, fp), 'aperçu'], [([e, fp]) => Carnet.applyImport(e, fp, 'add'), 'import'], [([e, fp]) => Carnet.applyImport(e, fp, 'replace'), 'remplacement']]) {
+      const r = await errOf(fn, [env, FP]);
+      check(`${name} (${label}) : bad-envelope`, r === 'bad-envelope', r);
+    }
+  }
+  const notArray = await ev(async (fp) => ({ kind: 'tabulapix-carnet', ...(await sealCarnet({ people: 'oups' }, fp, 1000)) }), FP);
+  check('people qui n’est pas une liste : bad-envelope', (await errOf(([e, fp]) => Carnet.applyImport(e, fp, 'replace'), [notArray, FP])) === 'bad-envelope');
+  check('mauvaise phrase de fichier : bad-passphrase', (await errOf(([e]) => Carnet.applyImport(e, 'pas la bonne phrase', 'add'), [good])) === 'bad-passphrase');
+  check('mauvaise phrase (aperçu) : bad-passphrase', (await errOf(([e]) => Carnet.previewImport(e, 'pas la bonne phrase'), [good])) === 'bad-passphrase');
+  check('mode inconnu refusé', (await errOf(([e, fp]) => Carnet.applyImport(e, fp, 'fusion'), [good, FP])) !== 'ok');
+  check('aucun échec n’a touché au carnet (octet pour octet)', (await stored()) === before);
+
+  // --- verrou ---
+  const goodList = await makeFile([P({ id: 'G', lastName: 'Gentil' })]);
+  await ev(() => Carnet.lock());
+  check('applyImport verrouillé : locked', (await errOf(([e, fp]) => Carnet.applyImport(e, fp, 'add'), [goodList, FP])) === 'locked');
+  check('previewImport verrouillé : locked', (await errOf(([e, fp]) => Carnet.previewImport(e, fp), [goodList, FP])) === 'locked');
+  check('exportSealed verrouillé : locked', (await errOf((fp) => Carnet.exportSealed(fp), FP)) === 'locked');
+  check('verrouillé : le carnet ne bouge pas', (await stored()) === before);
+  await ev((pass) => Carnet.unlock(pass), PASS);
+
+  // --- remplacer ---
+  f = await makeFile([P({ id: 'R1', lastName: 'Seul', phone: '1', modified: 5 })]);
+  pv = await ev(([f, fp]) => Carnet.previewImport(f, fp), [f, FP]);
+  check('aperçu : nombre de fiches locales retirées en mode remplacer', pv.removed === 3 && pv.added.length === 1, JSON.stringify(pv));
+  await ev(([f, fp]) => Carnet.applyImport(f, fp, 'replace'), [f, FP]);
+  l = await ev(() => Carnet.list());
+  check('remplacer : le carnet devient exactement le fichier', l.length === 1 && l[0].id === 'R1' && l[0].lastName === 'Seul', JSON.stringify(l));
+  await ev(() => Carnet.lock());
+  await ev((pass) => Carnet.unlock(pass), PASS);
+  check('remplacer : scellé avec la phrase de l’utilisateur', (await ev(() => Carnet.list())).length === 1);
+
+  // ============ Interface ============
+  await p.reload();
+  await p.waitForSelector('#lockView:not([hidden])', T);
+  await p.fill('#pass1', PASS); await p.click('#lockGo');
+  await p.waitForSelector('#bookView', { state: 'visible', ...T });
+  await ev(() => Carnet.erase().then(() => Carnet.create('phrase de test assez longue')));
+  await ev(async () => {
+    await Carnet.save({ firstName: 'Martin', lastName: 'Durand', email: 'm@ex.org', phone: '03 89 11 22 33' });
+    await Carnet.save({ firstName: 'Claire', lastName: 'Petit', phone: '06 99 88 77 66' });
+  });
+  await p.reload();
+  await p.waitForSelector('#lockView:not([hidden])', T);
+  await p.fill('#pass1', PASS); await p.click('#lockGo');
+  await p.waitForSelector('#bookView', { state: 'visible', ...T });
+  await p.waitForFunction(() => document.querySelectorAll('#people li[data-id]').length === 2, null, T);
+
+  // export : validations
+  await p.click('#exportBtn');
+  await p.waitForSelector('#exportDialog[open]', T);
+  const help = await p.textContent('#exportDialog');
+  check('export : dit d’envoyer la phrase à part', /à part/.test(help) && /jamais/i.test(help), help);
+  await p.fill('#exPass', 'onze caract'); await p.fill('#exPass2', 'onze caract');
+  await p.click('#exGo');
+  check('export : phrase de 11 caractères refusée', /12/.test(await p.textContent('#exMsg')), await p.textContent('#exMsg'));
+  await p.fill('#exPass', FP); await p.fill('#exPass2', FP + 'x');
+  await p.click('#exGo');
+  check('export : confirmation différente refusée', (await p.textContent('#exMsg')).length > 0 && (await p.isVisible('#exportDialog')));
+  await p.fill('#exPass2', FP);
+  const [dl] = await Promise.all([p.waitForEvent('download', T), p.click('#exGo')]);
+  const name = dl.suggestedFilename();
+  const body = fs.readFileSync(await dl.path(), 'utf8');
+  check('fichier téléchargé : nom tabulapix-carnet-AAAA-MM-JJ.json', /^tabulapix-carnet-\d{4}-\d{2}-\d{2}\.json$/.test(name), name);
+  check('fichier téléchargé : ni nom ni téléphone en clair', !/Durand|Petit|03 89|06 99|m@ex\.org/.test(body));
+  const parsed = JSON.parse(body);
+  check('fichier téléchargé : kind et enveloppe', parsed.kind === 'tabulapix-carnet' && parsed.v === 1, body.slice(0, 120));
+  await p.waitForSelector('#exportDialog', { state: 'hidden', ...T });
+  check('export : message de confirmation', /exporté|Exporté/.test(await p.textContent('#bookMsg')), await p.textContent('#bookMsg'));
+  const dlPath = await dl.path();
+
+  // import : mauvais fichier
+  const tmp = require('os').tmpdir();
+  const junk = `${tmp}/carnet-junk-${process.pid}.json`;
+  fs.writeFileSync(junk, JSON.stringify({ app: 'tabulapix', settings: {} }));
+  const beforeUi = await stored();
+  await p.setInputFiles('#importFile', junk);
+  await p.waitForFunction(() => /pas un carnet|illisible/i.test(document.querySelector('#bookMsg').textContent), null, T);
+  check('import d’un fichier de configuration : refus net', !(await p.isVisible('#importDialog')) && (await stored()) === beforeUi, await p.textContent('#bookMsg'));
+  fs.writeFileSync(junk, 'pas du json');
+  await p.setInputFiles('#importFile', junk);
+  await p.waitForFunction(() => /pas un carnet|illisible/i.test(document.querySelector('#bookMsg').textContent), null, T);
+  check('import d’un texte quelconque : refus net', (await stored()) === beforeUi);
+
+  // import : un fichier avec 8 nouvelles fiches, une mise à jour, une identique
+  const people = [];
+  for (let i = 1; i <= 7; i++) people.push(P({ id: 'n' + i, lastName: 'Nom' + i, firstName: 'Pr' + i, modified: 5 }));
+  const martin = (await ev(() => Carnet.list())).find((x) => x.lastName === 'Durand');
+  const claire = (await ev(() => Carnet.list())).find((x) => x.lastName === 'Petit');
+  people.push({ ...martin, phone: 'NOUVEAU', modified: martin.modified + 1000 });
+  people.push({ ...claire });
+  const fileEnv = await makeFile(people);
+  const share = `${tmp}/carnet-share-${process.pid}.json`;
+  fs.writeFileSync(share, JSON.stringify(fileEnv));
+  await p.setInputFiles('#importFile', share);
+  await p.waitForSelector('#importDialog[open]', T);
+  await p.fill('#imPass', 'pas la bonne phrase');
+  await p.click('#imGo');
+  await p.waitForFunction(() => /incorrecte/i.test(document.querySelector('#imMsg').textContent), null, T);
+  check('import : mauvaise phrase, message clair, on peut réessayer', (await stored()) === beforeUi && (await p.isVisible('#imPass')), await p.textContent('#imMsg'));
+  await p.fill('#imPass', FP);
+  await p.click('#imGo');
+  await p.waitForSelector('#imPreview:not([hidden])', T);
+  const pvText = await p.textContent('#imPreview');
+  check('aperçu : à ajouter : 7, cinq noms puis « et 2 autres »', /à ajouter : 7/.test(pvText) && /et 2 autres/.test(pvText) && /Nom1/.test(pvText) && !/Nom7/.test(pvText), pvText);
+  check('aperçu : mises à jour : 1 avec le nom', /mises à jour : 1/.test(pvText) && /Martin Durand/.test(pvText), pvText);
+  check('aperçu : déjà présentes : 1', /déjà présentes : 1/.test(pvText), pvText);
+  check('aperçu : « Ajouter » est le bouton par défaut', (await p.evaluate(() => document.activeElement.id)) === 'imAdd' && /primary/.test(await p.getAttribute('#imAdd', 'class')));
+  check('aperçu : rien n’a changé', (await stored()) === beforeUi);
+  await p.click('#imCancel');
+  await p.waitForSelector('#importDialog', { state: 'hidden', ...T });
+  check('Annuler : fermé, carnet inchangé', (await stored()) === beforeUi);
+
+  // Remplacer demande une seconde confirmation
+  await p.setInputFiles('#importFile', share);
+  await p.waitForSelector('#importDialog[open]', T);
+  await p.fill('#imPass', FP); await p.click('#imGo');
+  await p.waitForSelector('#imPreview:not([hidden])', T);
+  await p.click('#imReplace');
+  await p.waitForSelector('#imConfirm:not([hidden])', T);
+  const cf = await p.textContent('#imConfirm');
+  check('Remplacer : confirmation avec le nombre de fiches locales retirées', /0 fiche/.test(cf) || /aucune/i.test(cf), cf);
+  check('Remplacer : rien n’a changé avant la confirmation', (await stored()) === beforeUi);
+  await p.click('#imBack');
+  await p.waitForSelector('#imPreview:not([hidden])', T);
+  // Ajouter
+  await p.click('#imAdd');
+  await p.waitForSelector('#importDialog', { state: 'hidden', ...T });
+  await p.waitForFunction(() => document.querySelectorAll('#people li[data-id]').length === 9, null, T);
+  const after = await ev(() => Carnet.list());
+  check('Ajouter : 9 fiches, la mise à jour est appliquée', after.length === 9 && after.find((x) => x.id === martin.id).phone === 'NOUVEAU', JSON.stringify(after.map((x) => x.lastName)));
+  check('Ajouter : message de résultat', /7/.test(await p.textContent('#bookMsg')), await p.textContent('#bookMsg'));
+
+  // Remplacer, avec des fiches locales qui disparaissent
+  fs.writeFileSync(share, JSON.stringify(await makeFile([P({ id: 'only', lastName: 'Unique', modified: 5 })])));
+  await p.setInputFiles('#importFile', share);
+  await p.waitForSelector('#importDialog[open]', T);
+  await p.fill('#imPass', FP); await p.click('#imGo');
+  await p.waitForSelector('#imPreview:not([hidden])', T);
+  await p.click('#imReplace');
+  await p.waitForSelector('#imConfirm:not([hidden])', T);
+  check('Remplacer : « 9 fiches locales seront supprimées »', /9 fiches/.test(await p.textContent('#imConfirm')), await p.textContent('#imConfirm'));
+  await p.click('#imReplaceGo');
+  await p.waitForSelector('#importDialog', { state: 'hidden', ...T });
+  await p.waitForFunction(() => document.querySelectorAll('#people li[data-id]').length === 1, null, T);
+  check('Remplacer : le carnet est exactement le fichier', (await ev(() => Carnet.list()))[0].lastName === 'Unique');
+
+  // verrou pendant l'aperçu
+  fs.writeFileSync(share, JSON.stringify(await makeFile([P({ id: 'z', lastName: 'Zed', modified: 5 })])));
+  await p.setInputFiles('#importFile', share);
+  await p.waitForSelector('#importDialog[open]', T);
+  await p.fill('#imPass', FP); await p.click('#imGo');
+  await p.waitForSelector('#imPreview:not([hidden])', T);
+  const beforeLock = await stored();
+  await p.evaluate(() => Carnet.lock());
+  await p.click('#imAdd', { force: true, noWaitAfter: true }).catch(() => {});
+  await p.waitForSelector('#lockView:not([hidden])', T);
+  check('verrouillé pendant l’aperçu : l’import est refusé et dit', !(await p.isVisible('#importDialog')) && /verrouill/.test(await p.textContent('#lockMsg')), await p.textContent('#lockMsg'));
+  check('verrouillé pendant l’aperçu : carnet inchangé', (await stored()) === beforeLock);
+
+  console.log('erreurs', JSON.stringify(errs));
+  for (const f of [junk, share]) { try { fs.unlinkSync(f); } catch {} }
+  await ctx.close();
+  process.exit(failed ? 1 : 0);
+})();

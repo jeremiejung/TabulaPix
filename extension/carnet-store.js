@@ -8,6 +8,7 @@
  */
 
 const Carnet = (() => {
+  const SHARE_KIND = "tabulapix-carnet"; // marque des fichiers exportés
   let passphrase = null; // null = verrouillé
   let people = null;
   let timer = null;
@@ -89,10 +90,85 @@ const Carnet = (() => {
     });
   }
 
+  // Import : le fichier doit être un carnet TabulaPix (kind) avant tout déchiffrement,
+  // et son contenu une liste de fiches valables. Tout défaut : bad-envelope.
+  async function openShared(env, filePass) {
+    if (!env || typeof env !== "object" || env.kind !== SHARE_KIND) throw new Error("bad-envelope");
+    const list = await openList(env, filePass);
+    const seen = new Set();
+    return list.map((raw) => {
+      let f;
+      try { f = normalize(raw); } catch { throw new Error("bad-envelope"); }
+      const modified = ts(raw.modified, 0);
+      let id = f.id;
+      if (!id || seen.has(id)) id = newPersonId();
+      seen.add(id);
+      return { ...f, id, created: ts(raw.created, modified), modified };
+    });
+  }
+
+  const nameKey = (p) => (p.firstName + "\n" + p.lastName).toLowerCase();
+  const sameFields = (a, b) => ["firstName", "lastName", "email", "phone", "city", "country", "lat", "lon", "notes"].every((k) => a[k] === b[k]);
+  // Doublon : même id, sinon même nom ET même email (non vide).
+  function findDuplicate(list, p) {
+    const byId = list.findIndex((x) => x.id === p.id);
+    if (byId >= 0) return byId;
+    if (!p.email) return -1;
+    return list.findIndex((x) => x.email && x.email.toLowerCase() === p.email.toLowerCase() && nameKey(x) === nameKey(p));
+  }
+  // La plus récente l'emporte, le local à égalité ; la gagnante garde l'id local.
+  function mergeAdd(local, incoming) {
+    const next = local.map((p) => ({ ...p }));
+    const added = [], updated = [];
+    let unchanged = 0;
+    for (const p of incoming) {
+      const i = findDuplicate(next, p);
+      if (i < 0) { next.push({ ...p }); added.push({ ...p }); continue; }
+      const cur = next[i];
+      if (p.modified > cur.modified && !sameFields(p, cur)) {
+        next[i] = { ...p, id: cur.id, created: cur.created };
+        updated.push({ ...next[i] });
+      } else unchanged++;
+    }
+    return { next, added, updated, unchanged };
+  }
+
   const api = {
     LOCK_MS: 15 * 60 * 1000,
 
     async exists() { return (await readEnvelope()) !== null; },
+
+    // Fichier à partager : tout le carnet, scellé avec la phrase du fichier (pas celle du carnet).
+    exportSealed(filePass) {
+      requireUnlocked();
+      return enqueue(async () => {
+        requireUnlocked();
+        const env = await sealCarnet({ people: people.map((p) => ({ ...p })) }, filePass);
+        return { kind: SHARE_KIND, ...env };
+      });
+    },
+
+    // Ce qu'un import changerait, sans rien écrire. `removed` : fiches locales que « remplacer » retirerait.
+    previewImport(env, filePass) {
+      requireUnlocked();
+      return enqueue(async () => {
+        requireUnlocked();
+        const incoming = await openShared(env, filePass);
+        requireUnlocked();
+        const { added, updated, unchanged } = mergeAdd(people, incoming);
+        const ids = new Set(incoming.map((p) => p.id));
+        return { added, updated, unchanged, total: incoming.length, removed: people.filter((p) => !ids.has(p.id)).length };
+      });
+    },
+
+    // « add » : fusion ; « replace » : le carnet devient exactement le fichier. Dans les deux cas
+    // la file d'écriture, normalize et la phrase de l'utilisateur sont ceux d'une modification ordinaire.
+    async applyImport(env, filePass, mode) {
+      if (mode !== "add" && mode !== "replace") throw new Error("bad-mode");
+      requireUnlocked();
+      const incoming = await openShared(env, filePass);
+      return mutate((base) => ({ next: mode === "replace" ? incoming : mergeAdd(base, incoming).next, result: undefined }));
+    },
 
     create(pass) {
       return enqueue(async () => {

@@ -47,6 +47,9 @@
         <p id="bookMsg" class="status" role="status"></p>
         <p class="tools">
           <button id="changePass" type="button" class="link inline" data-i18n="carnet.changePass">Changer la phrase secrète</button>
+          <button id="exportBtn" type="button" class="link inline" data-i18n="carnet.share.export">Exporter…</button>
+          <button id="importBtn" type="button" class="link inline" data-i18n="carnet.share.import">Importer…</button>
+          <input id="importFile" type="file" accept=".json,application/json" hidden>
           <button id="lockNow" type="button" class="link inline" data-i18n="carnet.lockNow">Verrouiller</button>
         </p>
       </div>
@@ -98,6 +101,52 @@
     </form>
   </dialog>
 
+  <dialog id="exportDialog" aria-labelledby="exTitle">
+    <form id="exForm" method="dialog" novalidate>
+      <h2 id="exTitle" data-i18n="carnet.share.exTitle">Exporter le carnet</h2>
+      <p class="help small" data-i18n="carnet.share.exHelp"></p>
+      <label for="exPass" class="lbl" data-i18n="carnet.share.exPass">Phrase secrète du fichier</label><input id="exPass" type="password" autocomplete="off" spellcheck="false">
+      <label for="exPass2" class="lbl" data-i18n="carnet.lock.confirm">Confirmer la phrase secrète</label><input id="exPass2" type="password" autocomplete="off" spellcheck="false">
+      <p id="exMsg" class="status err" role="alert"></p>
+      <div class="acts">
+        <button id="exGo" type="submit" class="primary" data-i18n="carnet.share.exGo">Exporter</button>
+        <button id="exCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="importDialog" aria-labelledby="imTitle">
+    <form id="imForm" method="dialog" novalidate>
+      <h2 id="imTitle" data-i18n="carnet.share.imTitle">Importer un carnet</h2>
+      <div id="imAsk">
+        <p class="help small" data-i18n="carnet.share.imHelp"></p>
+        <p id="imFileName" class="help small"></p>
+        <label for="imPass" class="lbl" data-i18n="carnet.share.imPass">Phrase secrète du fichier</label><input id="imPass" type="password" autocomplete="off" spellcheck="false">
+        <div class="acts">
+          <button id="imGo" type="submit" class="primary" data-i18n="carnet.share.imGo">Voir ce qui va changer</button>
+          <button id="imAskCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
+        </div>
+      </div>
+      <div id="imPreview" hidden>
+        <ul id="imSummary" class="summary"></ul>
+        <p class="help small" data-i18n="carnet.share.addHelp"></p>
+        <div class="acts">
+          <button id="imAdd" type="button" class="primary" data-i18n="carnet.share.add">Ajouter</button>
+          <button id="imReplace" type="button" class="secondary" data-i18n="carnet.share.replace">Remplacer</button>
+          <button id="imCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
+        </div>
+      </div>
+      <div id="imConfirm" hidden>
+        <p id="imConfirmText" class="help"></p>
+        <div class="acts">
+          <button id="imReplaceGo" type="button" class="danger" data-i18n="carnet.share.replaceGo">Remplacer le carnet</button>
+          <button id="imBack" type="button" class="secondary" data-i18n="carnet.share.back">Retour</button>
+        </div>
+      </div>
+      <p id="imMsg" class="status err" role="alert"></p>
+    </form>
+  </dialog>
+
   <script src="config.js"></script>
   <script src="i18n.js"></script>
   <script src="shared.js"></script>
@@ -107,5 +156,6 @@
   <script src="data/places.js"></script>
   <script src="carnet-geo.js"></script>
   <script src="carnet.js"></script>
+  <script src="carnet-share.js"></script>
 </body>
 </html>

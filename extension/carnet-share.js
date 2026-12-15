@@ -1,0 +1,180 @@
+"use strict";
+/*
+ * Partage du carnet : export et import chiffrés (page carnet.html, chargé après carnet.js).
+ * Le fichier est chiffré avec sa propre phrase, qu'on transmet à part. Import : phrase du fichier,
+ * aperçu de ce qui change (avec les noms), puis « Ajouter » (par défaut) ou « Remplacer »
+ * (seconde confirmation). Rien n'est écrit avant la confirmation ; le contenu déchiffré du
+ * fichier ne vit que dans `share`, effacé à la fermeture de la fenêtre.
+ */
+
+const SHARE_KIND = "tabulapix-carnet";
+const SHARE_NAMES = 5; // noms cités par groupe dans l'aperçu
+let share = null;      // { env, pass, pv, file } pendant un import
+
+function shareErr(err, action) {
+  return err && err.message === "bad-envelope" ? t("carnet.err.notCarnet") : errText(err, action);
+}
+
+// Ferme les fenêtres d'export et d'import (verrou, fin). Renvoie vrai si l'une était ouverte.
+function closeShare() {
+  const was = $("exportDialog").open || $("importDialog").open;
+  if ($("exportDialog").open) $("exportDialog").close();
+  if ($("importDialog").open) $("importDialog").close();
+  return was;
+}
+
+/* ---------- Export ---------- */
+
+function downloadJson(name, data) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+async function onExport(e) {
+  e.preventDefault();
+  const pass = $("exPass").value, msg = $("exMsg");
+  if (pass.length < MIN_PASS) { msg.textContent = t("carnet.err.short"); $("exPass").focus(); return; }
+  if (pass !== $("exPass2").value) { msg.textContent = t("carnet.err.mismatch"); $("exPass2").focus(); return; }
+  if (!Carnet.isUnlocked()) { closeShare(); return onLocked(); }
+  const btn = $("exGo");
+  btn.disabled = true; msg.textContent = "";
+  let file;
+  try { file = await Carnet.exportSealed(pass); } catch (err) {
+    if (err && err.message === "locked") { closeShare(); return onLocked(); }
+    msg.textContent = errText(err, "export");
+    return;
+  } finally { btn.disabled = false; }
+  const name = `tabulapix-carnet-${new Date().toISOString().slice(0, 10)}.json`;
+  downloadJson(name, file);
+  $("exportDialog").close();
+  $("exportBtn").focus();
+  say(t("carnet.share.exDone", { file: name }), "ok");
+}
+
+/* ---------- Import ---------- */
+
+const fullNameOf = (p) => fullName(p);
+function namesText(list) {
+  const shown = list.slice(0, SHARE_NAMES).map(fullNameOf);
+  const rest = list.length - shown.length;
+  if (rest > 0) shown.push(t(rest === 1 ? "carnet.share.more.one" : "carnet.share.more.many", { n: rest }));
+  return shown.join(", ");
+}
+
+function renderPreview(pv) {
+  const ul = $("imSummary");
+  ul.textContent = "";
+  const line = (key, n, names) => {
+    const li = document.createElement("li");
+    li.textContent = t(key, { n }) + (names && names.length ? ` (${namesText(names)})` : "");
+    ul.append(li);
+  };
+  line("carnet.share.sumAdd", pv.added.length, pv.added);
+  line("carnet.share.sumUpd", pv.updated.length, pv.updated);
+  line("carnet.share.sumSame", pv.unchanged);
+  if (pv.updated.length) {
+    const li = document.createElement("li");
+    li.className = "note"; li.textContent = t("carnet.share.updHelp");
+    ul.append(li);
+  }
+}
+
+function showStep(step) { // "ask" | "preview" | "confirm"
+  $("imAsk").hidden = step !== "ask";
+  $("imPreview").hidden = step !== "preview";
+  $("imConfirm").hidden = step !== "confirm";
+  $("imMsg").textContent = "";
+}
+
+async function onImportFile() {
+  const input = $("importFile"), f = input.files && input.files[0];
+  input.value = "";
+  if (!f) return;
+  let env;
+  try { env = JSON.parse(await f.text()); } catch { env = null; }
+  if (!env || typeof env !== "object" || env.kind !== SHARE_KIND) { say(t("carnet.err.notCarnet"), "err"); return; }
+  if (!Carnet.isUnlocked()) return onLocked();
+  share = { env, pv: null };
+  $("imForm").reset();
+  $("imFileName").textContent = t("carnet.share.imFile", { file: f.name });
+  showStep("ask");
+  $("importDialog").showModal();
+  $("imPass").focus();
+}
+
+async function onPreview(e) {
+  e.preventDefault();
+  if (!share) return;
+  const pass = $("imPass").value, msg = $("imMsg");
+  if (!pass) { msg.textContent = t("carnet.err.empty"); $("imPass").focus(); return; }
+  const btn = $("imGo"), text = btn.textContent;
+  btn.disabled = true; btn.textContent = t("carnet.share.imWorking"); msg.textContent = "";
+  try {
+    const pv = await Carnet.previewImport(share.env, pass);
+    share.pass = pass; share.pv = pv;
+  } catch (err) {
+    if (err && err.message === "locked") { closeShare(); return onLocked(); }
+    msg.textContent = shareErr(err, "import");
+    $("imPass").select();
+    return;
+  } finally { btn.disabled = false; btn.textContent = text; }
+  renderPreview(share.pv);
+  showStep("preview");
+  $("imAdd").focus();
+}
+
+function askReplace() {
+  const n = share.pv.removed;
+  $("imConfirmText").textContent = n === 0 ? t("carnet.share.confirmNone") : n === 1 ? t("carnet.share.confirmOne") : t("carnet.share.confirmMany", { n });
+  showStep("confirm");
+  $("imBack").focus();
+}
+
+async function applyShare(mode) {
+  if (!share || !share.pv) return;
+  const { env, pass, pv } = share, msg = $("imMsg");
+  const btns = ["imAdd", "imReplace", "imReplaceGo"].map($);
+  btns.forEach((b) => { b.disabled = true; });
+  msg.textContent = "";
+  try { await Carnet.applyImport(env, pass, mode); } catch (err) {
+    if (err && err.message === "locked") { closeShare(); return onLocked(); }
+    msg.textContent = shareErr(err, "import"); // la fenêtre reste ouverte : rien n'a été modifié
+    return;
+  } finally { btns.forEach((b) => { b.disabled = false; }); }
+  if (!Carnet.isUnlocked()) { closeShare(); return onLocked(); }
+  people = Carnet.list();
+  $("importDialog").close();
+  render();
+  $("importBtn").focus();
+  say(mode === "replace" ? t("carnet.share.done.replace", { n: people.length }) : t("carnet.share.done.add", { a: pv.added.length, u: pv.updated.length }), "ok");
+}
+
+function wireShare() {
+  $("exportBtn").addEventListener("click", () => { $("exForm").reset(); $("exMsg").textContent = ""; $("exportDialog").showModal(); $("exPass").focus(); });
+  $("exForm").addEventListener("submit", onExport);
+  $("exCancel").addEventListener("click", () => $("exportDialog").close());
+  $("exportDialog").addEventListener("close", () => $("exForm").reset());
+
+  $("importBtn").addEventListener("click", () => $("importFile").click());
+  $("importFile").addEventListener("change", onImportFile);
+  $("imForm").addEventListener("submit", onPreview);
+  $("imAskCancel").addEventListener("click", () => $("importDialog").close());
+  $("imCancel").addEventListener("click", () => $("importDialog").close());
+  $("imAdd").addEventListener("click", () => applyShare("add"));
+  $("imReplace").addEventListener("click", askReplace);
+  $("imBack").addEventListener("click", () => { showStep("preview"); $("imAdd").focus(); });
+  $("imReplaceGo").addEventListener("click", () => applyShare("replace"));
+  $("importDialog").addEventListener("close", () => { // le contenu déchiffré du fichier ne reste pas
+    share = null;
+    $("imForm").reset();
+    $("imSummary").textContent = "";
+    $("imMsg").textContent = "";
+  });
+}
+wireShare();
