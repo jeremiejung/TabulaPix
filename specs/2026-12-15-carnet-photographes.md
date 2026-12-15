@@ -99,6 +99,18 @@ Jérémie a choisi A : c'est une fonction de TabulaPix, au plus près de l'usage
 - **Séparation** : le carnet n'est jamais inclus dans l'export de configuration ni dans les codes de partage. Il reste à part.
 - **Remise à zéro de TabulaPix** : elle efface aussi le carnet. La boîte de confirmation le dit.
 
+### Désactiver, effacer, phrase oubliée (choix de Claude)
+
+- **Décocher le carnet dans les Options** : la page et le bouton disparaissent, mais l'enveloppe chiffrée est **conservée**. Le recocher retrouve le carnet, après saisie de la phrase. Le texte de la case le dit.
+- **Effacer le carnet seul** : un bouton « Effacer le carnet », dans le carnet et dans les Options, le supprime définitivement après confirmation. On propose d'exporter d'abord. C'est le chemin prévu en cas de phrase oubliée : on repart de zéro sans toucher à la configuration des agences. Le message dit clairement que sans la phrase, les fiches sont perdues.
+
+### Serveur de tuiles (à vérifier en premier)
+
+Les conditions d'OpenStreetMap demandent une application identifiable. La première tâche du plan est de vérifier que les tuiles du serveur standard s'affichent depuis une page `chrome-extension://`, avec la mention exigée.
+
+- **Si elles s'affichent** : on garde le serveur standard par défaut.
+- **Si elles sont refusées** : on n'ajoute aucune autorisation sans accord. Le choix du remplaçant revient à Jérémie : autre fournisseur, aucun fournisseur par défaut, ou en-tête posé via une nouvelle autorisation.
+
 ### Étape suivante possible (hors de cette version)
 
 Un carnet commun du service : un fichier chiffré posé sur un dossier partagé (réseau, Drive ou Teams synchronisé). Il serait relié par la fonction de Chrome qui garde l'accès à un fichier choisi (File System Access) et relu à chaque ouverture. Une seule personne modifie, les autres consultent.
