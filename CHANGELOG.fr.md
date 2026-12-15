@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Ligne des sélections : le même écart sous le bouton de recherche qu'entre le champ et le bouton, et moins de vide dessous ; « + Sélection » reste en toutes lettres tant que la place le permet (il ne devient « + » que si la ligne est pleine).
+
 ## 3.11.18 — 14 décembre 2026 (Chrome Web Store)
 
 - La ligne des sélections (**Tout**, **Aucune**, vos sélections) reste en haut avec le champ et le bouton quand la liste défile : la portée de la recherche et le compte à rebours d'annulation restent à portée.

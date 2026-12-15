@@ -559,7 +559,7 @@ label.with-status { display: flex; align-items: baseline; gap: 8px; }
 /* Sélections enregistrées : pastilles sous le bouton de recherche (12 px en tout
    avec la marge de l'en-tête), puis « Plus » et son menu. Pastille allumée =
    encre pleine : les cases cochées sont celles de la sélection. */
-.sel-bar { position: relative; display: flex; align-items: center; gap: 6px; margin: var(--space-1) 0 var(--space-2); }
+.sel-bar { position: relative; display: flex; align-items: center; gap: 6px; margin: var(--space-2) 0 0; } /* même écart que champ → bouton ; dessous, le seul retrait de l'en-tête */
 .sel-pills { display: flex; gap: 6px; flex: 0 1 auto; min-width: 0; overflow: hidden; padding: 3px; margin: -3px; } /* marge pour l'anneau de focus */
 .sel-pill, .sel-more { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; box-sizing: border-box; font: 600 12px system-ui, sans-serif; color: inherit; background: Canvas; border: 1px solid color-mix(in srgb, CanvasText 28%, transparent); border-radius: var(--r-pill); cursor: pointer; white-space: nowrap; }
 .sel-pill { display: block; max-width: 100%; line-height: 24px; overflow: hidden; text-overflow: ellipsis; }
@@ -600,7 +600,7 @@ html:not(.panel) .sel-sep { margin-inline: 1px; }
 .sel-menu .n { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
 .sel-menu [role="separator"] { margin: 4px 0; border-top: 1px solid var(--line); }
 /* Nommer : le champ sur toute la largeur, les boutons dessous */
-.sel-naming { margin: var(--space-1) 0 var(--space-2); }
+.sel-naming { margin: var(--space-2) 0 0; }
 .sel-naming input { width: 100%; height: 28px; box-sizing: border-box; padding: 0 9px; font: 13px system-ui, sans-serif; color: inherit; background: Canvas; border: 1px solid color-mix(in srgb, CanvasText 35%, transparent); border-radius: var(--r-control); }
 .sel-naming input:focus-visible { outline-offset: 0; }
 .sel-naming input[aria-invalid="true"], .sel-input[aria-invalid="true"] { border: 2px solid var(--err); } /* plus épais : distinct de l'anneau de focus, rouge lui aussi */

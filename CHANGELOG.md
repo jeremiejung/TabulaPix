@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- Selections row: the same gap under the search button as between the field and the button, and less space below; “+ Selection” stays in full while there is room (it only becomes “+” when the row is full).
+
 ## 3.11.18 — 14 December 2026 (Chrome Web Store)
 
 - The selections row (**All**, **None**, your selections) stays at the top with the field and the button when the list scrolls: the search scope and the undo countdown stay within reach.
