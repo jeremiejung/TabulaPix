@@ -6,6 +6,9 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.11.20 — 15 décembre 2026 (Chrome Web Store)
+
+- Mode sombre : dans la colonne, le bouton « colonne » enfoncé est d'un gris plus clair, son état se voit nettement.
 - Fenêtre ou colonne : la colonne est désormais bien retenue. En 3.11.19, le choix était enregistré par la fenêtre, que Chrome ferme dès que la colonne s'ouvre : il se perdait. C'est maintenant la colonne qui l'enregistre en s'ouvrant, et le mode retenu s'applique dès le démarrage de Chrome.
 
 ## 3.11.19 — 15 décembre 2026 (Chrome Web Store)

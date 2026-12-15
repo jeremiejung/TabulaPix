@@ -6,6 +6,9 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 3.11.20 — 15 December 2026 (Chrome Web Store)
+
+- Dark mode: in the column, the pressed “column” button is a lighter grey, so its state is clearly visible.
 - Window or column: the column is now really remembered. In 3.11.19 the choice was saved by the window, which Chrome closes as soon as the column opens, so it was lost. The column now saves it when it opens, and the remembered mode applies as soon as Chrome starts.
 
 ## 3.11.19 — 15 December 2026 (Chrome Web Store)
