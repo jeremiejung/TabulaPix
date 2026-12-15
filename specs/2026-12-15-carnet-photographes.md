@@ -1,0 +1,112 @@
+# Carnet de photographes avec carte — conception
+
+Branche : `claude/carnet-photographes` (indépendante de `main` jusqu'à décision de Jérémie).
+
+## Intention
+
+Un iconographe doit souvent mettre un photographe en commande, parfois en urgence, sur le lieu d'un reportage, en France ou ailleurs dans le monde. Aujourd'hui, il cherche dans un tableur ou dans sa mémoire. Le carnet donne la réponse en quelques secondes : je tape « Strasbourg », je vois sur une carte et dans une liste les photographes avec qui la rédaction travaille, du plus proche au plus lointain, avec de quoi les joindre.
+
+## Objectifs
+
+- Tenir son carnet de photographes dans TabulaPix : nom, prénom, email, téléphone, localisation, notes.
+- Chercher un lieu n'importe où dans le monde et voir les photographes autour, sur une carte de type OpenStreetMap et dans une liste triée par distance.
+- Joindre un photographe en un clic (copier l'email ou le téléphone, ouvrir le courrier ou l'appel).
+- Garder le carnet chiffré, avec une protection considérée comme sûre face aux ordinateurs quantiques.
+- Partager son carnet avec un collègue par fichier, comme la configuration.
+
+## Hors champ (pour cette version)
+
+- Tout serveur, compte ou synchronisation en ligne.
+- Le partage d'un carnet commun du service relié à un fichier partagé (piste pour une étape suivante, voir plus bas).
+- Le chiffrement à clé publique pour un collègue précis (ML-KEM) : pas encore dans Chrome.
+- La recherche de lieux en ligne (géocodage) : elle reste locale.
+- Le suivi des commandes, des disponibilités ou des tarifs.
+
+## Ce qui serait un échec même si ça marche
+
+- Une fiche de photographe qui quitte l'ordinateur, ou qui y reste en clair (stockage, fichier exporté).
+- Une requête réseau autre que les fonds de carte, ou des fonds de carte chargés sans que la personne ait activé le carnet.
+- Une recherche d'agences ralentie ou modifiée pour qui n'utilise pas le carnet.
+- Une phrase secrète oubliée présentée comme récupérable : elle ne l'est pas, et il faut le dire.
+
+## Contraintes
+
+- Extension Chrome MV3 en HTML/JavaScript simple, sans étape de compilation (voir `DEVELOPMENT.fr.md`).
+- Politique de sécurité de l'extension : `script-src 'self'; object-src 'self'; connect-src 'none'`. Elle reste telle quelle. Les fonds de carte sont des images, que cette règle n'interdit pas. Aucune donnée n'est envoyée par script.
+- Interface en français et en anglais (`i18n.js`). Rédaction neutre en français. Aucun nom d'agence dans les textes du site.
+- Promesse publique actuelle : « aucune requête réseau ». Elle devient : « aucune, sauf les fonds de carte quand vous utilisez le carnet de photographes ». Il faut mettre à jour le site, la FAQ, la fiche du Store, `PRIVACY.md` et le README.
+- Conditions d'usage des serveurs de cartes OpenStreetMap : mention « © contributeurs OpenStreetMap », usage léger. Un fournisseur doit pouvoir être remplacé.
+
+## Approches envisagées
+
+- **A. Dans TabulaPix, sur une page à part (retenue).** Un bouton « Photographes » ouvre une page pleine dans un onglet. Avantages : un seul outil, et les mêmes habitudes d'export et de partage. Inconvénient : la promesse et la fiche du Store changent.
+- **B. Une extension compagnon.** TabulaPix restait intact, mais il y avait deux installations, du code en double et aucun passage de l'un à l'autre.
+- **C. Une page autonome sur disque.** Moins pratique, et limitée par Chrome.
+
+Jérémie a choisi A : c'est une fonction de TabulaPix, au plus près de l'usage quotidien.
+
+## Ce qui est décidé
+
+### Activation
+
+- Le carnet est désactivé par défaut. Une case dans les Options, section « Agences » ou nouvelle section « Photographes », l'active.
+- Avant d'activer, une phrase explique que la carte charge des fonds de carte depuis un serveur de cartes. Ce serveur voit la zone affichée, jamais les fiches.
+- Une fois le carnet activé, un bouton « Photographes » apparaît dans l'en-tête de la fenêtre et de la colonne. Il ouvre `carnet.html` dans un onglet, ou bascule vers cet onglet s'il est déjà ouvert.
+
+### La fiche
+
+- **Champs** : prénom, nom, email, téléphone, localisation (ville et pays), notes libres. Seul le nom est obligatoire.
+- **Localisation** : ville choisie dans la liste de villes embarquée, ce qui donne latitude et longitude. Le point peut ensuite être déplacé sur la carte pour être précis. On garde la ville, le pays, la latitude et la longitude.
+- **Champs techniques** : un identifiant stable, plus les dates de création et de modification.
+
+### La page carnet
+
+- **Disposition** : une liste à gauche, la carte à droite. Sur un écran étroit, la liste passe au-dessus.
+- **Recherche d'un lieu** : un seul champ. Taper un lieu propose les villes correspondantes. En choisir une centre la carte et trie la liste par distance, avec les kilomètres affichés. Le même champ filtre aussi par nom ou par mot des notes.
+- **Résultat d'une fiche** : le nom, la ville, la distance, et des boutons « Copier l'email », « Copier le téléphone », `mailto:` et `tel:`. La fiche ouvre un panneau de modification.
+- **Ajouter une fiche** : un bouton en haut de la liste.
+- **Supprimer une fiche** : avec annulation pendant le délai réglé, comme ailleurs dans TabulaPix.
+- **Hiérarchie** : la liste est l'outil principal, utilisable au clavier et par les lecteurs d'écran. La carte est un complément visuel.
+
+### Recherche de lieux locale
+
+- Une liste de villes du monde est embarquée dans l'extension : GeoNames « cities15000 », environ 25 000 villes, licence CC BY 4.0, à citer.
+- Elle est réduite à ce qui sert : nom, noms alternatifs utiles (au moins français et anglais), pays, latitude, longitude, population pour trier les homonymes.
+- Aucun service de géocodage en ligne.
+
+### Carte
+
+- Leaflet (licence BSD-2), copié dans l'extension : c'est la première bibliothèque tierce de TabulaPix.
+- Les fonds de carte viennent par défaut du serveur standard d'OpenStreetMap, avec la mention obligatoire.
+- L'adresse du fournisseur de tuiles est réglable dans les Options, pour respecter leurs conditions ou utiliser celui de la rédaction.
+- Les points sont dessinés localement à partir des fiches.
+
+### Chiffrement
+
+- Le chiffrement utilise WebCrypto, intégré à Chrome : AES-256-GCM, avec une clé dérivée de la phrase secrète par PBKDF2-SHA-256 (au moins 600 000 itérations) et un sel aléatoire. Un IV neuf est tiré à chaque enregistrement.
+  - C'est du chiffrement symétrique : face à un ordinateur quantique, AES-256 garde l'équivalent de 128 bits de sécurité, ce qui est considéré comme sûr.
+- **Phrase secrète** : elle est choisie à la première utilisation et n'est jamais enregistrée. Une phrase longue est recommandée, avec une indication de solidité. Il n'existe aucune récupération possible, et c'est dit clairement.
+- **Stockage** : `chrome.storage.local` ne contient que l'enveloppe chiffrée. Format versionné, par exemple `{ v: 1, kdf: { name, hash, iterations, salt }, cipher: { name, iv }, data }`, en base64.
+- **Déverrouillage** : le carnet se déverrouille une fois par ouverture de la page. Il se reverrouille au bout de 15 minutes d'inactivité et à la fermeture de l'onglet. Les données en clair ne vivent qu'en mémoire, dans la page carnet.
+- **Changer la phrase secrète** : possible depuis le carnet. Il faut l'ancienne phrase.
+
+### Partage et sauvegarde
+
+- **Export** : il crée un fichier chiffré `.json`. On choisit la phrase du fichier, qui peut différer de la sienne, et on la transmet à part, jamais avec le fichier.
+- **Import** : on donne la phrase du fichier, puis on choisit « Ajouter » (ce qui manque arrive, rien n'est retiré) ou « Remplacer ».
+  - On voit d'abord ce qui va changer, avec les noms.
+  - Doublons : même identifiant, ou à défaut même nom et même email.
+- **Séparation** : le carnet n'est jamais inclus dans l'export de configuration ni dans les codes de partage. Il reste à part.
+- **Remise à zéro de TabulaPix** : elle efface aussi le carnet. La boîte de confirmation le dit.
+
+### Étape suivante possible (hors de cette version)
+
+Un carnet commun du service : un fichier chiffré posé sur un dossier partagé (réseau, Drive ou Teams synchronisé). Il serait relié par la fonction de Chrome qui garde l'accès à un fichier choisi (File System Access) et relu à chaque ouverture. Une seule personne modifie, les autres consultent.
+
+## Laissé au constructeur
+
+- Le détail de la mise en page, des états vides, des messages et des icônes, dans l'identité de TabulaPix (`DESIGN.md`).
+- La réduction exacte de la liste de villes, et son format compact pour un chargement rapide.
+- Le regroupement des points proches sur la carte, si nécessaire. Sans nouvelle bibliothèque de préférence.
+- Le nombre d'itérations PBKDF2 au-delà du minimum, selon le temps de déverrouillage mesuré (cible : moins d'une seconde).
+- Le découpage du code (par exemple `carnet.html`, `carnet.js`, `carnet-crypto.js`, `carnet-geo.js`) et les tests, à ajouter dans `tests/`.
