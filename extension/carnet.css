@@ -110,9 +110,8 @@ body.locked #bookView { visibility: hidden; }
 /* Marqueurs dessinés en CSS (aucune image) */
 .pin { border-radius: 50%; background: var(--ink); border: 2px solid var(--card); box-shadow: 0 0 0 1px var(--ink); }
 .pin.editing { background: var(--card); border: 3px solid var(--ink); box-shadow: 0 0 0 2px var(--card); cursor: move; }
-.pin.origin { background: none; border: 0; box-shadow: none; }
 .pin.origin::before, .pin.origin::after { content: ""; position: absolute; left: 50%; top: 50%; background: var(--ink); transform: translate(-50%, -50%); }
-.pin.origin { border: 2px solid var(--ink); background: color-mix(in srgb, var(--card) 60%, transparent); }
+.pin.origin { box-shadow: none; border: 2px solid var(--ink); background: color-mix(in srgb, var(--card) 60%, transparent); }
 .pin.origin::before { width: 30px; height: 2px; }
 .pin.origin::after { width: 2px; height: 30px; }
 .leaflet-popup-content { margin: 10px 12px; }

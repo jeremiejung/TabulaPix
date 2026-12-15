@@ -41,12 +41,13 @@ function kmText(km) {
   if (km < 1) return t("carnet.km.less");
   return `${fmt(km, km < 10 ? 1 : 0)} km`;
 }
-function errText(err) {
+// Message d'un échec ; `action` (unlock, create, save, remove, restore, changePass) donne le texte générique.
+function errText(err, action) {
   const code = err && err.message;
   return t({
     "bad-passphrase": "carnet.err.badPass", "bad-envelope": "carnet.err.badEnvelope", exists: "carnet.err.exists",
     locked: "carnet.err.locked", "name-required": "carnet.err.name",
-  }[code] || "carnet.err.generic");
+  }[code] || "carnet.err." + action);
 }
 // Ligne d'état sous la liste ; kind "sr" : annoncée aux lecteurs d'écran seulement (déjà visible ailleurs).
 function say(text, kind = "") {
@@ -87,7 +88,9 @@ function onLocked() {
   origin = null; placeText = null;
   $("where").value = "";
   $("people").textContent = "";
+  for (const id of ["pfPoint", "empty", "listTitle", "originText"]) $(id).textContent = "";
   pins.clearLayers();
+  map.setView([50, 10], 4, { animate: false }); // la vue ne garde pas la dernière fiche
   say("");
   showLock(lostDraft ? t("carnet.lock.lostDraft") : "");
 }
@@ -124,7 +127,7 @@ async function onLockSubmit(e) {
   try {
     if (lockMode === "create") await Carnet.create(pass); else await Carnet.unlock(pass);
   } catch (err) {
-    msg.textContent = errText(err);
+    msg.textContent = errText(err, lockMode);
     $("pass1").select();
     return;
   } finally { btn.disabled = false; btn.textContent = text; }
@@ -239,7 +242,7 @@ function row(p) {
   acts.className = "acts";
   if (p.email) {
     acts.append(miniButton("copy-email", t("carnet.copyEmail"), t("carnet.copyEmail.aria", { name: n }), () => copy(p.email, "carnet.copied.email")));
-    acts.append(miniLink("mailto:" + p.email, t("carnet.mail"), t("carnet.mail.aria", { name: n })));
+    acts.append(miniLink("mailto:" + encodeURIComponent(p.email).replace(/%40/g, "@"), t("carnet.mail"), t("carnet.mail.aria", { name: n })));
   }
   if (p.phone) {
     acts.append(miniButton("copy-phone", t("carnet.copyPhone"), t("carnet.copyPhone.aria", { name: n }), () => copy(p.phone, "carnet.copied.phone")));
@@ -341,7 +344,7 @@ function openForm(id) {
   $("listPane").hidden = true;
   $("personForm").hidden = false;
   if (p && hasCoords(p)) {
-    setEditPoint(p.lat, p.lon, false);
+    setEditPoint(p.lat, p.lon, !isCityPoint(p)); // point déplacé à la main : il le reste
     map.setView([p.lat, p.lon], Math.max(map.getZoom(), 9), { animate: false });
   } else pointNote();
   render();
@@ -363,6 +366,12 @@ function closeForm(refocus = true) {
   if (!refocus) return;
   const li = id && $("people").querySelector(`li[data-id="${CSS.escape(id)}"] .who`);
   (li || $("addBtn")).focus();
+}
+
+// Le point de la fiche est-il celui d'une ville du même nom (et non un point placé à la main) ?
+function isCityPoint(p) {
+  const n = normalizePlace(p.city || "");
+  return !!n && searchPlaces(p.city, 50).some((pl) => normalizePlace(pl.name) === n && Math.abs(pl.lat - p.lat) < 1e-6 && Math.abs(pl.lon - p.lon) < 1e-6);
 }
 
 // Ville tapée sans choisir de proposition : une proposition du même nom s'il y en a une.
@@ -387,7 +396,7 @@ async function onSave(e) {
   $("pfSave").disabled = true; msg.textContent = "";
   let saved;
   try { saved = await Carnet.save(input); } catch (err) {
-    msg.textContent = errText(err); // l'échec se dit, le formulaire reste ouvert
+    msg.textContent = errText(err, "save"); // l'échec se dit, le formulaire reste ouvert
     $("pfSave").disabled = false;
     return;
   }
@@ -404,7 +413,7 @@ async function onDelete() {
   if (!id) return;
   const index = visiblePeople().findIndex((p) => p.id === id);
   let removed;
-  try { removed = await Carnet.remove(id); } catch (err) { $("formMsg").textContent = errText(err); return; }
+  try { removed = await Carnet.remove(id); } catch (err) { $("formMsg").textContent = errText(err, "remove"); return; }
   if (!Carnet.isUnlocked()) return onLocked();
   people = Carnet.list();
   startUndo(removed, Math.max(0, index));
@@ -425,7 +434,11 @@ function startUndo(person, index) {
     const zone = $("people").querySelector(".undo-row");
     if (zone && zone.matches(":hover, :has(:focus-visible)")) return; // souris dessus ou focus clavier : on attend
     undo.left -= dt;
-    if (undo.left <= 0) { stopUndo(); render(); } else paintUndo();
+    if (undo.left > 0) return paintUndo();
+    // Offre expirée : le focus qui était sur la ligne va à la fiche suivante, sinon à « Ajouter ».
+    const hadFocus = !!zone && zone.contains(document.activeElement), idx = undo.index;
+    stopUndo(); render();
+    if (hadFocus) ($("people").children[idx]?.querySelector(".who") || $("addBtn")).focus();
   }, 200);
   say(`${t("carnet.deleted", { name: fullName(person) })} ${t("undo.hint", { n: undoMs / 1000 })}`, "sr");
 }
@@ -455,7 +468,7 @@ function undoRow() {
 async function doUndo() {
   if (!undo) return;
   const { person } = undo;
-  try { await Carnet.restore(person); } catch (err) { say(errText(err), "err"); return; } // l'offre reste
+  try { await Carnet.restore(person); } catch (err) { say(errText(err, "restore"), "err"); return; } // l'offre reste
   if (!Carnet.isUnlocked()) return onLocked();
   stopUndo();
   people = Carnet.list();
@@ -475,7 +488,7 @@ async function onChangePass(e) {
   const btn = $("cpGo");
   btn.disabled = true; msg.textContent = "";
   try { await Carnet.changePassphrase(oldP, newP); } catch (err) {
-    msg.textContent = errText(err);
+    msg.textContent = errText(err, "changePass");
     $("cpOld").select();
     return;
   } finally { btn.disabled = false; }
