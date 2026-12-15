@@ -70,7 +70,8 @@ Jérémie a choisi A : c'est une fonction de TabulaPix, au plus près de l'usage
 
 ### Recherche de lieux locale
 
-- Une liste de villes du monde est embarquée dans l'extension : GeoNames « cities15000 », environ 25 000 villes, licence CC BY 4.0, à citer.
+- Une liste de lieux du monde est embarquée dans l'extension : GeoNames « cities1000 », les lieux de plus de 1 000 habitants, licence CC BY 4.0, à citer (décision de Jérémie : les petites communes comptent pour un reportage). La taille embarquée est à mesurer ; l'objectif est autour de 3 Mo, chargée seulement dans la page carnet.
+- En complément, un clic sur la carte propose « Chercher ici » : n'importe quel point devient le lieu de recherche.
 - Elle est réduite à ce qui sert : nom, noms alternatifs utiles (au moins français et anglais), pays, latitude, longitude, population pour trier les homonymes.
 - Aucun service de géocodage en ligne.
 
@@ -96,6 +97,7 @@ Jérémie a choisi A : c'est une fonction de TabulaPix, au plus près de l'usage
 - **Import** : on donne la phrase du fichier, puis on choisit « Ajouter » (ce qui manque arrive, rien n'est retiré) ou « Remplacer ».
   - On voit d'abord ce qui va changer, avec les noms.
   - Doublons : même identifiant, ou à défaut même nom et même email.
+  - En mode « Ajouter », si un doublon diffère, la fiche la plus récemment modifiée l'emporte (décision de Jérémie). L'aperçu la nomme (« mises à jour : 2 (…) ») avant confirmation, et on peut encore annuler.
 - **Séparation** : le carnet n'est jamais inclus dans l'export de configuration ni dans les codes de partage. Il reste à part.
 - **Remise à zéro de TabulaPix** : elle efface aussi le carnet. La boîte de confirmation le dit.
 
