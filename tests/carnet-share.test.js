@@ -100,7 +100,7 @@ const T = { timeout: 15000 };
   const before = await stored();
   const good = await makeFile([P({ id: 'G', lastName: 'Gentil' })]);
   const bad = {
-    'config TabulaPix': { app: 'tabulapix', version: 1, settings: { lang: 'fr' } },
+    'config TabulaPix': { format: 'tabulapix-config', version: 1, settings: { lang: 'fr' } },
     'kind absent': (({ kind, ...r }) => r)(good),
     'kind autre': { ...good, kind: 'autre' },
     'v: 2': { ...good, v: 2 },
@@ -116,8 +116,25 @@ const T = { timeout: 15000 };
   check('people qui n’est pas une liste : bad-envelope', (await errOf(([e, fp]) => Carnet.applyImport(e, fp, 'replace'), [notArray, FP])) === 'bad-envelope');
   check('mauvaise phrase de fichier : bad-passphrase', (await errOf(([e]) => Carnet.applyImport(e, 'pas la bonne phrase', 'add'), [good])) === 'bad-passphrase');
   check('mauvaise phrase (aperçu) : bad-passphrase', (await errOf(([e]) => Carnet.previewImport(e, 'pas la bonne phrase'), [good])) === 'bad-passphrase');
-  check('mode inconnu refusé', (await errOf(([e, fp]) => Carnet.applyImport(e, fp, 'fusion'), [good, FP])) !== 'ok');
+  check('mode inconnu refusé', (await errOf(([e, fp]) => Carnet.applyImport(e, fp, 'fusion'), [good, FP])) === 'bad-mode');
   check('aucun échec n’a touché au carnet (octet pour octet)', (await stored()) === before);
+
+  // --- fiches du même fichier : pas de fusion entre elles ---
+  const pre = await stored();
+  await ev(async (pass) => { await Carnet.erase(); await Carnet.create(pass); }, PASS);
+  f = await makeFile([P({ id: 'a1', firstName: 'Eva', lastName: 'Lin', email: 'e@ex.org', modified: 5 }), P({ id: 'a2', firstName: 'eva', lastName: 'LIN', email: 'E@ex.org', modified: 9 })]);
+  pv = await ev(([f, fp]) => Carnet.previewImport(f, fp), [f, FP]);
+  check('deux fiches du fichier au même nom et email : 2 à ajouter, 0 mise à jour', pv.added.length === 2 && pv.updated.length === 0, JSON.stringify(pv));
+  await ev(([f, fp]) => Carnet.applyImport(f, fp, 'add'), [f, FP]);
+  check('importées dans un carnet vide : 2 fiches', (await ev(() => Carnet.list())).length === 2);
+  // clé __proto__ dans une fiche : écartée, rien n'est pollué
+  const evil = await ev(async (fp) => ({ kind: 'tabulapix-carnet', ...(await sealCarnet({ people: [JSON.parse('{"id":"ev","lastName":"Evil","__proto__":{"polluted":1},"constructor":{"x":1}}')] }, fp, 1000)) }), FP);
+  await ev(([f, fp]) => Carnet.applyImport(f, fp, 'add'), [evil, FP]);
+  const evilP = (await ev(() => Carnet.list())).find((x) => x.id === 'ev');
+  check('clé __proto__ : fiche gardée sans la clé, Object.prototype intact', evilP && !('polluted' in evilP) && !Object.prototype.hasOwnProperty.call(evilP, '__proto__') && !evilP.constructor.x && (await ev(() => ({}).polluted)) === undefined, JSON.stringify(evilP));
+  await ev(async (pass) => { await Carnet.erase(); await Carnet.create(pass); }, PASS);
+  await sw.evaluate((v) => chrome.storage.local.set({ carnet: JSON.parse(v).carnet }), pre);
+  await ev((pass) => { Carnet.lock(); return Carnet.unlock(pass); }, PASS);
 
   // --- verrou ---
   const goodList = await makeFile([P({ id: 'G', lastName: 'Gentil' })]);
@@ -181,7 +198,7 @@ const T = { timeout: 15000 };
   // import : mauvais fichier
   const tmp = require('os').tmpdir();
   const junk = `${tmp}/carnet-junk-${process.pid}.json`;
-  fs.writeFileSync(junk, JSON.stringify({ app: 'tabulapix', settings: {} }));
+  fs.writeFileSync(junk, JSON.stringify({ format: 'tabulapix-config', settings: {} }));
   const beforeUi = await stored();
   await p.setInputFiles('#importFile', junk);
   await p.waitForFunction(() => /pas un carnet|illisible/i.test(document.querySelector('#bookMsg').textContent), null, T);

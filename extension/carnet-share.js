@@ -11,6 +11,8 @@ const SHARE_KIND = "tabulapix-carnet";
 const SHARE_NAMES = 5; // noms cités par groupe dans l'aperçu
 let share = null;      // { env, pass, pv, file } pendant un import
 
+const plural = (key, n) => key + (n === 1 || (LANG === "fr" && n === 0) ? ".one" : ".many");
+
 function shareErr(err, action) {
   return err && err.message === "bad-envelope" ? t("carnet.err.notCarnet") : errText(err, action);
 }
@@ -50,6 +52,7 @@ async function onExport(e) {
     msg.textContent = errText(err, "export");
     return;
   } finally { btn.disabled = false; }
+  if (!Carnet.isUnlocked()) { closeShare(); return onLocked(); } // verrou tombé pendant le chiffrement : pas de fichier
   const name = `tabulapix-carnet-${new Date().toISOString().slice(0, 10)}.json`;
   downloadJson(name, file);
   $("exportDialog").close();
@@ -59,9 +62,8 @@ async function onExport(e) {
 
 /* ---------- Import ---------- */
 
-const fullNameOf = (p) => fullName(p);
 function namesText(list) {
-  const shown = list.slice(0, SHARE_NAMES).map(fullNameOf);
+  const shown = list.slice(0, SHARE_NAMES).map(fullName);
   const rest = list.length - shown.length;
   if (rest > 0) shown.push(t(rest === 1 ? "carnet.share.more.one" : "carnet.share.more.many", { n: rest }));
   return shown.join(", ");
@@ -152,7 +154,8 @@ async function applyShare(mode) {
   $("importDialog").close();
   render();
   $("importBtn").focus();
-  say(mode === "replace" ? t("carnet.share.done.replace", { n: people.length }) : t("carnet.share.done.add", { a: pv.added.length, u: pv.updated.length }), "ok");
+  say(mode === "replace" ? t(plural("carnet.share.done.replace", people.length), { n: people.length })
+    : t("carnet.share.done.add", { added: t(plural("carnet.share.done.added", pv.added.length), { n: pv.added.length }), upd: t(plural("carnet.share.done.upd", pv.updated.length), { n: pv.updated.length }) }), "ok");
 }
 
 function wireShare() {

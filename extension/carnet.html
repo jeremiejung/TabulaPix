@@ -131,7 +131,7 @@
         <ul id="imSummary" class="summary"></ul>
         <p class="help small" data-i18n="carnet.share.addHelp"></p>
         <div class="acts">
-          <button id="imAdd" type="button" class="primary" data-i18n="carnet.share.add">Ajouter</button>
+          <button id="imAdd" type="button" class="primary" aria-describedby="imSummary" data-i18n="carnet.share.add">Ajouter</button>
           <button id="imReplace" type="button" class="secondary" data-i18n="carnet.share.replace">Remplacer</button>
           <button id="imCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
         </div>
@@ -139,8 +139,8 @@
       <div id="imConfirm" hidden>
         <p id="imConfirmText" class="help"></p>
         <div class="acts">
-          <button id="imReplaceGo" type="button" class="danger" data-i18n="carnet.share.replaceGo">Remplacer le carnet</button>
-          <button id="imBack" type="button" class="secondary" data-i18n="carnet.share.back">Retour</button>
+          <button id="imReplaceGo" type="button" class="danger" aria-describedby="imConfirmText" data-i18n="carnet.share.replaceGo">Remplacer le carnet</button>
+          <button id="imBack" type="button" class="secondary" aria-describedby="imConfirmText" data-i18n="carnet.share.back">Retour</button>
         </div>
       </div>
       <p id="imMsg" class="status err" role="alert"></p>

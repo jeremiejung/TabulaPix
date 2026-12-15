@@ -110,7 +110,7 @@ const Carnet = (() => {
   const nameKey = (p) => (p.firstName + "\n" + p.lastName).toLowerCase();
   const sameFields = (a, b) => ["firstName", "lastName", "email", "phone", "city", "country", "lat", "lon", "notes"].every((k) => a[k] === b[k]);
   // Doublon : même id, sinon même nom ET même email (non vide).
-  function findDuplicate(list, p) {
+  function findDuplicate(list, p) { // `list` : le carnet local d'origine seulement
     const byId = list.findIndex((x) => x.id === p.id);
     if (byId >= 0) return byId;
     if (!p.email) return -1;
@@ -122,7 +122,7 @@ const Carnet = (() => {
     const added = [], updated = [];
     let unchanged = 0;
     for (const p of incoming) {
-      const i = findDuplicate(next, p);
+      const i = findDuplicate(local, p); // jamais parmi les fiches déjà venues du même fichier
       if (i < 0) { next.push({ ...p }); added.push({ ...p }); continue; }
       const cur = next[i];
       if (p.modified > cur.modified && !sameFields(p, cur)) {
@@ -157,7 +157,7 @@ const Carnet = (() => {
         requireUnlocked();
         const { added, updated, unchanged } = mergeAdd(people, incoming);
         const ids = new Set(incoming.map((p) => p.id));
-        return { added, updated, unchanged, total: incoming.length, removed: people.filter((p) => !ids.has(p.id)).length };
+        return { added, updated, unchanged, removed: people.filter((p) => !ids.has(p.id)).length };
       });
     },
 
