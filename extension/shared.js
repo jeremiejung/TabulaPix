@@ -5,6 +5,9 @@
  */
 
 const OPTIONS_KEY = "options";
+const CARNET_KEY = "carnet"; // enveloppe chiffrée du carnet de photographes
+const CARNET_ON_KEY = "carnetEnabled";
+const CARNET_TILES_KEY = "carnetTiles";
 const OPTION_BY_ID = new Map(OPTIONS.map((o) => [o.id, o]));
 
 // Valeur effective d'une option : celle de l'utilisateur si elle est valide,
