@@ -11,6 +11,14 @@ const Carnet = (() => {
   let passphrase = null; // null = verrouillé
   let people = null;
   let timer = null;
+  let gen = 0; // incrémenté à chaque lock() : une écriture lancée avant ne repeuple pas la mémoire
+  let chain = Promise.resolve(); // file unique : toutes les écritures passent l'une après l'autre
+
+  const enqueue = (fn) => {
+    const r = chain.then(fn);
+    chain = r.catch(() => {}); // un échec ne bloque pas la file
+    return r;
+  };
 
   const newPersonId = () => "p-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const str = (v) => (typeof v === "string" ? v.trim() : v == null ? "" : String(v).trim());
@@ -19,6 +27,26 @@ const Carnet = (() => {
     const n = typeof v === "number" ? v : Number(v);
     return Number.isFinite(n) ? n : null;
   };
+  const ts = (v, dflt) => (typeof v === "number" && Number.isFinite(v) ? v : dflt);
+
+  // Seuls les champs de la fiche sont gardés, texte nettoyé. Sans nom : name-required.
+  function normalize(src) {
+    const s = src || {};
+    const lastName = str(s.lastName);
+    if (!lastName) throw new Error("name-required");
+    return {
+      id: str(s.id),
+      firstName: str(s.firstName),
+      lastName,
+      email: str(s.email),
+      phone: str(s.phone),
+      city: str(s.city),
+      country: str(s.country),
+      lat: num(s.lat),
+      lon: num(s.lon),
+      notes: typeof s.notes === "string" ? s.notes.trim() : "",
+    };
+  }
 
   function arm() {
     clearTimeout(timer);
@@ -31,17 +59,34 @@ const Carnet = (() => {
     const data = await chrome.storage.local.get(CARNET_KEY);
     return data[CARNET_KEY] || null;
   }
-  async function persist(list) {
-    const env = await sealCarnet({ people: list }, passphrase);
-    await chrome.storage.local.set({ [CARNET_KEY]: env });
+  async function openList(env, pass) {
+    const data = await openCarnet(env, pass);
+    if (!data || !Array.isArray(data.people)) throw new Error("bad-envelope");
+    return data.people;
   }
-  // Applique une modification de la liste, la scelle, puis ne l'adopte qu'une fois écrite.
-  async function commit(next) {
+
+  // Modification validée : exécutée dans la file, à partir de la liste à jour.
+  // `fn(base)` renvoie { next, result }. L'écriture a toujours lieu, même si le
+  // verrou est tombé entre-temps ; la mémoire n'est mise à jour que si rien n'a verrouillé.
+  function mutate(fn) {
     requireUnlocked();
-    await persist(next);
-    if (passphrase === null) return; // verrouillé pendant l'écriture : l'écriture a eu lieu, la mémoire reste vide
-    people = next;
-    arm();
+    const myGen = gen, myPass = passphrase;
+    return enqueue(async () => {
+      const sameSession = gen === myGen && passphrase !== null;
+      const pass = sameSession ? passphrase : myPass;
+      let base;
+      if (sameSession && people) base = people;
+      else {
+        const env = await readEnvelope();
+        if (!env) throw new Error("locked");
+        base = await openList(env, pass);
+      }
+      const { next, result } = fn(base);
+      const env = await sealCarnet({ people: next }, pass);
+      await chrome.storage.local.set({ [CARNET_KEY]: env });
+      if (gen === myGen && passphrase !== null) { people = next; arm(); }
+      return result;
+    });
   }
 
   const api = {
@@ -49,25 +94,30 @@ const Carnet = (() => {
 
     async exists() { return (await readEnvelope()) !== null; },
 
-    async create(pass) {
-      if (await api.exists()) throw new Error("exists");
-      const env = await sealCarnet({ people: [] }, pass);
-      await chrome.storage.local.set({ [CARNET_KEY]: env });
-      passphrase = pass;
-      people = [];
-      arm();
+    create(pass) {
+      return enqueue(async () => {
+        if (await readEnvelope()) throw new Error("exists");
+        const env = await sealCarnet({ people: [] }, pass);
+        await chrome.storage.local.set({ [CARNET_KEY]: env });
+        passphrase = pass;
+        people = [];
+        arm();
+      });
     },
 
-    async unlock(pass) {
-      const env = await readEnvelope();
-      if (!env) throw new Error("bad-envelope");
-      const data = await openCarnet(env, pass);
-      passphrase = pass;
-      people = Array.isArray(data && data.people) ? data.people : [];
-      arm();
+    unlock(pass) {
+      return enqueue(async () => {
+        const env = await readEnvelope();
+        if (!env) throw new Error("bad-envelope");
+        const list = await openList(env, pass);
+        passphrase = pass;
+        people = list;
+        arm();
+      });
     },
 
     lock() {
+      gen++;
       clearTimeout(timer);
       timer = null;
       passphrase = null;
@@ -82,58 +132,53 @@ const Carnet = (() => {
     },
 
     async save(input) {
-      requireUnlocked();
-      const src = input || {};
-      const lastName = str(src.lastName);
-      if (!lastName) throw new Error("name-required");
-      const prev = src.id ? people.find((p) => p.id === src.id) : null;
-      const now = Date.now();
-      const person = {
-        id: prev ? prev.id : (src.id ? str(src.id) : newPersonId()),
-        firstName: str(src.firstName),
-        lastName,
-        email: str(src.email),
-        phone: str(src.phone),
-        city: str(src.city),
-        country: str(src.country),
-        lat: num(src.lat),
-        lon: num(src.lon),
-        notes: typeof src.notes === "string" ? src.notes.trim() : "",
-        created: prev ? prev.created : now,
-        modified: prev ? Math.max(now, prev.modified + 1) : now,
-      };
-      const next = prev ? people.map((p) => (p.id === prev.id ? person : p)) : [...people, person];
-      await commit(next);
-      return { ...person };
+      const f = normalize(input);
+      return mutate((base) => {
+        const prev = f.id ? base.find((p) => p.id === f.id) : null;
+        const now = Date.now();
+        const person = {
+          ...f,
+          id: prev ? prev.id : (f.id || newPersonId()),
+          created: prev ? prev.created : now,
+          modified: prev ? Math.max(now, prev.modified + 1) : now,
+        };
+        const next = prev ? base.map((p) => (p.id === prev.id ? person : p)) : [...base, person];
+        return { next, result: { ...person } };
+      });
     },
 
     async remove(id) {
-      requireUnlocked();
-      const found = people.find((p) => p.id === id);
-      if (!found) throw new Error("not-found");
-      await commit(people.filter((p) => p.id !== id));
-      return { ...found };
+      return mutate((base) => {
+        const found = base.find((p) => p.id === id);
+        if (!found) throw new Error("not-found");
+        return { next: base.filter((p) => p.id !== id), result: { ...found } };
+      });
     },
 
     async restore(person) {
-      requireUnlocked();
-      if (!person || !person.id) throw new Error("bad-person");
-      await commit([...people.filter((p) => p.id !== person.id), { ...person }]);
+      const f = normalize(person);
+      if (!f.id) throw new Error("bad-person");
+      const now = Date.now();
+      const full = { ...f, created: ts(person.created, now), modified: ts(person.modified, now) };
+      return mutate((base) => ({ next: [...base.filter((p) => p.id !== full.id), full], result: undefined }));
     },
 
-    async changePassphrase(oldP, newP) {
-      const env = await readEnvelope();
-      if (!env) throw new Error("bad-envelope");
-      const data = await openCarnet(env, oldP);
-      const list = Array.isArray(data && data.people) ? data.people : [];
-      const sealed = await sealCarnet({ people: list }, newP);
-      await chrome.storage.local.set({ [CARNET_KEY]: sealed });
-      if (passphrase !== null) { passphrase = newP; people = list; arm(); }
+    changePassphrase(oldP, newP) {
+      return enqueue(async () => {
+        const env = await readEnvelope();
+        if (!env) throw new Error("bad-envelope");
+        const list = await openList(env, oldP);
+        const sealed = await sealCarnet({ people: list }, newP);
+        await chrome.storage.local.set({ [CARNET_KEY]: sealed });
+        if (passphrase !== null) { passphrase = newP; people = list; arm(); }
+      });
     },
 
-    async erase() {
-      await chrome.storage.local.remove(CARNET_KEY);
-      api.lock();
+    erase() {
+      return enqueue(async () => {
+        await chrome.storage.local.remove(CARNET_KEY);
+        api.lock();
+      });
     },
 
     touch() { if (passphrase !== null) arm(); },

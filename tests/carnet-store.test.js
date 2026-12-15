@@ -67,6 +67,69 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   await ev(() => Carnet.erase());
   check('erase', (await ev(() => Carnet.exists())) === false && (await ev(() => Carnet.isUnlocked())) === false);
+
+  // --- Écritures concurrentes, verrou en vol, minuteur ---
+  await ev(() => Carnet.create('p1'));
+  await ev(() => Promise.all([Carnet.save({ lastName: 'Aa' }), Carnet.save({ lastName: 'Bb' })]));
+  await ev(() => { Carnet.lock(); return Carnet.unlock('p1'); });
+  check('deux save simultanés', (await ev(() => Carnet.list())).map((x) => x.lastName).sort().join() === 'Aa,Bb');
+
+  const inflight = await ev(async () => {
+    const pr = Carnet.save({ lastName: 'EnVol' });
+    Carnet.lock();
+    await pr;
+    const lockedAfter = !Carnet.isUnlocked();
+    await Carnet.unlock('p1');
+    return [lockedAfter, Carnet.list().some((x) => x.lastName === 'EnVol')];
+  });
+  check('lock pendant save : fiche conservée, mémoire vide', inflight[0] && inflight[1], JSON.stringify(inflight));
+
+  const failq = await ev(async () => {
+    const r = await Promise.allSettled([Carnet.remove('inconnu'), Carnet.save({ lastName: 'Apres' })]);
+    return [r[0].status, r[1].status, Carnet.list().some((x) => x.lastName === 'Apres')];
+  });
+  check('échec ne bloque pas la file', failq.join() === 'rejected,fulfilled,true', failq.join());
+
+  const ws = await ev(async () => { const x = await Carnet.save({ id: '  ', lastName: 'Blanc' }); return /^p-/.test(x.id); });
+  check('id blanc = sans id', ws);
+  const tid = await ev(async () => { const a = await Carnet.save({ lastName: 'Trim' }); const b = await Carnet.save({ id: ' ' + a.id + ' ', lastName: 'Trim2' }); return [a.id === b.id, Carnet.list().filter((x) => x.id === a.id).length]; });
+  check('id non nettoyé retrouvé', tid.join() === 'true,1', tid.join());
+  const rs = await ev(async () => { await Carnet.restore({ id: 'p-x', lastName: ' R ', junk: 1, created: 5, modified: 9 }); return Carnet.list().find((x) => x.id === 'p-x'); });
+  check('restore normalisé', rs.lastName === 'R' && !('junk' in rs) && rs.lat === null && rs.created === 5 && rs.modified === 9, JSON.stringify(rs));
+
+  const er = await ev(async () => {
+    const pr = Carnet.save({ lastName: 'Fantome' });
+    const pe = Carnet.erase();
+    await Promise.allSettled([pr, pe]);
+    return [await Carnet.exists(), Carnet.isUnlocked()];
+  });
+  check('erase pendant save : rien ressuscité', er.join() === 'false,false', er.join());
+
+  await ev(() => Carnet.create('p1'));
+  await ev(() => { Carnet.LOCK_MS = 300; Carnet.touch(); });
+  await p.waitForTimeout(200); await ev(() => Carnet.touch());
+  await p.waitForTimeout(200);
+  check('touch réarme le minuteur', (await ev(() => Carnet.isUnlocked())) === true);
+  await p.waitForTimeout(600);
+  check('puis verrou auto', (await ev(() => Carnet.isUnlocked())) === false);
+  await ev(() => { Carnet.LOCK_MS = 15 * 60 * 1000; });
+
+  await ev(() => Carnet.unlock('p1'));
+  const b1 = JSON.stringify(await sw.evaluate(() => chrome.storage.local.get('carnet')));
+  check('mauvaise ancienne phrase', (await errOf(() => Carnet.changePassphrase('faux', 'z'))) === 'bad-passphrase');
+  check('stockage identique', JSON.stringify(await sw.evaluate(() => chrome.storage.local.get('carnet'))) === b1);
+  const cp = await ev(async () => {
+    await Promise.all([Carnet.changePassphrase('p1', 'p2'), Carnet.save({ lastName: 'ApresCP' })]);
+    Carnet.lock(); await Carnet.unlock('p2');
+    return Carnet.list().some((x) => x.lastName === 'ApresCP');
+  });
+  check('save après changePassphrase utilise la nouvelle phrase', cp);
+  await sw.evaluate(() => chrome.storage.local.clear());
+  check('people non tableau refusé', (await (async () => {
+    const env = await ev(() => sealCarnet({ people: 'x' }, 'p', 1000));
+    await sw.evaluate((e) => chrome.storage.local.set({ carnet: e }), env);
+    return errOf(() => Carnet.unlock('p'));
+  })()) === 'bad-envelope');
   console.log('erreurs', JSON.stringify(errs));
   check('aucune erreur de page', errs.length === 0);
   await ctx.close();
