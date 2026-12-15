@@ -43,13 +43,12 @@ async function openCarnet(env, passphrase) {
   if (!env || typeof env !== "object" || env.v !== 1) throw bad();
   const { kdf, cipher } = env;
   if (!kdf || !cipher || kdf.name !== "PBKDF2" || kdf.hash !== "SHA-256" || cipher.name !== "AES-GCM") throw bad();
-  if (!Number.isInteger(kdf.iterations) || kdf.iterations < 1) throw bad();
+  if (!Number.isInteger(kdf.iterations) || kdf.iterations < 1 || kdf.iterations > 10000000) throw bad();
   const salt = carnetB64Decode(kdf.salt), iv = carnetB64Decode(cipher.iv), data = carnetB64Decode(env.data);
-  if (!salt.length || iv.length !== 12 || data.length < 16) throw bad();
+  if (salt.length !== 16 || iv.length !== 12 || data.length < 16) throw bad();
+  let key;
+  try { key = await carnetDeriveKey(passphrase, salt, kdf.iterations, "decrypt"); } catch (e) { throw bad(); }
   let plain;
-  try {
-    const key = await carnetDeriveKey(passphrase, salt, kdf.iterations, "decrypt");
-    plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
-  } catch (e) { throw new Error("bad-passphrase"); }
+  try { plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data); } catch (e) { throw new Error("bad-passphrase"); }
   try { return JSON.parse(new TextDecoder().decode(plain)); } catch (e) { throw bad(); }
 }

@@ -29,6 +29,10 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   check('kdf manquant', (await errOf({ v: 1, cipher: good.cipher, data: good.data })) === 'bad-envelope');
   check('base64 invalide', (await errOf({ ...good, data: '!!!' })) === 'bad-envelope');
   check('itérations absurdes', (await errOf({ ...good, kdf: { ...good.kdf, iterations: 0 } })) === 'bad-envelope');
+  const t0 = Date.now();
+  check('itérations 2e9', (await errOf({ ...good, kdf: { ...good.kdf, iterations: 2e9 } })) === 'bad-envelope' && Date.now() - t0 < 2000);
+  check('sel de mauvaise longueur', (await errOf({ ...good, kdf: { ...good.kdf, salt: 'AAAA' } })) === 'bad-envelope');
+  check('iv de mauvaise longueur', (await errOf({ ...good, cipher: { ...good.cipher, iv: 'AAAA' } })) === 'bad-envelope');
   check('null', (await errOf(null)) === 'bad-envelope');
 
   const it = await p.evaluate(async () => {
