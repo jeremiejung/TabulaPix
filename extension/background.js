@@ -124,14 +124,20 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 /* Colonne latérale ouverte : un clic sur l'icône de l'extension agit sur la
    colonne (Chrome l'ouvre ou la ferme) au lieu d'ouvrir une popup par-dessus.
-   Colonne fermée partout : la popup revient. */
+   Colonne fermée partout : la popup revient, sauf si la colonne est le mode
+   retenu (dernier choix, mémorisé sur cet ordinateur) : l'icône rouvre alors
+   la colonne. */
+const MODE_KEY = "preferredMode"; // "panel" : l'icône ouvre la colonne ; sinon la fenêtre
 async function syncActionWithPanel() {
   let open;
   try { open = (await chrome.runtime.getContexts({ contextTypes: ["SIDE_PANEL"] })).length > 0; }
   catch (_) { return; } // Chrome trop ancien : comportement par défaut
-  await chrome.action.setPopup({ popup: open ? "" : "popup.html" });
-  try { await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: open }); } catch (_) { /* sans colonne */ }
+  const { [MODE_KEY]: mode } = await chrome.storage.local.get(MODE_KEY);
+  const panel = open || mode === "panel";
+  await chrome.action.setPopup({ popup: panel ? "" : "popup.html" });
+  try { await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: panel }); } catch (_) { /* sans colonne */ }
 }
+chrome.storage.onChanged.addListener((changes, area) => { if (area === "local" && MODE_KEY in changes) syncActionWithPanel(); });
 // Quand revérifier : ouverture signalée par la colonne, ouverture et
 // fermeture de la colonne (Chrome récent), changement d'onglet ou de fenêtre
 // (Chrome plus ancien : la fermeture se remarque au plus tard là), démarrage.

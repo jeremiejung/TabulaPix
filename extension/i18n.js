@@ -12,7 +12,8 @@ const LANGS = ["fr", "en"];
 const I18N = {
   fr: {
     // Écran de recherche
-    "main.pin.title": "Garder TabulaPix ouvert dans une colonne à droite de la fenêtre (l'icône de l'extension l'ouvrira ou la fermera ensuite)",
+    "main.pin.title": "Garder TabulaPix ouvert dans une colonne à droite de la fenêtre (retenu : l'icône de l'extension ouvrira ensuite la colonne)",
+    "main.unpin.title": "Revenir à la fenêtre (retenu : l'icône de l'extension ouvrira de nouveau la fenêtre)",
     "main.settings": "Options",
     "main.keywords": "Mots-clés… ou code de partage",
     "main.keywords.label": "Mots-clés à chercher, ou code de partage",
@@ -441,7 +442,8 @@ const I18N = {
   },
 
   en: {
-    "main.pin.title": "Keep TabulaPix open in a column on the right of the window (the extension icon then opens or closes it)",
+    "main.pin.title": "Keep TabulaPix open in a column on the right of the window (remembered: the extension icon will then open the column)",
+    "main.unpin.title": "Back to the window (remembered: the extension icon will open the window again)",
     "main.settings": "Settings",
     "main.keywords": "Keywords… or share code",
     "main.keywords.label": "Keywords to search, or share code",

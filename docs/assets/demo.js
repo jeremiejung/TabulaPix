@@ -5,14 +5,14 @@
   var lang = document.documentElement.lang === "en" ? "en" : "fr";
   var T = {
     fr: {
-      examples: ["Estonie frontière", "Groenland \"terres rares\"", "\"mer baltique\" AND (munition OR pollution)"],
+      examples: ["Estonie frontière", "Groenland \"terres rares\"", "\"mer baltique\" AND (munition OR pollution)", "G20 sommet", "France campagne présidentielle"],
       sep: " : ",
       opened: function (n) { return n ? "Démonstration : " + n + (n > 1 ? " onglets ouverts" : " onglet ouvert") + " en arrière-plan" : "Démonstration : aucune agence cochée"; },
       tabsLabel: function (n) { return "· " + n + (n > 1 ? " onglets" : " onglet"); },
       count: function (n, t) { return n + (n > 1 ? " agences cochées sur " : " agence cochée sur ") + t; }
     },
     en: {
-      examples: ["Estonia border", "Greenland \"rare earth\"", "\"Baltic Sea\" AND (munitions OR pollution)"],
+      examples: ["Estonia border", "Greenland \"rare earth\"", "\"Baltic Sea\" AND (munitions OR pollution)", "G20 summit", "France presidential campaign"],
       sep: ": ",
       opened: function (n) { return n ? "Demo: " + n + (n === 1 ? " tab" : " tabs") + " opened in the background" : "Demo: no agency ticked"; },
       tabsLabel: function (n) { return "· " + n + (n === 1 ? " tab" : " tabs"); },
@@ -128,8 +128,8 @@
     if (phone && phone.matches) bar.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
   });
 
-  // Démo jouée toute seule tant que personne n'y touche : les exemples se tapent l'un après
-  // l'autre, lettre par lettre, le bouton s'enfonce, les onglets s'ouvrent, 5 s de pause, puis on efface et on
+  // Démo jouée toute seule tant que personne n'y touche : les exemples se tapent dans un ordre
+  // au hasard, lettre par lettre, le bouton s'enfonce, les onglets s'ouvrent, 5 s de pause, puis on efface et on
   // recommence. Elle ne tourne que visible à l'écran ; elle s'arrête pour de bon dès qu'on
   // touche au champ ou au bouton. Pas d'animation si l'ordinateur la limite.
   var button = form.querySelector("button");
@@ -137,7 +137,17 @@
   var auto = !reduce && "IntersectionObserver" in window, playing = false, autoTimers = [];
   function later(fn, ms) { autoTimers.push(setTimeout(fn, ms)); }
   function stopAuto() { autoTimers.forEach(clearTimeout); autoTimers = []; playing = false; }
-  var first = true, next = 0, word = T.empty;
+  // Ordre au hasard : chaque exemple revient une fois que tous les autres sont passés, jamais
+  // deux fois de suite (d'un tirage au suivant non plus).
+  var first = true, bag = [], prev = null, word = T.empty;
+  function nextExample() {
+    if (!bag.length) {
+      bag = T.examples.slice();
+      for (var k = bag.length - 1; k > 0; k--) { var r = Math.floor(Math.random() * (k + 1)), x = bag[k]; bag[k] = bag[r]; bag[r] = x; }
+      if (bag.length > 1 && bag[0] === prev) bag.push(bag.shift());
+    }
+    return (prev = bag.shift());
+  }
   function clearTabs() {
     for (var i = 0; i < timers.length; i++) clearTimeout(timers[i]);
     timers = [];
@@ -149,8 +159,7 @@
   }
   function cycle() {
     var i = 0;
-    word = T.examples[next];
-    next = (next + 1) % T.examples.length;
+    word = nextExample();
     playing = true;
     clearTabs(); // le champ va changer : les onglets de la recherche précédente partent (un seul état visible)
     (function erase() { // efface ce qui est dans le champ

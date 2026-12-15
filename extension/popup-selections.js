@@ -132,12 +132,10 @@ function drawSelBar() {
     b.setAttribute("aria-pressed", String(on));
     return { s, b, on };
   });
-  let add;
-  if (!shownSels.length) add = button("sel-pill add", "new", t("sel.new"), t("sel.new.title"), openNaming);
-  else {
-    add = button("sel-pill add", "new", "+", t("sel.new.title"), openNaming); // « + » seul : son nom vient du titre
-    add.setAttribute("aria-label", t("sel.new.title"));
-  }
+  // « + Sélection » en toutes lettres tant que la ligne le permet ; sinon « + » seul (son nom
+  // vient du titre), avant toute autre réduction.
+  const add = button("sel-pill add", "new", t("sel.new"), t("sel.new.title"), openNaming);
+  const shortAdd = () => { add.textContent = "+"; add.setAttribute("aria-label", t("sel.new.title")); };
   const sep = document.createElement("span");
   sep.className = "sel-sep";
   sep.setAttribute("aria-hidden", "true");
@@ -154,6 +152,7 @@ function drawSelBar() {
   const all = button("sel-pill bulk", "all", t("main.all"), t("sel.all"), () => bulkClick("all"));
   const none = button("sel-pill bulk", "none", t("main.none"), t("sel.none"), () => bulkClick("none"));
   selPills.append(all, none, sep, ...pills.map((p) => p.b), add);
+  if (shownSels.length && !fits()) shortAdd();
   // Ligne trop courte : Tout et Aucune deviennent deux icônes (case cochée, case vide),
   // comme « + Sélection » devient « + » ; leur nom reste dans l'infobulle et pour les lecteurs d'écran.
   if (!fits()) {

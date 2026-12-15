@@ -6,6 +6,11 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 3.11.19 — 15 décembre 2026 (Chrome Web Store)
+
+- Fenêtre ou colonne : le dernier mode choisi est retenu sur cet ordinateur. Après « Garder dans une colonne », l'icône de l'extension (et son raccourci) rouvre la colonne ; dans la colonne, le même bouton, enfoncé, ramène la fenêtre. Pratique quand l'écran change entre le bureau et le télétravail.
+- Ligne des sélections : le même écart sous le bouton de recherche qu'entre le champ et le bouton, et moins de vide dessous ; « + Sélection » reste en toutes lettres tant que la place le permet (il ne devient « + » que si la ligne est pleine).
+
 ## 3.11.18 — 14 décembre 2026 (Chrome Web Store)
 
 - La ligne des sélections (**Tout**, **Aucune**, vos sélections) reste en haut avec le champ et le bouton quand la liste défile : la portée de la recherche et le compte à rebours d'annulation restent à portée.

@@ -92,7 +92,7 @@ const [EXT, OUT] = process.argv.slice(2);
 
   // 2b. Deux sélections : tout tient, pas de Plus ; trois : Plus
   p = await open({ sels: ['Actu'] });
-  check('1 sélection à 300 : Tout Aucune | Actu +', (await p.evaluate(() => [...selPills.querySelectorAll('button')].map((b) => b.textContent).join('|'))) === 'Tout|Aucune|Actu|+' && !(await p.isVisible('.sel-more')));
+  check('1 sélection à 300 : Tout Aucune | Actu + Sélection (la place suffit)', (await p.evaluate(() => [...selPills.querySelectorAll('button')].map((b) => b.textContent).join('|'))) === 'Tout|Aucune|Actu|+ Sélection' && !(await p.isVisible('.sel-more')));
   await p.click('[data-sel=all]');
   check('pastille Tout coche tout', await p.evaluate(() => boxes().filter((b) => !b.disabled).every((b) => b.checked)));
   await p.screenshot({ path: `${OUT}/r300-two.png`, clip: { x: 0, y: 0, width: 300, height: 260 } });
@@ -100,6 +100,7 @@ const [EXT, OUT] = process.argv.slice(2);
   p = await open({ sels: FEW });
   const b3 = await p.evaluate(() => [...selPills.querySelectorAll('button')].map((b) => b.textContent).join('|'));
   check('3 sélections à 300 : Plus apparaît, Tout/Aucune en texte s’ils tiennent (' + b3 + ')', await p.isVisible('.sel-more'));
+  check('ligne pleine : jamais « + Sélection » en toutes lettres (' + b3 + ')', !b3.includes('+ Sélection'));
   await p.screenshot({ path: `${OUT}/r300-three.png`, clip: { x: 0, y: 0, width: 300, height: 260 } });
   await p.close();
   p = await open({ sels: FEW, w: 420, panel: true });
