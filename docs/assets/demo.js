@@ -105,6 +105,7 @@
     bar.textContent = "";
     bar.appendChild(keep);
     shown = q;
+    bar.parentElement.classList.remove("idle");
     var list = tabList();
     bar.style.setProperty("--n", Math.max(6, list.length)); // onglets plus étroits quand il y en a beaucoup, comme dans Chrome
     var tabs = list.map(function (x, i) { return tab(q, x[0], x[1], animate, i % 6 + 1); });
@@ -130,7 +131,7 @@
 
   // Démo jouée toute seule tant que personne n'y touche : les exemples se tapent dans un ordre
   // au hasard, lettre par lettre, le bouton s'enfonce, les onglets s'ouvrent, 5 s de pause, puis on efface et on
-  // recommence. Elle ne tourne que visible à l'écran ; elle s'arrête pour de bon dès qu'on
+  // recommence (les onglets restent jusqu'à la recherche suivante : la barre n'est jamais vide). Elle ne tourne que visible à l'écran ; elle s'arrête pour de bon dès qu'on
   // touche au champ ou au bouton. Pas d'animation si l'ordinateur la limite.
   var button = form.querySelector("button");
   var live = status.parentElement; // la ligne « 6 onglets ouverts… » (aria-live)
@@ -155,13 +156,13 @@
     bar.textContent = "";
     bar.appendChild(keep);
     status.style.visibility = "hidden"; // la ligne garde sa place : pas de saut
+    bar.parentElement.classList.add("idle"); // barre au repos : pas de cadre blanc vide
     shown = null;
   }
   function cycle() {
     var i = 0;
     word = nextExample();
     playing = true;
-    clearTabs(); // le champ va changer : les onglets de la recherche précédente partent (un seul état visible)
     (function erase() { // efface ce qui est dans le champ
       if (input.value) { input.value = input.value.slice(0, -1); later(erase, 35); return; }
       later(function type() { // tape la recherche
