@@ -52,6 +52,31 @@ const TILE_HOSTS = ['tile.openstreetmap.org', 'tiles.example.org'];
   const btn = await p.evaluate(() => { const b = document.getElementById('carnetBtn'); return { title: b.title, aria: b.getAttribute('aria-label'), svg: !!b.querySelector('svg') }; });
   check('bouton : titre et nom « Photographes », icône', btn.title === 'Photographes' && btn.aria === 'Photographes' && btn.svg, JSON.stringify(btn));
 
+  // --- en-tête : il tient avec le bouton Photographes (popup 284 px, colonne 320 px), au repos et en modification ---
+  const headerState = (hp) => hp.evaluate(() => {
+    const h = document.querySelector('#masthead header');
+    const shown = (el) => getComputedStyle(el).display !== 'none' && el.offsetWidth > 0;
+    return {
+      sw: h.scrollWidth, cw: h.clientWidth,
+      clipped: [...h.querySelectorAll('button')].filter((b) => shown(b) && b.scrollWidth > b.clientWidth + 0.5).map((b) => b.id),
+      carnet: shown(document.getElementById('carnetBtn')), done: shown(document.querySelector('#organize .done'))
+    };
+  });
+  for (const [mode, w] of [['popup', 284], ['colonne', 320]]) {
+    const hp = await ctx.newPage(); watch(hp);
+    await hp.setViewportSize({ width: w, height: 600 });
+    await hp.goto(`chrome-extension://${id}/popup.html`); await hp.waitForSelector('#list li');
+    if (mode === 'popup') await hp.evaluate(() => document.documentElement.classList.remove('panel')); // la page ouverte en onglet se croit colonne
+    await hp.waitForTimeout(200);
+    const rest = await headerState(hp);
+    check(`en-tête ${mode} ${w} px, au repos : tout tient, bouton Photographes visible`, rest.sw <= rest.cw && !rest.clipped.length && rest.carnet, JSON.stringify(rest));
+    await hp.click('#organize'); await hp.waitForTimeout(200);
+    const edit = await headerState(hp);
+    check(`en-tête ${mode} ${w} px, en modification : « Terminé » écrit, tout tient`, edit.sw <= edit.cw && !edit.clipped.length && edit.done, JSON.stringify(edit));
+    check(`en-tête ${mode} ${w} px, en modification : bouton Photographes effacé`, !edit.carnet, JSON.stringify(edit));
+    await hp.close();
+  }
+
   // --- tuiles réglables ---
   await p.click('#settings'); await p.waitForTimeout(300);
   const setTiles = async (v) => { await p.fill('#carnetTiles', v); await p.press('#carnetTiles', 'Enter'); await p.waitForTimeout(250); };
@@ -59,6 +84,13 @@ const TILE_HOSTS = ['tile.openstreetmap.org', 'tiles.example.org'];
   check('tuiles : http refusé, avec un message', !('carnetTiles' in await all()) && /https/.test(await p.textContent('#carnetTilesErr')), await p.textContent('#carnetTilesErr'));
   await setTiles('https://tiles.example.org/{z}/{x}.png');
   check('tuiles : sans {y} refusé, avec un message', !('carnetTiles' in await all()) && /\{y\}/.test(await p.textContent('#carnetTilesErr')), await p.textContent('#carnetTilesErr'));
+  await setTiles('https://tiles.example.org');
+  const noXyz = await p.textContent('#carnetTilesErr');
+  check('tuiles : https sans {z} {x} {y}, le message dit ce qui manque', !('carnetTiles' in await all()) && /\{z\}/.test(noXyz) && !/https/.test(noXyz), noXyz);
+  await setTiles('https://tiles.example.org/{z}/{x}/{y}/{foo}.png');
+  check('tuiles : repère inconnu entre accolades refusé', !('carnetTiles' in await all()) && /accolades/.test(await p.textContent('#carnetTilesErr')), await p.textContent('#carnetTilesErr'));
+  await setTiles('https://{s}.tiles.example.org/{z}/{x}/{-y}{r}.png');
+  check('tuiles : {s}, {-y} et {r} acceptés', (await all()).carnetTiles === 'https://{s}.tiles.example.org/{z}/{x}/{-y}{r}.png' && !(await p.textContent('#carnetTilesErr')), await p.textContent('#carnetTilesErr'));
   await setTiles('https://tiles.example.org/{z}/{x}/{y}.png');
   check('tuiles : adresse valable enregistrée', (await all()).carnetTiles === 'https://tiles.example.org/{z}/{x}/{y}.png' && !(await p.textContent('#carnetTilesErr')));
   await p.click('#back'); await p.waitForTimeout(300);

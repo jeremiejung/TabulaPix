@@ -87,10 +87,12 @@ html.panel body { width: auto; }
 #organize[aria-pressed="true"] .done { display: inline; }
 #pin[aria-pressed="true"] { background: color-mix(in srgb, CanvasText 9%, Canvas); border-color: color-mix(in srgb, CanvasText 45%, Canvas); } /* colonne : enfoncé, sans peser comme « Terminé » */
 /* Bouton « Photographes » (carnet activé) : une icône de plus. Pour que l'en-tête tienne, « Modifier »
-   (et « Terminé ») passe en icône dans le popup, « Options » dans une colonne de moins de 360 px ;
-   leur nom reste dans l'infobulle et pour les lecteurs d'écran. */
-html:not(.panel) header:has(#carnetBtn:not([hidden])) :is(#organize .lbl, #organize .done) { display: none !important; }
-html:not(.panel) header:has(#carnetBtn:not([hidden])) #organize { padding: 0 6px; }
+   passe en icône dans le popup, « Options » dans une colonne de moins de 360 px ; leur nom reste dans
+   l'infobulle et pour les lecteurs d'écran. Pendant la modification de la liste, le bouton Photographes
+   s'efface : « Terminé » reste écrit (les messages y renvoient). */
+html:not(.panel) header:has(#carnetBtn:not([hidden])) #organize:not([aria-pressed="true"]) .lbl { display: none !important; }
+html:not(.panel) header:has(#carnetBtn:not([hidden])) #organize:not([aria-pressed="true"]) { padding: 0 6px; }
+header:has(#organize[aria-pressed="true"]) #carnetBtn { display: none; }
 @media (max-width: 359px) {
   html.panel header:has(#carnetBtn:not([hidden])) #settings .lbl { display: none; }
   html.panel header:has(#carnetBtn:not([hidden])) #settings { padding: 0 6px; }

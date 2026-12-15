@@ -9,10 +9,17 @@ const CARNET_KEY = "carnet"; // enveloppe chiffrée du carnet de photographes
 const CARNET_ON_KEY = "carnetEnabled";
 const CARNET_TILES_KEY = "carnetTiles"; // adresse des fonds de carte choisie dans les Options (absente : la valeur par défaut)
 const CARNET_TILES_DEFAULT = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-// Adresse de fonds de carte acceptée : en https, avec {z}, {x} et {y}. Renvoie le code d'erreur, ou "".
+// Adresse de fonds de carte acceptée : en https, avec {z}, {x} et {y}, et seulement les repères
+// connus de Leaflet entre accolades. Renvoie le code d'erreur ("https", "invalid", "placeholder",
+// "xyz"), ou "".
+const CARNET_TILES_PLACEHOLDERS = ["{s}", "{r}", "{z}", "{x}", "{y}", "{-y}"];
 function carnetTilesError(url) {
-  if (!/^https:\/\/[^/\s]+\/\S*$/i.test(url)) return "https";
-  return ["{z}", "{x}", "{y}"].every((k) => url.includes(k)) ? "" : "xyz";
+  if (!/^https:\/\//i.test(url)) return "https";
+  if (/\s/.test(url) || !/^https:\/\/[^/?#]/i.test(url)) return "invalid";
+  try { if (!new URL(url.replace(/\{[^}]*\}/g, "0")).hostname) return "invalid"; } catch (_) { return "invalid"; }
+  const marks = url.match(/\{[^}]*\}/g) || [];
+  if (marks.some((m) => !CARNET_TILES_PLACEHOLDERS.includes(m)) || /[{}]/.test(url.replace(/\{[^}]*\}/g, ""))) return "placeholder";
+  return url.includes("{z}") && url.includes("{x}") && /\{-?y\}/.test(url) ? "" : "xyz"; // {-y} : numérotation TMS
 }
 // Adresse des fonds de carte à utiliser : celle des Options si elle est valable, sinon la valeur par défaut.
 const carnetTileUrl = (v) => (typeof v === "string" && v && !carnetTilesError(v) ? v : CARNET_TILES_DEFAULT);

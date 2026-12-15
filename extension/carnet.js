@@ -609,7 +609,14 @@ function showOff() {
 }
 
 // Réglages changés depuis les Options (ou la configuration d'usine) pendant que la page est ouverte.
+// Avant la fin de la lecture de départ, les nouvelles valeurs sont seulement retenues (early).
+let started = false;
+const early = {};
 function onSettingsChanged(c) {
+  if (!started) {
+    for (const k of [CARNET_ON_KEY, CARNET_TILES_KEY]) if (c[k]) early[k] = c[k].newValue;
+    return;
+  }
   if (c[CARNET_ON_KEY]) {
     const on = c[CARNET_ON_KEY].newValue === true;
     if (!on && !carnetOff) showOff();
@@ -625,10 +632,11 @@ function onSettingsChanged(c) {
 }
 
 (async () => {
+  chrome.storage.local.onChanged.addListener(onSettingsChanged); // avant toute lecture : un changement pendant celle-ci n'est pas perdu
   await loadLang();
   applyI18n();
-  const st = await chrome.storage.local.get([CARNET_ON_KEY, CARNET_TILES_KEY]);
-  chrome.storage.local.onChanged.addListener(onSettingsChanged);
+  const st = { ...(await chrome.storage.local.get([CARNET_ON_KEY, CARNET_TILES_KEY])), ...early };
+  started = true;
   if (st[CARNET_ON_KEY] !== true) return showOff(); // désactivé : ni carte, ni tuile, ni verrou
   map = initMap($("map"), carnetTileUrl(st[CARNET_TILES_KEY]));
   pins = L.layerGroup().addTo(map);
