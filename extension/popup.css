@@ -70,10 +70,9 @@ h1 { font-size: 16px; font-weight: 750; letter-spacing: -.01em; margin: 0; }
 .brand picture { display: flex; flex: none; } /* icône claire ou sombre selon le thème */
 .brand img { width: 16px; height: 16px; flex: none; } /* taille d'une icône dessinée au pixel (16, ou 32 en haute définition) : nette */
 #pin { margin-left: auto; }
-html.panel #organize { margin-left: auto; }
-/* Panneau latéral : prend la largeur de la colonne, sans bouton « Garder ouvert » */
+/* Panneau latéral : prend la largeur de la colonne ; le bouton « colonne » y est enfoncé
+   (un clic ramène la fenêtre) */
 html.panel body { width: auto; }
-html.panel #pin { display: none; }
 
 /* Boutons-icônes */
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 28px; height: 28px; padding: 0 6px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r-control); background: Canvas; color: inherit; font: 600 12px system-ui, sans-serif; cursor: pointer; }
@@ -86,6 +85,7 @@ html.panel #pin { display: none; }
 #organize, html.panel #settings { padding: 0 9px 0 7px; }
 #organize[aria-pressed="true"] { background: var(--ink-btn); color: var(--on-accent); border-color: var(--ink-btn); padding: 0 9px 0 7px; }
 #organize[aria-pressed="true"] .done { display: inline; }
+#pin[aria-pressed="true"] { background: color-mix(in srgb, CanvasText 9%, Canvas); border-color: color-mix(in srgb, CanvasText 45%, Canvas); } /* colonne : enfoncé, sans peser comme « Terminé » */
 
 input[type=search] { width: 100%; box-sizing: border-box; padding: 7px 9px; font-size: 14px; border: 1px solid color-mix(in srgb, CanvasText 35%, transparent); border-radius: var(--r-control); background: Canvas; color: inherit; }
 input[type=search]:focus-visible { outline-offset: 0; }

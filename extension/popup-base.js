@@ -72,12 +72,26 @@ chrome.windows.getCurrent().then(async (w) => {
 });
 
 const headMsg = document.getElementById("headMsg"); // erreurs du bouton colonne, juste sous l'en-tête
-document.getElementById("pin").addEventListener("click", () => {
+// Bouton « colonne » : un interrupteur. Dans la fenêtre, il ouvre la colonne ; dans la colonne
+// (enfoncé), il ramène la fenêtre. Le dernier choix est retenu sur cet ordinateur (non
+// synchronisé : au bureau la colonne, chez soi la fenêtre) : l'icône de l'extension et son
+// raccourci rouvrent ce mode-là.
+const pinBtn = document.getElementById("pin");
+pinBtn.setAttribute("aria-pressed", String(!isPopup));
+if (!isPopup) pinBtn.dataset.i18nTitle = "main.unpin.title";
+pinBtn.addEventListener("click", () => {
+  if (!isPopup) { // colonne → fenêtre
+    chrome.storage.local.set({ preferredMode: "popup" }).finally(async () => {
+      try { if (chrome.sidePanel && chrome.sidePanel.close && windowId !== null) await chrome.sidePanel.close({ windowId }); } catch (_) { /* Chrome plus ancien */ }
+      window.close();
+    });
+    return;
+  }
   if (windowId === null || !chrome.sidePanel) {
     flash(t("main.panelUnavailable"), headMsg, "err"); // se replie après 15 s, comme les autres messages
     return;
   }
-  chrome.sidePanel.open({ windowId }).then(() => window.close(), () => {
+  chrome.sidePanel.open({ windowId }).then(() => chrome.storage.local.set({ preferredMode: "panel" }).finally(() => window.close()), () => {
     flash(t("main.panelError"), headMsg, "err");
   });
 });
