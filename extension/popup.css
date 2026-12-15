@@ -86,6 +86,7 @@ html.panel body { width: auto; }
 #organize[aria-pressed="true"] { background: var(--ink-btn); color: var(--on-accent); border-color: var(--ink-btn); padding: 0 9px 0 7px; }
 #organize[aria-pressed="true"] .done { display: inline; }
 #pin[aria-pressed="true"] { background: color-mix(in srgb, CanvasText 9%, Canvas); border-color: color-mix(in srgb, CanvasText 45%, Canvas); } /* colonne : enfoncé, sans peser comme « Terminé » */
+@media (prefers-color-scheme: dark) { #pin[aria-pressed="true"] { background: color-mix(in srgb, CanvasText 26%, Canvas); border-color: color-mix(in srgb, CanvasText 75%, Canvas); } } /* en sombre, un gris plus clair : l'état se voit */
 
 input[type=search] { width: 100%; box-sizing: border-box; padding: 7px 9px; font-size: 14px; border: 1px solid color-mix(in srgb, CanvasText 35%, transparent); border-radius: var(--r-control); background: Canvas; color: inherit; }
 input[type=search]:focus-visible { outline-offset: 0; }

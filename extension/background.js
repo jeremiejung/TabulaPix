@@ -146,6 +146,10 @@ if (chrome.sidePanel && chrome.sidePanel.onClosed) chrome.sidePanel.onClosed.add
 chrome.tabs.onActivated.addListener(() => syncActionWithPanel());
 chrome.windows.onFocusChanged.addListener(() => syncActionWithPanel());
 syncActionWithPanel();
+// Au démarrage de Chrome (et à l'installation ou la mise à jour) : le mode retenu s'applique
+// tout de suite, sans attendre un changement d'onglet.
+chrome.runtime.onStartup.addListener(() => syncActionWithPanel());
+chrome.runtime.onInstalled.addListener(() => syncActionWithPanel());
 
 // Ne garde que les recherches qui pointent, en https, vers le site déclaré
 // pour cette agence (config.js ou agence ajoutée par l'utilisateur).

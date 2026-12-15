@@ -51,6 +51,11 @@ langSelect.addEventListener("change", async () => {
 // Le même fichier sert de popup et de panneau latéral.
 const isPopup = chrome.extension.getViews({ type: "popup" }).includes(window);
 if (!isPopup) document.documentElement.classList.add("panel");
+// La vraie colonne latérale (ni la popup, ni la page ouverte dans un onglet pour un import) :
+// elle retient elle-même la colonne comme mode de l'icône. Pas la popup : Chrome la ferme
+// dès que la colonne s'ouvre, avant qu'elle ait pu l'enregistrer.
+const isSidePanel = !isPopup && !chrome.extension.getViews({ type: "tab" }).includes(window);
+if (isSidePanel) chrome.storage.local.set({ preferredMode: "panel" }).catch(() => {});
 
 // L'identifiant de la fenêtre est lu dès l'ouverture : Chrome n'autorise
 // l'ouverture du panneau que directement dans le clic.
@@ -91,7 +96,9 @@ pinBtn.addEventListener("click", () => {
     flash(t("main.panelUnavailable"), headMsg, "err"); // se replie après 15 s, comme les autres messages
     return;
   }
-  chrome.sidePanel.open({ windowId }).then(() => chrome.storage.local.set({ preferredMode: "panel" }).finally(() => window.close()), () => {
+  chrome.storage.local.set({ preferredMode: "panel" }).catch(() => {}); // envoyé tout de suite (la colonne le refait en s'ouvrant)
+  chrome.sidePanel.open({ windowId }).then(() => window.close(), () => {
+    chrome.storage.local.set({ preferredMode: "popup" }).catch(() => {}); // colonne refusée : la fenêtre reste le mode
     flash(t("main.panelError"), headMsg, "err");
   });
 });
