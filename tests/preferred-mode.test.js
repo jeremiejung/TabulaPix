@@ -1,5 +1,6 @@
 // Mode retenu : le dernier choix (fenêtre ou colonne) décide de ce qu'ouvre l'icône de
-// l'extension ; dans la colonne, le bouton « colonne » est enfoncé et ramène la fenêtre.
+// l'extension ; dans la colonne, le bouton « colonne » est enfoncé et ramène la fenêtre. La
+// colonne s'enregistre elle-même en s'ouvrant (la popup, fermée par Chrome, n'en a pas le temps).
 const { chromium } = require('playwright');
 const [EXT] = process.argv.slice(2);
 const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
@@ -15,6 +16,7 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   // Hors popup (ouverte dans un onglet, comme la colonne) : le bouton est enfoncé et ramène la fenêtre.
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li');
+  check('page ouverte dans un onglet (import…) : le mode retenu ne change pas', (await sw.evaluate(() => chrome.storage.local.get('preferredMode'))).preferredMode === 'panel');
   const b = await p.evaluate(() => { const x = document.getElementById('pin'); return { shown: x.getClientRects().length > 0, pressed: x.getAttribute('aria-pressed'), label: x.getAttribute('aria-label') }; });
   check('colonne : bouton visible, enfoncé, « Revenir à la fenêtre »', b.shown && b.pressed === 'true' && /Revenir à la fenêtre/.test(b.label), JSON.stringify(b));
   await p.evaluate(() => document.getElementById('pin').click()).catch(() => {});
