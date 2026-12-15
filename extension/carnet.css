@@ -1,0 +1,10 @@
+:root { --paper: #f6f5f1; --ink: #141414; --muted: #5f5f5f; --hair: #cfcdc6; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --paper: #141516; --ink: #ecebe7; --muted: #a3a29d; --hair: #3a3b3d; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.4 system-ui, sans-serif; display: flex; flex-direction: column; min-height: 100vh; }
+.top { padding: 12px 16px 8px; border-bottom: 2px solid var(--ink); }
+h1 { margin: 0; font-size: 1.4rem; font-weight: 850; }
+main { flex: 1; display: flex; padding: 12px 16px 0; }
+#map { flex: 1; min-height: 420px; border: 1px solid var(--hair); }
+.credits { margin: 0; padding: 6px 16px 10px; color: var(--muted); font-size: 12px; }
+.leaflet-container { font: inherit; }
