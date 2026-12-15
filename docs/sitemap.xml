@@ -12,4 +12,16 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://tabulapix.com/en/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://tabulapix.com/"/>
   </url>
+  <url>
+    <loc>https://tabulapix.com/faq/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://tabulapix.com/faq/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://tabulapix.com/en/faq/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://tabulapix.com/faq/"/>
+  </url>
+  <url>
+    <loc>https://tabulapix.com/en/faq/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://tabulapix.com/faq/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://tabulapix.com/en/faq/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://tabulapix.com/faq/"/>
+  </url>
 </urlset>

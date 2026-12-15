@@ -364,6 +364,17 @@ footer .px { color: var(--pix); } /* ♡, point final et points de la version : 
   .install:active, .popup form button:active, .videos .play:active .face { transform: none; }
 }
 
+/* Questions fréquentes : un titre de rubrique, des questions en intertitres, des réponses courtes ;
+   chaque question a son ancre (lien à envoyer à un collègue) */
+.faq-head h1 { font-size: clamp(2.25rem, 5vw, 3.5rem); max-width: none; margin-bottom: 16px; }
+.faq-nav { max-width: none; margin: 0; font-weight: 650; color: var(--muted); }
+.faq-nav a { color: var(--ink); }
+.faq h3 { margin: 26px 0 6px; scroll-margin-top: 16px; }
+.faq h2 + h3 { margin-top: 0; }
+.faq h3:target { text-decoration: underline; text-decoration-color: var(--pix); text-decoration-thickness: 2px; text-underline-offset: 0.2em; } /* la question ouverte par un lien */
+.faq code { font-size: 0.9em; overflow-wrap: anywhere; }
+.faq-back { margin: 26px 0 30px; }
+
 /* Page 404 : un titre à la mesure du message, la version anglaise dessous */
 .h404 { font-size: clamp(2.25rem, 5vw, 3.5rem); max-width: none; }
 .h404 span { display: block; margin-top: 0.2em; font-size: 0.55em; font-weight: 700; letter-spacing: -0.02em; color: var(--muted); }
