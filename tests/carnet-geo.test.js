@@ -32,6 +32,12 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   check('alt : londres', (await ev(() => searchPlaces('londres')[0].name)) === 'London');
   check('alt : cologne', (await ev(() => searchPlaces('Cologne')[0].name)) === 'Köln');
+  const first = (q) => ev((x) => { const r = searchPlaces(x)[0]; return r ? r.name + ' ' + r.country : ''; }, q);
+  check('alt : copenhague', (await first('copenhague')) === 'Copenhagen DK', await first('copenhague'));
+  check('alt : lisbonne', (await first('lisbonne')) === 'Lisbon PT', await first('lisbonne'));
+  check('alt : vienne -> Vienna AT', (await first('vienne')) === 'Vienna AT', await first('vienne'));
+  check('alt : venise', (await first('venise')) === 'Venice IT', await first('venise'));
+  check('alt : munchen', (await first('munchen')) === 'Munich DE', await first('munchen'));
   check('petite commune', (await ev(() => searchPlaces('Barcelonnette').length)) >= 1);
 
   const d = await ev(() => distanceKm({ lat: 48.8566, lon: 2.3522 }, { lat: 48.5734, lon: 7.7521 }));
@@ -41,6 +47,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     { id: 'x' }, { id: 'lyon', lat: 45.764, lon: 4.8357 }, { id: 'colmar', lat: 48.0794, lon: 7.3585 },
   ], { lat: 48.5734, lon: 7.7521 }).map((q) => q.id + ':' + (q.km == null ? '-' : Math.round(q.km))));
   check('tri par distance', sorted[0].startsWith('colmar') && sorted[1].startsWith('lyon') && sorted[2] === 'x:-', sorted);
+
+  const zero = await ev(() => sortByDistance([{ id: 'x' }, { id: 'zero', lat: 0, lon: 0 }], { lat: 1, lon: 1 }).map((q) => q.id + ':' + (q.km == null ? '-' : 'km')));
+  check('0,0 est un vrai lieu', zero[0] === 'zero:km' && zero[1] === 'x:-', zero);
 
   check('pays fr', (await ev(() => countryName('DE', 'fr'))) === 'Allemagne');
   check('pays en', (await ev(() => countryName('DE', 'en'))) === 'Germany');

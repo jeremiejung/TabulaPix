@@ -1,31 +1,31 @@
 // Lieux embarqués : GeoNames (CC BY 4.0), via all-the-cities. Fichier généré par tools/geo/build-places.js, ne pas modifier à la main.
 // Une ligne par lieu : nom|noms alternatifs FR/EN séparés par ;|pays ISO2|lat|lon|3*ln(population) en base 36 (trié par population décroissante), lat et lon en millièmes de degré.
-const PLACES = `Shanghai|Shanghaï|CN|31222|121458|1f
-Istanbul||TR|41014|28950|1e
+const PLACES = `Shanghai||CN|31222|121458|1f
+Istanbul|Constantinople|TR|41014|28950|1e
 Buenos Aires||AR|-34613|-58377|1d
 Mumbai|Bombay|IN|19073|72883|1d
-Mexico City|Mexico;Ciudad de Mexico|MX|19428|-99128|1d
+Mexico City|Ciudad de México;Mexico;Mexico DF|MX|19428|-99128|1d
 Beijing|Pékin;Peking|CN|39908|116397|1d
 Karachi||PK|24861|67010|1d
 Tianjin|Tientsin|CN|39142|117177|1d
 Guangzhou|Canton|CN|23117|113250|1d
 Delhi|New Delhi;Nouvelle Delhi|IN|28652|77231|1d
-Moscow|Moscou|RU|55752|37616|1c
+Moscow|Moskva;Moscou|RU|55752|37616|1c
 Shenzhen||CN|22546|114068|1c
 Dhaka|Dacca|BD|23710|90407|1c
-Seoul|Séoul|KR|37566|126978|1c
-São Paulo|Sao Paulo|BR|-23547|-46636|1c
+Seoul||KR|37566|126978|1c
+São Paulo||BR|-23547|-46636|1c
 Wuhan||CN|30583|114267|1c
 Lagos||NG|6454|3395|1c
 Jakarta|Djakarta|ID|-6215|106845|1c
-Tokyo|Tôkyô|JP|35690|139692|1c
+Tokyo||JP|35690|139692|1c
 New York City|New York;NYC|US|40714|-74006|1c
 Dongguan||CN|23018|113749|1c
-Taipei|Taïpei|TW|25048|121532|1c
+Taipei||TW|25048|121532|1c
 Kinshasa||CD|-4328|15314|1c
 Lima||PE|-12043|-77028|1c
-Cairo|Le Caire;Caire|EG|30063|31250|1c
-Bogotá|Bogota|CO|4610|-74082|1c
+Cairo|Al Qāhirah;Le Caire;Caire|EG|30063|31250|1c
+Bogotá||CO|4610|-74082|1c
 London|Londres|GB|51509|-126|1c
 Chongqing||CN|29563|106553|1b
 Chengdu||CN|30667|104067|1b
@@ -33,7 +33,7 @@ Baghdad|Bagdad|IQ|33341|44401|1b
 Nanjing||CN|32062|118778|1b
 Tehran|Téhéran|IR|35694|51422|1b
 Nanchong||CN|30795|106085|1b
-Hong Kong|Hong-Kong|HK|22278|114175|1b
+Hong Kong||HK|22278|114175|1b
 Xi’an||CN|34258|108929|1b
 Lahore||PK|31558|74351|1b
 Shenyang||CN|41792|123433|1b
@@ -45,7 +45,7 @@ Suzhou||CN|31304|120595|1a
 Shantou||CN|23368|116715|1a
 Bangkok||TH|13754|100501|1a
 Bengaluru||IN|12972|77594|1a
-Saint Petersburg|Saint-Pétersbourg|RU|59939|30314|1a
+Saint Petersburg|Sankt-Peterburg;Saint-Pétersbourg|RU|59939|30314|1a
 Santiago|Santiago du Chili|CL|-33457|-70648|1a
 Kolkata|Calcutta|IN|22563|88363|1a
 Sydney||AU|-33868|151207|1a
@@ -54,13 +54,13 @@ Jinan||CN|36668|116997|1a
 Chennai|Madras|IN|13088|80278|1a
 Zhengzhou||CN|34758|113649|1a
 Melbourne||AU|-37814|144963|1a
-Riyadh|Riyad|SA|24688|46722|1a
+Riyadh|Ar Riyāḑ;Riyad|SA|24688|46722|1a
 Changchun||CN|43880|125323|1a
 Dalian||CN|38912|121602|1a
 Los Angeles||US|34052|-118244|1a
 Chittagong||BD|22338|91832|1a
 Kunming||CN|25039|102718|19
-Alexandria|Alexandrie|EG|31202|29916|19
+Alexandria|Al Iskandarīyah;Alexandrie|EG|31202|29916|19
 Ahmedabad||IN|23026|72587|19
 Qingdao||CN|36065|120380|19
 Busan||KR|35102|129030|19
@@ -94,7 +94,7 @@ Changsha||CN|28199|112971|19
 Kabul|Kaboul|AF|34528|69172|19
 Ürümqi||CN|43801|87600|19
 Caracas||VE|10488|-66879|19
-Dubai|Dubaï|AE|25077|55309|19
+Dubai||AE|25077|55309|19
 Pune||IN|18520|73855|19
 Sūrat||IN|21196|72830|19
 Jeddah||SA|21490|39186|19
@@ -119,7 +119,7 @@ Osaka||JP|34694|135502|18
 Mogadishu||SO|2037|45344|18
 Daegu||KR|35870|128591|18
 Faisalabad||PK|31416|73090|18
-İzmir|Smyrne;Izmir|TR|38413|27138|18
+İzmir|Smyrne|TR|38413|27138|18
 Dakar||SN|14694|-17444|18
 Lucknow||IN|26839|80923|18
 Giza||EG|30009|31209|18
@@ -128,18 +128,18 @@ Cali||CO|3437|-76522|18
 Surabaya||ID|-7249|112751|18
 Belo Horizonte||BR|-19921|-43938|18
 Nanchang||CN|28684|115853|18
-Rome||IT|41892|12511|18
+Rome|Roma|IT|41892|12511|18
 Mashhad||IR|36316|59568|18
 Brooklyn||US|40650|-73950|18
 Houston||US|29763|-95363|18
 Queens||US|40681|-73837|18
 Nagpur||IN|21146|79085|18
 Maracaibo||VE|10667|-71612|18
-Brasília|Brasilia|BR|-15780|-47930|18
+Brasília||BR|-15780|-47930|18
 Santo Domingo||DO|18472|-69892|18
 Nagoya||JP|35181|136906|18
 Brisbane||AU|-27468|153028|18
-Havana|La Havane|CU|23133|-82383|18
+Havana|La Habana;La Havane;Habana|CU|23133|-82383|18
 Paris||FR|48853|2349|18
 Al Mawşil al Jadīdah||IQ|36333|43106|18
 Johannesburg|Johannesbourg|ZA|-26202|28044|18
@@ -155,11 +155,11 @@ Accra||GH|5556|-197|17
 Guayaquil||EC|-2196|-79886|17
 Ordos||CN|39609|109782|17
 Sanaa||YE|15355|44207|17
-Beirut|Beyrouth|LB|33893|35502|17
+Beirut|Bayrūt;Beyrouth|LB|33893|35502|17
 Perth||AU|-31952|115861|17
 Sapporo||JP|43067|141350|17
 Jilin||CN|43851|126560|17
-Bucharest||RO|44432|26106|17
+Bucharest|București;Bucarest|RO|44432|26106|17
 Camayenne||GN|9535|-13688|17
 Indore||IN|22718|75833|17
 Iztapalapa||MX|19355|-99062|17
@@ -173,16 +173,16 @@ Budapest||HU|47498|19040|17
 Mosul||IQ|36335|43119|17
 Hamburg||DE|53551|9993|17
 Curitiba||BR|-25428|-49273|17
-Warsaw||PL|52230|21012|17
+Warsaw|Warszawa;Varsovie|PL|52230|21012|17
 Bandung||ID|-6922|107607|17
 Soweto||ZA|-26268|27858|17
-Vienna||AT|48208|16372|17
+Vienna|Wien;Vienne|AT|48208|16372|17
 Rabat||MA|34013|-6833|17
 Ecatepec de Morelos||MX|19605|-99061|17
 Barcelona|Barcelone|ES|41389|2159|17
 Pretoria||ZA|-25745|28188|17
 Aleppo||SY|36201|37161|17
-Montréal|Montreal|CA|45509|-73588|17
+Montréal||CA|45509|-73588|17
 Kunshan||CN|31378|120954|17
 Manila|Manille|PH|14604|120982|17
 Patna||IN|25594|85136|17
@@ -191,7 +191,7 @@ Manaus||BR|-3102|-60025|17
 Xinyang||CN|32123|114066|17
 Kaduna||NG|10526|7439|17
 Phnom Penh||KH|11562|104916|17
-Damascus|Damas|SY|33510|36291|17
+Damascus|Dimashq;Damas|SY|33510|36291|17
 Philadelphia|Philadelphie|US|39952|-75164|17
 Phoenix||US|33448|-112074|17
 Isfahan||IR|32652|51675|17
@@ -204,7 +204,7 @@ Stockholm||SE|59329|18069|17
 Caloocan City||PH|14650|120968|17
 Guadalajara||MX|20667|-103392|17
 Manhattan||US|40783|-73966|17
-Asunción|Asuncion|PY|-25286|-57647|17
+Asunción||PY|-25286|-57647|17
 Recife||BR|-8054|-34881|17
 Daejeon||KR|36349|127385|17
 San Antonio||US|29424|-98494|17
@@ -218,7 +218,7 @@ Palembang||ID|-2917|104746|17
 Multan||PK|30197|71478|17
 Tirunelveli||IN|8727|77684|17
 Puebla||MX|19038|-98203|17
-Hanoi|Hanoï|VN|21025|105841|17
+Hanoi||VN|21025|105841|17
 Kharkiv|Kharkov|UA|49981|36253|17
 Agra||IN|27183|78017|17
 Córdoba||AR|-31413|-64181|17
@@ -252,7 +252,7 @@ Khulna||BD|22810|89564|16
 Douala||CM|4048|9704|16
 Gorakhpur||IN|29448|75672|16
 Sharjah||AE|25337|55412|16
-Mecca||SA|21427|39826|16
+Mecca|Makkah;La Mecque|SA|21427|39826|16
 Makassar||ID|-5149|119432|16
 Juárez||MX|31720|-106461|16
 Kawasaki||JP|35521|139717|16
@@ -270,19 +270,19 @@ Pimpri||IN|18623|73807|16
 Nizhniy Novgorod||RU|56329|44002|16
 Amman||JO|31955|35945|16
 Budta||PH|7204|124440|16
-Belgrade||RS|44804|20465|16
+Belgrade|Beograd|RS|44804|20465|16
 Montevideo||UY|-34903|-56188|16
 Lusaka||ZM|-15407|28287|16
 Xuchang||CN|34032|113863|16
 Kalyān||IN|19244|73136|16
 Thāne||IN|19197|72964|16
-Munich||DE|48137|11575|16
+Munich|München|DE|48137|11575|16
 Ra’s Bayrūt||LB|33900|35483|16
 Shiraz||IR|29610|52531|16
 Adana||TR|36986|35325|16
 Suwon||KR|37291|127009|16
 León de los Aldama||MX|21129|-101674|16
-Milan||IT|45464|9190|16
+Milan|Milano|IT|45464|9190|16
 Port-au-Prince||HT|18543|-72339|16
 Adelaide||AU|-34929|138599|16
 Meerut||IN|28980|77706|16
@@ -308,10 +308,10 @@ Rosario||AR|-32947|-60639|16
 Guiyang||CN|26583|106717|16
 Goiânia||BR|-16679|-49254|16
 Guarulhos||BR|-23463|-46533|16
-Prague||CZ|50088|14421|16
+Prague|Praha|CZ|50088|14421|16
 Varanasi||IN|25317|83010|16
 Batam||ID|1149|104025|16
-Copenhagen||DK|55676|12566|16
+Copenhagen|København;Copenhague|DK|55676|12566|16
 Sofia||BG|42698|23324|16
 Tripoli||LY|32887|13187|16
 Port Harcourt||NG|4777|7013|16
@@ -355,7 +355,7 @@ San Jose||US|37339|-121895|16
 Donetsk||UA|48023|37802|16
 Dublin||IE|53333|-6249|16
 Calgary||CA|51050|-114085|16
-Brussels|Bruxelles|BE|50850|4349|16
+Brussels|Bruxelles;Brussel|BE|50850|4349|16
 Aurangabad||IN|19878|75342|15
 Volgograd||RU|48719|44502|15
 Nova Iguaçu||BR|-22759|-43451|15
@@ -375,11 +375,11 @@ Zaria||NG|11111|7723|15
 Managua||NI|12133|-86250|15
 Port Elizabeth||ZA|-33961|25615|15
 Fès||MA|34033|-5000|15
-Köln|Cologne;Koln|DE|50933|6950|15
+Köln|Cologne|DE|50933|6950|15
 Ulsan||KR|35537|129317|15
 Chandigarh||IN|30736|76788|15
 Coimbatore||IN|11006|76966|15
-Naples||IT|40852|14268|15
+Naples|Napoli|IT|40852|14268|15
 Maceió||BR|-9666|-35735|15
 Cartagena||CO|10400|-75514|15
 Changzhou||CN|31774|119954|15
@@ -413,7 +413,7 @@ Konya||TR|37871|32485|15
 Mbuji-Mayi||CD|-6136|23590|15
 Vijayawada||IN|16507|80647|15
 Pikine||SN|14765|-17391|15
-Turin||IT|45070|7687|15
+Turin|Torino|IT|45070|7687|15
 Mysore||IN|12298|76639|15
 Jacksonville||US|30332|-81656|15
 Wenzhou||CN|27999|120667|15
@@ -451,7 +451,7 @@ Chihuahua||MX|28635|-106089|15
 Nanning||CN|22817|108317|15
 Freetown||SL|8487|-13236|15
 Johor Bahru||MY|1466|103758|15
-Jerusalem|Jérusalem|IL|31769|35216|15
+Jerusalem||IL|31769|35216|15
 Bandar Lampung||ID|-5429|105261|15
 Bogor||ID|-6594|106789|15
 Narela||IN|28853|77093|15
@@ -490,7 +490,7 @@ Bhubaneshwar||IN|20272|85834|15
 Qinhuangdao||CN|39932|119588|15
 Hengyang||CN|26889|112619|15
 Antalya||TR|36908|30696|15
-Kraków|Cracovie;Krakow;Cracow|PL|50061|19937|15
+Kraków|Cracovie;Cracow|PL|50061|19937|15
 Alīgarh||IN|27881|78075|15
 Da Nang||VN|16068|108221|15
 Pietermaritzburg||ZA|-29617|30393|15
@@ -532,7 +532,7 @@ Zhuzhou||CN|27833|113150|14
 Subang Jaya||MY|3044|101581|14
 Bhiwandi||IN|19300|73059|14
 Pekanbaru||ID|517|101442|14
-Sevilla|Séville;Seville|ES|37383|-5973|14
+Sevilla|Séville|ES|37383|-5973|14
 Tol’yatti||RU|53530|49346|14
 Jaboatão||BR|-8180|-35001|14
 Shizuoka||JP|34983|138383|14
@@ -579,7 +579,7 @@ Boston||US|42358|-71060|14
 Puyang Chengguanzhen||CN|35705|115014|14
 Nantong||CN|32030|120875|14
 Mudanjiang||CN|44583|129600|14
-Athens|Athènes|GR|37984|23728|14
+Athens|Athína;Athènes|GR|37984|23728|14
 Santo André||BR|-23664|-46538|14
 Nouakchott||MR|18086|-15978|14
 Pointe-Noire||CG|-4776|11864|14
@@ -682,7 +682,7 @@ Irkutsk||RU|52298|104296|14
 Blantyre||MW|-15785|35009|14
 New Kingston||JM|18007|-76783|14
 Üsküdar||TR|41023|29014|14
-Genoa||IT|44405|8944|14
+Genoa|Genova;Gênes|IT|44405|8944|14
 Cuttack||IN|20465|85879|14
 Oslo||NO|59913|10746|14
 Hachiōji||JP|35656|139324|14
@@ -761,7 +761,7 @@ Ta’if||SA|21270|40416|14
 Beira||MZ|-19844|34839|14
 Guntur||IN|16300|80457|14
 Touba||SN|14850|-15883|14
-Québec|Quebec|CA|46812|-71215|14
+Québec||CA|46812|-71215|14
 Hamadān||IR|34799|48515|14
 Cangzhou||CN|38317|116867|14
 San Salvador||SV|13689|-89187|14
@@ -778,7 +778,7 @@ Tyumen||RU|57152|65527|13
 Durgapur||IN|23516|87308|13
 Victoria de Durango||MX|24020|-104658|13
 Ajmer||IN|26452|74639|13
-Lisbon||PT|38717|-9133|13
+Lisbon|Lisboa;Lisbonne|PT|38717|-9133|13
 Changde||CN|29032|111698|13
 Jiaozuo||CN|35240|113233|13
 Ulhasnagar||IN|19217|73150|13
@@ -810,7 +810,7 @@ Arāk||IR|34095|49698|13
 Astrakhan||RU|46350|48041|13
 Zhuhai||CN|22277|113568|13
 Pohang||KR|36029|129365|13
-Nürnberg|Nuremberg;Nurnberg|DE|49454|11078|13
+Nürnberg|Nuremberg|DE|49454|11078|13
 Shashi||CN|30307|112245|13
 Makhachkala||RU|42976|47502|13
 Cimahi||ID|-6872|107543|13
@@ -853,7 +853,7 @@ Kansas City||US|39100|-94579|13
 Yinchuan||CN|38468|106273|13
 Skopje||MK|41996|21431|13
 Vereeniging||ZA|-26673|27926|13
-The Hague||NL|52077|4299|13
+The Hague|Den Haag;La Haye|NL|52077|4299|13
 Long Beach||US|33767|-118189|13
 Mixco||GT|14631|-90607|13
 Lyon||FR|45748|4847|13
@@ -877,7 +877,7 @@ Atlanta||US|33749|-84388|13
 Kananga||CD|-5896|22417|13
 Bloemfontein||ZA|-29121|26214|13
 Xiangyang||CN|32042|112145|13
-Gdańsk|Dantzig;Gdansk|PL|54352|18649|13
+Gdańsk|Dantzig|PL|54352|18649|13
 Calabar||NG|4959|8327|13
 Dadukou||CN|26548|101705|13
 Joinville||BR|-26304|-48846|13
@@ -953,7 +953,7 @@ Ananindeua||BR|-1366|-48372|13
 Balikpapan||ID|-1268|116829|13
 Brampton||CA|43683|-79766|13
 Toulouse||FR|43604|1444|13
-Tel Aviv|Tel-Aviv|IL|32081|34781|13
+Tel Aviv||IL|32081|34781|13
 Namangan||UZ|40998|71673|13
 Katsina||NG|12991|7602|13
 Welkom||ZA|-27977|26735|13
@@ -1016,7 +1016,7 @@ Gaza||PS|31502|34467|13
 Kursk||RU|51737|36187|13
 Tonalá||MX|20624|-103234|13
 Jeju City||KR|33510|126522|13
-Panamá|Panama;Panama City|PA|8994|-79520|13
+Panamá|Panama City|PA|8994|-79520|13
 Xochimilco||MX|19255|-99104|13
 Szczecin||PL|53429|14553|13
 Biên Hòa||VN|10945|106824|13
@@ -1179,7 +1179,7 @@ Benito Juarez||MX|19398|-99158|12
 Bilbao||ES|43263|-2925|12
 Santiago del Estero||AR|-27795|-64261|12
 Takatsuki||JP|34848|135617|12
-Thessaloníki|Thessalonique;Thessaloniki|GR|40644|22931|12
+Thessaloníki|Thessalonique|GR|40644|22931|12
 Villahermosa||MX|17987|-92930|12
 Barinas||VE|8623|-70207|12
 Neiva||CO|2927|-75282|12
@@ -1197,7 +1197,7 @@ Lapu-Lapu City||PH|10310|123949|12
 Punāsa||IN|22235|76393|12
 Diepsloot||ZA|-25933|28012|12
 Muzaffarnagar||IN|29471|77703|12
-Florence||IT|43779|11246|12
+Florence|Firenze|IT|43779|11246|12
 Sanandaj||IR|35315|46999|12
 Latur||IN|18397|76568|12
 Campina Grande||BR|-7231|-35881|12
@@ -1221,7 +1221,7 @@ Iligan||PH|8229|124243|12
 Soledad||CO|10918|-74765|12
 Shiqi||CN|22517|113385|12
 Piracicaba||BR|-22725|-47649|12
-Zürich|Zurich|CH|47367|8550|12
+Zürich||CH|47367|8550|12
 Kūkatpalli||IN|17485|78414|12
 Jhang Sadr||PK|31270|72317|12
 Arusha||TZ|-3367|36683|12
@@ -2384,7 +2384,7 @@ Bhusāval||IN|21044|75785|10
 Pak Kret||TH|13913|100499|10
 Khandwa||IN|21824|76351|10
 Santander||ES|43465|-3804|10
-Liège|Liege|BE|50634|5567|10
+Liège||BE|50634|5567|10
 Cúa||VE|10162|-66882|10
 Sakura||JP|35717|140233|10
 Kamensk-Ural’skiy||RU|56419|61933|10
@@ -3735,7 +3735,7 @@ Settat||MA|33001|-7617|z
 Cagua||VE|10186|-67459|z
 Odessa||US|31846|-102368|z
 Mandimba||MZ|-14352|35651|z
-Reykjavík|Reykjavik|IS|64135|-21895|z
+Reykjavík||IS|64135|-21895|z
 San Jose||PH|12353|121068|z
 Damoh||IN|23833|79442|z
 Shimotoda||JP|35815|139685|z
@@ -8841,7 +8841,7 @@ Tarma||PE|-11419|-75690|x
 Tulun||RU|54564|100581|x
 Lingen||DE|52521|7318|x
 Marseille 10||FR|43279|5415|x
-Venice||IT|45437|12333|x
+Venice|Venezia;Venise|IT|45437|12333|x
 Winterhude||DE|53600|10000|x
 Coronel Oviedo||PY|-25444|-56440|x
 Barreiro||PT|38663|-9072|x
@@ -22501,7 +22501,7 @@ Barrington||US|41741|-71309|t
 Ilanskiy||RU|56233|96065|t
 Ushibukamachi||JP|32201|130022|t
 Āthagarh||IN|20520|85630|t
-Washington|Washington D.C.;Washington DC|US|40704|-89407|t
+Washington||US|40704|-89407|t
 Kumla||SE|59128|15143|t
 Amaraji||BR|-8383|-35452|t
 Losheim||DE|49510|6745|t
@@ -25409,7 +25409,7 @@ Waycross||US|31214|-82356|t
 Hawick||GB|55423|-2787|t
 Ruíz||MX|21951|-105144|t
 Yunak||TR|38814|31732|t
-Washington|Washington D.C.;Washington DC|US|38558|-91012|t
+Washington||US|38558|-91012|t
 Wicklow||IE|52975|-6049|t
 Baffa||PK|34438|73224|t
 Chippewa Falls||US|44937|-91393|t
@@ -26153,7 +26153,7 @@ Naberera||TZ|-4200|36933|t
 Sāsni||IN|27703|78083|t
 Esneux||BE|50536|5568|t
 Juquiá||BR|-24321|-47635|t
-Washington|Washington D.C.;Washington DC|US|40174|-80246|t
+Washington||US|40174|-80246|t
 Vicuña||CL|-30035|-70713|t
 Hard||AT|47483|9683|t
 Assenede||BE|51226|3751|t
@@ -28171,7 +28171,7 @@ Woodmere||US|29858|-90080|s
 Whittlesea||ZA|-32176|26824|s
 São Benedito do Rio Preto||BR|-3334|-43528|s
 Astorga||ES|42459|-6056|s
-Washington|Washington D.C.;Washington DC|US|38659|-87173|s
+Washington||US|38659|-87173|s
 Sankheda||IN|22170|73578|s
 Ursulo Galván||MX|22728|-98322|s
 Alta||NO|69969|23272|s
@@ -32514,7 +32514,7 @@ Walnut Grove||US|45668|-122599|s
 Marseille Vauban||FR|43284|5375|s
 Sapu Padidu||PH|5917|125267|s
 Oberstdorf||DE|47407|10279|s
-Washington|Washington D.C.;Washington DC|US|35547|-77052|s
+Washington||US|35547|-77052|s
 Alice||ZA|-32787|26834|s
 Antri||IN|26058|78210|s
 Santiago Cuautlalpan||MX|19684|-99289|s
@@ -38622,7 +38622,7 @@ São Pedro do Piauí||BR|-5929|-42719|r
 Bussigny||CH|46551|6556|r
 Pimampiro||EC|391|-77941|r
 Seyssins||FR|45162|5687|r
-Washington|Washington D.C.;Washington DC|US|41299|-91693|r
+Washington||US|41299|-91693|r
 Sidqābād||AF|35023|69351|r
 Villa del Río||ES|37981|-4290|r
 Fair Oaks Ranch||US|29746|-98643|r
@@ -38690,7 +38690,7 @@ Waldmünchen||DE|49378|12709|r
 Mercogliano||IT|40922|14745|r
 Park City||US|42348|-87884|r
 Zaragoza||PH|16387|119944|r
-Philadelphia|Philadelphie|US|32772|-89117|r
+Philadelphia||US|32772|-89117|r
 Chehalis||US|46662|-122964|r
 Bjerringbro||DK|56378|9661|r
 Tenares||DO|19374|-70351|r
@@ -41799,7 +41799,7 @@ Villemandeur||FR|47987|2718|q
 Dorgali||IT|40292|9587|q
 Atequiza||MX|20390|-103141|q
 Waslala||NI|13233|-85383|q
-Washington|Washington D.C.;Washington DC|US|40758|-74979|q
+Washington||US|40758|-74979|q
 Ladera Heights||US|33994|-118375|q
 Champion Heights||US|41290|-80846|q
 Tótkomlós||HU|46417|20733|q
@@ -56000,7 +56000,7 @@ San Bartolo Coyotespec||MX|16958|-96709|p
 Alupay||PH|13847|121307|p
 Miercurea Sibiului||RO|45883|23800|p
 Bogdăneşti||RO|47367|26283|p
-Washington|Washington D.C.;Washington DC|US|33737|-82739|p
+Washington||US|33737|-82739|p
 Bad Gastein||AT|47115|13135|p
 Shuangxi||CN|27022|119041|p
 Le Cannet-des-Maures||FR|43392|6340|p
@@ -60650,7 +60650,7 @@ Kostino||RU|58910|53269|o
 Brodokalmak||RU|55575|62082|o
 Kavaklıdere||TR|37445|28363|o
 Enon||US|37331|-77323|o
-Washington|Washington D.C.;Washington DC|US|41631|-73311|o
+Washington||US|41631|-73311|o
 Lake Isabella||US|35618|-118473|o
 Mobridge||US|45537|-100428|o
 Brighton||AU|-35018|138524|o
@@ -96484,7 +96484,7 @@ Färila||SE|61800|15844|m
 Mirna||SI|45955|15062|m
 Zakupne||UA|49119|26338|m
 Dover||US|35401|-93114|m
-Washington|Washington D.C.;Washington DC|US|44274|-69367|m
+Washington||US|44274|-69367|m
 Schwenksville||US|40256|-75464|m
 Müllendorf||AT|47839|16463|m
 Mount Compass||AU|-35347|138620|m
@@ -102460,7 +102460,7 @@ Shelburn||US|39178|-87394|l
 Yale||US|36114|-96699|l
 Alto||US|31650|-95073|l
 Warren||US|40683|-85427|l
-Philadelphia|Philadelphie|US|44155|-75709|l
+Philadelphia||US|44155|-75709|l
 Maitland||AU|-34374|137673|l
 Vauxhall||CA|50067|-112119|l
 Stachy||CZ|49102|13667|l
@@ -104362,7 +104362,7 @@ Zavetnoye||UA|45123|36400|l
 Cave Spring||US|34108|-85336|l
 Pleasanton||US|38178|-94711|l
 Von Ormy||US|29289|-98644|l
-Washington|Washington D.C.;Washington DC|US|39261|-81672|l
+Washington||US|39261|-81672|l
 Union Springs||US|42840|-76693|l
 Reedsville||US|44154|-87957|l
 Pill||AT|47324|11680|l
@@ -108289,7 +108289,7 @@ Koekange||NL|52699|6317|l
 Berlevåg||NO|70858|29086|l
 Urși||RO|44994|24089|l
 Vorobyovo||UA|45329|33247|l
-Washington|Washington D.C.;Washington DC|US|39818|-97051|l
+Washington||US|39818|-97051|l
 Panora||US|41692|-94363|l
 Easton||US|43838|-89807|l
 Mount Morris||US|44114|-89191|l
@@ -110559,7 +110559,7 @@ Winchester||US|38942|-83651|l
 Clarkston||US|42736|-83419|l
 Elbridge||US|43035|-76448|l
 Beaverdale||US|40322|-78697|l
-Washington|Washington D.C.;Washington DC|US|44106|-72433|l
+Washington||US|44106|-72433|l
 Boonville||US|39009|-123366|l
 Pacific City||US|45202|-123963|l
 Yosemite Valley||US|37741|-119578|l
@@ -120737,7 +120737,7 @@ Vacone||IT|42381|12645|f
 Castelpizzuto||IT|41521|14292|f
 Prepotto||IT|46045|13479|f
 Corsione||IT|45001|8145|f
-Washington|Washington D.C.;Washington DC|US|38713|-78159|f
+Washington||US|38713|-78159|f
 Masegoso||ES|38718|-2316|f
 Alsodux||ES|37002|-2595|f
 Villarmentero de Esgueva||ES|41685|-4546|f

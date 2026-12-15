@@ -1,15 +1,13 @@
 {
-  "name": "geo",
+  "name": "tabulapix-geo-tools",
+  "private": true,
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "G\u00e9n\u00e8re extension/data/places.js (hors extension, jamais livr\u00e9).",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "node build-places.js"
   },
-  "keywords": [],
-  "author": "",
   "license": "ISC",
   "dependencies": {
-    "all-the-cities": "^3.1.0"
+    "all-the-cities": "3.1.0"
   }
 }
