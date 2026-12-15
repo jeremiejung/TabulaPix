@@ -9,7 +9,6 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 ## 3.11.19 — 15 December 2026 (Chrome Web Store)
 
 - Window or column: the last mode chosen is remembered on this computer. After “Keep in a column”, the extension icon (and its shortcut) opens the column again; in the column, the same button, pressed, brings the window back. Handy when the screen changes between the office and home.
-
 - Selections row: the same gap under the search button as between the field and the button, and less space below; “+ Selection” stays in full while there is room (it only becomes “+” when the row is full).
 
 ## 3.11.18 — 14 December 2026 (Chrome Web Store)
