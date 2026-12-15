@@ -1,0 +1,247 @@
+// Interface du carnet : création, fiches, recherche de lieu, carte, suppression annulable,
+// clavier, point précis, phrase changée, verrou, et la page sans fonds de carte.
+// Les tuiles sont toujours interceptées (le réseau de test bloque OSM).
+const { chromium } = require('playwright');
+const [EXT] = process.argv.slice(2);
+const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+const PASS = 'phrase de test assez longue';
+const PASS2 = 'autre phrase secrète longue';
+
+async function open(tiles) {
+  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, viewport: { width: 1280, height: 800 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
+  const id = sw.url().split('/')[2];
+  await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', carnetEnabled: true, undoSeconds: 15 })));
+  await ctx.route('https://tile.openstreetmap.org/**', (route) => (tiles ? route.fulfill({ contentType: 'image/png', body: PNG }) : route.abort()));
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await p.goto(`chrome-extension://${id}/carnet.html`);
+  return { ctx, p, errs };
+}
+const T = { timeout: 15000 };
+const ids = (p) => p.$$eval('#people li[data-id]', (ls) => ls.map((l) => l.dataset.id));
+const listed = (p) => p.evaluate(() => Carnet.list());
+
+// Choisit la proposition de lieu dont le texte contient `text` dans la liste `list`.
+async function pick(p, input, list, query, text) {
+  await p.fill(input, query);
+  const opt = p.locator(`${list} [role=option]`, { hasText: text }).first();
+  await opt.waitFor(T);
+  await opt.click();
+}
+async function addPerson(p, f) {
+  await p.click('#addBtn');
+  await p.waitForSelector('#personForm:not([hidden])', T);
+  await p.fill('#pfFirst', f.first); await p.fill('#pfLast', f.last);
+  if (f.email) await p.fill('#pfEmail', f.email);
+  if (f.phone) await p.fill('#pfPhone', f.phone);
+  if (f.city) await pick(p, '#pfCity', '#pfCityList', f.city, f.country);
+  const n = (await ids(p)).length;
+  await p.click('#pfSave');
+  await p.waitForSelector('#personForm', { state: 'hidden', ...T });
+  await p.waitForFunction((n) => document.querySelectorAll('#people li[data-id]').length === n + 1, n, T);
+}
+
+(async () => {
+  const { ctx, p, errs } = await open(true);
+
+  // --- premier usage ---
+  await p.waitForSelector('#lockView:not([hidden])', T);
+  const help = await p.textContent('#lockView');
+  check('premier usage : créer une phrase', /Créer/.test(help) && (await p.isVisible('#pass2')), help);
+  check('aucune récupération possible, dit clairement', /aucune récupération/i.test(help), help);
+  check('le carnet est caché', !(await p.isVisible('#bookView')));
+  await p.fill('#pass1', ''); await p.fill('#pass2', '');
+  await p.click('#lockGo');
+  check('phrase vide refusée', /12/.test(await p.textContent('#lockMsg')), await p.textContent('#lockMsg'));
+  await p.fill('#pass1', 'onze caract'); await p.fill('#pass2', 'onze caract');
+  await p.click('#lockGo');
+  await p.waitForTimeout(300);
+  check('phrase de 11 caractères refusée avec un message', /12/.test(await p.textContent('#lockMsg')), await p.textContent('#lockMsg'));
+  check('rien de créé', (await p.evaluate(() => Carnet.exists())) === false);
+  await p.fill('#pass1', PASS); await p.fill('#pass2', PASS + 'x');
+  await p.click('#lockGo');
+  check('confirmation différente refusée', (await p.textContent('#lockMsg')).length > 0 && (await p.evaluate(() => Carnet.exists())) === false);
+  await p.fill('#pass2', PASS);
+  await p.click('#lockGo');
+  await p.waitForSelector('#bookView', { state: 'visible', ...T });
+  check('carnet créé et ouvert', await p.evaluate(() => Carnet.isUnlocked()));
+  check('liste vide au départ', (await ids(p)).length === 0);
+
+  // --- ajouter ---
+  await addPerson(p, { first: 'Martin', last: 'Durand', email: 'martin@example.org', phone: '03 89 00 00 00', city: 'Colmar', country: 'France' });
+  const martin = (await listed(p)).find((x) => x.lastName === 'Durand');
+  check('fiche enregistrée avec la ville et sa position', martin && martin.city === 'Colmar' && martin.country === 'FR' && Math.abs(martin.lat - 48.08) < 0.1, JSON.stringify(martin));
+  check('Martin Durand, Colmar dans #people', /Martin Durand/.test(await p.textContent('#people')) && /Colmar/.test(await p.textContent('#people')));
+  check('un marqueur sur la carte', (await p.$$('#map .leaflet-marker-pane .pin')).length === 1);
+  await addPerson(p, { first: 'Claire', last: 'Petit', city: 'Lyon', country: 'France' });
+  const claire = (await listed(p)).find((x) => x.lastName === 'Petit');
+  check('deux marqueurs', (await p.$$('#map .leaflet-marker-pane .pin')).length === 2);
+
+  // Enregistrement refusé : message, formulaire gardé ouvert
+  await p.click(`#people li[data-id="${claire.id}"] .who`);
+  await p.waitForSelector('#personForm:not([hidden])', T);
+  await p.evaluate(() => { const o = Carnet.save; Carnet.save = () => { Carnet.save = o; return Promise.reject(new Error('bad-passphrase')); }; });
+  await p.fill('#pfNotes', 'reportage');
+  await p.click('#pfSave');
+  await p.waitForFunction(() => document.querySelector('#formMsg').textContent.length > 0, null, T);
+  check('échec d’enregistrement signalé, formulaire ouvert', await p.isVisible('#personForm'), await p.textContent('#formMsg'));
+  await p.click('#pfSave');
+  await p.waitForSelector('#personForm', { state: 'hidden', ...T });
+  check('second essai enregistré', (await listed(p)).find((x) => x.id === claire.id).notes === 'reportage');
+
+  // --- chercher un lieu ---
+  await pick(p, '#where', '#placeList', 'Strasbourg', 'France');
+  await p.waitForFunction(() => /km/.test(document.querySelector('#people').textContent), null, T);
+  const order = await ids(p);
+  check('Colmar avant Lyon depuis Strasbourg', order[0] === martin.id && order[1] === claire.id, order.join());
+  const rowM = await p.textContent(`#people li[data-id="${martin.id}"]`);
+  check('distance en km affichée', /\d+\s*km/.test(rowM), rowM);
+  check('lieu de recherche annoncé', /Strasbourg/.test(await p.textContent('#origin')));
+  const center = await p.evaluate(() => map.getCenter());
+  check('carte centrée sur Strasbourg', Math.abs(center.lat - 48.58) < 0.3 && Math.abs(center.lng - 7.75) < 0.3, JSON.stringify(center));
+
+  // --- filtrer ---
+  await p.fill('#where', 'Durand');
+  await p.waitForFunction(() => document.querySelectorAll('#people li[data-id]').length === 1, null, T);
+  check('filtre : seule la fiche Durand', (await ids(p)).join() === martin.id);
+  await p.fill('#where', 'reportage');
+  await p.waitForFunction(() => document.querySelectorAll('#people li[data-id]').length === 1, null, T);
+  check('filtre : mot des notes', (await ids(p)).join() === claire.id);
+  await p.fill('#where', '');
+  await p.waitForFunction(() => document.querySelectorAll('#people li[data-id]').length === 2, null, T);
+
+  // --- copier ---
+  await p.evaluate(() => { window.__copied = []; navigator.clipboard.writeText = async (s) => { window.__copied.push(s); }; });
+  const copyBtn = p.locator(`#people li[data-id="${martin.id}"] .copy-phone`);
+  check('bouton « Copier le téléphone »', /Copier le téléphone/.test(await copyBtn.textContent()) || /Copier le téléphone/.test(await copyBtn.getAttribute('aria-label')));
+  await copyBtn.click();
+  await p.waitForTimeout(200);
+  check('téléphone copié', (await p.evaluate(() => window.__copied)).join() === '03 89 00 00 00', JSON.stringify(await p.evaluate(() => window.__copied)));
+  check('copie annoncée', /copié/i.test(await p.textContent('#bookMsg')), await p.textContent('#bookMsg'));
+  check('liens mailto et tel', !!(await p.$(`#people li[data-id="${martin.id}"] a[href="mailto:martin@example.org"]`)) && !!(await p.$(`#people li[data-id="${martin.id}"] a[href^="tel:"]`)));
+
+  // --- supprimer et annuler ---
+  await p.click(`#people li[data-id="${martin.id}"] .who`);
+  await p.waitForSelector('#personForm:not([hidden])', T);
+  await p.click('#pfDelete');
+  await p.waitForSelector('#people .undo-row', T);
+  check('ligne supprimée', !(await ids(p)).includes(martin.id) && (await listed(p)).length === 1);
+  check('délai réglé (15 s) affiché', /15/.test(await p.textContent('#people .undo-row')), await p.textContent('#people .undo-row'));
+  await p.click('#people .undo-row button');
+  await p.waitForFunction((id) => !!document.querySelector(`#people li[data-id="${id}"]`), martin.id, T);
+  check('Annuler rétablit la fiche', (await listed(p)).some((x) => x.id === martin.id) && !(await p.$('#people .undo-row')));
+
+  // --- chercher ici ---
+  await p.evaluate(() => map.setView([45.76, 4.84], 8, { animate: false }));
+  await p.waitForTimeout(300);
+  const box = await p.locator('#map').boundingBox();
+  await p.mouse.click(box.x + box.width / 2 + 60, box.y + box.height / 2 + 40); // à côté du marqueur de Lyon
+  await p.waitForSelector('#searchHere', T);
+  check('« Chercher ici » dans la bulle', await p.isVisible('.leaflet-popup #searchHere'));
+  await p.click('#searchHere');
+  await p.waitForFunction((id) => document.querySelector('#people li[data-id]')?.dataset.id === id, claire.id, T);
+  check('liste triée depuis le point (Lyon d’abord)', (await ids(p))[0] === claire.id);
+
+  // --- clavier ---
+  await p.evaluate(() => document.activeElement && document.activeElement.blur());
+  let reachedWhere = false;
+  for (let i = 0; i < 6 && !reachedWhere; i++) { await p.keyboard.press('Tab'); reachedWhere = await p.evaluate(() => document.activeElement?.id === 'where'); }
+  check('Tab atteint #where', reachedWhere);
+  let inList = false;
+  for (let i = 0; i < 4 && !inList; i++) { await p.keyboard.press('Tab'); inList = await p.evaluate(() => !!document.activeElement?.closest('#people li[data-id]')); }
+  check('puis la liste', inList);
+  const names = await p.$$eval('#people li[data-id] .who', (bs) => bs.map((b) => b.getAttribute('aria-label') || b.textContent));
+  check('noms accessibles « Prénom Nom, Ville »', names.includes('Martin Durand, Colmar') && names.includes('Claire Petit, Lyon'), JSON.stringify(names));
+  await p.focus('#where');
+  await p.fill('#where', 'Strasb');
+  await p.waitForSelector('#placeList [role=option]', T);
+  await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter');
+  await p.waitForFunction((id) => document.querySelector('#people li[data-id]')?.dataset.id === id, martin.id, T);
+  check('lieu choisi au clavier', /Strasbourg/.test(await p.textContent('#origin')));
+
+  // --- point précis ---
+  await p.click(`#people li[data-id="${martin.id}"] .who`);
+  await p.waitForSelector('#personForm:not([hidden])', T);
+  await p.waitForSelector('#map .pin.editing', T);
+  const before = (await listed(p)).find((x) => x.id === martin.id);
+  await p.waitForTimeout(400); // la carte a fini de se placer
+  const pb = await p.locator('#map .pin.editing').boundingBox();
+  await p.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2);
+  await p.mouse.down();
+  for (let i = 1; i <= 10; i++) await p.mouse.move(pb.x + pb.width / 2 + i * 8, pb.y + pb.height / 2 + i * 5);
+  await p.mouse.up();
+  await p.waitForFunction(() => /à la main/.test(document.querySelector('#pfPoint').textContent), null, T).catch(() => {});
+  check('point déplacé annoncé', /à la main/.test(await p.textContent('#pfPoint')), await p.textContent('#pfPoint'));
+  await p.click('#pfSave');
+  await p.waitForSelector('#personForm', { state: 'hidden', ...T });
+  const after = (await listed(p)).find((x) => x.id === martin.id);
+  check('point déplacé : lat et lon changent, la ville reste', after.lat !== before.lat && after.lon !== before.lon && after.city === 'Colmar', JSON.stringify([before, after]));
+
+  // --- changer la phrase ---
+  await p.click('#changePass');
+  await p.waitForSelector('#passDialog[open]', T);
+  check('demande l’ancienne et la nouvelle', (await p.isVisible('#cpOld')) && (await p.isVisible('#cpNew')));
+  await p.fill('#cpOld', PASS); await p.fill('#cpNew', 'court'); await p.fill('#cpNew2', 'court');
+  await p.click('#cpGo');
+  check('nouvelle phrase trop courte refusée', /12/.test(await p.textContent('#cpMsg')), await p.textContent('#cpMsg'));
+  await p.fill('#cpOld', 'mauvaise phrase ici'); await p.fill('#cpNew', PASS2); await p.fill('#cpNew2', PASS2);
+  await p.click('#cpGo');
+  await p.waitForFunction(() => /incorrecte/.test(document.querySelector('#cpMsg').textContent), null, T);
+  check('ancienne phrase fausse : message', true);
+  await p.fill('#cpOld', PASS);
+  await p.click('#cpGo');
+  await p.waitForSelector('#passDialog:not([open])', { state: 'attached', ...T });
+  await p.click('#lockNow');
+  await p.waitForSelector('#lockView:not([hidden])', T);
+  check('verrouillé : liste retirée du DOM', (await p.$$('#people > *')).length === 0 && (await p.$$('#map .pin')).length === 0);
+  await p.fill('#pass1', PASS); await p.click('#lockGo');
+  await p.waitForFunction(() => /incorrecte/.test(document.querySelector('#lockMsg').textContent), null, T);
+  check('ancienne phrase refusée', !(await p.evaluate(() => Carnet.isUnlocked())));
+  await p.fill('#pass1', PASS2); await p.click('#lockGo');
+  await p.waitForSelector('#bookView', { state: 'visible', ...T });
+  check('seule la nouvelle déverrouille', (await ids(p)).length === 2);
+
+  // --- fermeture de l'onglet (pagehide) ---
+  await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+  await p.waitForSelector('#lockView:not([hidden])', T);
+  check('pagehide verrouille et vide la liste', !(await p.evaluate(() => Carnet.isUnlocked())) && (await p.$$('#people > *')).length === 0);
+  await p.fill('#pass1', PASS2); await p.click('#lockGo');
+  await p.waitForSelector('#bookView', { state: 'visible', ...T });
+
+  // --- verrou automatique pendant une modification ---
+  await p.click(`#people li[data-id="${claire.id}"] .who`);
+  await p.waitForSelector('#personForm:not([hidden])', T);
+  await p.evaluate(() => { Carnet.LOCK_MS = 300; Carnet.touch(); });
+  await p.waitForSelector('#lockView:not([hidden])', T);
+  check('verrou auto : écran de verrou, formulaire fermé, liste vidée', !(await p.isVisible('#personForm')) && (await p.$$('#people > *')).length === 0 && (await p.inputValue('#pfNotes')) === '');
+  await p.evaluate(() => { Carnet.LOCK_MS = 15 * 60 * 1000; });
+  check('mention OSM et GeoNames', /OpenStreetMap/.test(await p.textContent('body')) && /GeoNames/.test(await p.textContent('body')));
+  check('pas de message de fond de carte quand les tuiles arrivent', (await p.textContent('#mapStatus')).trim() === '');
+  console.log('erreurs', JSON.stringify(errs));
+  await ctx.close();
+
+  // --- sans tuiles ---
+  const B = await open(false);
+  await B.p.waitForSelector('#lockView:not([hidden])', T);
+  await B.p.evaluate(async () => {
+    await Carnet.create('phrase de test assez longue');
+    await Carnet.save({ firstName: 'Martin', lastName: 'Durand', city: 'Colmar', country: 'FR', lat: 48.08, lon: 7.36 });
+    await Carnet.save({ firstName: 'Claire', lastName: 'Petit', city: 'Lyon', country: 'FR', lat: 45.76, lon: 4.84 });
+    Carnet.lock();
+  });
+  await B.p.reload();
+  await B.p.waitForSelector('#lockView:not([hidden])', T);
+  await B.p.fill('#pass1', PASS); await B.p.click('#lockGo');
+  await B.p.waitForSelector('#bookView', { state: 'visible', ...T });
+  await B.p.waitForFunction(() => /Fond de carte indisponible/.test(document.querySelector('#mapStatus').textContent), null, T).catch(() => {});
+  check('sans tuiles : « Fond de carte indisponible »', /Fond de carte indisponible/.test(await B.p.textContent('#mapStatus')), await B.p.textContent('#mapStatus'));
+  check('sans tuiles : la liste marche', (await ids(B.p)).length === 2);
+  await pick(B.p, '#where', '#placeList', 'Strasbourg', 'France');
+  await B.p.waitForFunction(() => /km/.test(document.querySelector('#people').textContent), null, T);
+  const o2 = await B.p.$$eval('#people li[data-id] .who', (bs) => bs.map((b) => b.getAttribute('aria-label')));
+  check('sans tuiles : le tri par distance marche', o2[0] === 'Martin Durand, Colmar', JSON.stringify(o2));
+  console.log('erreurs', JSON.stringify(B.errs));
+  await B.ctx.close();
+})();

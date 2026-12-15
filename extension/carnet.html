@@ -7,10 +7,97 @@
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="carnet.css">
 </head>
-<body>
+<body class="locked">
   <header class="top"><h1 data-i18n="carnet.title">Photographes</h1></header>
-  <main><div id="map" role="region" aria-label="Carte" data-i18n-aria="carnet.map"></div></main>
-  <p class="credits"><span data-i18n="carnet.placesCredit">Lieux : GeoNames (CC BY 4.0)</span></p>
+
+  <div class="stage">
+  <!-- Verrou : créer le carnet (première fois) ou le déverrouiller -->
+  <section id="lockView" class="lock" aria-labelledby="lockTitle" hidden>
+    <form id="lockForm" class="lock-box" novalidate>
+      <h2 id="lockTitle"></h2>
+      <p id="lockHelp" class="help"></p>
+      <label for="pass1" class="lbl" data-i18n="carnet.lock.pass">Phrase secrète</label>
+      <input id="pass1" type="password" autocomplete="off" spellcheck="false">
+      <div id="pass2Row">
+        <label for="pass2" class="lbl" data-i18n="carnet.lock.confirm">Confirmer la phrase secrète</label>
+        <input id="pass2" type="password" autocomplete="off" spellcheck="false">
+        <p id="strength" class="help small" aria-live="polite"></p>
+      </div>
+      <p id="lockMsg" class="status" role="alert"></p>
+      <button id="lockGo" class="primary" type="submit"></button>
+    </form>
+  </section>
+
+  <main id="bookView">
+    <section class="side" aria-labelledby="listTitle">
+      <div class="where-box">
+        <label for="where" class="lbl" data-i18n="carnet.where.label">Lieu ou nom</label>
+        <input id="where" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="placeList" data-i18n-placeholder="carnet.where.ph" placeholder="Une ville, un nom, un mot des notes…">
+        <ul id="placeList" class="suggest" role="listbox" data-i18n-aria="carnet.places" aria-label="Lieux" hidden></ul>
+      </div>
+      <p id="origin" class="origin" hidden><span id="originText"></span> <button id="originClear" type="button" class="link inline" data-i18n="carnet.origin.clear">Retirer</button></p>
+
+      <div id="listPane">
+        <div class="list-head">
+          <h2 id="listTitle" class="count-title"></h2>
+          <button id="addBtn" type="button" class="secondary" data-i18n="carnet.add">+ Ajouter une fiche</button>
+        </div>
+        <ul id="people" data-i18n-aria="carnet.list" aria-label="Fiches"></ul>
+        <p id="empty" class="empty" hidden></p>
+        <p id="bookMsg" class="status" role="status"></p>
+        <p class="tools">
+          <button id="changePass" type="button" class="link inline" data-i18n="carnet.changePass">Changer la phrase secrète</button>
+          <button id="lockNow" type="button" class="link inline" data-i18n="carnet.lockNow">Verrouiller</button>
+        </p>
+      </div>
+
+      <form id="personForm" class="person" novalidate hidden aria-labelledby="pfTitle">
+        <h2 id="pfTitle"></h2>
+        <div class="row2">
+          <div><label for="pfFirst" class="lbl" data-i18n="carnet.f.first">Prénom</label><input id="pfFirst" autocomplete="off"></div>
+          <div><label for="pfLast" class="lbl" data-i18n="carnet.f.last">Nom (obligatoire)</label><input id="pfLast" autocomplete="off" required aria-required="true"></div>
+        </div>
+        <label for="pfEmail" class="lbl" data-i18n="carnet.f.email">Email</label><input id="pfEmail" type="email" autocomplete="off">
+        <label for="pfPhone" class="lbl" data-i18n="carnet.f.phone">Téléphone</label><input id="pfPhone" type="tel" autocomplete="off">
+        <label for="pfCity" class="lbl" data-i18n="carnet.f.city">Ville</label>
+        <div class="where-box">
+          <input id="pfCity" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pfCityList" aria-describedby="pfPoint">
+          <ul id="pfCityList" class="suggest" role="listbox" data-i18n-aria="carnet.places" aria-label="Lieux" hidden></ul>
+        </div>
+        <p id="pfPoint" class="help small"></p>
+        <label for="pfNotes" class="lbl" data-i18n="carnet.f.notes">Notes</label><textarea id="pfNotes" rows="4"></textarea>
+        <p id="formMsg" class="status err" role="alert"></p>
+        <div class="acts">
+          <button id="pfSave" type="submit" class="primary" data-i18n="carnet.f.save">Enregistrer</button>
+          <button id="pfCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
+          <button id="pfDelete" type="button" class="danger" data-i18n="carnet.f.delete">Supprimer la fiche</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="mapcol">
+      <div id="map" role="region" aria-label="Carte" data-i18n-aria="carnet.map"></div>
+      <p id="mapStatus" class="status" role="status"></p>
+      <p class="credits"><span data-i18n="carnet.placesCredit">Lieux : GeoNames (CC BY 4.0)</span></p>
+    </section>
+  </main>
+  </div>
+
+  <dialog id="passDialog" aria-labelledby="cpTitle">
+    <form id="cpForm" method="dialog" novalidate>
+      <h2 id="cpTitle" data-i18n="carnet.changePass">Changer la phrase secrète</h2>
+      <label for="cpOld" class="lbl" data-i18n="carnet.cp.old">Phrase secrète actuelle</label><input id="cpOld" type="password" autocomplete="off">
+      <label for="cpNew" class="lbl" data-i18n="carnet.cp.new">Nouvelle phrase secrète</label><input id="cpNew" type="password" autocomplete="off">
+      <label for="cpNew2" class="lbl" data-i18n="carnet.lock.confirm">Confirmer la phrase secrète</label><input id="cpNew2" type="password" autocomplete="off">
+      <p class="help small" data-i18n="carnet.cp.help"></p>
+      <p id="cpMsg" class="status err" role="alert"></p>
+      <div class="acts">
+        <button id="cpGo" type="submit" class="primary" data-i18n="carnet.cp.go">Changer</button>
+        <button id="cpCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="config.js"></script>
   <script src="i18n.js"></script>
   <script src="shared.js"></script>
