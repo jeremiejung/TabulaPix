@@ -141,7 +141,7 @@ An optional address book of the photographers your newsroom works with, for find
 - **Entries**: name (the only required field), first name, email, phone, city and notes. The city comes from an embedded list of places (GeoNames, CC BY 4.0), and the point can be moved on the map.
 - **Finding**: one field. Type a place (“saint etienne” finds “Saint-Étienne”): the map centres on it and the list is sorted by distance, in kilometres. The same field also filters by name or by a word in the notes. Each entry has buttons to copy the email or phone number, or to open the mail or call.
 - **Map**: map tiles come from `tile.openstreetmap.org` by default (© OpenStreetMap contributors); the address can be changed in the settings. The tile server sees the area displayed, never the entries. Without the map (offline, tiles refused), the list, the search and the sorting still work.
-- **Encryption**: entries are encrypted on your computer (AES-256-GCM, key derived from your passphrase by PBKDF2-SHA-256, 600,000 iterations) and stored only in `chrome.storage.local`, encrypted. **There is no recovery without the passphrase**: choose a long one, and keep it. AES-256 is symmetric encryption, whose security margin stays large even against a quantum computer.
+- **Encryption**: entries are encrypted on your computer (AES-256-GCM, key derived from your passphrase by PBKDF2-SHA-256, 600,000 iterations) and stored only in `chrome.storage.local`, encrypted. **There is no recovery without the passphrase**: choose a long one, and keep it. AES-256 is symmetric encryption, whose security margin stays large even against a quantum computer; the passphrase is the real limit, so choose a long one.
 - **Locking**: the address book locks after 15 minutes of inactivity and when its tab is closed.
 - **Export and import**: **Export…** saves an encrypted `.json` file with its own passphrase, to send separately from the file. **Import…** asks for that passphrase, shows what will change, then **Add** (what is missing arrives; for an entry already there, the most recently changed version wins) or **Replace**.
 - **Separate from the rest**: the address book is never in the configuration export or in share codes.
@@ -150,7 +150,7 @@ An optional address book of the photographers your newsroom works with, for find
 ## Privacy
 
 - No data collection, no passwords, no account.
-- No network request, except for map tiles when you use the photographers address book (off by default): the extension only opens tabs, and its security policy forbids any script request (`connect-src 'none'`). See “Photographers address book” below.
+- No network request, except for map tiles when you use the photographers address book (off by default): the extension only opens tabs, and its security policy forbids any script request (`connect-src 'none'`). See “Photographers address book” above.
 - The only data stored: ticked agencies, their order, saved selections, folders, hidden, edited or added agencies (with their sign-in page), the last search and your settings, stored locally in Chrome (`chrome.storage.local`), never transmitted. Only the last search is kept (no history); it disappears when the extension is uninstalled.
 - For the browser session only (`chrome.storage.session`, erased when Chrome closes): which tabs belong to which agency, and the search to run again after signing in.
 - Permissions requested:
