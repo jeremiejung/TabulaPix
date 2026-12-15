@@ -2,14 +2,14 @@
 
 *English version below.*
 
-Dernière mise à jour : 5 novembre 2026
+Dernière mise à jour : 15 décembre 2026
 
 TabulaPix est une extension Chrome qui lance une même recherche sur plusieurs sites d'agences photo, en ouvrant un onglet par agence.
 
 ## Aucune collecte de données
 
 - TabulaPix **ne collecte, ne transmet et ne vend aucune donnée**. L'extension n'a ni serveur, ni compte, ni outil de mesure d'audience.
-- L'extension **ne fait aucune requête réseau** : sa politique de sécurité l'interdit (`connect-src 'none'`). Elle se contente d'ouvrir des onglets vers les sites des agences que vous avez choisies, comme si vous tapiez leur adresse vous-même.
+- L'extension **ne fait aucune requête réseau, sauf les fonds de carte quand vous utilisez le carnet de photographes** (voir « Carnet de photographes » ci-dessous) : sa politique de sécurité interdit toute requête de script (`connect-src 'none'`). Elle se contente d'ouvrir des onglets vers les sites des agences que vous avez choisies, comme si vous tapiez leur adresse vous-même.
 - TabulaPix **ne lit pas le contenu des pages** que vous visitez, ni vos mots de passe, ni vos cookies.
 
 ## Ce qui est enregistré, et où
@@ -26,6 +26,21 @@ Pendant une recherche, les mots-clés à taper dans le champ d'un site sont gard
 Désinstaller TabulaPix efface toutes ces données.
 
 **Fichier de configuration** : le bouton « Exporter » enregistre ces réglages (sans vos recherches) dans un fichier, à l'endroit que vous choisissez sur votre ordinateur. TabulaPix ne l'envoie nulle part ; c'est vous qui décidez de le conserver ou de le partager. « Importer » lit un tel fichier localement.
+
+## Carnet de photographes (facultatif)
+
+Le carnet est **désactivé par défaut** : tant que vous ne l'activez pas dans les options, TabulaPix n'affiche pas son bouton et ne charge aucun fond de carte.
+
+- **Contenu** : pour chaque photographe, nom, prénom, email, téléphone, ville, notes, et le point choisi sur la carte.
+- **Chiffrement** : les fiches sont chiffrées sur votre ordinateur en **AES-256-GCM**, avec une clé dérivée de votre phrase secrète par PBKDF2-SHA-256 (600 000 itérations, sel aléatoire). Seule l'enveloppe chiffrée est enregistrée, dans `chrome.storage.local` ; les fiches ne sont jamais enregistrées en clair, ni envoyées nulle part.
+- **Phrase secrète** : elle n'est enregistrée nulle part. **Il n'existe aucune récupération** : sans la phrase secrète, les fiches sont perdues. « Effacer le carnet » permet de repartir de zéro.
+- **Verrouillage** : le carnet se verrouille après 15 minutes d'inactivité et à la fermeture de son onglet. Les fiches en clair ne vivent qu'en mémoire, dans la page du carnet.
+- **Fonds de carte** : c'est la seule requête réseau de TabulaPix. La carte charge des images depuis `tile.openstreetmap.org` par défaut (l'adresse se change dans les options). Ce serveur reçoit les images demandées, donc la zone affichée, ainsi que l'adresse IP et les informations habituelles d'une requête ; il ne reçoit jamais les fiches. Il applique sa propre politique de confidentialité. Tout le reste (la liste, la recherche d'un lieu, le tri par distance) fonctionne sans réseau : les lieux viennent d'une liste embarquée, GeoNames (CC BY 4.0).
+- **Export et import** : « Exporter » enregistre un fichier `.json` chiffré, avec sa propre phrase secrète, à transmettre séparément du fichier. « Importer » le lit localement ; TabulaPix ne l'envoie nulle part.
+- **Séparation** : le carnet n'est jamais inclus dans le fichier de configuration ni dans les codes de partage.
+- **Effacement** : décocher l'option dans les options masque le carnet mais **le conserve** (chiffré). « Effacer le carnet » le supprime définitivement ; « Rétablir la configuration d'usine » l'efface aussi.
+
+AES-256 est un chiffrement symétrique : on estime que les ordinateurs quantiques connus ou prévisibles en réduisent la sécurité sans la ruiner (de l'ordre de 128 bits). Cela ne dispense pas de choisir une phrase secrète longue, qui reste le point faible.
 
 ## Sites des agences
 
@@ -46,14 +61,14 @@ Jérémie Jung — https://www.jeremie.eu/ — code source et signalements : htt
 
 # Privacy policy — TabulaPix
 
-Last updated: 5 November 2026
+Last updated: 15 December 2026
 
 TabulaPix is a Chrome extension that runs the same search on several picture agency websites, opening one tab per agency.
 
 ## No data collection
 
 - TabulaPix **does not collect, transmit or sell any data**. The extension has no server, no account and no analytics.
-- The extension **makes no network requests**: its security policy forbids them (`connect-src 'none'`). It only opens tabs to the agency websites you selected, as if you typed their address yourself.
+- The extension **makes no network requests, except for map tiles when you use the photographers address book** (see “Photographers address book” below): its security policy forbids any script request (`connect-src 'none'`). It only opens tabs to the agency websites you selected, as if you typed their address yourself.
 - TabulaPix **does not read the content of the pages** you visit, nor your passwords or cookies.
 
 ## What is stored, and where
@@ -70,6 +85,21 @@ During a search, the keywords to type into a site's field are kept in session me
 Uninstalling TabulaPix deletes all of this data.
 
 **Configuration file**: the “Export” button saves these settings (without your searches) to a file, wherever you choose on your computer. TabulaPix never sends it anywhere; you decide whether to keep or share it. “Import” reads such a file locally.
+
+## Photographers address book (optional)
+
+The address book is **off by default**: until you turn it on in the settings, TabulaPix shows no button for it and loads no map tiles.
+
+- **Content**: for each photographer, name, first name, email, phone, city, notes, and the point chosen on the map.
+- **Encryption**: entries are encrypted on your computer with **AES-256-GCM**, using a key derived from your passphrase by PBKDF2-SHA-256 (600,000 iterations, random salt). Only the encrypted envelope is stored, in `chrome.storage.local`; entries are never stored in clear or sent anywhere.
+- **Passphrase**: it is stored nowhere. **There is no recovery**: without the passphrase, the entries are lost. “Erase the address book” lets you start again from zero.
+- **Locking**: the address book locks after 15 minutes of inactivity and when its tab is closed. Entries in clear live only in memory, in the address book page.
+- **Map tiles**: this is TabulaPix's only network request. The map loads images from `tile.openstreetmap.org` by default (the address can be changed in the settings). That server receives the images requested, so the area displayed, along with the IP address and the usual details of a request; it never receives the entries. It applies its own privacy policy. Everything else (the list, place search, sorting by distance) works offline: places come from an embedded list, GeoNames (CC BY 4.0).
+- **Export and import**: “Export” saves an encrypted `.json` file, with its own passphrase, to be sent separately from the file. “Import” reads it locally; TabulaPix never sends it anywhere.
+- **Separation**: the address book is never included in the configuration file or in share codes.
+- **Erasing**: unticking the option in the settings hides the address book but **keeps it** (encrypted). “Erase the address book” deletes it for good; “Restore factory settings” erases it too.
+
+AES-256 is symmetric encryption: known or foreseeable quantum computers are estimated to reduce its security without destroying it (around 128 bits). That does not replace choosing a long passphrase, which remains the weak point.
 
 ## Agency websites
 

@@ -33,7 +33,9 @@ Vos agences peuvent aussi être regroupées en sélections, par exemple selon le
 
 Une agence ou un dossier se partage par un code court ; la configuration entière s'exporte dans un fichier.
 
-TabulaPix travaille uniquement en local, sans serveur ni compte : vos réglages restent dans Chrome. L'accès à l'« historique de navigation » sert seulement à retrouver l'onglet d'une agence déjà ouvert.
+Un carnet de photographes facultatif, désactivé par défaut, garde vos contacts (nom, email, téléphone, ville, notes) chiffrés sur votre ordinateur, avec une carte et une recherche de lieu qui trie par distance. Sans la phrase secrète, aucune récupération n'est possible.
+
+TabulaPix travaille uniquement en local, sans serveur ni compte : vos réglages restent dans Chrome. Aucune requête réseau, sauf les fonds de carte quand vous utilisez le carnet de photographes. L'accès à l'« historique de navigation » sert seulement à retrouver l'onglet d'une agence déjà ouvert.
 
 Gratuit et open source (licence MIT). Vos abonnements aux agences restent nécessaires.
 ```
@@ -51,7 +53,9 @@ Your agencies can also be grouped into selections, for example matching the plan
 
 An agency or a folder is shared with a short code; the whole configuration exports to a file.
 
-TabulaPix works only locally, with no server or account: your settings stay in Chrome. Access to your “browsing history” is only used to find an agency tab that is already open.
+An optional photographers address book, off by default, keeps your contacts (name, email, phone, city, notes) encrypted on your computer, with a map and a place search that sorts by distance. Without the passphrase, there is no recovery.
+
+TabulaPix works only locally, with no server or account: your settings stay in Chrome. No network request, except for map tiles when you use the photographers address book. Access to your “browsing history” is only used to find an agency tab that is already open.
 
 Free and open source (MIT licence). You still need your agency subscriptions.
 ```
@@ -90,7 +94,7 @@ TabulaPix lets picture editors run the same keyword search on several news pictu
 **storage**
 
 ```text
-Stores the user's settings locally (chrome.storage.local): ticked agencies and their order, saved selections, hidden, added or edited agencies, the last search, the interface language and the Pixpalace subdomain. Nothing is transmitted.
+Stores the user's settings locally (chrome.storage.local): ticked agencies and their order, saved selections, hidden, added or edited agencies, the last search, the interface language and the Pixpalace subdomain. If the user turns on the optional photographers address book, also stores its entries, encrypted (AES-256-GCM) with a key derived from the user's passphrase; the passphrase is never stored. Nothing is transmitted.
 ```
 
 **tabs**
@@ -129,12 +133,12 @@ Requested at runtime, for one single site at a time, only for agencies whose sea
 Réponse : **Non, je n'utilise pas de code distant.**
 
 ```text
-All JavaScript is included in the package. The extension's content security policy forbids remote scripts and network requests (script-src 'self'; connect-src 'none').
+All JavaScript is included in the package. The extension's content security policy (script-src 'self', connect-src 'none') forbids remote scripts and script network requests. The only network traffic is map tiles (images), loaded from tile.openstreetmap.org (address changeable) when the user turns on the optional photographers address book and opens it; no script fetches anything, and no address book entry is ever sent.
 ```
 
 ### Utilisation des données (*Data usage*)
 
-- Ne cochez **aucune** catégorie de données collectées (informations personnelles, santé, finances, authentification, communications personnelles, localisation, historique web, activité de l'utilisateur, contenu des sites) : TabulaPix n'en collecte aucune.
+- Ne cochez **aucune** catégorie de données collectées (informations personnelles, santé, finances, authentification, communications personnelles, localisation, historique web, activité de l'utilisateur, contenu des sites) : TabulaPix n'en collecte aucune. Les fiches du carnet de photographes facultatif restent chiffrées sur l'ordinateur de la personne et ne sont jamais transmises : il ne s'agit pas d'une collecte.
 - Cochez les trois certifications :
   - je ne vends ni ne transfère les données des utilisateurs à des tiers, en dehors des cas d'utilisation approuvés ;
   - je n'utilise ni ne transfère les données des utilisateurs à des fins sans rapport avec la fonctionnalité principale de mon article ;

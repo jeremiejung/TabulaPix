@@ -6,6 +6,11 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- New optional **Photographers** address book, off by default (tick it in the settings). Each entry holds name, first name, email, phone, city and notes. A world map and a place search that works offline (embedded GeoNames list, CC BY 4.0) show the nearest photographers first, sorted by distance.
+- Entries are encrypted on your computer (AES-256-GCM, key derived from your passphrase with PBKDF2-SHA-256, 600,000 iterations) and stored only in encrypted form. There is no recovery without the passphrase. The address book locks after 15 minutes of inactivity and when its tab is closed.
+- Export and import of the address book use an encrypted file with its own passphrase, to send separately; import can **Add** (the most recently changed version of an entry wins) or **Replace**. The address book is never in the configuration export or in share codes. **Restore factory settings** erases it; unticking the option keeps it; **Erase the address book** deletes it.
+- The privacy promise changes: no network request, except for map tiles when you use the photographers address book. The tile server (OpenStreetMap by default, changeable in the settings) sees the area shown, never the entries. README, privacy policy, FAQ and store listing are updated.
+
 ## 3.11.20 — 15 December 2026 (Chrome Web Store)
 
 - Dark mode: in the column, the pressed “column” button is a lighter grey, so its state is clearly visible.

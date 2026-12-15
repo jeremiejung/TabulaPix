@@ -129,14 +129,28 @@ Le bouton **⚙** en haut affiche les réglages directement dans la popup ; **�
   - **Sous-domaine Sirius** : la partie avant `.sirius.press` dans l'adresse de votre Sirius (par défaut `www`). Sirius, le système éditorial de certaines rédactions, est fourni masqué (à afficher en mode **Modifier**) et demande, comme Pixpalace, l'autorisation de son site. Si l'onglet affiché est un article Sirius (`…/articles/185013/`), la recherche s'ouvre dans le panneau de recherche d'images de cet article, sans recharger la page ; sinon, dans la page de recherche d'images. Pour toujours ouvrir un onglet à part (pratique sur un petit écran), décochez **Chercher dans l'article Sirius affiché**.
   - **Agences retirées de la liste** : nomme les agences fournies supprimées ; **Restaurer** les fait revenir (affiché seulement s'il y en a).
 - **Langue** : français ou anglais. Par défaut, TabulaPix suit la langue du navigateur (« Automatique ») ; le changement s'applique immédiatement. Le nom et la description affichés dans `chrome://extensions` et sur le Chrome Web Store suivent toujours la langue du navigateur.
+- **Photographes** : cocher **Carnet de photographes, avec une carte** affiche un bouton **Photographes** en haut de la fenêtre et de la colonne ; décoché par défaut. Voir « Carnet de photographes » ci-dessous. La même section contient l'adresse du serveur de fonds de carte et **Effacer le carnet**.
 - **Configuration d'usine** : **Rétablir la configuration d'usine** ouvre une boîte qui dit ce qui sera effacé (agences ajoutées, modifiées ou retirées, sélections, autorisations de sites, et toujours vos dossiers, l'ordre, les cases cochées, vos réglages et la dernière recherche), avec **Exporter d'abord**, **Tout effacer** et **Annuler** (ou Échap). Rien n'est effacé avant **Tout effacer**.
 
 Ces réglages restent dans Chrome sur votre ordinateur et sont conservés lors des mises à jour.
 
+## Carnet de photographes
+
+Un carnet facultatif des photographes avec qui votre rédaction travaille, pour en trouver un vite près du lieu d'un reportage. Il est désactivé par défaut : cochez **Carnet de photographes, avec une carte** dans les options, et un bouton **Photographes** l'ouvre dans un onglet.
+
+- **Fiches** : nom (seul champ obligatoire), prénom, email, téléphone, ville et notes. La ville vient d'une liste de lieux embarquée (GeoNames, CC BY 4.0), et le point peut être déplacé sur la carte.
+- **Recherche** : un seul champ. Tapez un lieu (« saint etienne » trouve « Saint-Étienne ») : la carte se centre dessus et la liste est triée par distance, en kilomètres. Le même champ filtre aussi par nom ou par mot des notes. Chaque fiche a des boutons pour copier l'email ou le téléphone, ou pour écrire ou appeler.
+- **Carte** : les fonds de carte viennent par défaut de `tile.openstreetmap.org` (© contributeurs OpenStreetMap) ; l'adresse se change dans les options. Le serveur de cartes voit la zone affichée, jamais les fiches. Sans la carte (hors ligne, fonds refusés), la liste, la recherche et le tri fonctionnent quand même.
+- **Chiffrement** : les fiches sont chiffrées sur votre ordinateur (AES-256-GCM, clé dérivée de votre phrase secrète par PBKDF2-SHA-256, 600 000 itérations) et enregistrées uniquement dans `chrome.storage.local`, chiffrées. **Sans la phrase secrète, aucune récupération n'est possible** : choisissez-en une longue, et gardez-la. AES-256 est un chiffrement symétrique, dont la marge de sécurité reste large même face à un ordinateur quantique.
+- **Verrouillage** : le carnet se verrouille après 15 minutes d'inactivité et à la fermeture de son onglet.
+- **Export et import** : **Exporter…** enregistre un fichier `.json` chiffré, avec sa propre phrase secrète, à transmettre séparément du fichier. **Importer…** demande cette phrase, montre ce qui va changer, puis **Ajouter** (ce qui manque arrive ; pour une fiche déjà présente, la version modifiée le plus récemment l'emporte) ou **Remplacer**.
+- **À part du reste** : le carnet n'est jamais dans l'export de configuration ni dans les codes de partage.
+- **Décocher, effacer** : décocher l'option masque le carnet mais le conserve (chiffré). **Effacer le carnet** le supprime définitivement, et **Rétablir la configuration d'usine** l'efface aussi.
+
 ## Confidentialité
 
 - Aucune collecte de données, aucun mot de passe, aucun compte.
-- Aucun appel réseau : l'extension se contente d'ouvrir des onglets (la politique de sécurité de l'extension interdit d'ailleurs toute requête : `connect-src 'none'`).
+- Aucune requête réseau, sauf les fonds de carte quand vous utilisez le carnet de photographes (désactivé par défaut) : l'extension se contente d'ouvrir des onglets, et sa politique de sécurité interdit toute requête de script (`connect-src 'none'`). Voir « Carnet de photographes » ci-dessous.
 - Seules données enregistrées : la liste des agences cochées, leur ordre, les sélections enregistrées, les dossiers, les agences masquées, modifiées ou ajoutées (avec leur page de connexion), la dernière recherche lancée et vos options, stockés localement dans Chrome (`chrome.storage.local`), jamais transmis. Seule la dernière recherche est gardée (pas d'historique) ; elle disparaît en désinstallant l'extension.
 - Pour la seule session du navigateur (`chrome.storage.session`, effacé à la fermeture de Chrome) : quels onglets appartiennent à quelle agence, et la recherche à relancer après une connexion.
 - Permissions demandées :

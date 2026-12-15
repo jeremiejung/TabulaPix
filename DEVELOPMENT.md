@@ -123,7 +123,7 @@ The listing materials (descriptions, permission justifications, review instructi
 1. Choose the number (see “Version numbers”) and set it in `extension/manifest.json`.
 2. In `CHANGELOG.md` and `CHANGELOG.fr.md`, add the version heading (number, date, “Chrome Web Store”) under **[Unreleased]**, which stays at the top, empty.
 3. Update the version in the configuration file example (“Configuration file” above), the package name in `store/fiche-chrome-web-store.md`, and, in `docs/index.html` and `docs/en/index.html`, the version shown in the footer and `softwareVersion` in the structured data (`application/ld+json`) at the end of `<head>`.
-4. Build the package from the `extension` folder, without the SVG sources (25 files):
+4. Build the package from the `extension` folder, without the SVG sources (43 files):
 
    ```bash
    cd extension && zip -q -X -D -r ../TabulaPix-X.Y.Z.zip . -x '*.svg'

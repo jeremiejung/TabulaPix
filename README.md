@@ -129,14 +129,28 @@ The **⚙** button at the top shows the settings right in the popup; **← Back*
   - **Sirius subdomain**: the part before `.sirius.press` in your Sirius address (`www` by default). Sirius, the editorial system some newsrooms use, ships hidden (show it in **Edit** mode) and, like Pixpalace, asks for permission for its site. If the tab you are on is a Sirius article (`…/articles/185013/`), the search opens in that article's image search panel without reloading the page; otherwise, in the image search page. To always open a separate tab (handy on a small screen), untick **Search in the Sirius article on screen**.
   - **Agencies removed from the list**: names the deleted built-in agencies; **Restore** brings them back (shown only when there are some).
 - **Language**: English or French. By default, TabulaPix follows the browser language (“Automatic”); the change applies immediately. The name and description shown in `chrome://extensions` and on the Chrome Web Store always follow the browser language.
+- **Photographers**: ticking **Photographers address book, with a map** shows a **Photographers** button at the top of the window and the column, off by default. See “Photographers address book” below. The same section holds the address of the map tile server and **Erase the address book**.
 - **Factory settings**: **Restore factory settings** opens a box that says what will be erased (added, edited or removed agencies, selections, site permissions, and always your folders, the order, the ticked boxes, your settings and the last search), with **Export first**, **Erase everything** and **Cancel** (or Esc). Nothing is erased before **Erase everything**.
 
 These settings stay in Chrome on your computer and are kept across updates.
 
+## Photographers address book
+
+An optional address book of the photographers your newsroom works with, for finding one quickly near a place where a story is happening. It is off by default: tick **Photographers address book, with a map** in the settings, and a **Photographers** button opens it in a tab.
+
+- **Entries**: name (the only required field), first name, email, phone, city and notes. The city comes from an embedded list of places (GeoNames, CC BY 4.0), and the point can be moved on the map.
+- **Finding**: one field. Type a place (“saint etienne” finds “Saint-Étienne”): the map centres on it and the list is sorted by distance, in kilometres. The same field also filters by name or by a word in the notes. Each entry has buttons to copy the email or phone number, or to open the mail or call.
+- **Map**: map tiles come from `tile.openstreetmap.org` by default (© OpenStreetMap contributors); the address can be changed in the settings. The tile server sees the area displayed, never the entries. Without the map (offline, tiles refused), the list, the search and the sorting still work.
+- **Encryption**: entries are encrypted on your computer (AES-256-GCM, key derived from your passphrase by PBKDF2-SHA-256, 600,000 iterations) and stored only in `chrome.storage.local`, encrypted. **There is no recovery without the passphrase**: choose a long one, and keep it. AES-256 is symmetric encryption, whose security margin stays large even against a quantum computer.
+- **Locking**: the address book locks after 15 minutes of inactivity and when its tab is closed.
+- **Export and import**: **Export…** saves an encrypted `.json` file with its own passphrase, to send separately from the file. **Import…** asks for that passphrase, shows what will change, then **Add** (what is missing arrives; for an entry already there, the most recently changed version wins) or **Replace**.
+- **Separate from the rest**: the address book is never in the configuration export or in share codes.
+- **Unticking, erasing**: unticking the option hides the address book but keeps it (encrypted). **Erase the address book** deletes it for good, and **Restore factory settings** erases it too.
+
 ## Privacy
 
 - No data collection, no passwords, no account.
-- No network calls: the extension only opens tabs (its security policy forbids any request: `connect-src 'none'`).
+- No network request, except for map tiles when you use the photographers address book (off by default): the extension only opens tabs, and its security policy forbids any script request (`connect-src 'none'`). See “Photographers address book” below.
 - The only data stored: ticked agencies, their order, saved selections, folders, hidden, edited or added agencies (with their sign-in page), the last search and your settings, stored locally in Chrome (`chrome.storage.local`), never transmitted. Only the last search is kept (no history); it disappears when the extension is uninstalled.
 - For the browser session only (`chrome.storage.session`, erased when Chrome closes): which tabs belong to which agency, and the search to run again after signing in.
 - Permissions requested:
