@@ -479,7 +479,7 @@ authorizeBtn.addEventListener("click", () => {
 });
 
 // Configuration d'usine : d'abord ce qui sera effacé (avec de quoi exporter avant),
-// puis tout est effacé, y compris les autorisations de sites.
+// puis tout est effacé, y compris les autorisations de sites et le carnet de photographes.
 const factoryBox = $id("factoryConfirm");
 function closeFactory() {
   factoryBox.hidden = true;
@@ -494,6 +494,8 @@ $id("factoryBtn").addEventListener("click", async () => {
     .filter(([k]) => count(k)).map(([k, key]) => t(key, { n: count(k) }));
   const perms = (await optionalOriginsGranted()).length;
   if (perms) items.push(t("factory.fx.perms", { n: perms }));
+  // Le carnet de photographes part aussi (enveloppe chiffrée, activation, serveur de cartes).
+  if (st[CARNET_KEY] !== undefined || st[CARNET_ON_KEY] !== undefined || st[CARNET_TILES_KEY] !== undefined) items.push(t("factory.fx.carnet"));
   items.push(t("factory.fx.always"));
   $id("factoryList").replaceChildren(...items.map((text) => { const li = document.createElement("li"); li.textContent = text; return li; }));
   $id("factoryMsg").textContent = "";

@@ -1,0 +1,176 @@
+// Carnet de photographes dans TabulaPix : désactivé par défaut (aucune tuile), case et bouton
+// d'en-tête, onglet unique, désactivation qui garde le carnet, effacement seul (Options, page
+// ouverte, écran de verrou), serveur de tuiles réglable, configuration d'usine, export et codes
+// de partage sans le carnet.
+const { chromium } = require('playwright');
+const fs = require('fs');
+const [EXT] = process.argv.slice(2);
+const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+const PASS = 'phrase de test assez longue';
+const T = { timeout: 15000 };
+const TILE_HOSTS = ['tile.openstreetmap.org', 'tiles.example.org'];
+
+(async () => {
+  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, viewport: { width: 1100, height: 800 }, acceptDownloads: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
+  const id = sw.url().split('/')[2];
+  const CARNET_URL = `chrome-extension://${id}/carnet.html`;
+  await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done' })));
+  for (const h of TILE_HOSTS) await ctx.route(`https://${h}/**`, (route) => route.fulfill({ contentType: 'image/png', body: PNG }));
+  const tileReqs = [];
+  ctx.on('request', (r) => { const u = new URL(r.url()); if (TILE_HOSTS.includes(u.host)) tileReqs.push(u.host); });
+  const errs = [];
+  const watch = (pg) => pg.on('pageerror', (e) => errs.push(e.message));
+  const all = () => sw.evaluate(() => chrome.storage.local.get(null));
+  const carnetTabs = () => sw.evaluate((u) => chrome.tabs.query({ url: u }).then((ts) => ts.length), CARNET_URL);
+
+  // --- désactivé par défaut : pas de bouton, et la page carnet ne charge aucune tuile ---
+  const p = await ctx.newPage(); watch(p);
+  await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li');
+  check('désactivé par défaut : bouton absent', !(await p.isVisible('#carnetBtn')) && await p.evaluate(() => document.getElementById('carnetBtn')?.hidden === true));
+  check('désactivé par défaut : carnetEnabled absent', !('carnetEnabled' in await all()));
+  const off = await ctx.newPage(); watch(off);
+  await off.goto(CARNET_URL); await off.waitForTimeout(1200);
+  const offState = await off.evaluate(() => ({
+    msg: (document.getElementById('offView') && !document.getElementById('offView').hidden) ? document.getElementById('offView').textContent : '',
+    lock: !!document.getElementById('lockForm').offsetParent, map: !!document.querySelector('#map.leaflet-container')
+  }));
+  check('page désactivée : aucune tuile demandée', tileReqs.length === 0, tileReqs.join());
+  check('page désactivée : message, sans verrou ni carte', /désactivé/.test(offState.msg) && /Options/.test(offState.msg) && !offState.lock && !offState.map, JSON.stringify(offState));
+  await off.close();
+
+  // --- activation ---
+  await p.click('#settings'); await p.waitForTimeout(300);
+  const help = await p.evaluate(() => document.getElementById('carnetOnHelp')?.textContent || '');
+  check('activation : la phrase sur les fonds de carte', /charge des fonds de carte depuis un serveur de cartes/.test(help) && /jamais vos fiches/.test(help), help);
+  check('activation : le texte dit que le carnet est gardé', /conserv|gard/.test(help), help);
+  await p.check('#carnetOn'); await p.waitForTimeout(300);
+  check('activation : carnetEnabled vrai', (await all()).carnetEnabled === true);
+  await p.click('#back'); await p.waitForTimeout(300);
+  check('activation : le bouton apparaît', await p.isVisible('#carnetBtn'));
+  const btn = await p.evaluate(() => { const b = document.getElementById('carnetBtn'); return { title: b.title, aria: b.getAttribute('aria-label'), svg: !!b.querySelector('svg') }; });
+  check('bouton : titre et nom « Photographes », icône', btn.title === 'Photographes' && btn.aria === 'Photographes' && btn.svg, JSON.stringify(btn));
+
+  // --- tuiles réglables ---
+  await p.click('#settings'); await p.waitForTimeout(300);
+  const setTiles = async (v) => { await p.fill('#carnetTiles', v); await p.press('#carnetTiles', 'Enter'); await p.waitForTimeout(250); };
+  await setTiles('http://tiles.example.org/{z}/{x}/{y}.png');
+  check('tuiles : http refusé, avec un message', !('carnetTiles' in await all()) && /https/.test(await p.textContent('#carnetTilesErr')), await p.textContent('#carnetTilesErr'));
+  await setTiles('https://tiles.example.org/{z}/{x}.png');
+  check('tuiles : sans {y} refusé, avec un message', !('carnetTiles' in await all()) && /\{y\}/.test(await p.textContent('#carnetTilesErr')), await p.textContent('#carnetTilesErr'));
+  await setTiles('https://tiles.example.org/{z}/{x}/{y}.png');
+  check('tuiles : adresse valable enregistrée', (await all()).carnetTiles === 'https://tiles.example.org/{z}/{x}/{y}.png' && !(await p.textContent('#carnetTilesErr')));
+  await p.click('#back'); await p.waitForTimeout(300);
+
+  // --- bouton : un seul onglet carnet.html ---
+  const [c] = await Promise.all([ctx.waitForEvent('page', T), p.click('#carnetBtn')]);
+  watch(c);
+  await c.waitForLoadState(); await c.waitForSelector('#lockView:not([hidden])', T);
+  check('bouton : ouvre carnet.html', c.url() === CARNET_URL, c.url());
+  await c.waitForSelector('#map .leaflet-tile-loaded', T).catch(() => {});
+  check('tuiles : la carte prend l’adresse des Options', tileReqs.includes('tiles.example.org') && !tileReqs.includes('tile.openstreetmap.org'), [...new Set(tileReqs)].join());
+  await p.click('#carnetBtn'); await p.waitForTimeout(800);
+  check('bouton : un second clic réutilise l’onglet', (await carnetTabs()) === 1, String(await carnetTabs()));
+
+  // Création du carnet dans l'onglet
+  await c.fill('#pass1', PASS); await c.fill('#pass2', PASS); await c.click('#lockGo');
+  await c.waitForSelector('body:not(.locked)', T);
+  check('carnet créé', 'carnet' in await all());
+
+  // Champ vidé : adresse par défaut, reprise par la page ouverte
+  await p.click('#settings'); await p.waitForTimeout(300);
+  check('tuiles : le champ montre l’adresse enregistrée', (await p.inputValue('#carnetTiles')) === 'https://tiles.example.org/{z}/{x}/{y}.png');
+  tileReqs.length = 0;
+  await setTiles('');
+  check('tuiles : champ vide, adresse par défaut', !('carnetTiles' in await all()) && !(await p.textContent('#carnetTilesErr')));
+  await c.waitForTimeout(800);
+  check('tuiles : la page ouverte passe à OpenStreetMap', tileReqs.includes('tile.openstreetmap.org'), [...new Set(tileReqs)].join());
+
+  // --- désactiver garde le carnet ; la page ouverte se verrouille et le dit ---
+  await p.uncheck('#carnetOn'); await p.waitForTimeout(500);
+  let st = await all();
+  check('désactiver : carnetEnabled faux, carnet gardé', st.carnetEnabled === false && 'carnet' in st, JSON.stringify(Object.keys(st)));
+  check('désactiver : bouton masqué', await p.evaluate(() => document.getElementById('carnetBtn').hidden));
+  const cOff = await c.evaluate(() => ({ off: !document.getElementById('offView').hidden, lock: !document.getElementById('lockView').hidden, book: !!document.getElementById('bookView').offsetParent && getComputedStyle(document.getElementById('bookView')).visibility !== 'hidden', unlocked: Carnet.isUnlocked(), rows: document.querySelectorAll('#people li').length }));
+  check('désactiver : la page ouverte se verrouille et montre le message', cOff.off && !cOff.lock && !cOff.book && !cOff.unlocked && cOff.rows === 0, JSON.stringify(cOff));
+  // Réactiver : la page ouverte revient au verrou (déverrouiller)
+  await Promise.all([c.waitForEvent('load', T).catch(() => {}), p.check('#carnetOn')]);
+  await c.waitForSelector('#lockView:not([hidden])', T);
+  check('réactiver : la page propose de déverrouiller', /verrouillé/.test(await c.textContent('#lockTitle')) && await c.isVisible('#lockErase'), await c.textContent('#lockTitle'));
+
+  // --- effacer depuis les Options : seule la clé carnet part ---
+  await sw.evaluate(() => chrome.storage.local.set({ customAgencies: [{ id: 'custom-abcd', name: 'Photothèque', url: 'https://photos.example.net/s?q={q}' }], selections: [{ id: 's-1', name: 'Forfait', agencies: ['afp'] }], carnetTiles: 'https://tiles.example.org/{z}/{x}/{y}.png' }));
+  await p.click('#back'); await p.waitForTimeout(200); await p.click('#settings'); await p.waitForTimeout(300);
+  const before = await all(); delete before.carnet;
+  check('effacer : bouton visible (un carnet existe)', await p.isVisible('#carnetErase'));
+  await p.click('#carnetErase'); await p.waitForTimeout(200);
+  const conf = await p.evaluate(() => { const b = document.getElementById('carnetEraseConfirm'); return { open: !b.hidden, text: b.textContent }; });
+  check('effacer : confirmation (définitif, phrase, exporter)', conf.open && /définitivement|définitif/.test(conf.text) && /phrase secrète/.test(conf.text) && /export/i.test(conf.text), conf.text);
+  await p.click('#carnetEraseCancel'); await p.waitForTimeout(200);
+  check('effacer : Annuler ne touche à rien', 'carnet' in await all());
+  await p.click('#carnetErase'); await p.waitForTimeout(200);
+  await p.click('#carnetEraseOk'); await p.waitForTimeout(400);
+  const afterErase = await all();
+  check('effacer : la clé carnet est supprimée', !('carnet' in afterErase));
+  check('effacer : aucune autre clé ne change', JSON.stringify(afterErase) === JSON.stringify(before), JSON.stringify(afterErase) + ' / ' + JSON.stringify(before));
+  check('effacer : message, bouton masqué ensuite', /effacé/.test(await p.textContent('#carnetMsg')) && !(await p.isVisible('#carnetErase')), await p.textContent('#carnetMsg'));
+  await c.waitForTimeout(400);
+  check('effacer : la page ouverte propose de créer un carnet', /Créer/.test(await c.textContent('#lockTitle')) && !(await c.isVisible('#lockErase')), await c.textContent('#lockTitle'));
+
+  // --- effacer depuis la page ouverte (déverrouillée) : « Exporter d'abord », puis effacement ---
+  await c.fill('#pass1', PASS); await c.fill('#pass2', PASS); await c.click('#lockGo');
+  await c.waitForSelector('body:not(.locked)', T);
+  const keep = await all(); delete keep.carnet;
+  await c.click('#eraseBtn'); await c.waitForTimeout(200);
+  const dlg = await c.evaluate(() => ({ open: document.getElementById('eraseDialog').open, text: document.getElementById('eraseDialog').textContent, exp: !document.getElementById('eraseExport').hidden }));
+  check('page : confirmation avec « Exporter d’abord »', dlg.open && dlg.exp && /définitif/.test(dlg.text) && /phrase secrète/.test(dlg.text), JSON.stringify(dlg));
+  await c.click('#eraseExport'); await c.waitForTimeout(200);
+  check('page : « Exporter d’abord » ouvre l’export', await c.evaluate(() => document.getElementById('exportDialog').open && !document.getElementById('eraseDialog').open));
+  await c.click('#exCancel'); await c.waitForTimeout(100);
+  await c.click('#eraseBtn'); await c.waitForTimeout(200);
+  await c.click('#eraseGo'); await c.waitForSelector('#lockView:not([hidden])', T); await c.waitForTimeout(300);
+  const afterPage = await all();
+  check('page : carnet effacé, rien d’autre', !('carnet' in afterPage) && JSON.stringify(afterPage) === JSON.stringify(keep), JSON.stringify(Object.keys(afterPage)));
+  check('page : retour à la création, et le message', /Créer/.test(await c.textContent('#lockTitle')) && /effacé/.test(await c.textContent('#lockMsg')), await c.textContent('#lockMsg'));
+
+  // --- phrase oubliée : effacer depuis l'écran de verrou ---
+  await c.fill('#pass1', PASS); await c.fill('#pass2', PASS); await c.click('#lockGo');
+  await c.waitForSelector('body:not(.locked)', T);
+  await c.click('#lockNow'); await c.waitForSelector('#lockView:not([hidden])', T);
+  await c.click('#lockErase'); await c.waitForTimeout(200);
+  const dlg2 = await c.evaluate(() => ({ open: document.getElementById('eraseDialog').open, text: document.getElementById('eraseDialog').textContent, exp: !document.getElementById('eraseExport').hidden }));
+  check('verrou : confirmation sans bouton d’export, qui dit comment exporter', dlg2.open && !dlg2.exp && /export/i.test(dlg2.text) && /phrase secrète/.test(dlg2.text), JSON.stringify(dlg2));
+  await c.click('#eraseGo'); await c.waitForTimeout(500);
+  check('verrou : carnet effacé', !('carnet' in await all()));
+
+  // --- export de configuration et codes de partage : jamais le carnet ---
+  await c.fill('#pass1', PASS); await c.fill('#pass2', PASS); await c.click('#lockGo');
+  await c.waitForSelector('body:not(.locked)', T);
+  await p.click('#exportBtn'); await p.waitForTimeout(200);
+  const [dl] = await Promise.all([p.waitForEvent('download', T), p.click('#exportOk')]);
+  const file = fs.readFileSync(await dl.path(), 'utf8');
+  check('export complet : aucune clé carnet', file.length > 100 && !/carnet/i.test(file), file.slice(0, 200));
+  const share = await p.evaluate(async () => {
+    const r = await buildShareCode({ agencyIds: ['afp', 'custom-abcd'] });
+    const m = r.code.match(/^[^:]+:\d+:(.+)$/);
+    return new TextDecoder().decode(await gunzipBytes(fromB64url(m[1])));
+  });
+  check('code de partage : aucune clé carnet', share.length > 20 && !/carnet/i.test(share), share.slice(0, 200));
+
+  // --- configuration d'usine : le dit, et efface carnet, carnetEnabled, carnetTiles ---
+  st = await all();
+  check('usine : avant, les trois clés du carnet', 'carnet' in st && st.carnetEnabled === true && 'carnetTiles' in st, JSON.stringify(Object.keys(st)));
+  await p.click('#factoryBtn'); await p.waitForTimeout(300);
+  const fx = await p.evaluate(() => document.getElementById('factoryConfirm').textContent);
+  check('usine : la boîte mentionne le carnet de photographes', /carnet de photographes/.test(fx), fx);
+  await Promise.all([p.waitForEvent('load').catch(() => {}), p.click('#factoryOk')]);
+  await p.waitForTimeout(800);
+  st = await all();
+  check('usine : carnet, carnetEnabled et carnetTiles effacés', !('carnet' in st) && !('carnetEnabled' in st) && !('carnetTiles' in st), JSON.stringify(Object.keys(st)));
+  check('usine : la page ouverte montre le message « désactivé »', await c.evaluate(() => !document.getElementById('offView').hidden && !Carnet.isUnlocked()));
+  check('usine : bouton masqué', await p.evaluate(() => document.getElementById('carnetBtn').hidden));
+
+  console.log('erreurs', JSON.stringify(errs));
+  await ctx.close();
+})();

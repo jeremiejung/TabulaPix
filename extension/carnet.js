@@ -7,7 +7,6 @@
  * et le formulaire sont retirés de la page.
  */
 
-const DEFAULT_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const MIN_PASS = 12; // longueur minimale d'une phrase secrète (création et changement)
 const $ = (id) => document.getElementById(id);
 
@@ -15,13 +14,15 @@ const $ = (id) => document.getElementById(id);
 // Fonds indisponibles : une ligne discrète (#mapStatus), effacée dès qu'une tuile arrive.
 function initMap(el, tileUrl) {
   const m = L.map(el, { worldCopyJump: true }).setView([50, 10], 4);
-  const tiles = L.tileLayer(tileUrl, { maxZoom: 19, attribution: t("carnet.attribution") }).addTo(m);
+  tiles = L.tileLayer(tileUrl, { maxZoom: 19, attribution: t("carnet.attribution") }).addTo(m);
   tiles.on("tileerror", () => { $("mapStatus").textContent = t("carnet.mapStatus.off"); });
   tiles.on("tileload", () => { $("mapStatus").textContent = ""; });
   return m;
 }
 
-let map, pins;              // carte et calque des marqueurs
+let map, pins, tiles;       // carte, calque des marqueurs, fonds de carte
+let carnetOff = false;      // carnet désactivé dans les Options : la page ne montre que le message
+let erasing = false;        // effacement lancé depuis cette page (son message l'emporte)
 let isOpen = false;          // la page montre le carnet ouvert
 let people = [];            // copie de Carnet.list() (carnet ouvert seulement)
 let origin = null;          // lieu de recherche { lat, lon, label } ; label null : point de la carte
@@ -60,7 +61,9 @@ function say(text, kind = "") {
 
 async function showLock(note = "") {
   lockMode = (await Carnet.exists()) ? "unlock" : "create";
+  if (carnetOff) return; // désactivé pendant la lecture : le message reste seul
   const create = lockMode === "create";
+  $("lockErase").hidden = create; // phrase oubliée : repartir de zéro
   $("lockTitle").textContent = t(create ? "carnet.lock.createTitle" : "carnet.lock.unlockTitle");
   $("lockHelp").textContent = t(create ? "carnet.lock.createHelp" : "carnet.lock.unlockHelp");
   $("lockGo").textContent = t(create ? "carnet.lock.create" : "carnet.lock.unlock");
@@ -75,7 +78,8 @@ async function showLock(note = "") {
 }
 
 // Le carnet vient de se verrouiller : tout ce qui vient des fiches quitte la page.
-function onLocked() {
+// note : message de l'écran de verrou, à la place de celui qui dit ce qui a été perdu.
+function onLocked(note) {
   if (!isOpen) return;
   isOpen = false;
   const lostDraft = !$("personForm").hidden;
@@ -93,7 +97,8 @@ function onLocked() {
   pins.clearLayers();
   map.setView([50, 10], 4, { animate: false }); // la vue ne garde pas la dernière fiche
   say("");
-  showLock(lostDraft ? t("carnet.lock.lostDraft") : lostShare ? t("carnet.err.locked") : "");
+  if ($("eraseDialog").open) $("eraseDialog").close();
+  showLock(note || (lostDraft ? t("carnet.lock.lostDraft") : lostShare ? t("carnet.err.locked") : ""));
 }
 
 function openBook() {
@@ -552,11 +557,82 @@ function wire() {
   chrome.storage.local.onChanged.addListener((c) => { if (c[UNDO_DELAY_KEY]) undoMs = undoDelay(c[UNDO_DELAY_KEY].newValue) * 1000; });
 }
 
+/* ---------- Effacer le carnet ---------- */
+
+// Depuis le carnet ouvert (avec « Exporter d'abord ») ou depuis le verrou (phrase oubliée).
+// Seule la clé du carnet est retirée : réglages et agences ne changent pas.
+function askErase() {
+  const open = isOpen && Carnet.isUnlocked();
+  $("erHint").textContent = t(open ? "carnet.erase.openHint" : "carnet.erase.lockHint");
+  $("eraseExport").hidden = !open;
+  $("erMsg").textContent = "";
+  $("eraseDialog").showModal();
+  $("eraseCancel").focus(); // le choix sans risque d'abord
+}
+
+async function onErase(e) {
+  e.preventDefault();
+  const btn = $("eraseGo");
+  btn.disabled = true; erasing = true;
+  try { await Carnet.erase(); } catch (err) {
+    erasing = false;
+    $("erMsg").textContent = errText(err, "erase");
+    return;
+  } finally { btn.disabled = false; }
+  setTimeout(() => { erasing = false; }, 2000); // au cas où l'avis de stockage n'arriverait pas
+  $("eraseDialog").close();
+  if (isOpen) onLocked(t("carnet.erase.done"));
+  else await showLock(t("carnet.erase.done"));
+}
+
+function wireErase() {
+  $("eraseBtn").addEventListener("click", askErase);
+  $("lockErase").addEventListener("click", askErase);
+  $("erForm").addEventListener("submit", onErase);
+  $("eraseCancel").addEventListener("click", () => $("eraseDialog").close());
+  $("eraseExport").addEventListener("click", () => { $("eraseDialog").close(); $("exportBtn").click(); }); // export de la tâche de partage
+}
+
+/* ---------- Désactivé dans les Options ---------- */
+
+// Le carnet se verrouille (mémoire effacée) et la page ne montre plus que le message.
+function showOff() {
+  carnetOff = true;
+  Carnet.lock();
+  onLocked();
+  for (const d of document.querySelectorAll("dialog[open]")) d.close();
+  $("lockForm").reset(); // une phrase en cours de saisie ne reste pas
+  $("lockView").hidden = true;
+  $("bookView").hidden = true;
+  $("offView").hidden = false;
+  document.body.classList.add("locked");
+}
+
+// Réglages changés depuis les Options (ou la configuration d'usine) pendant que la page est ouverte.
+function onSettingsChanged(c) {
+  if (c[CARNET_ON_KEY]) {
+    const on = c[CARNET_ON_KEY].newValue === true;
+    if (!on && !carnetOff) showOff();
+    else if (on && carnetOff) location.reload(); // réactivé : la page repart du verrou
+  }
+  if (carnetOff) return;
+  if (c[CARNET_TILES_KEY] && tiles) tiles.setUrl(carnetTileUrl(c[CARNET_TILES_KEY].newValue));
+  // Carnet effacé ailleurs (Options) : l'onglet n'en garde rien et propose d'en créer un.
+  if (c[CARNET_KEY] && c[CARNET_KEY].newValue === undefined) {
+    if (erasing) erasing = false; // effacé ici : la page a déjà tout fait
+    else if (isOpen) { Carnet.lock(); onLocked(); } else if (lockMode === "unlock") showLock();
+  }
+}
+
 (async () => {
   await loadLang();
   applyI18n();
-  map = initMap($("map"), DEFAULT_TILE_URL);
+  const st = await chrome.storage.local.get([CARNET_ON_KEY, CARNET_TILES_KEY]);
+  chrome.storage.local.onChanged.addListener(onSettingsChanged);
+  if (st[CARNET_ON_KEY] !== true) return showOff(); // désactivé : ni carte, ni tuile, ni verrou
+  map = initMap($("map"), carnetTileUrl(st[CARNET_TILES_KEY]));
   pins = L.layerGroup().addTo(map);
   wire();
+  wireErase();
   await showLock();
 })();

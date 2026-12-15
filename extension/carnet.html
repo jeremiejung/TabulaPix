@@ -25,7 +25,16 @@
       </div>
       <p id="lockMsg" class="status" role="alert"></p>
       <button id="lockGo" class="primary" type="submit"></button>
+      <p class="lock-erase"><button id="lockErase" type="button" class="link inline" data-i18n="carnet.erase.forgot" hidden>Phrase secrète oubliée ? Effacer le carnet</button></p>
     </form>
+  </section>
+
+  <!-- Carnet désactivé dans les Options : ni verrou, ni carte (aucune tuile chargée) -->
+  <section id="offView" class="lock" aria-labelledby="offTitle" hidden>
+    <div class="lock-box">
+      <h2 id="offTitle" data-i18n="carnet.off.title">Carnet désactivé</h2>
+      <p class="help" data-i18n="carnet.off.text">Le carnet de photographes est désactivé. Pour l'utiliser, activez-le dans les Options de TabulaPix (section « Photographes »).</p>
+    </div>
   </section>
 
   <main id="bookView">
@@ -51,6 +60,7 @@
           <button id="importBtn" type="button" class="link inline" data-i18n="carnet.share.import">Importer…</button>
           <input id="importFile" type="file" accept=".json,application/json" hidden>
           <button id="lockNow" type="button" class="link inline" data-i18n="carnet.lockNow">Verrouiller</button>
+          <button id="eraseBtn" type="button" class="link inline" data-i18n="carnet.erase">Effacer le carnet</button>
         </p>
       </div>
 
@@ -144,6 +154,19 @@
         </div>
       </div>
       <p id="imMsg" class="status err" role="alert"></p>
+    </form>
+  </dialog>
+
+  <dialog id="eraseDialog" aria-labelledby="erTitle" aria-describedby="erText">
+    <form id="erForm" method="dialog" novalidate>
+      <h2 id="erTitle" data-i18n="carnet.erase.title">Effacer le carnet de photographes ?</h2>
+      <p id="erText" class="help"><span data-i18n="carnet.erase.text">L'effacement est définitif. Sans la phrase secrète, les fiches ne peuvent pas être récupérées.</span> <span id="erHint"></span></p>
+      <p id="erMsg" class="status err" role="alert"></p>
+      <div class="acts">
+        <button id="eraseExport" type="button" class="secondary" data-i18n="backup.exportFirst">Exporter d'abord</button>
+        <button id="eraseGo" type="submit" class="danger" data-i18n="carnet.erase.go">Effacer le carnet</button>
+        <button id="eraseCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
+      </div>
     </form>
   </dialog>
 

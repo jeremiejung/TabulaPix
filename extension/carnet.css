@@ -54,6 +54,7 @@ body.locked #bookView { visibility: hidden; }
 .lock-box { max-width: 420px; margin: 0 auto; }
 .lock-box h2 { font-size: 1.25rem; font-weight: 800; letter-spacing: -.01em; }
 .lock-box > .help { padding-bottom: 12px; border-bottom: 1px solid var(--hair); }
+.lock-erase { margin: 18px 0 0; font-size: 12.5px; } /* phrase oubliée : discret, sous le bouton */
 #lockGo { margin-top: 14px; width: 100%; min-height: 38px; }
 
 /* Carnet : liste à gauche, carte à droite ; la liste passe au-dessus sous 860 px. */
@@ -124,7 +125,7 @@ dialog { max-width: 420px; width: calc(100% - 32px); padding: 18px 20px; border:
 dialog::backdrop { background: rgb(20 20 20 / .35); }
 
 /* Export et import */
-#exForm .acts, #imForm .acts { gap: 8px; margin-top: 12px; }
+#exForm .acts, #imForm .acts, #erForm .acts { gap: 8px; margin-top: 12px; }
 .summary { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
 .summary li { margin: 4px 0; overflow-wrap: anywhere; }
 .summary .note { font-size: 12px; color: var(--muted); }

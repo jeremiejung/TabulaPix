@@ -7,7 +7,15 @@
 const OPTIONS_KEY = "options";
 const CARNET_KEY = "carnet"; // enveloppe chiffrée du carnet de photographes
 const CARNET_ON_KEY = "carnetEnabled";
-const CARNET_TILES_KEY = "carnetTiles";
+const CARNET_TILES_KEY = "carnetTiles"; // adresse des fonds de carte choisie dans les Options (absente : la valeur par défaut)
+const CARNET_TILES_DEFAULT = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+// Adresse de fonds de carte acceptée : en https, avec {z}, {x} et {y}. Renvoie le code d'erreur, ou "".
+function carnetTilesError(url) {
+  if (!/^https:\/\/[^/\s]+\/\S*$/i.test(url)) return "https";
+  return ["{z}", "{x}", "{y}"].every((k) => url.includes(k)) ? "" : "xyz";
+}
+// Adresse des fonds de carte à utiliser : celle des Options si elle est valable, sinon la valeur par défaut.
+const carnetTileUrl = (v) => (typeof v === "string" && v && !carnetTilesError(v) ? v : CARNET_TILES_DEFAULT);
 const OPTION_BY_ID = new Map(OPTIONS.map((o) => [o.id, o]));
 
 // Valeur effective d'une option : celle de l'utilisateur si elle est valide,
