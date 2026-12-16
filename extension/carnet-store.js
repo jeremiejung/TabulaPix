@@ -162,14 +162,21 @@ const Carnet = (() => {
     return { next, added, updated, unchanged };
   }
 
-  // Contacts venus d'ailleurs (vCard) : doublon = même nom (sans tenir compte de la casse) et même email
-  // non vide ; sans email des deux côtés, même nom et même téléphone (chiffres seuls comparés), ou aucun
-  // téléphone des deux côtés.
-  const digits = (s) => s.replace(/[^0-9]/g, "");
+  // Contacts venus d'ailleurs (vCard). Même nom (prénom et nom, sans tenir compte de la casse, nameKey), et :
+  //  (a) même email non vide (sans tenir compte de la casse) ;
+  //  (b) ou même clé de téléphone : les chiffres seuls, les 9 derniers s'il y en a 9 ou plus, tous de 6 à 8,
+  //      aucune clé en dessous de 6 (« +33 6 12 34 56 78 » = « 06 12 34 56 78 ») ; des emails différents
+  //      n'empêchent pas (b) ;
+  //  (c) ou ni email ni téléphone des deux côtés.
+  function phoneKey(s) {
+    const d = s.replace(/[^0-9]/g, "");
+    return d.length >= 9 ? d.slice(-9) : d.length >= 6 ? d : "";
+  }
   function isContactDup(x, p) {
-    if (p.email || x.email) return Boolean(p.email && x.email && p.email.toLowerCase() === x.email.toLowerCase());
-    const a = digits(p.phone), b = digits(x.phone);
-    return a === b;
+    if (p.email && x.email && p.email.toLowerCase() === x.email.toLowerCase()) return true;
+    const kp = phoneKey(p.phone), kx = phoneKey(x.phone);
+    if (kp && kp === kx) return true;
+    return !p.email && !x.email && !p.phone && !x.phone;
   }
   // Partage `incoming` (déjà normalisées) entre nouvelles et doublons, contre `base` et les nouvelles déjà
   // retenues du même import (index par nom). Rien n'est fusionné : un doublon est laissé de côté.

@@ -100,7 +100,7 @@ async function onImportFile() {
   let env;
   try { env = JSON.parse(await f.text()); } catch { env = null; }
   if (!env || typeof env !== "object" || env.kind !== SHARE_KIND) { say(t("carnet.err.notCarnet"), "err"); return; }
-  if (!Carnet.isUnlocked()) return onLocked();
+  if (!Carnet.isUnlocked()) return onLocked(t("carnet.err.locked"));
   share = { env, pv: null };
   $("imForm").reset();
   $("imFileName").textContent = t("carnet.share.imFile", { file: f.name });

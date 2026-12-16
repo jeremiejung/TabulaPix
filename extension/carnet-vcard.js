@@ -390,7 +390,7 @@ async function onVcardFiles() {
   const big = list.find((f) => f.size > VCARD_MAX_BYTES);
   if (big) { say(t("carnet.vcard.err.tooBig", { file: big.name }), "err"); return; }
   if (list.reduce((n, f) => n + f.size, 0) > VCARD_MAX_TOTAL) { say(t("carnet.vcard.err.tooBigTotal"), "err"); return; }
-  if (!Carnet.isUnlocked()) return onLocked();
+  if (!Carnet.isUnlocked()) return onLocked(t("carnet.err.locked"));
   const working = t("carnet.share.imWorking");
   const locked = (note) => { if ($("bookMsg").textContent === working) say(""); return onLocked(note); }; // « Lecture… » ne reste pas
   say(working);

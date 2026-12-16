@@ -333,6 +333,14 @@ const T = { timeout: 15000 };
   check('verrou pendant la lecture de l’import : fenêtre fermée, message', !(await p.isVisible('#importDialog')) && /verrouill/.test(await p.textContent('#lockMsg')), await p.textContent('#lockMsg'));
   await ev(() => { window.openCarnet = window.__open; });
 
+  // --- verrou à la lecture du fichier d'import (avant la phrase) : un message le dit ---
+  await p.fill('#pass1', PASS); await p.click('#lockGo');
+  await p.waitForSelector('#bookView', { state: 'visible', ...T });
+  await ev(() => { const jp = JSON.parse; JSON.parse = (...a) => { JSON.parse = jp; Carnet.lock(); return jp(...a); }; });
+  await p.setInputFiles('#importFile', share);
+  await p.waitForSelector('#lockView:not([hidden])', T);
+  check('verrou à la lecture du fichier d’import : message', !(await p.isVisible('#importDialog')) && /verrouill/.test(await p.textContent('#lockMsg')), await p.textContent('#lockMsg'));
+
   console.log('erreurs', JSON.stringify(errs));
   for (const f of [junk, share]) { try { fs.unlinkSync(f); } catch {} }
   await within(ctx.close(), 10000).catch(() => {});

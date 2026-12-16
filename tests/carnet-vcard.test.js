@@ -292,6 +292,34 @@ const files = [
   await p.waitForFunction(() => /15 Mo/.test(document.querySelector('#bookMsg').textContent), null, T);
   check('plus de 15 Mo en tout : message, rien d’importé', !(await p.isVisible('#vcardDialog')) && (await stored()) === beforeCap, await p.textContent('#bookMsg'));
 
+  // --- règle des doublons : même nom, et même email, ou même téléphone (9 derniers chiffres), ou ni l'un ni l'autre ---
+  const dup = await ev(async () => {
+    const pv = await Carnet.previewContacts([
+      { firstName: 'Paul', lastName: 'Roux', email: 'paul@ex.org', phone: '+33 6 11 22 33 44' }, // local : sans email, 06 11 22 33 44
+      { firstName: 'Ana', lastName: 'Diff', email: 'a1@ex.org', phone: '06 11 11 11 11' },
+      { firstName: 'Ana', lastName: 'Diff', email: 'a2@ex.org', phone: '06 22 22 22 22' },
+      { firstName: 'Cy', lastName: 'Tel', email: 'c1@ex.org', phone: '06 12 34 56 78' },
+      { firstName: 'Cy', lastName: 'Tel', email: 'c2@ex.org', phone: '+33 (0)6 12 34 56 78' },
+      { firstName: 'Bo', lastName: 'Court', phone: '12345' },
+      { firstName: 'Bo', lastName: 'Court', phone: '12345' },
+      { firstName: 'Si', lastName: 'Six', phone: '12 34 56' },
+      { firstName: 'Si', lastName: 'Six', phone: '123456' },
+    ]);
+    return { added: pv.added.map((x) => x.lastName + '/' + (x.email || x.phone)), dups: pv.duplicates.map((x) => x.lastName + '/' + (x.email || x.phone)) };
+  });
+  check('doublon : email d’un seul côté, même téléphone (+33 6… = 06…)', dup.dups.includes('Roux/paul@ex.org'), JSON.stringify(dup));
+  check('doublon : emails différents mais même téléphone', dup.dups.includes('Tel/c2@ex.org') && dup.added.includes('Tel/c1@ex.org'), JSON.stringify(dup));
+  check('pas un doublon : emails et téléphones différents', dup.added.includes('Diff/a1@ex.org') && dup.added.includes('Diff/a2@ex.org'), JSON.stringify(dup));
+  check('moins de 6 chiffres : pas de comparaison de téléphone', dup.added.filter((x) => x === 'Court/12345').length === 2, JSON.stringify(dup));
+  check('6 à 8 chiffres : tous les chiffres comparés', dup.dups.includes('Six/123456'), JSON.stringify(dup));
+
+  // --- verrou juste au choix des fichiers : un message le dit ---
+  await ev(() => { const d = Object.getOwnPropertyDescriptor(Blob.prototype, 'size'); Object.defineProperty(File.prototype, 'size', { configurable: true, get() { delete File.prototype.size; Carnet.lock(); return d.get.call(this); } }); });
+  await p.setInputFiles('#vcardFile', [files[3]]);
+  await p.waitForSelector('#lockView:not([hidden])', T);
+  check('vCard : verrou au choix des fichiers, message', /verrouill/.test(await p.textContent('#lockMsg')), await p.textContent('#lockMsg'));
+  await unlockUi();
+
   // --- analyse directe (contactsFromVcards) ---
   const parse = (txt) => ev((t) => { const r = contactsFromVcards([new TextEncoder().encode(t)]); return { ...r, people: r.people.map((x) => ({ ...x })) }; }, txt);
   const card = (body, v = '3.0') => `BEGIN:VCARD\nVERSION:${v}\n${body}\nEND:VCARD\n`;
