@@ -26,34 +26,44 @@ function buildPlacesIndex() {
 
 // Prépare l'index par petits morceaux quand la page est inactive (la liste compte plus de 200 000 lieux :
 // le construire d'un bloc prend près d'une demi-seconde). Une recherche faite avant la fin le construit d'un coup.
-function warmPlacesIndex() {
-  if (placesIndex || typeof requestIdleCallback !== 'function') return;
+// Un seul travail à la fois ; `stop()` vrai (carnet désactivé, par exemple) l'abandonne.
+let placesWarming = false;
+function warmPlacesIndex(stop = () => false) {
+  if (placesIndex || placesWarming || typeof requestIdleCallback !== 'function') return;
+  placesWarming = true;
   let lines = null, i = 0;
   const index = [];
   const step = (deadline) => {
-    if (placesIndex) return;
+    if (placesIndex || stop()) { placesWarming = false; return; }
     if (!lines) lines = PLACES.split('\n');
     while (i < lines.length && deadline.timeRemaining() > 1) {
       for (const end = Math.min(i + 2000, lines.length); i < end; i++) addPlaceLine(lines[i], index);
     }
     if (i < lines.length) requestIdleCallback(step);
-    else placesIndex = index;
+    else { placesIndex = index; placesWarming = false; }
   };
   requestIdleCallback(step);
 }
 
+// Noms exacts (forme normalisée) d'abord, puis noms qui commencent par la requête ; chaque groupe dans l'ordre
+// du fichier (population décroissante, quartiers à la fin). « paris » donne Paris FR, puis les Paris d'ailleurs,
+// avant les arrondissements « Paris 15 Vaugirard »…
 function searchPlaces(query, limit = 8) {
   const q = normalizePlace(query || '');
   if (!q) return [];
   if (!placesIndex) placesIndex = buildPlacesIndex();
-  const out = [];
-  for (let i = 0; i < placesIndex.length && out.length < limit; i++) {
-    const e = placesIndex[i];
-    for (let j = 0; j < e.names.length; j++) {
-      if (e.names[j].startsWith(q)) { out.push({ ...e.place }); break; }
+  const exact = [], prefix = [];
+  for (let i = 0; i < placesIndex.length && exact.length < limit; i++) {
+    const names = placesIndex[i].names;
+    let starts = false;
+    for (let j = 0; j < names.length; j++) {
+      const n = names[j];
+      if (n === q) { exact.push(placesIndex[i]); starts = false; break; }
+      if (!starts && n.startsWith(q)) starts = true;
     }
+    if (starts && prefix.length < limit) prefix.push(placesIndex[i]);
   }
-  return out;
+  return exact.concat(prefix).slice(0, limit).map((e) => ({ ...e.place }));
 }
 
 function distanceKm(a, b) {

@@ -37,6 +37,7 @@ const TILE_HOSTS = ['tile.openstreetmap.org', 'tiles.example.org'];
     lock: !!document.getElementById('lockForm').offsetParent, map: !!document.querySelector('#map.leaflet-container')
   }));
   check('page désactivée : aucune tuile demandée', tileReqs.length === 0, tileReqs.join());
+  check('page désactivée : l’index des lieux n’est pas préparé', await off.evaluate(() => placesIndex === null && placesWarming === false));
   check('page désactivée : message, sans verrou ni carte', /désactivé/.test(offState.msg) && /Options/.test(offState.msg) && !offState.lock && !offState.map, JSON.stringify(offState));
   await off.close();
 

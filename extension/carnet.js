@@ -187,7 +187,7 @@ function openBook() {
   render();
   map.invalidateSize();
   $("where").focus();
-  setTimeout(() => searchPlaces("a", 1), 50); // prépare l'index des lieux pendant que la page est calme
+  warmPlacesIndex(() => carnetOff); // sans effet si l'index est prêt ou déjà en préparation
 }
 
 function strength() {
@@ -761,5 +761,5 @@ function onChangedElsewhere() {
   wire();
   wireErase();
   await showLock();
-  warmPlacesIndex(); // après le premier affichage, sur le temps libre de la page
+  if (!carnetOff) warmPlacesIndex(() => carnetOff); // après le premier affichage, sur le temps libre de la page
 })();

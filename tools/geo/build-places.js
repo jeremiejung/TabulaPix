@@ -21,7 +21,7 @@ const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 const exonyms = require('./exonyms');
 
-const URL = 'https://download.geonames.org/export/dump/cities500.zip';
+const SOURCE_URL = 'https://download.geonames.org/export/dump/cities500.zip';
 const CACHE = path.join(__dirname, '.cache');
 const ZIP = path.join(CACHE, 'cities500.zip');
 const HASH_FILE = path.join(__dirname, 'cities500.sha256');
@@ -30,8 +30,11 @@ const DROPPED_CODES = new Set(['PPLH', 'PPLQ', 'PPLW', 'PPLCH']);
 const expected = fs.readFileSync(HASH_FILE, 'utf8').trim().split(/\s+/)[0].toLowerCase();
 if (!fs.existsSync(ZIP)) {
   fs.mkdirSync(CACHE, { recursive: true });
-  console.log('Téléchargement de', URL);
-  execFileSync('curl', ['-fsSL', '-o', ZIP, URL], { stdio: 'inherit' });
+  console.log('Téléchargement de', SOURCE_URL);
+  // Téléchargé à côté puis renommé : un téléchargement interrompu ne laisse pas de zip tronqué dans le cache.
+  const part = ZIP + '.part';
+  execFileSync('curl', ['-fsSL', '-o', part, SOURCE_URL], { stdio: 'inherit' });
+  fs.renameSync(part, ZIP);
 }
 const zip = fs.readFileSync(ZIP);
 const actual = crypto.createHash('sha256').update(zip).digest('hex');
@@ -42,7 +45,9 @@ if (actual !== expected) {
     'GeoNames régénère cities500.zip chaque jour. Pour adopter ce nouveau fichier :\n' +
     `  1. remplacez le hash dans tools/geo/cities500.sha256 par ${actual} ;\n` +
     '  2. relancez node build-places.js ;\n' +
-    '  3. relisez le diff de extension/data/places.js et lancez node tests/run.js carnet-geo.');
+    '  3. relisez le diff de extension/data/places.js et lancez node tests/run.js carnet-geo.\n' +
+    'Pour télécharger à nouveau (fichier en cache abîmé ou trop ancien), supprimez tools/geo/.cache/cities500.zip puis relancez.\n' +
+    'Le fichier épinglé ne peut pas être téléchargé une seconde fois : GeoNames ne garde que la version du jour.');
   process.exit(1);
 }
 
@@ -60,7 +65,9 @@ function unzipEntry(buf, wanted) {
     if (name === wanted) {
       const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
       const data = buf.subarray(start, start + size);
-      return method === 0 ? data : zlib.inflateRawSync(data);
+      if (method === 0) return data;
+      if (method === 8) return zlib.inflateRawSync(data);
+      throw new Error(`méthode de compression zip ${method} non prise en charge (seules 0 et 8 le sont)`);
     }
     p += 46 + nameLen + extraLen + commentLen;
   }
@@ -68,7 +75,7 @@ function unzipEntry(buf, wanted) {
 }
 
 // Mêmes règles que normalizePlace dans extension/carnet-geo.js.
-const normalize = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+const normalize = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/[-'’‘`]/g, ' ').replace(/\s+/g, ' ').trim();
 // entiers en millièmes de degré (3 décimales, ~110 m).
 const trim = (n) => String(Math.round(n * 1000));

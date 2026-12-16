@@ -32,12 +32,21 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   console.log('recherche à chaud', warm.toFixed(1), 'ms');
   check('rapide à chaud', warm < 100, warm);
 
-  const par = await ev(() => searchPlaces('paris', 20));
-  check('homonymes : Paris FR en tête', par[0].country === 'FR', JSON.stringify(par[0]));
-  check('homonymes : un Paris US', par.some((x) => x.country === 'US'));
-  // « Paris 13e Arrondissement » est un quartier (PPLX) : en fin de fichier, il laisse la place au Paris US.
-  // (« Paris 13 Gobelins » et les autres arrondissements sont des lieux ordinaires (PPL) pour GeoNames.)
-  check('homonymes : aucun quartier (PPLX) parmi les 20 premiers', !par.some((x) => / Arrondissement$/.test(x.name)), JSON.stringify(par.map((x) => x.name + ' ' + x.country)));
+  // Le champ de l'interface demande 8 résultats : les noms exacts passent avant les noms qui commencent par la requête,
+  // sinon les arrondissements de Paris (« Paris 15 Vaugirard »…) cachent les autres Paris.
+  const par = await ev(() => searchPlaces('paris', 8));
+  const parS = JSON.stringify(par.map((x) => x.name + ' ' + x.country));
+  check('homonymes : Paris FR en tête', par[0].name === 'Paris' && par[0].country === 'FR', parS);
+  check('homonymes : un Paris US parmi 8', par.some((x) => x.name === 'Paris' && x.country === 'US'), parS);
+  check('homonymes : un Paris CA parmi 8', par.some((x) => x.name === 'Paris' && x.country === 'CA'), parS);
+  const par20 = await ev(() => searchPlaces('paris', 20));
+  check('homonymes : aucun quartier (PPLX) parmi les 20 premiers', !par20.some((x) => / Arrondissement$/.test(x.name)), JSON.stringify(par20.map((x) => x.name + ' ' + x.country)));
+  // « pari » : le lieu nommé exactement « Pari » d'abord, puis Paris par le préfixe.
+  const pre = await ev(() => searchPlaces('pari', 3).map((x) => x.name));
+  check('préfixe : « pari » trouve encore Paris', pre.includes('Paris'), JSON.stringify(pre));
+  const wideWarm = await ev(() => { const t = performance.now(); for (const q of ['s', 'paris', 'vienne', 'zzzz']) searchPlaces(q, 8); return (performance.now() - t) / 4; });
+  console.log('recherche à chaud, parcours complet (noms exacts d’abord)', wideWarm.toFixed(1), 'ms');
+  check('parcours complet rapide', wideWarm < 100, wideWarm);
   const p13 = await ev(() => searchPlaces('paris 13').map((x) => x.name));
   check('quartier : « paris 13 » trouve un arrondissement', p13.some((n) => /^Paris 13/.test(n)), JSON.stringify(p13));
   check('forme d’un résultat', ['name', 'country', 'lat', 'lon', 'population'].every((k) => k in par[0]), JSON.stringify(par[0]));

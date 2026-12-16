@@ -94,7 +94,7 @@ TabulaPix lets picture editors run the same keyword search on several news pictu
 **storage**
 
 ```text
-Stores the user's settings locally (chrome.storage.local): ticked agencies and their order, saved selections, hidden, added or edited agencies, the last search, the interface language and the Pixpalace subdomain. If the user turns on the optional photographer address book, also stores its entries, encrypted (AES-256-GCM) with a key derived from the user's passphrase; the passphrase is never stored. Nothing is transmitted.
+Stores the user's settings locally (chrome.storage.local): ticked agencies and their order, saved selections, hidden, added or edited agencies, the last search, the interface language and the Pixpalace subdomain. If the user turns on the optional photographer address book, also stores its entries, encrypted (AES-256-GCM) with a key derived from the user's passphrase; the passphrase is never stored. Nothing is transmitted by the extension.
 ```
 
 **tabs**
@@ -142,7 +142,7 @@ Requested only when the user turns on the optional photographer address book, so
 Réponse : **Non, je n'utilise pas de code distant.**
 
 ```text
-All JavaScript is included in the package. The extension's content security policy (script-src 'self', connect-src 'none') forbids remote scripts and script network requests. The only network traffic is map tiles (images), loaded from tile.openstreetmap.org (address changeable) when the user turns on the optional photographer address book and opens it; no script fetches anything, and the extension sends no address book entry. The only exception is the entry's point (no name, no other field), placed in the openstreetmap.org address when the user clicks "Directions". Opening an entry zooms the map on its place, so the tile server can see roughly which places are looked at. These tile requests carry "Referer: https://tabulapix.com/" (set by a declarativeNetRequest rule) so OpenStreetMap can identify the extension. The "Directions" button of an entry, shown only when a starting place is chosen, opens openstreetmap.org in a normal browser tab at the user's click, with only the two points (starting point and the entry's point) in the address; the extension itself makes no request for it.
+All JavaScript is included in the package. The extension's content security policy (script-src 'self', connect-src 'none') forbids remote scripts and script network requests. The only network traffic the extension makes is map tiles (images), loaded from tile.openstreetmap.org (address changeable) when the user turns on the optional photographer address book and opens it; no script fetches anything, and the extension sends no address book entry, except the entry's point (no name, no other field), placed with the starting point in the address of the openstreetmap.org tab opened when the user clicks an entry's "Directions" button (shown only once a starting place is chosen). Opening an entry zooms the map on its place, so the tile server can see roughly which places are looked at. These tile requests carry "Referer: https://tabulapix.com/" (set by a declarativeNetRequest rule) so OpenStreetMap can identify the extension.
 ```
 
 ### Utilisation des données (*Data usage*)
