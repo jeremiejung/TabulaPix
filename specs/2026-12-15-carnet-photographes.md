@@ -113,6 +113,10 @@ Les conditions d'OpenStreetMap demandent une application identifiable. La premi�
 - **Si elles s'affichent** : on garde le serveur standard par défaut.
 - **Si elles sont refusées** : on n'ajoute aucune autorisation sans accord. Le choix du remplaçant revient à Jérémie : autre fournisseur, aucun fournisseur par défaut, ou en-tête posé via une nouvelle autorisation.
 
+**Constat (16 décembre 2026, Brave et Chrome sur macOS)** : depuis `carnet.html`, `tile.openstreetmap.org` répond 403 avec une tuile « Access blocked » et l'en-tête `X-Blocked: No referer sent`. Une page `chrome-extension://` n'envoie pas de Referer vers le web, et la politique d'usage des tuiles demande un Referer valable qui identifie l'application.
+
+**Décision (Jérémie)** : envoyer `Referer: https://tabulapix.com/`, le site de TabulaPix, sur les seules requêtes d'images vers `tile.openstreetmap.org` faites par les pages de l'extension. Une règle dynamique `declarativeNetRequest` (numéro fixe `CARNET_REFERER_RULE_ID`, `initiatorDomains` = l'identifiant de l'extension) pose l'en-tête ; le User-Agent n'est pas touché. Autorisations : `declarativeNetRequestWithHostAccess` (sans avertissement) et `https://tile.openstreetmap.org/*` en autorisation d'hôte facultative, demandée en cochant le carnet. Refusée, le carnet marche sans fond de carte, avec une phrase sous la case et un bouton « Autoriser les fonds de carte » sur la page du carnet. Un autre serveur de tuiles choisi dans les options ne reçoit aucun en-tête ajouté. La configuration d'usine retire l'autorisation.
+
 ### Étape suivante possible (hors de cette version)
 
 Un carnet commun du service : un fichier chiffré posé sur un dossier partagé (réseau, Drive ou Teams synchronisé). Il serait relié par la fonction de Chrome qui garde l'accès à un fichier choisi (File System Access) et relu à chaque ouverture. Une seule personne modifie, les autres consultent.

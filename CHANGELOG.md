@@ -10,6 +10,7 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 - Entries are encrypted on your computer (AES-256-GCM, key derived from your passphrase with PBKDF2-SHA-256, 600,000 iterations) and stored only in encrypted form. There is no recovery without the passphrase. The address book locks after 15 minutes of inactivity and when its tab is closed.
 - Export and import of the address book use an encrypted file with its own passphrase, to send separately; import can **Add** (the most recently changed version of an entry wins) or **Replace**. The address book is never in the configuration export or in share codes. **Restore factory settings** erases it; unticking the option keeps it; **Erase the address book** deletes it.
 - The privacy promise changes: no network request, except for map tiles when you use the photographer address book. The tile server (OpenStreetMap by default, changeable in the settings) sees the area shown, never the entries; opening an entry zooms the map on its place, so it can see roughly which places you look at. README, privacy policy, FAQ and store listing are updated.
+- Map tiles from OpenStreetMap now carry `Referer: https://tabulapix.com/`, as its tile usage policy asks: without it, OpenStreetMap refused the tiles requested by the extension's page. This needs an optional access to `tile.openstreetmap.org`, requested only when you tick the address book; if refused, the map has no background and **Allow map tiles** asks again.
 
 ## 3.11.20 — 15 December 2026 (Chrome Web Store)
 
