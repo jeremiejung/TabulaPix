@@ -502,17 +502,19 @@ tabGroupsCollapse.addEventListener("change", async () => { await saveTabGroups()
 
 /* ---------- Carnet de photographes ---------- */
 
-// Désactivé par défaut. Activé dans les Options : un bouton « Photographes » dans l'en-tête
-// ouvre carnet.html (ou ramène à son onglet). Décocher masque le bouton et la page, sans
-// effacer le carnet chiffré. « Effacer le carnet » ne retire que la clé du carnet.
-const carnetBtn = document.getElementById("carnetBtn"), carnetOn = document.getElementById("carnetOn");
+// Désactivé par défaut. Activé dans les Options : un lien « Carnet de photographes → » au pied de la
+// liste, et « Ouvrir le carnet » sous la case, ouvrent carnet.html (ou ramènent à son onglet). L'en-tête
+// ne change pas. Décocher masque le lien et la page, sans effacer le carnet chiffré. « Effacer le carnet »
+// ne retire que la clé du carnet.
+const carnetFoot = document.getElementById("carnetFoot"), carnetOn = document.getElementById("carnetOn");
+const carnetOpen = document.getElementById("carnetOpenLine");
 const carnetTiles = document.getElementById("carnetTiles"), carnetTilesErr = document.getElementById("carnetTilesErr");
 const carnetErase = document.getElementById("carnetErase"), carnetEraseBox = document.getElementById("carnetEraseConfirm");
 let carnetAsking = false; // demande d'autorisation du serveur de tuiles en cours
-chrome.storage.local.get(CARNET_ON_KEY).then((d) => { carnetBtn.hidden = d[CARNET_ON_KEY] !== true; });
+chrome.storage.local.get(CARNET_ON_KEY).then((d) => { carnetFoot.hidden = d[CARNET_ON_KEY] !== true; });
 // Réglé ailleurs (autre fenêtre, colonne, configuration d'usine) : bouton et options suivent.
 chrome.storage.local.onChanged.addListener((c) => {
-  if (c[CARNET_ON_KEY]) carnetBtn.hidden = c[CARNET_ON_KEY].newValue !== true;
+  if (c[CARNET_ON_KEY]) carnetFoot.hidden = c[CARNET_ON_KEY].newValue !== true;
   if ((c[CARNET_ON_KEY] || c[CARNET_KEY]) && !settingsView.hidden) renderCarnet();
 });
 
@@ -523,6 +525,7 @@ async function renderCarnet(fill = false) {
   // Serveur de cartes : un réglage avancé, replié ; ouvert d'office si une autre adresse est enregistrée.
   const adv = document.getElementById("carnetAdvanced");
   adv.hidden = !carnetOn.checked;
+  carnetOpen.hidden = !carnetOn.checked;
   if (fill && typeof d[CARNET_TILES_KEY] === "string" && d[CARNET_TILES_KEY]) adv.open = true;
   if (fill) {
     carnetTiles.value = typeof d[CARNET_TILES_KEY] === "string" ? d[CARNET_TILES_KEY] : "";
@@ -615,7 +618,7 @@ document.getElementById("carnetEraseOk").addEventListener("click", async () => {
   carnetOn.focus();
 });
 
-// Bouton d'en-tête : l'onglet du carnet s'il est ouvert (onglet et fenêtre mis devant), sinon un nouvel onglet.
+// Lien du pied de liste, bouton des Options : l'onglet du carnet s'il est ouvert (onglet et fenêtre mis devant), sinon un nouvel onglet.
 async function openCarnet() {
   const url = chrome.runtime.getURL("carnet.html");
   try {
@@ -636,7 +639,8 @@ async function openCarnet() {
   }
   if (isPopup) window.close();
 }
-carnetBtn.addEventListener("click", openCarnet);
+document.getElementById("carnetLink").addEventListener("click", openCarnet);
+document.getElementById("carnetOpen").addEventListener("click", openCarnet);
 
 async function showSettings() {
   await renderRemoved();

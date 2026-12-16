@@ -1,5 +1,5 @@
-// Carnet de photographes dans TabulaPix : désactivé par défaut (aucune tuile), case et bouton
-// d'en-tête, onglet unique, désactivation qui garde le carnet, effacement seul (Options, page
+// Carnet de photographes dans TabulaPix : désactivé par défaut (aucune tuile), case, lien de pied de
+// liste et « Ouvrir le carnet », onglet unique, désactivation qui garde le carnet, effacement seul (Options, page
 // ouverte, écran de verrou), serveur de tuiles réglable, configuration d'usine, export et codes
 // de partage sans le carnet.
 const { chromium } = require('playwright');
@@ -28,7 +28,7 @@ const TILE_HOSTS = ['tile.openstreetmap.org', 'tiles.example.org'];
   // --- désactivé par défaut : pas de bouton, et la page carnet ne charge aucune tuile ---
   const p = await ctx.newPage(); watch(p);
   await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li');
-  check('désactivé par défaut : bouton absent', !(await p.isVisible('#carnetBtn')) && await p.evaluate(() => document.getElementById('carnetBtn')?.hidden === true));
+  check('désactivé par défaut : lien de pied de liste absent, aucun bouton dans l’en-tête', !(await p.isVisible('#carnetLink')) && await p.evaluate(() => document.getElementById('carnetFoot').hidden === true && !document.getElementById('carnetBtn')));
   check('désactivé par défaut : carnetEnabled absent', !('carnetEnabled' in await all()));
   const off = await ctx.newPage(); watch(off);
   await off.goto(CARNET_URL); await off.waitForTimeout(1200);
@@ -50,34 +50,38 @@ const TILE_HOSTS = ['tile.openstreetmap.org', 'tiles.example.org'];
   await p.check('#carnetOn'); await p.waitForTimeout(300);
   check('activation : carnetEnabled vrai', (await all()).carnetEnabled === true);
   await p.click('#back'); await p.waitForTimeout(300);
-  check('activation : le bouton apparaît', await p.isVisible('#carnetBtn'));
-  const btn = await p.evaluate(() => { const b = document.getElementById('carnetBtn'); return { title: b.title, aria: b.getAttribute('aria-label'), svg: !!b.querySelector('svg') }; });
-  check('bouton : titre et nom « Photographes », icône', btn.title === 'Photographes' && btn.aria === 'Photographes' && btn.svg, JSON.stringify(btn));
+  check('activation : le lien « Carnet de photographes → » paraît au pied de la liste', await p.isVisible('#carnetLink') && (await p.textContent('#carnetLink')) === 'Carnet de photographes →' && await p.evaluate(() => !!document.getElementById('carnetLink').closest('footer.credit')));
 
-  // --- en-tête : il tient avec le bouton Photographes (popup 284 px, colonne 320 px), au repos et en modification ---
+  // --- en-tête : le même, carnet activé ou non ; il tient (popup 284 px, colonne 320 px), au repos et en modification ---
   const headerState = (hp) => hp.evaluate(() => {
     const h = document.querySelector('#masthead header');
     const shown = (el) => getComputedStyle(el).display !== 'none' && el.offsetWidth > 0;
     return {
       sw: h.scrollWidth, cw: h.clientWidth,
       clipped: [...h.querySelectorAll('button')].filter((b) => shown(b) && b.scrollWidth > b.clientWidth + 0.5).map((b) => b.id),
-      carnet: shown(document.getElementById('carnetBtn')), done: shown(document.querySelector('#organize .done'))
+      buttons: [...h.querySelectorAll('button')].filter(shown).map((b) => b.id + ':' + Math.round(b.getBoundingClientRect().width)).join(','),
+      label: shown(document.querySelector('#organize .lbl')), done: shown(document.querySelector('#organize .done'))
     };
   });
-  for (const [mode, w] of [['popup', 284], ['colonne', 320]]) {
+  const heads = {};
+  for (const on of [true, false]) for (const [mode, w] of [['popup', 284], ['colonne', 320]]) {
+    await sw.evaluate((v) => chrome.storage.local.set({ carnetEnabled: v }), on);
+    const st = on ? 'carnet activé' : 'carnet désactivé';
     const hp = await ctx.newPage(); watch(hp);
     await hp.setViewportSize({ width: w, height: 600 });
     await hp.goto(`chrome-extension://${id}/popup.html`); await hp.waitForSelector('#list li');
     if (mode === 'popup') await hp.evaluate(() => document.documentElement.classList.remove('panel')); // la page ouverte en onglet se croit colonne
     await hp.waitForTimeout(200);
     const rest = await headerState(hp);
-    check(`en-tête ${mode} ${w} px, au repos : tout tient, bouton Photographes visible`, rest.sw <= rest.cw && !rest.clipped.length && rest.carnet, JSON.stringify(rest));
+    check(`en-tête ${mode} ${w} px, ${st}, au repos : tout tient, « Modifier » écrit`, rest.sw <= rest.cw && !rest.clipped.length && rest.label, JSON.stringify(rest));
     await hp.click('#organize'); await hp.waitForTimeout(200);
     const edit = await headerState(hp);
-    check(`en-tête ${mode} ${w} px, en modification : « Terminé » écrit, tout tient`, edit.sw <= edit.cw && !edit.clipped.length && edit.done, JSON.stringify(edit));
-    check(`en-tête ${mode} ${w} px, en modification : bouton Photographes effacé`, !edit.carnet, JSON.stringify(edit));
+    check(`en-tête ${mode} ${w} px, ${st}, en modification : « Terminé » écrit, tout tient`, edit.sw <= edit.cw && !edit.clipped.length && edit.done, JSON.stringify(edit));
+    heads[`${mode}-${on}`] = rest.buttons + '|' + edit.buttons;
     await hp.close();
   }
+  check('en-tête identique, carnet activé ou non', heads['popup-true'] === heads['popup-false'] && heads['colonne-true'] === heads['colonne-false'], JSON.stringify(heads));
+  await sw.evaluate(() => chrome.storage.local.set({ carnetEnabled: true }));
 
   // --- tuiles réglables ---
   await p.click('#settings'); await p.waitForTimeout(300);
@@ -100,14 +104,19 @@ const TILE_HOSTS = ['tile.openstreetmap.org', 'tiles.example.org'];
   await p.click('#back'); await p.waitForTimeout(300);
 
   // --- bouton : un seul onglet carnet.html ---
-  const [c] = await Promise.all([ctx.waitForEvent('page', T), p.click('#carnetBtn')]);
+  const [c] = await Promise.all([ctx.waitForEvent('page', T), p.click('#carnetLink')]);
   watch(c);
   await c.waitForLoadState(); await c.waitForSelector('#lockView:not([hidden])', T);
   check('bouton : ouvre carnet.html', c.url() === CARNET_URL, c.url());
   await c.waitForSelector('#map .leaflet-tile-loaded', T).catch(() => {});
   check('tuiles : la carte prend l’adresse des Options', tileReqs.includes('tiles.example.org') && !tileReqs.includes('tile.openstreetmap.org'), [...new Set(tileReqs)].join());
-  await p.click('#carnetBtn'); await p.waitForTimeout(800);
-  check('bouton : un second clic réutilise l’onglet', (await carnetTabs()) === 1, String(await carnetTabs()));
+  await p.click('#settings'); await p.waitForTimeout(300);
+  check('Options : « Ouvrir le carnet » sous la case', await p.isVisible('#carnetOpen') && (await p.textContent('#carnetOpen')) === 'Ouvrir le carnet');
+  await p.click('#carnetOpen'); await p.waitForTimeout(800);
+  await p.click('#back'); await p.waitForTimeout(300);
+  check('Options : « Ouvrir le carnet » réutilise l’onglet', (await carnetTabs()) === 1, String(await carnetTabs()));
+  await p.click('#carnetLink'); await p.waitForTimeout(800);
+  check('lien : un second clic réutilise l’onglet', (await carnetTabs()) === 1, String(await carnetTabs()));
 
   // Création du carnet dans l'onglet
   await c.fill('#pass1', PASS); await c.fill('#pass2', PASS); await c.click('#lockGo');
@@ -127,7 +136,7 @@ const TILE_HOSTS = ['tile.openstreetmap.org', 'tiles.example.org'];
   await p.uncheck('#carnetOn'); await p.waitForTimeout(500);
   let st = await all();
   check('désactiver : carnetEnabled faux, carnet gardé', st.carnetEnabled === false && 'carnet' in st, JSON.stringify(Object.keys(st)));
-  check('désactiver : bouton masqué', await p.evaluate(() => document.getElementById('carnetBtn').hidden));
+  check('désactiver : lien et « Ouvrir le carnet » masqués', await p.evaluate(() => document.getElementById('carnetFoot').hidden && document.getElementById('carnetOpenLine').hidden));
   const cOff = await c.evaluate(() => ({ off: !document.getElementById('offView').hidden, lock: !document.getElementById('lockView').hidden, book: !!document.getElementById('bookView').offsetParent && getComputedStyle(document.getElementById('bookView')).visibility !== 'hidden', unlocked: Carnet.isUnlocked(), rows: document.querySelectorAll('#people li').length }));
   check('désactiver : la page ouverte se verrouille et montre le message', cOff.off && !cOff.lock && !cOff.book && !cOff.unlocked && cOff.rows === 0, JSON.stringify(cOff));
   // Réactiver : la page ouverte revient au verrou (déverrouiller)
@@ -208,7 +217,7 @@ const TILE_HOSTS = ['tile.openstreetmap.org', 'tiles.example.org'];
   st = await all();
   check('usine : carnet, carnetEnabled et carnetTiles effacés', !('carnet' in st) && !('carnetEnabled' in st) && !('carnetTiles' in st), JSON.stringify(Object.keys(st)));
   check('usine : la page ouverte montre le message « désactivé »', await c.evaluate(() => !document.getElementById('offView').hidden && !Carnet.isUnlocked()));
-  check('usine : bouton masqué', await p.evaluate(() => document.getElementById('carnetBtn').hidden));
+  check('usine : lien masqué', await p.evaluate(() => document.getElementById('carnetFoot').hidden));
 
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
