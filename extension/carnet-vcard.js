@@ -3,7 +3,8 @@
  * Import de contacts vCard (.vcf) dans le carnet (page carnet.html, chargé après carnet-share.js).
  * Les fichiers sont lus sur cet ordinateur (File.arrayBuffer), jamais envoyés. vCard 2.1, 3.0 et 4.0 :
  * lignes repliées, quoted-printable (coupures douces comprises), base64, CHARSET, BOM, CRLF ou LF.
- * Seuls nom, prénom, email, téléphone, adresse (ville, pays), GEO, ORG, TITLE et NOTE sont lus ;
+ * Seuls nom, prénom, email, téléphone, adresses (ville, pays), GEO, ORG, TITLE, NOTE, URL et profils
+ * (X-SOCIALPROFILE, SOCIALPROFILE, IMPP en https) sont lus ;
  * PHOTO, LOGO, SOUND, KEY et le reste sont ignorés. Aperçu, puis « Ajouter » ou « Annuler » ;
  * les contacts lus ne vivent que dans `vcard`, effacé à la fermeture de la fenêtre (et donc au verrou).
  */
@@ -14,7 +15,7 @@ const VCARD_MAX_CARDS = 5000;            // par import
 const VCARD_NOTES_MAX = 2000;
 const VCARD_FIELD_MAX = 200;
 const VCARD_MAX_PLACES = 5;
-const VCARD_WANTED = new Set(["version", "n", "fn", "org", "title", "email", "tel", "adr", "geo", "note"]);
+const VCARD_WANTED = new Set(["version", "n", "fn", "org", "title", "email", "tel", "adr", "geo", "note", "url", "impp", "socialprofile", "x-socialprofile"]);
 const VCARD_KEEP = new Set([...VCARD_WANTED, "begin", "end", "agent"]); // lignes à assembler
 let vcard = null;    // { people, pv, noName, skipped } pendant un import
 let vcBusy = false;  // « Ajouter » en cours : la fenêtre ne se ferme pas
@@ -320,12 +321,26 @@ function cardFields(props) {
   // Chaque ADR avec une ville devient un lieu (5 au plus) : préférée d'abord, puis l'ordre du fichier.
   const adrs = all("adr").map((p, i) => ({ p, i, c: comps(p) })).filter((x) => x.c[3]).sort((a, b) => prefRank(a.p) - prefRank(b.p) || a.i - b.i)
     .slice(0, VCARD_MAX_PLACES).map((x) => ({ city: clip(x.c[3]), countryText: x.c[6] || "" }));
+  // Adresses web : la première URL en https devient le site, les autres et les profils des liens (5 au plus,
+  // normalize s'en charge). Une adresse web qui n'est pas en https est écartée, et comptée.
+  let urlsDropped = 0;
+  const web = (p) => {
+    const v = text(p);
+    const r = cleanUrl(v);
+    if (r.url) return r.url;
+    if (p.name === "url" ? v : /^http:/i.test(v)) urlsDropped++;
+    return "";
+  };
+  const sorted = (name) => all(name).map((p, i) => ({ p, i })).sort((a, b) => prefRank(a.p) - prefRank(b.p) || a.i - b.i).map((x) => x.p);
+  const urls = sorted("url").map(web).filter(Boolean);
+  const social = [...sorted("x-socialprofile"), ...sorted("socialprofile"), ...sorted("impp")].map(web).filter(Boolean);
   const geoP = one("geo");
   const head = [org, text(one("title"))].filter(Boolean).join(" — ");
   const note = all("note").map(text).filter(Boolean).join("\n");
   return {
     firstName: clip(firstName), lastName: clip(lastName), email: clip(email), phone: clip(phone),
     adrs, geo: geoP ? parseGeo(valueText(geoP)) : null,
+    website: urls[0] || "", links: [...urls.slice(1), ...social], urlsDropped,
     notes: clip([head, note].filter(Boolean).join("\n"), VCARD_NOTES_MAX),
   };
 }
@@ -337,7 +352,7 @@ function cardFields(props) {
 function contactsFromVcards(bufs) {
   const { cards, perFile } = readCards(bufs);
   const people = [];
-  let noName = 0;
+  let noName = 0, urlsDropped = 0;
   if (cards.length) {
     const places = placeResolver();
     const found = [], counts = new Map();
@@ -351,7 +366,8 @@ function contactsFromVcards(bufs) {
       found.push(f);
     }
     for (const f of found) {
-      const { adrs, geo, ...p } = f;
+      const { adrs, geo, urlsDropped: dropped, ...p } = f;
+      urlsDropped += dropped;
       p.places = adrs.map((a) => {
         const pl = { city: a.city, country: a.country, lat: null, lon: null };
         if (a.country || !a.countryText) {
@@ -369,13 +385,13 @@ function contactsFromVcards(bufs) {
       people.push(p);
     }
   }
-  return { people, noName, cards: cards.length, perFile };
+  return { people, noName, urlsDropped, cards: cards.length, perFile };
 }
 
 /* ---------- Interface ---------- */
 
 function renderVcardPreview() {
-  const { pv, noName, skipped } = vcard, ul = $("vcSummary");
+  const { pv, noName, skipped, urlsDropped } = vcard, ul = $("vcSummary");
   ul.textContent = "";
   const line = (text, cls) => {
     const li = document.createElement("li");
@@ -392,6 +408,7 @@ function renderVcardPreview() {
   line(withNames("carnet.share.sumSame", pv.duplicates.length, pv.duplicates, pv.inFile ? t("carnet.vcard.dupInFile", { n: pv.inFile }) : ""));
   line(withNames("carnet.vcard.sumNoCity", noCity.length, noCity));
   line(t("carnet.vcard.sumNoName", { n: noName }));
+  if (urlsDropped) line(t("carnet.vcard.sumUrls", { n: urlsDropped }));
   if (skipped.length) line(t("carnet.vcard.skipped", { files: skipped.join(", ") }));
   if (noCity.length) line(t("carnet.vcard.noCityHelp"), "note");
 }
@@ -427,7 +444,7 @@ async function onVcardFiles() {
   }
   if (!Carnet.isUnlocked()) return locked();
   if ($("bookMsg").textContent === working) say("");
-  vcard = { people: res.people, pv, noName: res.noName, skipped: list.filter((f, k) => !res.perFile[k]).map((f) => f.name) };
+  vcard = { people: res.people, pv, noName: res.noName, urlsDropped: res.urlsDropped, skipped: list.filter((f, k) => !res.perFile[k]).map((f) => f.name) };
   $("vcFiles").textContent = t("carnet.vcard.files", { files: list.map((f) => f.name).join(", ") });
   $("vcMsg").textContent = "";
   renderVcardPreview();

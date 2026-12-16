@@ -72,6 +72,7 @@ const Carnet = (() => {
     if (!lastName) throw new Error("name-required");
     const places = normPlaces(s);
     const main = places[0] || { city: "", country: "", lat: null, lon: null };
+    const { website, links } = cleanLinks(s.website, s.links); // https seulement ; le reste est écarté
     return {
       id: str(s.id),
       firstName: str(s.firstName),
@@ -83,6 +84,8 @@ const Carnet = (() => {
       lat: main.lat,
       lon: main.lon,
       places: places.map((pl) => ({ ...pl })),
+      website,
+      links,
       notes: typeof s.notes === "string" ? s.notes.trim() : "",
     };
   }
@@ -172,7 +175,7 @@ const Carnet = (() => {
   }
 
   const nameKey = (p) => (p.firstName + "\n" + p.lastName).toLowerCase();
-  const SAME_KEYS = ["firstName", "lastName", "email", "phone", "city", "country", "lat", "lon", "places", "notes"];
+  const SAME_KEYS = ["firstName", "lastName", "email", "phone", "city", "country", "lat", "lon", "places", "website", "links", "notes"];
   const sameFields = (a, b) => SAME_KEYS.every((k) => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null));
   // Doublon : même id, sinon même nom ET même email (non vide).
   function findDuplicate(list, p) { // `list` : le carnet local d'origine seulement

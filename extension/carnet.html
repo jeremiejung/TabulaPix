@@ -82,6 +82,9 @@
         <p id="pfPoint" class="help small"></p>
         <div id="pfPlaces"></div>
         <p class="add-place"><button id="pfAddPlace" type="button" class="link inline" data-i18n="carnet.f.addPlace">+ Ajouter un lieu</button></p>
+        <label for="pfWebsite" class="lbl" data-i18n="carnet.f.website">Site web</label><input id="pfWebsite" inputmode="url" autocomplete="off" spellcheck="false" data-i18n-placeholder="carnet.f.website.ph" placeholder="www.exemple.fr">
+        <label for="pfLinks" class="lbl" data-i18n="carnet.f.links">Autres liens (un par ligne, 5 au plus)</label><textarea id="pfLinks" rows="3" spellcheck="false" aria-describedby="pfLinksHelp" data-i18n-placeholder="carnet.f.links.ph" placeholder="instagram.com/nom"></textarea>
+        <p id="pfLinksHelp" class="help small" data-i18n="carnet.f.links.help">Adresses en https. Rien n'est chargé : un lien s'ouvre seulement quand vous cliquez dessus.</p>
         <label for="pfNotes" class="lbl" data-i18n="carnet.f.notes">Notes</label><textarea id="pfNotes" rows="4"></textarea>
         <p id="formMsg" class="status err" role="alert"></p>
         <div class="acts">
@@ -193,6 +196,7 @@
   <script src="shared.js"></script>
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="carnet-crypto.js"></script>
+  <script src="carnet-fields.js"></script>
   <script src="carnet-store.js"></script>
   <script src="data/places.js"></script>
   <script src="carnet-geo.js"></script>

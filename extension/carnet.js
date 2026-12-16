@@ -281,9 +281,36 @@ function visiblePeople() {
   const q = $("where").value.trim(), nq = normalizePlace(q);
   let list = people;
   if (nq && $("where").value !== placeText) {
-    list = list.filter((p) => normalizePlace([p.firstName, p.lastName, ...placesOf(p).map((pl) => pl.city), p.notes].join(" ")).includes(nq));
+    list = list.filter((p) => normalizePlace([p.firstName, p.lastName, ...placesOf(p).map((pl) => pl.city), p.notes, ...webOf(p).map(linkWords)].join(" ")).includes(nq));
   }
   return origin ? sortByDistance(list, origin) : [...list].sort(byName);
+}
+
+// Adresses web d'une fiche : le site d'abord, puis les liens.
+const webOf = (p) => [p.website, ...(Array.isArray(p.links) ? p.links : [])].filter(Boolean);
+// Ce que le filtre trouve dans un lien : nom du site, profil et nom d'hôte.
+function linkWords(url) {
+  const l = linkLabel(url);
+  let host = "";
+  try { host = new URL(url).hostname; } catch { /* adresse illisible : son nom suffit */ }
+  return [l.text, host].join(" ");
+}
+// Liens d'une fiche, en petit sous son nom. Texte seulement (textContent) ; ouverts dans un onglet au clic,
+// sans Referer ni accès à cette page. Rien n'est chargé avant le clic.
+function webLinks(p) {
+  const urls = webOf(p);
+  if (!urls.length) return null;
+  const box = document.createElement("div");
+  box.className = "links";
+  for (const url of urls) {
+    const a = document.createElement("a");
+    const text = linkLabel(url).text;
+    a.href = url; a.textContent = text; a.title = url;
+    a.target = "_blank"; a.rel = "noopener noreferrer";
+    a.setAttribute("aria-label", t("carnet.link.aria", { label: text, name: fullName(p) }));
+    box.append(a);
+  }
+  return box;
 }
 
 function miniButton(cls, text, aria, onClick) {
@@ -342,6 +369,8 @@ function row(p) {
     head.append(km);
   }
   li.append(head);
+  const links = webLinks(p);
+  if (links) li.append(links);
   const n = fullName(p);
   const acts = document.createElement("div");
   acts.className = "acts";
@@ -557,6 +586,8 @@ function openForm(id) {
   $("pfCity").value = main.city;
   mainSlot.country = main.country;
   $("pfNotes").value = p ? p.notes : "";
+  $("pfWebsite").value = p ? p.website || "" : "";
+  $("pfLinks").value = p && Array.isArray(p.links) ? p.links.join("\n") : "";
   $("formMsg").textContent = "";
   $("pfDelete").hidden = !p;
   $("listPane").hidden = true;
@@ -600,6 +631,23 @@ function isCityPoint(p) {
   return !!n && searchPlaces(p.city, 50).some((pl) => normalizePlace(pl.name) === n && Math.abs(pl.lat - p.lat) < 1e-6 && Math.abs(pl.lon - p.lon) < 1e-6);
 }
 
+// Site et liens du formulaire, vérifiés : { website, links } ou { error, focus }. Une adresse refusée
+// (http, javascript:, data:, illisible, trop longue) est dite, avec le champ ou le numéro du lien.
+function readWebFields() {
+  const bad = (r, field, focus) => ({ error: t("carnet.err.url." + r.error, { field }), focus });
+  const w = cleanUrl($("pfWebsite").value);
+  if (w.error) return bad(w, t("carnet.f.website"), "pfWebsite");
+  const lines = $("pfLinks").value.split("\n").map((x) => x.trim()).filter(Boolean);
+  if (lines.length > LINKS_MAX) return { error: t("carnet.err.url.many"), focus: "pfLinks" };
+  const links = [];
+  for (let i = 0; i < lines.length; i++) {
+    const r = cleanUrl(lines[i]);
+    if (r.error) return bad(r, t("carnet.f.linkN", { n: i + 1 }), "pfLinks");
+    links.push(r.url);
+  }
+  return { website: w.url, links };
+}
+
 // Ville tapée sans choisir de proposition : une proposition du même nom s'il y en a une.
 function resolveTypedCity(slot) {
   const city = slot.input.value.trim();
@@ -613,12 +661,14 @@ async function onSave(e) {
   if (!Carnet.isUnlocked()) return onLocked();
   const msg = $("formMsg");
   if (!$("pfLast").value.trim()) { msg.textContent = t("carnet.err.name"); $("pfLast").focus(); return; }
+  const web = readWebFields();
+  if (web.error) { msg.textContent = web.error; $(web.focus).focus(); return; }
   editing.slots.forEach(resolveTypedCity);
   const places = editing.slots.map((sl) => ({ city: sl.input.value, country: sl.country, lat: sl.lat, lon: sl.lon }));
   const input = {
     id: editing.id || undefined,
     firstName: $("pfFirst").value, lastName: $("pfLast").value, email: $("pfEmail").value, phone: $("pfPhone").value,
-    places, notes: $("pfNotes").value,
+    places, website: web.website, links: web.links, notes: $("pfNotes").value,
   };
   $("pfSave").disabled = true; msg.textContent = "";
   let saved;
