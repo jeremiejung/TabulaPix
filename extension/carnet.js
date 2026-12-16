@@ -273,6 +273,21 @@ function placeCombo(input, list, onPick) {
 function setOrigin(o) {
   origin = o;
   render();
+  if (o) fitOrigin();
+}
+
+// Lieu de départ choisi : la carte montre le départ et les fiches les plus proches (4 lieux au plus), avec une marge.
+// Carte masquée (petit écran) : le cadrage attend qu'elle réapparaisse.
+const FIT_NEAREST = 4;
+let fitLater = false;
+function fitOrigin() {
+  if (!origin || !map) return;
+  if (mapHidden()) { fitLater = true; return; }
+  fitLater = false;
+  const near = visiblePeople().filter((p) => p.near && hasCoords(p.near)).slice(0, FIT_NEAREST);
+  if (!near.length) return map.setView([origin.lat, origin.lon], 8, { animate: false });
+  const b = L.latLngBounds([[origin.lat, origin.lon], ...near.map((p) => [p.near.lat, p.near.lon])]);
+  map.fitBounds(b, { paddingTopLeft: [48, 48], paddingBottomRight: [48, 64], maxZoom: 11, animate: false }); // en bas, la place de l'attribution
 }
 
 /* ---------- Liste ---------- */
@@ -418,6 +433,11 @@ function row(p) {
     contact.append(item);
   }
   if (contact.children.length) li.append(contact);
+  // Survol ou focus d'une ligne : ses marqueurs sont mis en avant sur la carte.
+  li.addEventListener("mouseenter", () => highlight(p.id, true));
+  li.addEventListener("mouseleave", () => highlight(p.id, false));
+  li.addEventListener("focusin", () => highlight(p.id, true));
+  li.addEventListener("focusout", (e) => { if (!li.contains(e.relatedTarget)) highlight(p.id, false); });
   return li;
 }
 
@@ -463,9 +483,25 @@ const pinIcon = (cls) => L.divIcon({ className: "pin " + cls, iconSize: cls === 
 // Un marqueur par lieu avec un point : un bouton (Tab, Entrée) nommé par la personne et le lieu. Un clic ouvre
 // la fiche ; pendant une modification, il place le point du lieu actif, comme un clic sur la carte, et n'ouvre
 // jamais une autre fiche (le formulaire en cours n'est pas perdu).
+const pinsOf = new Map(); // id de fiche → ses marqueurs (mise en avant liste ↔ carte)
+let hotId = null;
+// Met en avant (ou plus) la fiche `id` : ses marqueurs grossissent et passent devant, sa ligne se teinte.
+function highlight(id, on) {
+  if (on && hotId && hotId !== id) highlight(hotId, false);
+  hotId = on ? id : hotId === id ? null : hotId;
+  for (const m of pinsOf.get(id) || []) {
+    const el = m.getElement();
+    if (el) el.classList.toggle("hot", on);
+    m.setZIndexOffset(on ? 1000 : 0);
+  }
+  const li = $("people").querySelector(`li[data-id="${CSS.escape(id)}"]`);
+  if (li) li.classList.toggle("hot", on);
+}
+
 function drawPins(list) {
   clearTimeout(pinsTimer);
   pins.clearLayers();
+  pinsOf.clear();
   for (const p of list) {
     if (editing && editing.id === p.id) continue;
     for (const pl of placesOf(p)) {
@@ -478,9 +514,18 @@ function drawPins(list) {
         setSlotPoint(editing.active || editing.slots[0], ll.lat, ll.lng, true);
       });
       const el = m.getElement();
-      if (el) { el.setAttribute("aria-label", name); el.dataset.id = p.id; }
+      if (el) {
+        el.setAttribute("aria-label", name); el.dataset.id = p.id;
+        el.addEventListener("focus", () => highlight(p.id, true));
+        el.addEventListener("blur", () => highlight(p.id, false));
+      }
+      m.on("mouseover", () => highlight(p.id, true));
+      m.on("mouseout", () => highlight(p.id, false));
+      if (!pinsOf.has(p.id)) pinsOf.set(p.id, []);
+      pinsOf.get(p.id).push(m);
     }
   }
+  if (hotId && pinsOf.has(hotId)) highlight(hotId, true); else hotId = null; // la mise en avant survit au redessin
   if (origin) L.marker([origin.lat, origin.lon], { icon: pinIcon("origin"), keyboard: false, interactive: false, zIndexOffset: -1000 }).addTo(pins);
 }
 
@@ -645,6 +690,7 @@ function openForm(id) {
   $("pfDelete").hidden = !p;
   $("listPane").hidden = true;
   $("personForm").hidden = false;
+  placeMap(); // petit écran : la carte vient près des lieux
   if (hasCoords(main)) {
     setSlotPoint(mainSlot, main.lat, main.lon, !isCityPoint(main)); // point déplacé à la main : il le reste
     map.setView([main.lat, main.lon], Math.max(map.getZoom(), 9), { animate: false });
@@ -652,6 +698,7 @@ function openForm(id) {
   for (const pl of places.slice(1)) addPlaceRow(pl);
   renumberSlots();
   render();
+  $("personForm").closest(".side").scrollTop = 0; // le formulaire s'ouvre par son début
   $("pfFirst").focus();
 }
 
@@ -673,6 +720,7 @@ function closeForm(refocus = true) {
   $("pfSave").disabled = false;
   $("personForm").hidden = true;
   $("listPane").hidden = false;
+  placeMap();
   render();
   if (!refocus) return;
   const li = id && $("people").querySelector(`li[data-id="${CSS.escape(id)}"] .who`);
@@ -841,6 +889,35 @@ async function onChangePass(e) {
   say(t("carnet.cp.done"), "ok");
 }
 
+/* ---------- Carte sur petit écran ---------- */
+
+// Sous 860 px, la carte passe au-dessus de la liste (40 % de la hauteur), avec « Masquer la carte » ;
+// dans le formulaire, elle vient sous les lieux et reste affichée (un clic y place le point).
+const narrowMq = matchMedia("(max-width: 859px)");
+let mapOff = false; // carte masquée par la personne (petit écran, liste)
+const mapHidden = () => narrowMq.matches && mapOff && !editing;
+function placeMap() {
+  const col = $("mapCol"), inForm = narrowMq.matches && !!editing;
+  const home = inForm ? $("pfMapSlot") : $("bookView");
+  if (col.parentElement !== home) home.append(col);
+  const hidden = mapHidden();
+  document.body.classList.toggle("map-off", hidden);
+  $("mapToggle").hidden = inForm;
+  $("mapToggle").textContent = t(hidden ? "carnet.map.show" : "carnet.map.hide");
+  $("mapToggle").setAttribute("aria-expanded", String(!hidden));
+  if (map && !hidden) {
+    map.invalidateSize({ animate: false });
+    const slot = editing && (editing.active || editing.slots[0]);
+    if (slot && hasCoords(slot)) map.setView([slot.lat, slot.lon], Math.max(map.getZoom(), 9), { animate: false }); // formulaire : son lieu
+    else if (fitLater && !editing) fitOrigin();
+  }
+}
+function wireMapPlace() {
+  $("mapToggle").addEventListener("click", () => { mapOff = !mapOff; placeMap(); });
+  narrowMq.addEventListener("change", () => { fitLater = !!origin; placeMap(); }); // la carte change de taille : cadrer de nouveau
+  placeMap();
+}
+
 /* ---------- Mise en route ---------- */
 
 function wire() {
@@ -848,7 +925,6 @@ function wire() {
   $("pass1").addEventListener("input", strength);
   placeCombo($("where"), $("placeList"), (pl) => {
     $("where").value = placeText = pl.name;
-    map.setView([pl.lat, pl.lon], 8, { animate: false });
     setOrigin({ lat: pl.lat, lon: pl.lon, label: `${pl.name} (${countryName(pl.country, LANG)})` });
   });
   $("where").addEventListener("input", renderTyping);
@@ -996,6 +1072,7 @@ function onChangedElsewhere() {
   checkTilesPermission(); // sans attendre une erreur de tuile : le 403 d'OSM arrive comme une image
   wire();
   wireErase();
+  wireMapPlace();
   await showLock();
   if (!carnetOff) warmPlacesIndex(() => carnetOff); // après le premier affichage, sur le temps libre de la page
 })();

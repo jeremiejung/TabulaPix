@@ -106,8 +106,16 @@ async function addPerson(p, f) {
   const rowM = await p.textContent(`#people li[data-id="${martin.id}"]`);
   check('distance en km affichée', /\d+\s*km/.test(rowM), rowM);
   check('lieu de recherche annoncé', /Strasbourg/.test(await p.textContent('#origin')));
-  const center = await p.evaluate(() => map.getCenter());
-  check('carte centrée sur Strasbourg', Math.abs(center.lat - 48.58) < 0.3 && Math.abs(center.lng - 7.75) < 0.3, JSON.stringify(center));
+  const fit = await p.evaluate(() => { const b = map.getBounds(); return { origin: b.contains([48.58, 7.75]), colmar: b.contains([48.08, 7.36]), lyon: b.contains([45.76, 4.84]), z: map.getZoom() }; });
+  check('carte cadrée sur Strasbourg et les fiches les plus proches', fit.origin && fit.colmar && fit.lyon && fit.z > 4, JSON.stringify(fit));
+  // liste ↔ carte : survoler une ligne met ses marqueurs en avant, et l'inverse
+  await p.hover(`#people li[data-id="${martin.id}"] .who`);
+  check('survol d’une ligne : son marqueur mis en avant', await p.evaluate((id) => document.querySelector(`#map .pin[data-id="${id}"]`).classList.contains('hot'), martin.id));
+  await p.mouse.move(5, 790);
+  check('fin du survol : plus de mise en avant', await p.evaluate(() => !document.querySelector('#map .pin.hot, #people li.hot')));
+  await p.hover(`#map .pin[data-id="${claire.id}"]`);
+  check('survol d’un marqueur : sa ligne mise en avant', await p.evaluate((id) => document.querySelector(`#people li[data-id="${id}"]`).classList.contains('hot'), claire.id));
+  await p.mouse.move(5, 790);
 
   // --- filtrer ---
   await p.fill('#where', 'Durand');
@@ -172,6 +180,21 @@ async function addPerson(p, f) {
   await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter');
   await p.waitForFunction((id) => document.querySelector('#people li[data-id]')?.dataset.id === id, martin.id, T);
   check('lieu choisi au clavier', /Strasbourg/.test(await p.textContent('#origin')));
+
+  // --- petit écran : carte au-dessus, « Masquer la carte », carte près des lieux dans le formulaire ---
+  await p.setViewportSize({ width: 600, height: 900 }); await p.waitForTimeout(300);
+  const nar = await p.evaluate(() => ({ mapTop: document.getElementById('map').getBoundingClientRect().top, listTop: document.getElementById('people').getBoundingClientRect().top, h: document.getElementById('map').offsetHeight, btn: document.getElementById('mapToggle').offsetParent !== null }));
+  check('600 px : la carte au-dessus de la liste, à hauteur fixe, avec son bouton', nar.mapTop < nar.listTop && nar.h >= 220 && nar.h <= 420 && nar.btn, JSON.stringify(nar));
+  await p.click('#mapToggle');
+  check('« Masquer la carte » : carte masquée, bouton « Afficher la carte »', !(await p.isVisible('#map')) && (await p.textContent('#mapToggle')) === 'Afficher la carte' && (await p.getAttribute('#mapToggle', 'aria-expanded')) === 'false');
+  await p.click(`#people li[data-id="${claire.id}"] .who`);
+  await p.waitForSelector('#personForm:not([hidden])', T);
+  check('600 px, formulaire : la carte sous les lieux, visible', await p.evaluate(() => document.getElementById('pfMapSlot').contains(document.getElementById('map'))) && await p.isVisible('#map'));
+  await p.click('#pfCancel'); await p.waitForSelector('#personForm', { state: 'hidden', ...T });
+  check('600 px, retour à la liste : la carte revient, toujours masquée', await p.evaluate(() => document.getElementById('bookView').contains(document.getElementById('mapCol')) && !document.getElementById('pfMapSlot').contains(document.getElementById('map'))) && !(await p.isVisible('#map')));
+  await p.click('#mapToggle');
+  check('« Afficher la carte » : carte de retour', await p.isVisible('#map'));
+  await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(300);
 
   // --- point précis ---
   await p.click(`#people li[data-id="${martin.id}"] .who`);

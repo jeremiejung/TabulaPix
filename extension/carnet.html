@@ -58,15 +58,15 @@
         <ul id="people" data-i18n-aria="carnet.list" aria-label="Fiches"></ul>
         <p id="empty" class="empty" hidden></p>
         <p id="bookMsg" class="status" role="status"></p>
-        <p class="tools">
-          <button id="changePass" type="button" class="link inline" data-i18n="carnet.changePass">Changer la phrase secrète</button>
-          <button id="exportBtn" type="button" class="link inline" data-i18n="carnet.share.export">Exporter…</button>
-          <button id="importBtn" type="button" class="link inline" data-i18n="carnet.share.import">Importer…</button>
-          <input id="importFile" type="file" accept=".json,application/json" hidden>
-          <button id="vcardBtn" type="button" class="link inline" data-i18n="carnet.vcard.import">Importer des contacts (.vcf)…</button>
-          <input id="vcardFile" type="file" accept=".vcf,text/vcard,text/x-vcard" multiple hidden>
-          <button id="eraseBtn" type="button" class="link inline" data-i18n="carnet.erase">Effacer le carnet</button>
-        </p>
+        <div class="tools">
+          <p class="tools-share"><span class="tools-lbl" data-i18n="carnet.share.label">Partager :</span>
+            <button id="exportBtn" type="button" class="link inline" data-i18n="carnet.share.export">Exporter…</button><span class="dot" aria-hidden="true">·</span><button id="importBtn" type="button" class="link inline" data-i18n="carnet.share.import">Importer…</button><span class="dot" aria-hidden="true">·</span><button id="vcardBtn" type="button" class="link inline" data-i18n="carnet.vcard.import">Contacts (.vcf)…</button>
+            <input id="importFile" type="file" accept=".json,application/json" hidden>
+            <input id="vcardFile" type="file" accept=".vcf,text/vcard,text/x-vcard" multiple hidden>
+          </p>
+          <button id="changePass" type="button" class="link inline" data-i18n="carnet.changePass.short">Phrase secrète…</button>
+          <button id="eraseBtn" type="button" class="link inline erase" data-i18n="carnet.erase">Effacer le carnet</button>
+        </div>
       </div>
 
       <form id="personForm" class="person" novalidate hidden aria-labelledby="pfTitle">
@@ -85,6 +85,7 @@
         <p id="pfPoint" class="help small"></p>
         <div id="pfPlaces"></div>
         <p class="add-place"><button id="pfAddPlace" type="button" class="link inline" data-i18n="carnet.f.addPlace">+ Ajouter un lieu</button></p>
+        <div id="pfMapSlot" class="map-slot"></div> <!-- sous 860 px, la carte vient ici, près des lieux -->
         <label for="pfWebsite" class="lbl" data-i18n="carnet.f.website">Site web</label><input id="pfWebsite" inputmode="url" autocomplete="off" spellcheck="false" data-i18n-placeholder="carnet.f.website.ph" placeholder="www.exemple.fr">
         <label for="pfLinks" class="lbl" data-i18n="carnet.f.links">Autres liens (un par ligne, 5 au plus)</label><textarea id="pfLinks" rows="3" spellcheck="false" aria-describedby="pfLinksHelp" data-i18n-placeholder="carnet.f.links.ph" placeholder="instagram.com/nom"></textarea>
         <p id="pfLinksHelp" class="help small" data-i18n="carnet.f.links.help">Adresses en https. Rien n'est chargé : un lien s'ouvre seulement quand vous cliquez dessus.</p>
@@ -93,12 +94,13 @@
         <div class="acts">
           <button id="pfSave" type="submit" class="primary pix-go" data-i18n="carnet.f.save">Enregistrer</button>
           <button id="pfCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
-          <button id="pfDelete" type="button" class="danger" data-i18n="carnet.f.delete">Supprimer la fiche</button>
         </div>
+        <p class="del-line"><button id="pfDelete" type="button" class="danger" data-i18n="carnet.f.delete">Supprimer la fiche</button></p>
       </form>
     </section>
 
-    <section class="mapcol">
+    <section class="mapcol" id="mapCol">
+      <p class="map-bar"><button id="mapToggle" type="button" class="link inline" aria-controls="map" aria-expanded="true" data-i18n="carnet.map.hide">Masquer la carte</button></p>
       <div id="map" role="region" aria-label="Carte" data-i18n-aria="carnet.map"></div>
       <div class="map-status"><p id="mapStatus" class="status" role="status"></p> <button id="tilesAllow" type="button" class="link inline" data-i18n="carnet.tiles.allow" hidden>Autoriser les fonds de carte</button></div>
       <p class="credits"><span data-i18n="carnet.placesCredit">Lieux : GeoNames (CC BY 4.0)</span></p>
@@ -187,9 +189,9 @@
       <p id="erText" class="help"><span data-i18n="carnet.erase.text">L'effacement est définitif. Sans la phrase secrète, les fiches ne peuvent pas être récupérées.</span> <span id="erHint"></span></p>
       <p id="erMsg" class="status err" role="alert"></p>
       <div class="acts">
+        <button id="eraseCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
         <button id="eraseExport" type="button" class="secondary" data-i18n="backup.exportFirst">Exporter d'abord</button>
         <button id="eraseGo" type="submit" class="danger" data-i18n="carnet.erase.go">Effacer le carnet</button>
-        <button id="eraseCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
       </div>
     </form>
   </dialog>

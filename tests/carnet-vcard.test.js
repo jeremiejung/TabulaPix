@@ -143,7 +143,7 @@ const files = [
   await unlockUi();
   await p.waitForFunction(() => document.querySelectorAll('#people li[data-id]').length === 2, null, T);
 
-  check('bouton « Importer des contacts (.vcf)… » à côté de « Importer… »', (await p.textContent('#vcardBtn')).trim() === 'Importer des contacts (.vcf)…'
+  check('bouton « Contacts (.vcf)… » à côté de « Importer… », sous « Partager »', (await p.textContent('#vcardBtn')).trim() === 'Contacts (.vcf)…'
     && (await ev(() => document.querySelector('#importBtn').parentElement === document.querySelector('#vcardBtn').parentElement)));
   check('champ fichier : .vcf, plusieurs fichiers', (await p.getAttribute('#vcardFile', 'accept')) === '.vcf,text/vcard,text/x-vcard' && (await ev(() => document.querySelector('#vcardFile').multiple)));
 
@@ -382,7 +382,7 @@ const files = [
   await p.reload();
   await p.waitForSelector('#lockView:not([hidden])', T);
   await unlockUi();
-  check('EN : “Import contacts (.vcf)…”', (await p.textContent('#vcardBtn')).trim() === 'Import contacts (.vcf)…', await p.textContent('#vcardBtn'));
+  check('EN : “Contacts (.vcf)…” under “Share:”', (await p.textContent('#vcardBtn')).trim() === 'Contacts (.vcf)…' && /Share:/.test(await p.textContent('.tools-share')), await p.textContent('#vcardBtn'));
   const enFile = Buffer.from(card0('N:Neu;Ny\nADR:;;;Qzxville;;;France') + card0('N:Petit;Marc\nEMAIL:marc@ex.org') + card0('N:Rep;Ra') + card0('N:Rep;Ra') + card0('EMAIL:x@ex.org'));
   await p.setInputFiles('#vcardFile', [{ name: 'en.vcf', mimeType: 'text/vcard', buffer: enFile }]);
   await p.waitForSelector('#vcardDialog[open]', T);
