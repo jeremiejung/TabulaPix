@@ -756,4 +756,5 @@ function onChangedElsewhere() {
   wire();
   wireErase();
   await showLock();
+  warmPlacesIndex(); // après le premier affichage, sur le temps libre de la page
 })();

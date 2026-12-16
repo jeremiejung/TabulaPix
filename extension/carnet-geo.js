@@ -6,19 +6,40 @@ function normalizePlace(s) {
     .replace(/[-'’‘`]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-// Construit l'index au premier appel. Les lignes de PLACES sont déjà triées par population décroissante
+// Construit l'index au premier appel. Les lignes de PLACES sont déjà triées par population décroissante, les quartiers
+// (GeoNames PPLX) en bloc final : la recherche, qui s'arrête à `limit`, propose donc les quartiers après les autres lieux
 // (lat/lon en millièmes de degré, population approchée : 3*ln(pop) en base 36).
+function addPlaceLine(line, index) {
+  const f = line.split('|');
+  if (f.length < 6) return;
+  const names = [normalizePlace(f[0])];
+  if (f[1]) for (const a of f[1].split(';')) names.push(normalizePlace(a));
+  index.push({ names, place: { name: f[0], country: f[2], lat: Number(f[3]) / 1000, lon: Number(f[4]) / 1000, population: Math.round(Math.exp(parseInt(f[5], 36) / 3)) } });
+}
+
 function buildPlacesIndex() {
   const lines = PLACES.split('\n');
   const index = [];
-  for (let i = 0; i < lines.length; i++) {
-    const f = lines[i].split('|');
-    if (f.length < 6) continue;
-    const names = [normalizePlace(f[0])];
-    if (f[1]) for (const a of f[1].split(';')) names.push(normalizePlace(a));
-    index.push({ names, place: { name: f[0], country: f[2], lat: Number(f[3]) / 1000, lon: Number(f[4]) / 1000, population: Math.round(Math.exp(parseInt(f[5], 36) / 3)) } });
-  }
+  for (let i = 0; i < lines.length; i++) addPlaceLine(lines[i], index);
   return index;
+}
+
+// Prépare l'index par petits morceaux quand la page est inactive (la liste compte plus de 200 000 lieux :
+// le construire d'un bloc prend près d'une demi-seconde). Une recherche faite avant la fin le construit d'un coup.
+function warmPlacesIndex() {
+  if (placesIndex || typeof requestIdleCallback !== 'function') return;
+  let lines = null, i = 0;
+  const index = [];
+  const step = (deadline) => {
+    if (placesIndex) return;
+    if (!lines) lines = PLACES.split('\n');
+    while (i < lines.length && deadline.timeRemaining() > 1) {
+      for (const end = Math.min(i + 2000, lines.length); i < end; i++) addPlaceLine(lines[i], index);
+    }
+    if (i < lines.length) requestIdleCallback(step);
+    else placesIndex = index;
+  };
+  requestIdleCallback(step);
 }
 
 function searchPlaces(query, limit = 8) {

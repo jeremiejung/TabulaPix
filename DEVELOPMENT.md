@@ -19,6 +19,7 @@ TabulaPix is a Chrome extension (Manifest V3) in plain HTML/JavaScript: no depen
 - `store/`: Chrome Web Store listing materials.
 - `docs/`: the website [tabulapix.com](https://tabulapix.com), plain static HTML/CSS served by GitHub Pages (French at `/`, English at `/en/`, self-hosted fonts, no analytics or cookies). Its design system is in `DESIGN.md`, product facts in `PRODUCT.md`. Also there: `robots.txt`, `sitemap.xml` (both pages, with their language alternates) and `404.html`.
 - `tests/`: Playwright tests of the extension (see “Tests” below).
+- `tools/geo/`: builds `extension/data/places.js` (address book places) from GeoNames “cities500” (CC BY 4.0): `cd tools/geo && node build-places.js`. The source file is pinned by its SHA-256 in `tools/geo/cities500.sha256` and downloaded to `tools/geo/.cache/` (ignored by git). GeoNames regenerates this file every day: rebuilding from a new download means updating the hash (the script says how), then reviewing the diff and running `node tests/run.js carnet-geo`. FR/EN exonyms are in `tools/geo/exonyms.js`.
 - `tools/og-image.html`: template of the link-preview images `docs/assets/og-fr.png` and `og-en.png` (1200 × 630). Not published. To regenerate them, open it in Chrome at 1200 × 630 (add `?lang=en` for English) and take a screenshot, for instance with Playwright.
 - Documentation, in English and French: `README`, `CHANGELOG` (an **[Unreleased]** heading always at the top), `ROADMAP`, this file; privacy policy in `PRIVACY.md`.
 

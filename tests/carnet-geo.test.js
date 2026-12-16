@@ -16,9 +16,18 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await p.goto(`chrome-extension://${id}/carnet.html`);
   const ev = (f, a) => p.evaluate(f, a);
 
-  const cold = await ev(() => { const t = performance.now(); const r = searchPlaces('saint etienne'); return { ms: performance.now() - t, name: r[0] && r[0].name }; });
-  check('accents', cold.name === 'Saint-Étienne', cold.name);
-  console.log('recherche à froid (construit l’index)', Math.round(cold.ms), 'ms');
+  // Index complet construit d'un bloc (ce que coûte une recherche lancée avant la préparation en arrière-plan).
+  const cold = await ev(() => { const t = performance.now(); const idx = buildPlacesIndex(); return { ms: performance.now() - t, n: idx.length }; });
+  console.log('construction de l’index d’un bloc', Math.round(cold.ms), 'ms,', cold.n, 'lieux');
+  check('accents', (await ev(() => searchPlaces('saint etienne')[0].name)) === 'Saint-Étienne');
+  // La page prépare l'index par morceaux, sur son temps libre, après l'écran de verrou.
+  await p.evaluate(() => { placesIndex = null; warmPlacesIndex(); });
+  const t0 = Date.now();
+  await p.waitForFunction(() => placesIndex !== null, null, { timeout: 15000 });
+  console.log('index préparé en arrière-plan en', Date.now() - t0, 'ms (temps écoulé, par morceaux)');
+  const longest = await ev(() => new Promise((res) => { let max = 0; const o = new PerformanceObserver((l) => { for (const e of l.getEntries()) max = Math.max(max, e.duration); }); o.observe({ type: 'longtask' }); placesIndex = null; warmPlacesIndex(); const w = () => (placesIndex ? (o.disconnect(), res(max)) : setTimeout(w, 50)); w(); }));
+  console.log('plus longue tâche pendant la préparation', Math.round(longest), 'ms');
+  check('préparation par morceaux : aucune tâche de plus de 200 ms', longest < 200, longest);
   const warm = await ev(() => { const t = performance.now(); searchPlaces('paris'); searchPlaces('lon'); return (performance.now() - t) / 2; });
   console.log('recherche à chaud', warm.toFixed(1), 'ms');
   check('rapide à chaud', warm < 100, warm);
@@ -26,6 +35,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   const par = await ev(() => searchPlaces('paris', 20));
   check('homonymes : Paris FR en tête', par[0].country === 'FR', JSON.stringify(par[0]));
   check('homonymes : un Paris US', par.some((x) => x.country === 'US'));
+  // « Paris 13e Arrondissement » est un quartier (PPLX) : en fin de fichier, il laisse la place au Paris US.
+  // (« Paris 13 Gobelins » et les autres arrondissements sont des lieux ordinaires (PPL) pour GeoNames.)
+  check('homonymes : aucun quartier (PPLX) parmi les 20 premiers', !par.some((x) => / Arrondissement$/.test(x.name)), JSON.stringify(par.map((x) => x.name + ' ' + x.country)));
+  const p13 = await ev(() => searchPlaces('paris 13').map((x) => x.name));
+  check('quartier : « paris 13 » trouve un arrondissement', p13.some((n) => /^Paris 13/.test(n)), JSON.stringify(p13));
   check('forme d’un résultat', ['name', 'country', 'lat', 'lon', 'population'].every((k) => k in par[0]), JSON.stringify(par[0]));
   check('limite', (await ev(() => searchPlaces('s', 3))).length === 3);
   check('requête vide', (await ev(() => searchPlaces('  '))).length === 0);
@@ -39,6 +53,14 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   check('alt : venise', (await first('venise')) === 'Venice IT', await first('venise'));
   check('alt : munchen', (await first('munchen')) === 'Munich DE', await first('munchen'));
   check('petite commune', (await ev(() => searchPlaces('Barcelonnette').length)) >= 1);
+  // GeoNames cities500 : Klooga (Estonie, 983 habitants) manquait avec cities1000.
+  check('village de 500 à 1 000 habitants : Klooga EE', (await first('Klooga')) === 'Klooga EE', await first('Klooga'));
+  const ee = await ev(() => PLACES.split('\n').filter((l) => l.split('|')[2] === 'EE').length);
+  console.log('lieux EE : 114 avec cities1000, maintenant', ee);
+  check('plus de lieux en Estonie qu’avec cities1000 (114)', ee > 114, ee);
+  // asciiname GeoNames : « ł » ou « ø » ne se décomposent pas, la forme ASCII sert d'alternative.
+  check('alt ASCII : lodz', (await first('lodz')) === 'Łódź PL', await first('lodz'));
+  check('alt ASCII : tromso', (await first('tromso')) === 'Tromsø NO', await first('tromso'));
 
   const d = await ev(() => distanceKm({ lat: 48.8566, lon: 2.3522 }, { lat: 48.5734, lon: 7.7521 }));
   check('distance Paris-Strasbourg', d > 390 && d < 410, d);
@@ -63,7 +85,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   const size = fs.statSync(path.join(EXT, 'data', 'places.js')).size;
   console.log('places.js', size, 'octets');
-  check('taille < 4 Mo', size < 4000000, size);
+  // GeoNames cities500 : 7 068 829 octets mesurés le 16 décembre 2026 ; limite arrondie au quart de Mo supérieur.
+  check('taille < 7,25 Mo', size < 7250000, size);
   console.log('erreurs', JSON.stringify(errs));
   check('aucune erreur de page', errs.length === 0);
   await ctx.close();

@@ -1,19 +1,19 @@
 // Exonymes FR/EN et noms natifs de capitales et grandes villes, quand ils diffèrent du nom GeoNames.
-// Clé : "Nom GeoNames (anglais)|ISO2", tel qu'il figure dans all-the-cities. Valeur : alternatives séparées par ";".
-// build-places.js échoue si une clé ne correspond à aucun lieu. all-the-cities ne fournit pas ces noms.
+// Clé : "Nom GeoNames (anglais)|ISO2", tel qu’il figure dans GeoNames cities500 (colonne name). Valeur : alternatives séparées par ";".
+// build-places.js échoue si une clé ne correspond à aucun lieu. La colonne alternatenames de GeoNames n’est pas reprise (trop lourde).
 module.exports = {
   "London|GB": "Londres",
   "Edinburgh|GB": "Édimbourg",
   "Munich|DE": "München",
   "Köln|DE": "Cologne",
   "Hannover|DE": "Hanovre",
-  "Nürnberg|DE": "Nuremberg",
+  "Nuremberg|DE": "Nürnberg",
   "Vienna|AT": "Wien;Vienne",
-  "Genève|CH": "Geneva",
+  "Geneva|CH": "Genève",
   "Basel|CH": "Bâle;Basle",
   "Bern|CH": "Berne",
   "Brussels|BE": "Bruxelles;Brussel",
-  "Antwerpen|BE": "Anvers;Antwerp",
+  "Antwerp|BE": "Anvers;Antwerpen",
   "Gent|BE": "Gand;Ghent",
   "Brugge|BE": "Bruges",
   "The Hague|NL": "Den Haag;La Haye",
@@ -40,7 +40,7 @@ module.exports = {
   "Prague|CZ": "Praha",
   "Bratislava|SK": "Presbourg",
   "Copenhagen|DK": "København;Copenhague",
-  "Göteborg|SE": "Gothenburg",
+  "Gothenburg|SE": "Göteborg",
   "Moscow|RU": "Moskva;Moscou",
   "Saint Petersburg|RU": "Sankt-Peterburg;Saint-Pétersbourg",
   "Kyiv|UA": "Kiev",
@@ -63,7 +63,7 @@ module.exports = {
   "Baghdad|IQ": "Bagdad",
   "Tehran|IR": "Téhéran",
   "Riyadh|SA": "Ar Riyāḑ;Riyad",
-  "Mecca|SA": "Makkah;La Mecque",
+  "Makkah|SA": "Mecca;La Mecque",
   "Kabul|AF": "Kaboul",
   "Delhi|IN": "New Delhi;Nouvelle Delhi",
   "New Delhi|IN": "Delhi;Nouvelle-Delhi",
@@ -86,7 +86,7 @@ module.exports = {
   "Philadelphia|US": "Philadelphie",
   "Mexico City|MX": "Ciudad de México;Mexico;Mexico DF",
   "Havana|CU": "La Habana;La Havane;Habana",
-  "Panamá|PA": "Panama City",
+  "Panama City|PA": "Panamá",
   "Santiago|CL": "Santiago du Chili",
   "Rio de Janeiro|BR": "Rio",
   "Strasbourg|FR": "Strassburg",

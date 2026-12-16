@@ -70,7 +70,7 @@ Jérémie a choisi A : c'est une fonction de TabulaPix, au plus près de l'usage
 
 ### Recherche de lieux locale
 
-- Une liste de lieux du monde est embarquée dans l'extension : GeoNames « cities1000 », les lieux de plus de 1 000 habitants, licence CC BY 4.0, à citer (décision de Jérémie : les petites communes comptent pour un reportage). La taille embarquée est à mesurer ; l'objectif est autour de 3 Mo, chargée seulement dans la page carnet.
+- Une liste de lieux du monde est embarquée dans l'extension : GeoNames « cities500 », les lieux de plus de 500 habitants (237 760 lieux), licence CC BY 4.0, à citer (décision de Jérémie : les petites communes comptent pour un reportage ; d'abord cities1000, 135 233 lieux, 3,98 Mo, puis cities500 accepté le 16 décembre 2026). Taille embarquée : 7 068 829 octets, chargée seulement dans la page carnet. Les quartiers (code GeoNames PPLX) viennent après tous les autres lieux dans les résultats. L'index de recherche est préparé par morceaux, sur le temps libre de la page.
 - En complément, un clic sur la carte propose « Chercher ici » : n'importe quel point devient le lieu de recherche.
 - Elle est réduite à ce qui sert : nom, noms alternatifs utiles (au moins français et anglais), pays, latitude, longitude, population pour trier les homonymes.
 - Aucun service de géocodage en ligne.

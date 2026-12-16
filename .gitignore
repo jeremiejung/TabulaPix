@@ -156,3 +156,6 @@ vite.config.ts.timestamp-*
 
 # Claude Code skills (installed per user in ~/.claude/skills, not part of TabulaPix)
 .claude/skills/
+
+# Téléchargements GeoNames de tools/geo (cities500.zip)
+tools/geo/.cache/
