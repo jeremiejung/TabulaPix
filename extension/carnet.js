@@ -244,9 +244,12 @@ function placeCombo(input, list, onPick) {
   };
   const pick = (i) => { const place = items[i]; close(); onPick(place); };
   input.addEventListener("input", () => {
-    // Un nom de pays (français ou anglais) propose d'abord « <Pays> (tout le pays) ».
-    const countries = searchCountries(input.value, 2).filter(hasCoords);
-    items = countries.concat(searchPlaces(input.value, 8 - countries.length));
+    // Un nom de pays exact (français, anglais ou autre nom) propose d'abord « <Pays> (tout le pays) » ; un pays qui
+    // commence seulement par la frappe vient après les villes, s'il reste de la place (« Par » : Paris, puis Paraguay).
+    const { exact, prefix } = searchCountries(input.value);
+    const first = exact.filter(hasCoords).slice(0, 2);
+    const cities = searchPlaces(input.value, 8 - first.length);
+    items = first.concat(cities, prefix.filter(hasCoords).slice(0, Math.max(0, 8 - first.length - cities.length)));
     if (!items.length) return close();
     list.textContent = ""; active = -1;
     items.forEach((pl, i) => {
@@ -309,7 +312,7 @@ function visiblePeople() {
   const q = $("where").value.trim(), nq = normalizePlace(q);
   let list = people;
   if (nq && $("where").value !== placeText) {
-    list = list.filter((p) => normalizePlace([p.firstName, p.lastName, ...placesOf(p).map((pl) => (pl.whole ? countryWords(pl.country) : pl.city)), p.notes, ...webOf(p).map(linkWords)].join(" ")).includes(nq));
+    list = list.filter((p) => normalizePlace([p.firstName, p.lastName, ...placesOf(p).map((pl) => [pl.city, pl.country ? countryWords(pl.country) : ""].join(" ")), p.notes, ...webOf(p).map(linkWords)].join(" ")).includes(nq));
   }
   return origin ? sortByDistance(list, origin) : [...list].sort(byName);
 }
@@ -420,8 +423,10 @@ function row(p) {
     km.className = "km" + (p.km === null ? " none" : "");
     km.id = "km-" + p.id;
     // Pays entier : la distance à sa capitale, approchée (« ≈ 1 700 km »).
-    km.textContent = p.km === null ? t("carnet.noPoint") : p.near && p.near.whole ? t("carnet.km.approx", { km: kmText(p.km) }) : kmText(p.km);
-    if (p.near && p.near.whole) km.title = t("carnet.km.approx.title");
+    // Départ dans ce pays : « dans le pays ».
+    const whole = p.near && p.near.whole, inCountry = whole && origin.country && p.near.country === origin.country;
+    km.textContent = p.km === null ? t("carnet.noPoint") : inCountry ? t("carnet.km.inCountry") : whole ? t("carnet.km.approx", { km: kmText(p.km) }) : kmText(p.km);
+    if (whole && !inCountry) km.title = t("carnet.km.approx.title");
     who.setAttribute("aria-describedby", km.id);
     head.append(km);
   }
@@ -520,9 +525,9 @@ async function copy(text, okKey) {
 // Marqueurs : un pixel dessiné en CSS dans une boîte transparente de 24 px (cible du clic) ; la croix du lieu de départ, 32 px.
 const pinIcon = (cls) => L.divIcon({ className: "pin " + cls, iconSize: cls === "origin" ? [32, 32] : [24, 24], html: cls === "origin" ? "<i></i>" : "" });
 
-// Un marqueur par lieu avec un point : un bouton (Tab, Entrée) nommé par la personne et le lieu. Un clic ouvre
-// la fiche ; pendant une modification, il place le point du lieu actif, comme un clic sur la carte, et n'ouvre
-// jamais une autre fiche (le formulaire en cours n'est pas perdu).
+// Un marqueur par lieu avec un point : un bouton (Tab, Entrée) nommé par la personne et le lieu ; un clic ouvre la
+// fiche. Pendant une modification, les marqueurs des autres fiches sont inertes (voir drawPins) : le formulaire en
+// cours n'est jamais perdu, et un point ne se place que par « Placer sur la carte ».
 const pinsOf = new Map(); // id de fiche → ses marqueurs (mise en avant liste ↔ carte)
 let hotId = null;
 // Met en avant (ou plus) la fiche `id` : ses marqueurs grossissent et passent devant, sa ligne se teinte.
@@ -602,7 +607,7 @@ function onMapClick(e) {
 // chacun avec son champ de ville en combobox, son point déplaçable et sa ligne d'aide.
 function slotNote(slot) {
   slot.note.textContent = !hasCoords(slot) ? t("carnet.f.point.none")
-    : slot.manual ? t("carnet.f.point.moved") : slot.whole ? t("carnet.f.point.country") : t("carnet.f.point.city");
+    : slot.manual ? t("carnet.f.point.moved") : slot.whole ? t(capitalOf(slot.country) ? "carnet.f.point.country" : "carnet.f.point.countryMain") : t("carnet.f.point.city");
   // Pays connu, lieu qui n'est pas encore un pays entier : « Tout le pays » l'en fait un (point : la capitale).
   if (!slot.whole && slot.country && countryPoint(slot.country)) {
     const w = document.createElement("button");
@@ -615,14 +620,21 @@ function slotNote(slot) {
   if (!city) return;
   // Point placé à la main : « Revenir à la ville » le replace sur la ville du lieu.
   const b = document.createElement("button");
-  b.type = "button"; b.className = "link inline reset-point"; b.textContent = t(slot.whole ? "carnet.f.point.resetCountry" : "carnet.f.point.reset");
+  b.type = "button"; b.className = "link inline reset-point"; b.textContent = t(!slot.whole ? "carnet.f.point.reset" : capitalOf(slot.country) ? "carnet.f.point.resetCountry" : "carnet.f.point.resetCountryMain");
   b.addEventListener("click", () => {
     setSlotPoint(slot, city.lat, city.lon, false);
     map.setView([city.lat, city.lon], Math.max(map.getZoom(), 9), { animate: false });
     slot.input.focus();
   });
+  if (slot.note.querySelector(".whole-country")) { // deux liens côte à côte : un point médian les sépare
+    const sep = document.createElement("span");
+    sep.className = "sep"; sep.setAttribute("aria-hidden", "true"); sep.textContent = "·";
+    slot.note.append(" ", sep);
+  }
   slot.note.append(" ", b);
 }
+// Le point d'un pays est-il sa capitale (et non sa ville principale, faute de capitale connue) ?
+const capitalOf = (cc) => { const pt = countryPoint(cc); return !pt || pt.capital; };
 // Le lieu devient le pays entier `cc` : libellé « Pays (tout le pays) », point de sa capitale (indicatif).
 function setWhole(slot, cc) {
   const pt = countryPoint(cc);
@@ -653,7 +665,7 @@ function dropSlotPoint(slot) {
   slot.lat = slot.lon = null;
 }
 
-// Branche un emplacement : propositions de lieux, ville retapée, emplacement actif (le clic sur la carte le place).
+// Branche un emplacement : propositions de lieux (villes et pays entiers), ville retapée.
 function wireSlot(slot) {
   slot.combo = placeCombo(slot.input, slot.list, (pl) => {
     if (pl.whole) { setWhole(slot, pl.country); map.setView([pl.lat, pl.lon], Math.min(Math.max(map.getZoom(), 5), 6), { animate: false }); return; }
@@ -672,7 +684,12 @@ function wireSlot(slot) {
     slotNote(slot);
     if (slot === mainSlot) phoneHint();
   });
-  (slot.row || slot.input).addEventListener("focusin", () => setActiveSlot(slot));
+  // Pays entier : la première frappe remplace tout le libellé « Pays (tout le pays) » (on ne le corrige pas lettre à lettre).
+  slot.input.addEventListener("beforeinput", (e) => {
+    if (!slot.whole || !e.inputType) return;
+    slot.input.value = "";
+    if (e.inputType.startsWith("delete")) { e.preventDefault(); slot.input.dispatchEvent(new Event("input", { bubbles: true })); }
+  });
 }
 
 // Placement sur demande : « Placer sur la carte » arme un lieu ; le clic suivant sur la carte place son point,
@@ -693,7 +710,7 @@ function arm(slot) {
   slot.armLine.classList.add("arming");
   $("map").classList.add("placing");
   $("mapHint").textContent = t("carnet.f.placeHint");
-  $("mapHint").hidden = false;
+  if (narrowMq.matches) $("map").scrollIntoView({ block: "nearest" }); // petit écran : la carte sous les yeux
 }
 function disarm() {
   if (!arming) return;
@@ -702,18 +719,9 @@ function disarm() {
   slot.arm.setAttribute("aria-pressed", "false");
   slot.armLine.classList.remove("arming");
   $("map").classList.remove("placing");
-  $("mapHint").textContent = "";
-  $("mapHint").hidden = true;
+  $("mapHint").textContent = ""; // la ligne reste dans la page (vide) : sa prochaine consigne est annoncée
 }
 
-// Lieu actif : celui que place un clic sur la carte (ou sur un marqueur). Le focus dans un autre champ du
-// formulaire le ramène au lieu principal. Avec plusieurs lieux, un filet à gauche le montre.
-function setActiveSlot(slot) {
-  if (!editing) return;
-  editing.active = slot;
-  const many = editing.slots.length > 1;
-  for (const s of editing.slots) (s.row || s.input.closest(".where-box")).classList.toggle("active-place", many && s === slot);
-}
 
 // Remplit un emplacement avec un lieu enregistré (ville, ou pays entier) ; un point déplacé à la main le reste.
 function fillSlot(slot, place) {
@@ -722,7 +730,7 @@ function fillSlot(slot, place) {
   slot.country = place.country;
   if (!hasCoords(place)) return;
   const cap = slot.whole && countryPoint(place.country);
-  const manual = slot.whole ? !(cap && Math.abs(cap.lat - place.lat) < 1e-6 && Math.abs(cap.lon - place.lon) < 1e-6) : !isCityPoint(place);
+  const manual = slot.whole ? !(cap && distanceKm(cap, place) < 1) : !isCityPoint(place); // pays : à moins de 1 km de sa capitale, pas déplacé
   setSlotPoint(slot, place.lat, place.lon, manual);
 }
 const mainSlot = { input: null, list: null, note: null, row: null, combo: { close() {} }, country: "", lat: null, lon: null, manual: false, pin: null };
@@ -791,13 +799,13 @@ function renumberSlots() {
     slot.arm.setAttribute("aria-label", t("carnet.f.place.aria", { n: i + 1 }));
   });
   $("pfAddPlace").hidden = editing.slots.length >= Carnet.MAX_PLACES;
-  setActiveSlot(editing.slots.includes(editing.active) ? editing.active : mainSlot);
 }
 
 function openForm(id) {
   const p = id ? people.find((x) => x.id === id) : null;
   if (id && !p) return;
   if (editing) clearSlots();
+  map.closePopup(); // « Chercher ici » laissé ouvert : refermé
   Object.assign(mainSlot, { country: "", lat: null, lon: null, manual: false, pin: null, whole: false });
   editing = { id: p ? p.id : "", slots: [mainSlot], active: mainSlot };
   const places = p ? placesOf(p) : [];
@@ -841,7 +849,6 @@ function clearSlots() {
   disarm();
   for (const slot of editing.slots) { slot.combo.close(); dropSlotPoint(slot); if (slot.row) slot.row.remove(); }
   editing.slots = [mainSlot];
-  mainSlot.input.closest(".where-box").classList.remove("active-place");
 }
 
 // Ferme le formulaire ; `refocus` ramène le focus sur la fiche (ou sur « Ajouter »).
@@ -1062,13 +1069,9 @@ function wire() {
   $("pass1").addEventListener("input", strength);
   placeCombo($("where"), $("placeList"), (pl) => {
     $("where").value = placeText = pl.whole ? wholeLabel(pl.country) : pl.name;
-    setOrigin({ lat: pl.lat, lon: pl.lon, label: pl.whole ? wholeLabel(pl.country) : `${pl.name} (${countryName(pl.country, LANG)})` });
+    setOrigin({ lat: pl.lat, lon: pl.lon, country: pl.country, label: pl.whole ? wholeLabel(pl.country) : `${pl.name} (${countryName(pl.country, LANG)})` });
   });
   $("where").addEventListener("input", renderTyping);
-  // Focus dans un champ qui n'est pas un lieu : le lieu actif redevient le lieu principal.
-  $("personForm").addEventListener("focusin", (e) => {
-    if (editing && !editing.slots.some((s) => (s.row || s.input).contains(e.target))) setActiveSlot(mainSlot);
-  });
   $("originClear").addEventListener("click", () => {
     if ($("where").value === placeText) $("where").value = "";
     placeText = null;
@@ -1081,7 +1084,19 @@ function wire() {
   $("pfDelete").addEventListener("click", onDelete);
   $("personForm").addEventListener("keydown", (e) => { if (e.key === "Escape" && !arming) { e.preventDefault(); closeForm(); } });
   // Échap annule un placement demandé (depuis le formulaire comme depuis la carte), sans fermer la fiche.
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && arming) { e.preventDefault(); e.stopPropagation(); const s = arming; disarm(); s.arm.focus(); } }, true);
+  // Une liste de lieux ouverte se ferme d'abord (son champ la gère) ; l'Échap suivant annule le placement.
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !arming) return;
+    if (e.target instanceof Element && e.target.getAttribute("aria-expanded") === "true") return;
+    e.preventDefault(); e.stopPropagation(); const s = arming; disarm(); s.arm.focus();
+  }, true);
+  // Au clavier : lieu armé et carte sous le focus, Entrée place le point au centre de la carte.
+  $("map").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !arming || e.target !== $("map")) return;
+    e.preventDefault();
+    const c = map.getCenter().wrap(), slot = arming;
+    disarm(); setSlotPoint(slot, c.lat, c.lng, true); slot.input.focus();
+  });
   Object.assign(mainSlot, { input: $("pfCity"), list: $("pfCityList"), note: $("pfPoint"), armLine: $("pfArmLine") });
   mainSlot.arm = armButton(mainSlot, t("carnet.f.place.main"));
   $("pfArmLine").append(mainSlot.arm);

@@ -159,8 +159,8 @@ const T = { timeout: 15000 };
   await p.click('#importCancel');
 
   // --- limites : enveloppe de plus de 8 Mo, fichier de plus de 10 Mo, écriture refusée ---
-  const huge = await p.evaluate((f) => { const g = JSON.parse(JSON.stringify(f)); g.carnet.envelope.data = 'A'.repeat(8 * 1024 * 1024 + 4); const r = parseConfigImport(g); return { carnet: r.carnet, bad: r.summary.carnetBad, err: r.error || null }; }, file);
-  check('enveloppe de plus de 8 Mo : écartée (abîmée), le fichier reste lisible', huge.carnet === null && huge.bad === true && !huge.err, JSON.stringify(huge));
+  const huge = await p.evaluate((f) => { const g = JSON.parse(JSON.stringify(f)); g.carnet.envelope.data = 'A'.repeat(8 * 1024 * 1024 + 4); const r = parseConfigImport(g); return { carnet: r.carnet, bad: r.summary.carnetBad, big: r.summary.carnetBig, err: r.error || null, msg: t('backup.carnet.big') }; }, file);
+  check('enveloppe de plus de 8 Mo : écartée comme « trop volumineux » (pas « abîmé »), le fichier reste lisible', huge.carnet === null && huge.big === true && huge.bad === false && !huge.err && /trop volumineux/.test(huge.msg), JSON.stringify({ ...huge, carnet: undefined }));
   await p.goto(POP); await p.waitForSelector('#list li'); await p.click('#settings'); await p.waitForTimeout(300);
   await p.setInputFiles('#importFile', { name: 'big.json', mimeType: 'application/json', buffer: Buffer.alloc(10 * 1024 * 1024 + 1, 32) });
   await p.waitForTimeout(500);

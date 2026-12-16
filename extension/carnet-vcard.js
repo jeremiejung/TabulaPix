@@ -218,17 +218,7 @@ function parseGeo(s) {
 /* ---------- Lieux ---------- */
 
 // Noms de pays dans leur langue, et variantes courantes, en plus des noms français et anglais d'Intl.
-const COUNTRY_ALIASES = {
-  DE: ["Deutschland"], ES: ["España", "Espanya", "Espainia"], IT: ["Italia"], CH: ["Schweiz", "Suisse", "Svizzera", "Svizra"],
-  AT: ["Österreich"], NL: ["Nederland", "Holland"], BE: ["België", "Belgique", "Belgien"], LU: ["Lëtzebuerg", "Luxemburg"],
-  PL: ["Polska"], EE: ["Eesti"], LV: ["Latvija"], LT: ["Lietuva"], FI: ["Suomi"], SE: ["Sverige"], NO: ["Norge", "Noreg"],
-  DK: ["Danmark"], IS: ["Ísland"], IE: ["Éire"], PT: ["Portugal"], GR: ["Ελλάδα", "Ellada", "Hellas"], CY: ["Κύπρος"],
-  CZ: ["Česko", "Česká republika"], SK: ["Slovensko"], SI: ["Slovenija"], HR: ["Hrvatska"], HU: ["Magyarország"],
-  RO: ["România"], BG: ["България"], RS: ["Srbija", "Србија"], RU: ["Россия", "Rossiya"], UA: ["Україна", "Ukraina"],
-  TR: ["Türkiye"], BR: ["Brasil"], MX: ["México"], JP: ["日本", "Nippon", "Nihon"], CN: ["中国"], KR: ["대한민국"],
-  US: ["US", "U.S.", "USA", "U.S.A.", "United States", "United States of America", "États-Unis d'Amérique"],
-  GB: ["UK", "U.K.", "Great Britain", "Britain", "England", "Scotland", "Wales", "Northern Ireland", "Angleterre", "Écosse", "Pays de Galles"],
-};
+// COUNTRY_ALIASES : carnet-geo.js (aussi pour les propositions de lieux et le filtre).
 const countryKey = (s) => normalizePlace(s || "").replace(/\./g, "").replace(/\s+/g, " ").trim();
 
 // Pays et lieux, préparés une fois par import à partir de l'index de carnet-geo.js (construit d'un coup
@@ -321,7 +311,7 @@ function cardFields(props) {
   // Chaque ADR avec une ville devient un lieu (5 au plus) : préférée d'abord, puis l'ordre du fichier. Un pays
   // sans ville devient un pays entier (« tout le pays »), si ce pays est reconnu.
   const adrs = all("adr").map((p, i) => ({ p, i, c: comps(p) })).filter((x) => x.c[3] || x.c[6]).sort((a, b) => prefRank(a.p) - prefRank(b.p) || a.i - b.i)
-    .slice(0, VCARD_MAX_PLACES).map((x) => ({ city: clip(x.c[3]), countryText: x.c[6] || "" }));
+    .map((x) => ({ city: clip(x.c[3]), countryText: x.c[6] || "" })); // 5 lieux au plus, après les filtres (contactsFromVcards)
   // Adresses web : la première URL en https devient le site, les autres et les profils des liens (5 au plus,
   // normalize s'en charge). Une adresse en http est écartée et comptée ; toute autre adresse refusée est écartée
   // sans bruit (IMPP skype:, X-SOCIALPROFILE x-apple:…).
@@ -383,7 +373,7 @@ function contactsFromVcards(bufs) {
         return pl;
       }).filter(Boolean);
       // Un pays entier n'ajoute rien si une ville du même pays est déjà là (adresse sans ville en plus d'une adresse complète).
-      p.places = p.places.filter((pl) => !pl.whole || !p.places.some((o) => !o.whole && o.country === pl.country));
+      p.places = p.places.filter((pl) => !pl.whole || !p.places.some((o) => !o.whole && o.country === pl.country)).slice(0, VCARD_MAX_PLACES);
       if (geo) {
         if (p.places.length) Object.assign(p.places[0], { lat: geo.lat, lon: geo.lon });
         else p.places.push({ city: "", country: "", lat: geo.lat, lon: geo.lon });

@@ -106,6 +106,23 @@ Jérémie a choisi A : c'est une fonction de TabulaPix, au plus près de l'usage
 - **Codes de partage** : ils ne contiennent jamais le carnet ; une enveloppe glissée dans un code est ignorée.
 - **Remise à zéro de TabulaPix** : elle efface aussi le carnet. La boîte de confirmation le dit.
 
+### Placement sur demande (décision de Jérémie)
+
+- Pendant la modification d'une fiche, la carte ne place aucun point par simple clic : les marqueurs des autres fiches sont inertes (ni clic, ni focus) et un clic sur la carte ne fait rien. On évite ainsi de déplacer un lieu par mégarde.
+- Chaque lieu a « Placer sur la carte ». Le bouton arme ce lieu : un repère sur sa ligne, un curseur en croix, la consigne « Cliquez sur la carte pour placer ce lieu — Échap pour annuler ». Le clic suivant place le point, puis tout redevient inerte. Au clavier, Entrée sur la carte place son centre.
+- Échap, ou le même bouton, annule. Un seul lieu est armé à la fois. Retirer le lieu, fermer la fiche ou verrouiller le carnet désarme.
+- Les points de la fiche ouverte restent déplaçables à la souris. Sans fiche ouverte, rien ne change : un clic sur un marqueur ouvre sa fiche, un clic sur la carte propose « Chercher ici ».
+
+### Pays entier (décision de Jérémie)
+
+- Un lieu peut être un pays entier, « Lettonie (tout le pays) », pour une personne installée dans un petit pays.
+- Forme enregistrée : `{ city: "", country: "LV", lat, lon, whole: true }`. `whole` est strictement booléen ; absent, il vaut faux, et les anciennes fiches ne changent pas. Un pays entier n'est gardé qu'une fois par fiche.
+- Point indicatif : la capitale (GeoNames PPLC), à défaut la ville principale (lieu le plus peuplé hors quartiers). Quelques pays sont fixés à la main (Guinée équatoriale : Malabo ; Palestine : Ramallah). Les données sont dans `data/countries.js`, générées avec places.js.
+- Saisie : un nom de pays exact (français, anglais ou autre nom courant) propose « <Pays> (tout le pays) » en tête de liste. Un pays qui commence seulement par la frappe vient après les villes. « Tout le pays » transforme une ville dont le pays est connu.
+- Affichage : distance « ≈ … km » (jusqu'à la capitale), « dans le pays » si le lieu de départ est dans ce pays (classé à 0 km), marqueur creux en tirets, pas d'« Itinéraire ». Le nom du pays filtre la liste, pour toutes les fiches qui ont un lieu dans ce pays.
+- vCard : une adresse avec un pays mais sans ville donne un pays entier, sauf si une ville de ce pays est déjà là.
+- Compatibilité : une version précédente lit ce lieu comme un lieu sans ville, avec son pays et son point. Elle ignore `whole` et le perd si elle réenregistre la fiche ; le lieu redevient alors le point de la capitale.
+
 ### Désactiver, effacer, phrase oubliée (choix de Claude)
 
 - **Décocher le carnet dans les Options** : la page et le bouton disparaissent, mais l'enveloppe chiffrée est **conservée**. Le recocher retrouve le carnet, après saisie de la phrase. Le texte de la case le dit.

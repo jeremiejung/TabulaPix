@@ -6,6 +6,7 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- Photographer address book, compatibility: an older version reads a “whole country” place as a place with no city, with its country and its capital's point; it ignores `whole` and drops it if it saves the entry again.
 - Photographer address book: a place can be a whole country (“Latvia (whole country)”), useful for someone based in a small country: point at the capital, approximate distance (“≈ 1,700 km”), hollow marker, no directions. The country's name, in French or English, offers it and filters the list; when importing contacts (.vcf), a country with no city gives a whole country.
 - Photographer address book: while an entry is being edited, a point is placed only on request (**Place on the map**, then a click; Esc cancels); other entries' markers no longer react, so a place cannot be moved by accident.
 - Photographer address book: the full configuration export can include it, still encrypted (the stored envelope, with its on/off state and map server). On import, it is restored if there is no address book on the computer, and opens with the passphrase used at export; otherwise the one on the computer is kept, unless **Replace the address book on this computer** is ticked. A damaged envelope is set aside and the rest is imported. Share codes never contain the address book.

@@ -877,11 +877,14 @@ function readConfigImport(file) {
       ? { ...s, agencies: s.agencies.map((id) => renamed.get(String(id)) || id) } : s)), new Set(order))
     : null;
   // Carnet chiffré (format 9) : forme vérifiée sans déchiffrer ; abîmé, il est écarté et dit, le reste s'importe.
-  let carnet = null, carnetBad = false;
+  // Trop volumineux pour le stockage de Chrome (CARNET_ENVELOPE_MAX_B64) : dit à part (« trop volumineux »).
+  let carnet = null, carnetBad = false, carnetBig = false;
   if (file.carnet !== undefined) {
     const c = file.carnet && typeof file.carnet === "object" ? file.carnet : {};
     const envelope = cleanCarnetEnvelope(c.envelope);
-    if (!envelope) carnetBad = true;
+    const data = c.envelope && typeof c.envelope === "object" ? c.envelope.data : null;
+    if (!envelope && typeof data === "string" && data.length > CARNET_ENVELOPE_MAX_B64) carnetBig = true;
+    else if (!envelope) carnetBad = true;
     else carnet = { envelope, enabled: c.enabled === true, tiles: typeof c.tiles === "string" && c.tiles && !carnetTilesError(c.tiles) ? c.tiles : null };
   }
   return {
@@ -896,7 +899,7 @@ function readConfigImport(file) {
     },
     // Retirées « pour de vrai » : sans compter les doublons d'une agence ajoutée du fichier.
     contains,
-    summary: { agencies: order.length, custom: custom.length, folders: folders.length, removed: AGENCIES.filter((a) => removed.has(a.id) && !custom.some((c) => sameAgencySite(a, c, options))).length, modified: Object.keys(overrides).length, checked: checked.length, hidden: hidden.length, skipped, unknown, newer, carnetBad },
+    summary: { agencies: order.length, custom: custom.length, folders: folders.length, removed: AGENCIES.filter((a) => removed.has(a.id) && !custom.some((c) => sameAgencySite(a, c, options))).length, modified: Object.keys(overrides).length, checked: checked.length, hidden: hidden.length, skipped, unknown, newer, carnetBad, carnetBig },
     hosts
   };
 }
@@ -1338,7 +1341,7 @@ async function parseShareCode(text) {
     }).filter(Boolean))].slice(0, 50),
   };
   // Un code de partage ne porte jamais le carnet : ce qui s'y trouverait est ignoré.
-  return { ...result, carnet: null, summary: { ...result.summary, carnetBad: false }, share: true, shareInfo };
+  return { ...result, carnet: null, summary: { ...result.summary, carnetBad: false, carnetBig: false }, share: true, shareInfo };
 }
 
 // Autorisations de sites facultatives actuellement accordées (hors sites

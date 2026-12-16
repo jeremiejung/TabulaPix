@@ -118,9 +118,7 @@ const RIGA = { city: 'Riga', country: 'LV', lat: 56.946, lon: 24.1059 };
   check('formulaire : les marqueurs de la fiche ouverte sont remplacés par ses points', (await pins()) === 3, await pins());
   // pendant la modification : les marqueurs des autres sont inertes, un clic sur la carte ne fait rien ;
   // « Placer sur la carte » arme un lieu, le clic suivant place son point, Échap annule.
-  check('lieu actif marqué (lieu principal par défaut)', await p.evaluate(() => document.querySelector('#pfCity').closest('.where-box').classList.contains('active-place') && !document.querySelector('#pfPlaces .place-row.active-place')));
   await p.focus('#pfPlaces .place-row input');
-  check('focus dans le lieu 2 : le filet passe au lieu 2', await p.evaluate(() => document.querySelector('#pfPlaces .place-row').classList.contains('active-place') && !document.querySelector('#pfCity').closest('.where-box').classList.contains('active-place')));
   await p.fill('#pfNotes', 'brouillon non enregistré');
   await p.evaluate(() => map.setView([58, 25], 6, { animate: false })); // Riga visible (le formulaire a zoomé sur Tallinn)
   const pts = () => p.evaluate(() => editing.slots.map((s) => [s.lat, s.lon, s.manual]));
@@ -139,9 +137,9 @@ const RIGA = { city: 'Riga', country: 'LV', lat: 56.946, lon: 24.1059 };
   check('chaque lieu a « Placer sur la carte », nommé', (await arm2.textContent()) === 'Placer sur la carte' && (await arm2.getAttribute('aria-label')) === 'Placer le lieu 2 sur la carte' && (await p.getAttribute('#pfArmLine .place-arm', 'aria-label')) === 'Placer le lieu principal sur la carte');
   await arm2.click();
   const armed = await p.evaluate(() => ({ pressed: document.querySelector('#pfPlaces .place-arm').getAttribute('aria-pressed'), cue: document.querySelector('#pfPlaces .arm-line').classList.contains('arming'), cursor: getComputedStyle(document.getElementById('map')).cursor, hint: document.getElementById('mapHint').hidden ? '' : document.getElementById('mapHint').textContent }));
-  check('armé : repère sur le lieu, curseur en croix, consigne', armed.pressed === 'true' && armed.cue && armed.cursor === 'crosshair' && armed.hint === 'Cliquez sur la carte pour placer ce lieu — Échap pour annuler', JSON.stringify(armed));
+  check('armé : repère sur le lieu, curseur en croix, consigne', armed.pressed === 'true' && armed.cue && armed.cursor === 'crosshair' && armed.hint === 'Cliquez sur la carte pour placer ce lieu (au clavier : Entrée sur la carte place son centre) — Échap pour annuler', JSON.stringify(armed));
   await p.keyboard.press('Escape');
-  check('Échap : désarmé, le formulaire reste ouvert', await p.evaluate(() => !arming && document.getElementById('mapHint').hidden && document.querySelector('#pfPlaces .place-arm').getAttribute('aria-pressed') === 'false') && await p.isVisible('#personForm'));
+  check('Échap : désarmé, le formulaire reste ouvert', await p.evaluate(() => !arming && document.getElementById('mapHint').textContent === '' && document.querySelector('#pfPlaces .place-arm').getAttribute('aria-pressed') === 'false') && await p.isVisible('#personForm'));
   await p.evaluate(() => map.fire('click', { latlng: L.latLng(57.5, 23.5) }));
   check('après Échap, un clic ne place rien', JSON.stringify(await pts()) === JSON.stringify(p0));
   await arm2.click(); await arm2.click();
@@ -152,7 +150,23 @@ const RIGA = { city: 'Riga', country: 'LV', lat: 56.946, lon: 24.1059 };
   const placed = await pts();
   check('armé puis clic : le point du lieu 2 est placé, puis désarmé', Math.abs(placed[1][0] - 56.946) < 1e-6 && placed[1][2] === true && placed[0][0] === p0[0][0] && await p.evaluate(() => !arming), JSON.stringify(placed));
   await p.focus('#pfNotes');
-  check('focus dans un autre champ : le lieu principal redevient actif', await p.evaluate(() => editing.active === editing.slots[0] && document.querySelector('#pfCity').closest('.where-box').classList.contains('active-place')));
+  // Au clavier : lieu armé, carte sous le focus, Entrée place le point au centre de la carte.
+  await arm2.click();
+  await p.focus('#map'); await p.keyboard.press('Enter');
+  const ctr = await p.evaluate(() => { const c = map.getCenter().wrap(); const s = editing.slots[1]; return { ok: Math.abs(s.lat - c.lat) < 1e-6 && Math.abs(s.lon - c.lng) < 1e-6, armed: !!arming }; });
+  check('au clavier : Entrée sur la carte place le centre, puis désarme', ctr.ok && !ctr.armed, JSON.stringify(ctr));
+  // Échap avec la liste de lieux ouverte : la liste se ferme d'abord, l'Échap suivant désarme.
+  await arm2.click();
+  await p.fill('#pfPlaces .place-row input', 'Pär');
+  await p.waitForSelector('#pfPlaces .suggest:not([hidden])', T);
+  await p.keyboard.press('Escape');
+  check('Échap, liste ouverte : la liste se ferme, le lieu reste armé', await p.evaluate(() => document.querySelector('#pfPlaces .suggest').hidden && !!arming));
+  await p.keyboard.press('Escape');
+  check('Échap suivant : désarmé, fiche ouverte', await p.evaluate(() => !arming) && await p.isVisible('#personForm'));
+  // Retirer le lieu armé : désarmé.
+  await arm2.click();
+  await p.locator('#pfPlaces .place-row button[aria-label="Retirer le lieu 2"]').click();
+  check('retirer le lieu armé : désarmé, consigne vide', await p.evaluate(() => !arming && document.getElementById('mapHint').textContent === '' && !document.getElementById('map').classList.contains('placing')));
   await p.click('#pfCancel');
   await p.waitForSelector('#personForm', { state: 'hidden', ...T });
 

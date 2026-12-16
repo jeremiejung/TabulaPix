@@ -139,20 +139,31 @@ fs.writeFileSync(target, out);
 console.log(rows.length, 'lieux,', Buffer.byteLength(out), 'octets ;', asciiAlts, 'noms ASCII ajoutés ; écartés :', JSON.stringify(dropped), '; quartiers en double retirés :', pplxDupes, '; quartiers en fin de fichier :', rows.filter((r) => r.pplx).length);
 
 // Point d'un pays entier (lieu « tout le pays » du carnet) : sa capitale (GeoNames PPLC ; s'il y en a plusieurs, la
-// plus peuplée), à défaut son lieu le plus peuplé. Écrit dans extension/data/countries.js : PLACE_COUNTRIES[ISO2] = [lat, lon]
-// en millièmes de degré, comme places.js.
+// plus peuplée), à défaut son lieu le plus peuplé hors quartiers (PPLX). Quelques pays sont fixés à la main
+// (COUNTRY_OVERRIDES) quand le choix automatique tromperait. Écrit dans extension/data/countries.js :
+// PLACE_COUNTRIES[ISO2] = [lat, lon, capitale ? 1 : 0], lat et lon en millièmes de degré, comme places.js.
+// - GQ : GeoNames donne pour capitale Ciudad de la Paz (2 000 habitants, encore en chantier) ; Malabo reste le siège du pouvoir.
+// - PS : sans capitale PPLC ; Gaza serait choisie (la plus peuplée) ; Ramallah, siège de l'administration, sert de ville principale.
+// - IL (Jérusalem, plus peuplée) et EH (Laâyoune) : le choix automatique convient ; ils sont notés « ville principale »
+//   (pas de capitale PPLC dans GeoNames), ce que le carnet dit tel quel.
+const COUNTRY_OVERRIDES = { GQ: { name: 'Malabo', capital: true }, PS: { name: 'Ramallah', capital: false } };
 const capitals = new Map();
 for (const c of cities) {
-  if (!c.country) continue;
+  if (!c.country || c.pplx) continue;
   const cur = capitals.get(c.country);
   const better = !cur || (c.pplc && !cur.pplc) || (c.pplc === cur.pplc && c.population > cur.population);
   if (better) capitals.set(c.country, c);
 }
-const countryLines = [...capitals.keys()].sort().map((cc) => `  ${cc}: [${trim(capitals.get(cc).lat)}, ${trim(capitals.get(cc).lon)}]`);
+for (const [cc, o] of Object.entries(COUNTRY_OVERRIDES)) {
+  const hit = cities.filter((c) => c.country === cc && c.name === o.name && !c.pplx).sort((a, b) => b.population - a.population)[0];
+  if (!hit) { console.error(`Pays ${cc} : lieu ${o.name} introuvable (COUNTRY_OVERRIDES)`); process.exit(1); }
+  capitals.set(cc, { ...hit, pplc: o.capital });
+}
+const countryLines = [...capitals.keys()].sort().map((cc) => { const c = capitals.get(cc); return `  ${cc}: [${trim(c.lat)}, ${trim(c.lon)}, ${c.pplc ? 1 : 0}]`; });
 const countriesOut =
-  '// Point de chaque pays pour un lieu « tout le pays » : sa capitale (GeoNames PPLC), à défaut son lieu le plus peuplé.\n' +
+  '// Point de chaque pays pour un lieu « tout le pays » : sa capitale (GeoNames PPLC), à défaut sa ville principale.\n' +
   '// GeoNames cities500 (CC BY 4.0). Fichier généré par tools/geo/build-places.js, ne pas modifier à la main.\n' +
-  '// PLACE_COUNTRIES[ISO2] = [lat, lon] en millièmes de degré.\n' +
+  '// PLACE_COUNTRIES[ISO2] = [lat, lon, capitale ? 1 : 0], lat et lon en millièmes de degré.\n' +
   'const PLACE_COUNTRIES = {\n' + countryLines.join(',\n') + '\n};\n';
 fs.writeFileSync(path.join(__dirname, '..', '..', 'extension', 'data', 'countries.js'), countriesOut);
-console.log(capitals.size, 'pays ;', [...capitals.values()].filter((c) => c.pplc).length, 'avec une capitale PPLC');
+console.log(capitals.size, 'pays ;', [...capitals.values()].filter((c) => c.pplc).length, 'avec une capitale');

@@ -30,12 +30,29 @@ const T = { timeout: 15000 };
   await p.waitForSelector('#pfCityList [role=option]', T);
   const first = await p.textContent('#pfCityList [role=option]');
   check('« Lettonie » : « Lettonie (tout le pays) » en premier', first === 'Lettonie (tout le pays)', first);
+  // Un pays qui commence seulement par la frappe ne passe pas devant les villes.
+  const opts = async (q) => { await p.fill('#pfCity', ''); await p.fill('#pfCity', q); await p.waitForSelector('#pfCityList [role=option]', T); return p.$$eval('#pfCityList [role=option]', (l) => l.map((x) => x.textContent)); };
+  const par = await opts('Par');
+  check('« Par » : Paris avant tout pays (un pays par préfixe vient après les villes)', par.findIndex((x) => /^Paris/.test(x)) >= 0 && par.findIndex((x) => /^Paris/.test(x)) < 3 && par.every((x, i) => !/tout le pays/.test(x) || i > par.findIndex((y) => /^Paris/.test(y))), JSON.stringify(par));
+  const can = await opts('Can');
+  check('« Can » : pas Canada en tête', !/tout le pays/.test(can[0]), JSON.stringify(can));
+  check('« USA » : États-Unis (tout le pays) en tête', /^États-Unis \(tout le pays\)$/.test((await opts('USA'))[0]));
+  check('« Hollande » : Pays-Bas (tout le pays) en tête', /^Pays-Bas \(tout le pays\)$/.test((await opts('Hollande'))[0]));
+  check('« Birmanie » : le Myanmar en tête', /\(tout le pays\)$/.test((await opts('Birmanie'))[0]) && /Myanmar/.test((await opts('Birmanie'))[0]));
+  check('« République tchèque » : Tchéquie en tête', /^Tchéquie \(tout le pays\)$/.test((await opts('République tchèque'))[0]));
+  const cor = await opts('Corée');
+  check('« Corée » : la Corée du Sud avant la Corée du Nord', cor.findIndex((x) => /Corée du Sud/.test(x)) >= 0 && (cor.findIndex((x) => /Corée du Nord/.test(x)) < 0 || cor.findIndex((x) => /Corée du Sud/.test(x)) < cor.findIndex((x) => /Corée du Nord/.test(x))), JSON.stringify(cor));
   await p.fill('#pfCity', ''); await p.fill('#pfCity', 'Latvia');
   await p.waitForSelector('#pfCityList [role=option]', T);
   check('nom anglais « Latvia » : la même proposition', (await p.textContent('#pfCityList [role=option]')) === 'Lettonie (tout le pays)');
   await p.click('#pfCityList [role=option]');
   const slot = await p.evaluate(() => ({ v: document.getElementById('pfCity').value, whole: mainSlot.whole, c: mainSlot.country, note: document.getElementById('pfPoint').textContent }));
   check('choisi : libellé, pays, point indicatif', slot.v === 'Lettonie (tout le pays)' && slot.whole === true && slot.c === 'LV' && /capitale/.test(slot.note), JSON.stringify(slot));
+  // Corriger le champ : la première frappe remplace tout le libellé.
+  await p.focus('#pfCity'); await p.keyboard.press('End'); await p.keyboard.type('R');
+  check('première frappe dans un pays entier : le libellé est remplacé', (await p.inputValue('#pfCity')) === 'R' && await p.evaluate(() => mainSlot.whole === false), await p.inputValue('#pfCity'));
+  await p.keyboard.press('Escape');
+  await p.fill('#pfCity', 'Lettonie'); await p.waitForSelector('#pfCityList [role=option]', T); await p.click('#pfCityList [role=option]');
   await p.click('#pfSave'); await p.waitForSelector('#personForm', { state: 'hidden', ...T });
   const saved = await p.evaluate(() => Carnet.list().find((x) => x.lastName === 'Kalnina'));
   check('enregistré : { city: "", country: "LV", lat, lon, whole: true }', saved.places.length === 1 && saved.places[0].city === '' && saved.places[0].country === 'LV' && saved.places[0].whole === true && Math.abs(saved.places[0].lat - lv.lat) < 1e-6, JSON.stringify(saved.places));
@@ -80,7 +97,7 @@ const T = { timeout: 15000 };
   // Le nom du pays filtre la liste (français et anglais).
   await p.fill('#where', 'Lettonie'); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   const f1 = await p.$$eval('#people li[data-id]', (l) => l.map((x) => x.dataset.id));
-  check('« Lettonie » trouve la fiche « tout le pays »', f1.includes(saved.id), JSON.stringify(f1));
+  check('« Lettonie » trouve la fiche « tout le pays » et celle de Riga', f1.includes(saved.id) && f1.includes(city), JSON.stringify(f1));
   await p.fill('#where', 'latvia'); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   check('« latvia » aussi', (await p.$$eval('#people li[data-id]', (l) => l.map((x) => x.dataset.id))).includes(saved.id));
   // Comme départ : « Lettonie (tout le pays) » proposé dans le champ Lieu ou nom.
@@ -89,6 +106,8 @@ const T = { timeout: 15000 };
   check('champ Lieu ou nom : « Lettonie (tout le pays) » proposé en premier', (await p.textContent('#placeList [role=option]')) === 'Lettonie (tout le pays)');
   await p.click('#placeList [role=option]'); await p.waitForTimeout(300);
   check('départ Lettonie : tri depuis la capitale', await p.evaluate(() => /Lettonie \(tout le pays\)/.test(document.getElementById('originText').textContent)));
+  const inC = await p.evaluate((id) => ({ km: document.querySelector(`#people li[data-id="${id}"] .km`).textContent, first: document.querySelector('#people li[data-id]').dataset.id }), saved.id);
+  check('départ dans le pays : « dans le pays », classé en tête', inC.km === 'dans le pays' && inC.first === saved.id, JSON.stringify(inC));
   await p.click('#originClear');
 
   // vCard : un pays sans ville donne un pays entier.
@@ -96,6 +115,17 @@ const T = { timeout: 15000 };
   const v0 = vc.people[0], v1 = vc.people[1];
   check('vCard : pays seul → « tout le pays », point de la capitale', v0.places.length === 1 && v0.places[0].whole === true && v0.places[0].country === 'LV' && v0.places[0].city === '' && Math.abs(v0.places[0].lat - lv.lat) < 1e-6, JSON.stringify(v0.places));
   check('vCard : pays inconnu sans ville → aucun lieu', v1.places.length === 0, JSON.stringify(v1.places));
+
+  const look = await p.evaluate(() => { const el = document.querySelector('#map .pin.country'); return el ? getComputedStyle(el, '::before').borderStyle : ''; });
+  check('marqueur d’un pays entier : carré creux en tirets', look === 'dashed', look);
+  check('countries.js : capitale ou ville principale (bit)', await p.evaluate(() => countryPoint('LV').capital === true && countryPoint('IL').capital === false && Math.abs(countryPoint('GQ').lat - 3.756) < 0.01));
+  const dd = await p.evaluate(() => Carnet.normalize({ lastName: 'D', places: [{ country: 'LV', lat: 56.9, lon: 24.1, whole: true }, { country: 'lv', lat: 57, lon: 25, whole: true }] }, 'keep').places.length);
+  check('un pays entier n’est gardé qu’une fois par fiche', dd === 1, String(dd));
+  // Verrouiller pendant un placement demandé : tout est désarmé.
+  await p.click(`#people li[data-id="${saved.id}"] .who`); await p.waitForSelector('#personForm:not([hidden])', T);
+  await p.click('#pfArmLine .place-arm');
+  await p.evaluate(() => { Carnet.lock(); onLocked(); });
+  check('verrou pendant un placement : désarmé, consigne vide', await p.evaluate(() => !arming && document.getElementById('mapHint').textContent === '' && !document.getElementById('map').classList.contains('placing')));
 
   // Anciennes fiches : inchangées (pas de champ whole ajouté), whole strictement booléen.
   const mig = await p.evaluate(() => {

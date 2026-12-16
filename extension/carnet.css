@@ -162,7 +162,6 @@ body.locked #bookView { visibility: hidden; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
 .place-line { display: flex; gap: 8px; align-items: center; }
 .place-row { position: relative; }
-.active-place::before { content: ""; position: absolute; left: -8px; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: var(--ink); opacity: .55; }
 .leaflet-marker-icon.pin:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .place-line .where-box { flex: 1; min-width: 0; }
 .remove-place { flex: none; min-height: 30px; padding: 0 10px; font-size: 12px; }
@@ -176,13 +175,14 @@ body.locked #bookView { visibility: hidden; }
 .pin::before { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; box-sizing: border-box; transform: translate(-50%, -50%); background: var(--pin-ink); box-shadow: 0 0 0 2px var(--pin-halo); }
 .pin.hot::before { width: 14px; height: 14px; box-shadow: 0 0 0 2px var(--pin-halo), 0 0 0 4px var(--pin-ink); } /* fiche survolée ou sous le focus */
 .pin.editing { cursor: move; }
-.pin.country::before { background: var(--pin-halo); border: 3px solid var(--pin-ink); } /* pays entier : carré creux, point indicatif */
+.pin.country::before { width: 12px; height: 12px; background: var(--pin-halo); border: 2px dashed var(--pin-ink); } /* pays entier : carré creux en tirets, point indicatif (distinct des points en cours de modification) */
 .pin.inert { pointer-events: none; } /* fiche ouverte : les marqueurs des autres ne réagissent plus */
 /* Placement sur demande : le lieu armé est marqué, la carte prend un curseur en croix, une ligne dit quoi faire */
 .arm-line { margin: 0; }
 .arm-line .place-arm[aria-pressed="true"] { font-weight: 700; text-decoration-thickness: 2px; opacity: 1; }
 .arm-line.arming::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: var(--ink); vertical-align: middle; }
 #map.placing, #map.placing .leaflet-interactive { cursor: crosshair; }
+.map-hint:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; padding: 0; border: 0; } /* vide au repos, mais rendue : la consigne est annoncée */
 .map-hint { margin: 0 0 6px; padding: 5px 8px; font-size: 12px; font-weight: 650; color: var(--ink); border: 1px solid var(--ink); background: var(--card); }
 .pin.editing::before { width: 16px; height: 16px; background: var(--pin-halo); border: 4px solid var(--pin-ink); }
 .pin.editing.extra::before { width: 14px; height: 14px; border-width: 3px; }
@@ -233,4 +233,4 @@ dialog::backdrop { background: rgb(20 20 20 / .35); }
   .map-slot #map { height: 40vh; }
   .side > .credits { padding: 10px 0 0; } /* « Lieux : GeoNames » en bas de la page (voir placeMap), pas entre la carte et la recherche */
 }
-.help .whole-country + .reset-point { margin-left: 10px; } /* deux liens côte à côte sous un lieu : séparés */
+.help .sep { margin: 0 2px; color: var(--muted); } /* « Tout le pays · Revenir à la ville » */

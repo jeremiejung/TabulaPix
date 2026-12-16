@@ -52,7 +52,7 @@ function renderExportChoice() {
   exportBigFor = key;
   buildConfigExport(on).then((f) => {
     if (exportBigFor !== key) return;
-    $id("exportCarnetBig").hidden = new Blob([JSON.stringify(f, null, 2)]).size <= CONFIG_MAX_BYTES;
+    $id("exportCarnetBig").hidden = new Blob([JSON.stringify(f, null, 2) + "\n"]).size <= CONFIG_MAX_BYTES;
   }).catch(() => {});
 }
 function hideExportBox({ focus = false } = {}) {
@@ -325,7 +325,7 @@ async function showImportConfirm(result, { focus = true } = {}) {
     row("import-sub", checkbox(id, previous.settings.includes(id), renderImportChoice), settingLabel(id))));
   if (focus) $id("importCarnetReplace").checked = false; // jamais coché d'office : le carnet d'ici est gardé
   renderImportChoice();
-  const notes = [s.carnetBad ? t("backup.carnet.bad") : "", s.skipped ? t("backup.skipped", { n: s.skipped }) : "", s.unknown ? t("backup.unknown", { n: s.unknown }) : "", s.newer ? t("backup.newer") : ""].filter(Boolean).join(" ");
+  const notes = [s.carnetBig ? t("backup.carnet.big") : "", s.carnetBad ? t("backup.carnet.bad") : "", s.skipped ? t("backup.skipped", { n: s.skipped }) : "", s.unknown ? t("backup.unknown", { n: s.unknown }) : "", s.newer ? t("backup.newer") : ""].filter(Boolean).join(" ");
   $id("importNotes").textContent = notes;
   $id("importNotes").hidden = !notes;
   importConfirm.hidden = false;
@@ -468,15 +468,15 @@ $id("importOk").addEventListener("click", async () => {
   const importCurrent0 = current[CARNET_KEY]; // carnet d'ici avant l'import (pour le bilan)
   const sameEnv = Boolean(result.carnet && importCurrent0 && importCurrent0.data === result.carnet.envelope.data);
   // Restauration annoncée sans carnet ici : si un carnet a été créé entre-temps (autre onglet), il est gardé.
+  // Ce n'est pas tout à fait sans course : chrome.storage n'a pas de « comparer puis écrire » ; un carnet créé entre
+  // cette lecture et l'écriture plus bas (quelques millisecondes) serait remplacé. L'onglet du carnet, lui, le verrait
+  // et se verrouillerait (enveloppe changée sous lui).
   const carnetMode = choice.carnet === "restore" && importCurrent0 !== undefined ? null : choice.carnet;
   const merged = mergeConfigImport(current, result, choice);
   // Sites des agences importées qui remplissent un champ : pas de fenêtre de Chrome
   // d'emblée. Elles arrivent cochées, avec la pastille et le bandeau « Autoriser »,
   // comme toute agence à autoriser (la recherche les saute en attendant).
   // Seuls les groupes d'onglets, si le fichier les active, sont demandés tout de suite.
-  const wantGroups = Boolean(merged.storage[TAB_GROUPS_KEY] && merged.storage[TAB_GROUPS_KEY].enabled);
-  const request = wantGroups ? { permissions: ["tabGroups"] } : {};
-  const asked = Object.keys(request).length ? chrome.permissions.request(request).catch(() => false) : Promise.resolve(true);
 
   // Carnet chiffré du fichier (forme vérifiée à la lecture) : écrit tel quel, avec son activation et son serveur
   // de cartes. Un onglet du carnet ouvert voit l'enveloppe changer et se verrouille (carnet.js, onChangedElsewhere).
@@ -495,6 +495,9 @@ $id("importOk").addEventListener("click", async () => {
     backupMsg.scrollIntoView({ block: "nearest" });
     return;
   }
+  // Groupes d'onglets activés par le fichier : demandés seulement une fois l'écriture faite (toujours dans le geste du clic).
+  const wantGroups = Boolean(merged.storage[TAB_GROUPS_KEY] && merged.storage[TAB_GROUPS_KEY].enabled);
+  const asked = wantGroups ? chrome.permissions.request({ permissions: ["tabGroups"] }).catch(() => false) : Promise.resolve(true);
   if (carnetMode && result.carnet && !result.carnet.tiles) await chrome.storage.local.remove(CARNET_TILES_KEY);
   await chrome.storage.session.remove([AGENCY_DRAFT_KEY, PICK_RESULT_KEY, "fillDraft", "pickSession"]);
   await applyNewAgencyDefaults();
@@ -521,6 +524,7 @@ $id("importOk").addEventListener("click", async () => {
       lines.push(withTilesHost(t(carnetMode === "restore" ? "backup.carnet.restored" : "backup.carnet.replaced"), result.carnet.tiles));
       if (!result.carnet.enabled) lines.push(t("backup.carnet.off")); // désactivé dans le fichier : où le rallumer
     } else if (result.carnet && importCurrent0 !== undefined && !sameEnv) lines.push(t("backup.carnet.kept"));
+    if (s.carnetBig) lines.push(t("backup.carnet.big"));
     if (s.carnetBad) lines.push(t("backup.carnet.bad"));
     lines.push(s.skipped ? t("backup.skipped", { n: s.skipped }) : "", s.unknown ? t("backup.unknown", { n: s.unknown }) : "", s.newer ? t("backup.newer") : "");
     flash(t("backup.imported") + " " + lines.filter(Boolean).join(" ") + (toAllow ? "\n" + t("backup.needPerm") : ""), backupMsg, "ok");

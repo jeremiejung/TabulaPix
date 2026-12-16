@@ -83,11 +83,12 @@ const anyCoords = (p) => placesOf(p).some(hasCoords);
 
 // Lieu de la fiche le plus proche de `from` : { place, index, km }, ou null si aucun lieu n'a de point.
 // À égalité, le premier dans l'ordre de la fiche (le principal d'abord).
+// Départ dans le pays d'un lieu « tout le pays » : distance 0 (« dans le pays »), pas la distance à sa capitale.
 function nearestPlace(p, from) {
   let best = null;
   placesOf(p).forEach((place, index) => {
     if (!hasCoords(place)) return;
-    const km = distanceKm(from, place);
+    const km = place.whole && from.country && place.country === from.country ? 0 : distanceKm(from, place);
     if (!best || km < best.km) best = { place, index, km };
   });
   return best;
@@ -101,37 +102,59 @@ function sortByDistance(people, from) {
   return near.concat(withKm.filter((p) => p.km === null));
 }
 
-// Pays entier (lieu « tout le pays ») : le point de sa capitale (data/countries.js), indicatif ; null si inconnu.
+// Autres noms d'un pays (langue du pays, abréviations, anciens noms), en plus de ses noms français et anglais :
+// reconnus à l'import de contacts (.vcf), dans les propositions de lieux et dans le filtre de la liste.
+const COUNTRY_ALIASES = {
+  DE: ["Deutschland"], ES: ["España", "Espanya", "Espainia"], IT: ["Italia"], CH: ["Schweiz", "Suisse", "Svizzera", "Svizra"],
+  AT: ["Österreich"], NL: ["Nederland", "Holland", "Hollande"], BE: ["België", "Belgique", "Belgien"], LU: ["Lëtzebuerg", "Luxemburg"],
+  PL: ["Polska"], EE: ["Eesti"], LV: ["Latvija"], LT: ["Lietuva"], FI: ["Suomi"], SE: ["Sverige"], NO: ["Norge", "Noreg"],
+  DK: ["Danmark"], IS: ["Ísland"], IE: ["Éire"], PT: ["Portugal"], GR: ["Ελλάδα", "Ellada", "Hellas"], CY: ["Κύπρος"],
+  CZ: ["Česko", "Česká republika", "République tchèque", "Tchéquie", "Czech Republic", "Czechia"], SK: ["Slovensko"], SI: ["Slovenija"], HR: ["Hrvatska"], HU: ["Magyarország"],
+  RO: ["România"], BG: ["България"], RS: ["Srbija", "Србија"], RU: ["Россия", "Rossiya"], UA: ["Україна", "Ukraina"],
+  TR: ["Türkiye"], BR: ["Brasil"], MX: ["México"], JP: ["日本", "Nippon", "Nihon"], CN: ["中国"],
+  KR: ["대한민국", "Corée du Sud", "South Korea"], MM: ["Birmanie", "Myanmar", "Burma"],
+  US: ["US", "U.S.", "USA", "U.S.A.", "United States", "United States of America", "États-Unis", "États-Unis d'Amérique"],
+  GB: ["UK", "U.K.", "Royaume-Uni", "United Kingdom", "Great Britain", "Britain", "England", "Scotland", "Wales", "Northern Ireland", "Angleterre", "Écosse", "Pays de Galles"],
+};
+// À préfixe égal, ces pays passent devant (« Corée » : la Corée du Sud avant la Corée du Nord).
+const COUNTRY_FIRST = ["KR"];
+
+// Pays entier (lieu « tout le pays ») : le point de sa capitale (data/countries.js : [lat, lon, capitale ? 1 : 0]),
+// indicatif ; capital faux quand c'est sa ville principale faute de capitale connue. null si le pays est inconnu.
 function countryPoint(cc) {
   const c = typeof PLACE_COUNTRIES !== 'undefined' ? PLACE_COUNTRIES[String(cc || '').toUpperCase()] : null;
-  return c ? { lat: c[0] / 1000, lon: c[1] / 1000 } : null;
+  return c ? { lat: c[0] / 1000, lon: c[1] / 1000, capital: c[2] !== 0 } : null;
 }
-// Noms des pays, en français et en anglais (forme normalisée), calculés une fois.
+// Noms des pays : français, anglais et autres noms (forme normalisée), calculés une fois.
 let countryNames = null;
 function countryNamesIndex() {
   if (!countryNames) {
     countryNames = [];
     for (const cc of typeof PLACE_COUNTRIES !== 'undefined' ? Object.keys(PLACE_COUNTRIES) : []) {
-      const names = [...new Set(['fr', 'en'].map((l) => normalizePlace(countryName(cc, l))))].filter((n) => n && n !== cc.toLowerCase());
+      const all = ['fr', 'en'].map((l) => countryName(cc, l)).concat(COUNTRY_ALIASES[cc] || []);
+      const names = [...new Set(all.map(normalizePlace))].filter((n) => n && n !== cc.toLowerCase());
       countryNames.push({ cc, names });
     }
+    countryNames.sort((a, b) => (COUNTRY_FIRST.includes(b.cc) - COUNTRY_FIRST.includes(a.cc)) || (a.cc < b.cc ? -1 : 1));
   }
   return countryNames;
 }
-// Pays dont le nom (français ou anglais) est la requête, ou commence par elle (3 lettres au moins) :
-// [{ country, lat, lon, whole: true }], les noms exacts d'abord.
-function searchCountries(query, limit = 2) {
+// Pays dont un nom est exactement la requête (exact), ou commence par elle, 3 lettres au moins (prefix) :
+// { exact: [...], prefix: [...] }, chacun [{ country, lat, lon, whole: true }]. Les propositions de lieux montrent
+// un pays exact en premier, et les pays « par préfixe » seulement après les villes (« Par » : Paris avant Paraguay).
+function searchCountries(query) {
   const q = normalizePlace(query || '');
-  if (!q) return [];
   const exact = [], prefix = [];
+  if (!q) return { exact, prefix };
   for (const { cc, names } of countryNamesIndex()) {
     if (names.includes(q)) exact.push(cc);
     else if (q.length >= 3 && names.some((n) => n.startsWith(q))) prefix.push(cc);
   }
-  return exact.concat(prefix).slice(0, limit).map((cc) => ({ country: cc, ...countryPoint(cc), whole: true }));
+  const out = (cc) => ({ country: cc, ...countryPoint(cc), whole: true });
+  return { exact: exact.map(out), prefix: prefix.map(out) };
 }
-// Noms d'un pays pour le filtre de la liste (français et anglais).
-const countryWords = (cc) => ['fr', 'en'].map((l) => countryName(cc, l)).join(' ');
+// Noms d'un pays pour le filtre de la liste (français, anglais, autres noms).
+const countryWords = (cc) => ['fr', 'en'].map((l) => countryName(cc, l)).concat(COUNTRY_ALIASES[String(cc).toUpperCase()] || []).join(' ');
 
 function countryName(code, lang) {
   try { return new Intl.DisplayNames([lang], { type: 'region' }).of(String(code).toUpperCase()) || code; } catch { return code; }

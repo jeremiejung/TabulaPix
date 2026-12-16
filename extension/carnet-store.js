@@ -63,7 +63,7 @@ const Carnet = (() => {
     for (const r of raw) {
       const pl = normPlace(r);
       if (!pl) continue;
-      const k = [pl.city.toLowerCase(), pl.country.toUpperCase(), pl.lat, pl.lon, pl.whole === true].join("|");
+      const k = pl.whole ? "whole|" + pl.country : [pl.city.toLowerCase(), pl.country.toUpperCase(), pl.lat, pl.lon].join("|"); // un pays entier une fois
       if (seen.has(k)) continue;
       seen.add(k);
       out.push(pl);

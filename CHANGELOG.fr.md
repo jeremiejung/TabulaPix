@@ -6,6 +6,7 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Carnet de photographes, compatibilité : une version précédente lit un lieu « tout le pays » comme un lieu sans ville, avec son pays et le point de sa capitale ; elle ignore `whole` et le perd si elle réenregistre la fiche.
 - Carnet de photographes : un lieu peut être un pays entier (« Lettonie (tout le pays) »), utile pour une personne installée dans un petit pays : point à la capitale, distance indicative (« ≈ 1 700 km »), marqueur creux, sans itinéraire. Le nom du pays, en français ou en anglais, le propose et filtre la liste ; à l'import de contacts (.vcf), un pays sans ville donne un pays entier.
 - Carnet de photographes : pendant la modification d'une fiche, un point ne se place que sur demande (**Placer sur la carte**, puis un clic ; Échap annule) ; les marqueurs des autres fiches ne réagissent plus, pour éviter de déplacer un lieu par mégarde.
 - Carnet de photographes : l'export complet de la configuration peut l'inclure, toujours chiffré (l'enveloppe enregistrée, avec son activation et son serveur de cartes). À l'import, il est restauré s'il n'y a pas de carnet sur l'ordinateur, et s'ouvre avec la phrase secrète utilisée lors de l'export ; sinon celui de l'ordinateur est gardé, sauf si l'on coche **Remplacer le carnet de cet ordinateur**. Une enveloppe abîmée est écartée, le reste s'importe. Les codes de partage ne contiennent jamais le carnet.
