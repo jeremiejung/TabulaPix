@@ -293,6 +293,11 @@ function miniLink(href, text, aria) {
   return a;
 }
 
+// Itinéraire en voiture sur OpenStreetMap, du lieu de départ à la fiche ; 5 décimales au plus (~1 m).
+const coord = (n) => String(Number(n.toFixed(5)));
+const routeUrl = (from, to) => "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route="
+  + encodeURIComponent(`${coord(from.lat)},${coord(from.lon)};${coord(to.lat)},${coord(to.lon)}`);
+
 function row(p) {
   const li = document.createElement("li");
   li.dataset.id = p.id;
@@ -328,6 +333,14 @@ function row(p) {
   if (p.phone) {
     acts.append(miniButton("copy-phone", t("carnet.copyPhone"), t("carnet.copyPhone.aria", { name: n }), () => copy(p.phone, "carnet.copied.phone")));
     acts.append(miniLink("tel:" + p.phone.replace(/[^\d+]/g, ""), t("carnet.call"), t("carnet.call.aria", { name: n })));
+  }
+  if (origin && hasCoords(p)) {
+    // Ouvre openstreetmap.org dans un onglet, au clic seulement : l'adresse ne porte que les deux points.
+    const a = miniLink(routeUrl(origin, p), t("carnet.route"), t("carnet.route.aria", { name: n, place: origin.label || t("carnet.route.point") }));
+    a.classList.add("route");
+    a.title = t("carnet.route.title");
+    a.target = "_blank"; a.rel = "noopener noreferrer";
+    acts.append(a);
   }
   if (acts.children.length) li.append(acts);
   return li;
