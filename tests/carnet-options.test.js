@@ -1,7 +1,7 @@
 // Carnet de photographes dans TabulaPix : désactivé par défaut (aucune tuile), case, bouton d'en-tête, lien
 // de pied de liste (collé en bas de la colonne), « Ouvrir le carnet », menu de l'icône et raccourci, onglet unique, désactivation qui garde le carnet, effacement seul (Options, page
-// ouverte, écran de verrou), serveur de tuiles réglable, configuration d'usine, export et codes
-// de partage sans le carnet.
+// ouverte, écran de verrou), serveur de tuiles réglable, configuration d'usine, export (carnet chiffré seulement)
+// et codes de partage sans le carnet.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const [EXT] = process.argv.slice(2);
@@ -232,13 +232,14 @@ const TILE_HOSTS = ['tile.openstreetmap.org', 'tiles.example.org'];
   await c.click('#eraseGo'); await c.waitForTimeout(500);
   check('verrou : carnet effacé', !('carnet' in await all()));
 
-  // --- export de configuration et codes de partage : jamais le carnet ---
+  // --- export de configuration : le carnet chiffré seulement ; codes de partage : jamais le carnet ---
   await c.fill('#pass1', PASS); await c.fill('#pass2', PASS); await c.click('#lockGo');
   await c.waitForSelector('body:not(.locked)', T);
   await p.click('#exportBtn'); await p.waitForTimeout(200);
   const [dl] = await Promise.all([p.waitForEvent('download', T), p.click('#exportOk')]);
   const file = fs.readFileSync(await dl.path(), 'utf8');
-  check('export complet : aucune clé carnet', file.length > 100 && !/carnet/i.test(file), file.slice(0, 200));
+  const fj = JSON.parse(file), stNow = await all();
+  check('export complet : le carnet chiffré (enveloppe enregistrée), rien d’autre du carnet', fj.carnet && fj.carnet.envelope.data === stNow.carnet.data && Object.keys(fj.carnet).every((k) => ['envelope', 'enabled', 'tiles'].includes(k)) && !file.includes(PASS), JSON.stringify(Object.keys(fj.carnet || {})));
   const share = await p.evaluate(async () => {
     const r = await buildShareCode({ agencyIds: ['afp', 'custom-abcd'] });
     const m = r.code.match(/^[^:]+:\d+:(.+)$/);

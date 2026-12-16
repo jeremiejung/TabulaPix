@@ -98,7 +98,12 @@ Jérémie a choisi A : c'est une fonction de TabulaPix, au plus près de l'usage
   - On voit d'abord ce qui va changer, avec les noms.
   - Doublons : même identifiant, ou à défaut même nom et même email.
   - En mode « Ajouter », si un doublon diffère, la fiche la plus récemment modifiée l'emporte (décision de Jérémie). L'aperçu la nomme (« mises à jour : 2 (…) ») avant confirmation, et on peut encore annuler.
-- **Séparation** : le carnet n'est jamais inclus dans l'export de configuration ni dans les codes de partage. Il reste à part.
+- **Export de configuration** (décision de Jérémie, qui remplace « jamais dans l'export de configuration ») : l'export complet de la configuration peut inclure le carnet, toujours chiffré. Il n'emporte que l'enveloppe enregistrée (clé `carnet`), avec `carnetEnabled` et `carnetTiles` ; jamais les fiches en clair ni la phrase secrète. C'est une partie facultative « Carnet de photographes (chiffré) », cochée d'office quand un carnet existe, absente sinon.
+  - Import sans carnet sur l'ordinateur : l'enveloppe est restaurée, avec l'activation et le serveur de cartes ; message « Carnet de photographes restauré : il s'ouvre avec la phrase secrète utilisée lors de l'export. ».
+  - Import avec un carnet sur l'ordinateur : option non cochée « Remplacer le carnet de cet ordinateur » (« il faudra la phrase secrète du carnet exporté ; celui d'ici sera remplacé ») ; sans elle, le carnet d'ici est gardé.
+  - L'enveloppe est vérifiée avant d'être écrite (forme seulement, sans déchiffrer : version, dérivation, chiffrement, longueurs du sel et du vecteur, plafond d'itérations) ; abîmée, elle est écartée avec un message et le reste s'importe.
+  - Un onglet du carnet ouvert se verrouille (l'enveloppe change sous lui).
+- **Codes de partage** : ils ne contiennent jamais le carnet ; une enveloppe glissée dans un code est ignorée.
 - **Remise à zéro de TabulaPix** : elle efface aussi le carnet. La boîte de confirmation le dit.
 
 ### Désactiver, effacer, phrase oubliée (choix de Claude)

@@ -603,14 +603,49 @@ function sameAgencySite(builtin, custom, options) {
  * { id, builtin, folder? } pour ranger les dossiers et relire les
  * sélections. Un fichier partiel exige un lecteur qui comprend contains
  * (minReaderVersion 2) ; un fichier complet reste lisible par tous.
+ *
+ * Carnet de photographes (format 9, facultatif) : file.carnet = { envelope, enabled, tiles },
+ * l'enveloppe chiffrée telle qu'elle est enregistrée (jamais les fiches en clair ni la phrase
+ * secrète), avec l'activation et le serveur de cartes ; "carnet" figure alors dans contains.
+ * Un lecteur plus ancien l'ignore. Les codes de partage ne le portent jamais.
  */
 const CONFIG_FORMAT = "tabulapix-config";
-const CONFIG_FORMAT_VERSION = 8; // version du format écrit par cette extension (2 : dossiers repliés ; 3 : dossiers masqués ; 4 : page de connexion ; 5 : groupes d'onglets ; 6 : sélections ; 7 : sélections masquées ; 8 : contenu choisi, contains)
+const CONFIG_FORMAT_VERSION = 9; // version du format écrit par cette extension (2 : dossiers repliés ; 3 : dossiers masqués ; 4 : page de connexion ; 5 : groupes d'onglets ; 6 : sélections ; 7 : sélections masquées ; 8 : contenu choisi, contains ; 9 : carnet chiffré)
 const CONFIG_READER_VERSION = 2; // plus haut minReaderVersion que cette extension sait lire (2 : fichier partiel, contains)
 // Parties d'un fichier, dans l'ordre affiché à l'export comme à l'import.
 const EXPORT_PARTS = ["settings", "agencies", "folders", "selections"];
 const EXPORT_PARTS_KEY = "exportParts"; // dernier choix fait à l'export
-const CONFIG_MAX_BYTES = 1024 * 1024;
+const CARNET_PART = "carnet"; // partie facultative : le carnet de photographes, chiffré (seulement s'il existe)
+const CONFIG_MAX_BYTES = 1024 * 1024; // code de partage
+const CONFIG_FILE_MAX_BYTES = 16 * 1024 * 1024; // fichier de configuration (le carnet chiffré peut peser plusieurs Mo)
+
+// Enveloppe du carnet : vérifie sa forme seulement, sans la déchiffrer (version, dérivation, chiffrement,
+// longueurs du sel et du vecteur, plafond d'itérations). Renvoie { salt, iv, data } en octets, ou lève
+// Error("bad-envelope"). Sert à la page du carnet (avant de déchiffrer) et à l'import de configuration.
+function carnetEnvelopeParts(env) {
+  const bad = () => new Error("bad-envelope");
+  const bytes = (str) => {
+    if (typeof str !== "string") throw bad();
+    let bin;
+    try { bin = atob(str); } catch (_) { throw bad(); }
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  };
+  if (!env || typeof env !== "object" || env.v !== 1) throw bad();
+  const { kdf, cipher } = env;
+  if (!kdf || !cipher || typeof kdf !== "object" || typeof cipher !== "object") throw bad();
+  if (kdf.name !== "PBKDF2" || kdf.hash !== "SHA-256" || cipher.name !== "AES-GCM") throw bad();
+  if (!Number.isInteger(kdf.iterations) || kdf.iterations < 1 || kdf.iterations > 10000000) throw bad();
+  const salt = bytes(kdf.salt), iv = bytes(cipher.iv), data = bytes(env.data);
+  if (salt.length !== 16 || iv.length !== 12 || data.length < 16) throw bad();
+  return { salt, iv, data };
+}
+// Copie propre d'une enveloppe valable (seulement ses champs connus), ou null.
+function cleanCarnetEnvelope(env) {
+  try { carnetEnvelopeParts(env); } catch (_) { return null; }
+  return { v: 1, kdf: { name: "PBKDF2", hash: "SHA-256", iterations: env.kdf.iterations, salt: env.kdf.salt }, cipher: { name: "AES-GCM", iv: env.cipher.iv }, data: env.data };
+}
 const FOLDERS_KEY = "agencyFolders";     // [ { id, name, color?, collapsed?, hidden? } ]
 const FOLDER_OF_KEY = "agencyFolderOf";  // { idAgence: idDossier }
 const STORAGE_KEYS = {
@@ -658,9 +693,11 @@ function cleanSelections(list, known) {
 }
 const newSelectionId = () => "s-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
-async function buildConfigExport(parts = EXPORT_PARTS) {
+// parts : EXPORT_PARTS, et CARNET_PART pour le carnet chiffré (pris seulement s'il existe et que son enveloppe est saine).
+async function buildConfigExport(parts = [...EXPORT_PARTS, CARNET_PART]) {
   const want = new Set(EXPORT_PARTS.filter((p) => parts.includes(p)));
   const data = await chrome.storage.local.get({
+    [CARNET_KEY]: null, [CARNET_ON_KEY]: false, [CARNET_TILES_KEY]: null,
     [STORAGE_KEYS.checked]: null, [STORAGE_KEYS.order]: [], [CUSTOM_KEY]: [], [OVERRIDES_KEY]: {},
     [HIDDEN_KEY]: [], [REMOVED_KEY]: [], [OPTIONS_KEY]: {}, [LANG_KEY]: "auto",
     [FOLDERS_KEY]: [], [FOLDER_OF_KEY]: {}, [TAB_GROUPS_KEY]: {}, [SELECTIONS_KEY]: [], [UNDO_DELAY_KEY]: UNDO_DEFAULT
@@ -713,6 +750,12 @@ async function buildConfigExport(parts = EXPORT_PARTS) {
   file.agencies = agencies;
   if (want.has("selections")) file.selections = cleanSelections(data[SELECTIONS_KEY], kept);
   file.removedBuiltins = want.has("agencies") ? AGENCIES.filter((a) => removed.has(a.id)).map((a) => a.id) : [];
+  // Carnet : l'enveloppe chiffrée telle qu'enregistrée, jamais les fiches en clair ni la phrase secrète.
+  const envelope = parts.includes(CARNET_PART) ? cleanCarnetEnvelope(data[CARNET_KEY]) : null;
+  if (envelope) {
+    file.contains.push(CARNET_PART);
+    file.carnet = { envelope, enabled: data[CARNET_ON_KEY] === true, ...(typeof data[CARNET_TILES_KEY] === "string" && data[CARNET_TILES_KEY] ? { tiles: data[CARNET_TILES_KEY] } : {}) };
+  }
   return file;
 }
 
@@ -823,7 +866,16 @@ function readConfigImport(file) {
     ? cleanSelections(file.selections.map((s) => (s && typeof s === "object" && Array.isArray(s.agencies)
       ? { ...s, agencies: s.agencies.map((id) => renamed.get(String(id)) || id) } : s)), new Set(order))
     : null;
+  // Carnet chiffré (format 9) : forme vérifiée sans déchiffrer ; abîmé, il est écarté et dit, le reste s'importe.
+  let carnet = null, carnetBad = false;
+  if (file.carnet !== undefined) {
+    const c = file.carnet && typeof file.carnet === "object" ? file.carnet : {};
+    const envelope = cleanCarnetEnvelope(c.envelope);
+    if (!envelope) carnetBad = true;
+    else carnet = { envelope, enabled: c.enabled === true, tiles: typeof c.tiles === "string" && c.tiles && !carnetTilesError(c.tiles) ? c.tiles : null };
+  }
   return {
+    carnet,
     storage: {
       [STORAGE_KEYS.checked]: checked, [STORAGE_KEYS.order]: order, [HIDDEN_KEY]: hidden,
       [REMOVED_KEY]: [...removed], [CUSTOM_KEY]: custom, [OVERRIDES_KEY]: overrides,
@@ -834,7 +886,7 @@ function readConfigImport(file) {
     },
     // Retirées « pour de vrai » : sans compter les doublons d'une agence ajoutée du fichier.
     contains,
-    summary: { agencies: order.length, custom: custom.length, folders: folders.length, removed: AGENCIES.filter((a) => removed.has(a.id) && !custom.some((c) => sameAgencySite(a, c, options))).length, modified: Object.keys(overrides).length, checked: checked.length, hidden: hidden.length, skipped, unknown, newer },
+    summary: { agencies: order.length, custom: custom.length, folders: folders.length, removed: AGENCIES.filter((a) => removed.has(a.id) && !custom.some((c) => sameAgencySite(a, c, options))).length, modified: Object.keys(overrides).length, checked: checked.length, hidden: hidden.length, skipped, unknown, newer, carnetBad },
     hosts
   };
 }
@@ -1275,7 +1327,8 @@ async function parseShareCode(text) {
       return hostOf(url, {});
     }).filter(Boolean))].slice(0, 50),
   };
-  return { ...result, share: true, shareInfo };
+  // Un code de partage ne porte jamais le carnet : ce qui s'y trouverait est ignoré.
+  return { ...result, carnet: null, summary: { ...result.summary, carnetBad: false }, share: true, shareInfo };
 }
 
 // Autorisations de sites facultatives actuellement accordées (hors sites

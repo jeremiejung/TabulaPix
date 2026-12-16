@@ -23,8 +23,8 @@ document.getElementById("restoreRemoved").addEventListener("click", async () => 
 });
 
 // Export : un fichier JSON téléchargé (aucun envoi nulle part). Renvoie son nom.
-// parts : ce qu'on y met (tout, par défaut : « Exporter d'abord » garde tout).
-async function exportConfig(parts = EXPORT_PARTS) {
+// parts : ce qu'on y met (tout, par défaut : « Exporter d'abord » garde tout, carnet chiffré compris s'il existe).
+async function exportConfig(parts = [...EXPORT_PARTS, CARNET_PART]) {
   const config = await buildConfigExport(parts);
   const name = `tabulapix-config-${new Date().toISOString().slice(0, 10)}.json`;
   const url = URL.createObjectURL(new Blob([JSON.stringify(config, null, 2) + "\n"], { type: "application/json" }));
@@ -39,7 +39,7 @@ async function exportConfig(parts = EXPORT_PARTS) {
 }
 // « Exporter » : on choisit d'abord ce qu'on met dans le fichier (dernier choix gardé).
 const exportBox = $id("exportBox");
-const exportBoxes = () => [...exportBox.querySelectorAll('input[type="checkbox"]')];
+const exportBoxes = () => [...exportBox.querySelectorAll('input[type="checkbox"]')].filter((b) => !b.closest(".import-part").hidden); // la ligne du carnet, sans carnet, ne compte pas
 function renderExportChoice() {
   const on = exportBoxes().filter((b) => b.checked).map((b) => b.value);
   $id("exportOk").disabled = !on.length;
@@ -55,7 +55,10 @@ document.getElementById("exportBtn").addEventListener("click", async () => {
   hideImportConfirm();
   const saved = (await chrome.storage.local.get(EXPORT_PARTS_KEY))[EXPORT_PARTS_KEY];
   const chosen = Array.isArray(saved) && saved.some((p) => EXPORT_PARTS.includes(p)) ? saved : EXPORT_PARTS;
-  for (const b of exportBoxes()) b.checked = chosen.includes(b.value);
+  // Carnet de photographes : la ligne n'existe que s'il y a un carnet, cochée d'office (il reste chiffré).
+  const hasCarnet = (await chrome.storage.local.get(CARNET_KEY))[CARNET_KEY] !== undefined;
+  $id("exportCarnetRow").hidden = !hasCarnet;
+  for (const b of exportBoxes()) b.checked = b.value === CARNET_PART || chosen.includes(b.value);
   renderExportChoice();
   exportBox.hidden = false;
   $id("exportBtn").setAttribute("aria-expanded", "true");
@@ -67,7 +70,7 @@ $id("exportCancel").addEventListener("click", () => hideExportBox({ focus: true 
 $id("exportOk").addEventListener("click", async () => {
   const parts = exportBoxes().filter((b) => b.checked).map((b) => b.value);
   if (!parts.length) return;
-  await chrome.storage.local.set({ [EXPORT_PARTS_KEY]: parts });
+  await chrome.storage.local.set({ [EXPORT_PARTS_KEY]: parts.filter((x) => EXPORT_PARTS.includes(x)) });
   const file = await exportConfig(parts);
   hideExportBox({ focus: true });
   flash(t("backup.exported", { file }), backupMsg, "ok");
@@ -90,7 +93,7 @@ importFile.addEventListener("change", async () => {
   const file = importFile.files && importFile.files[0];
   if (!file) return;
   backupMsg.className = "status err";
-  if (file.size > CONFIG_MAX_BYTES) return flash(t("backup.err.size"), backupMsg, "err");
+  if (file.size > CONFIG_FILE_MAX_BYTES) return flash(t("backup.err.size"), backupMsg, "err");
   let parsed;
   try { parsed = JSON.parse(await file.text()); } catch (_) { return flash(t("backup.err.json"), backupMsg, "err"); }
   const result = parseConfigImport(parsed);
@@ -201,9 +204,18 @@ function renderImportChoice() {
       : item.same ? t("backup.fx.unchanged", { v: settingValue(item.id, item.from) })
       : settingValue(item.id, item.from) + " → " + settingValue(item.id, item.to);
   }
-  importChoice = { mode, parts, settings: pick };
-  $id("importExport").hidden = add || Boolean(pendingImport.share); // Remplacer : de quoi garder la configuration actuelle
-  const nothing = !parts.length ? t("backup.nothing") : !changes ? t(pendingImport.share ? "share.add.nothing" : add ? "backup.add.nothing" : "backup.replace.nothing") : "";
+  // Carnet de photographes du fichier : restauré s'il n'y en a pas ici ; sinon, remplacé seulement si la case est cochée.
+  const fc = pendingImport.carnet, local = importCurrent[CARNET_KEY];
+  const sameCarnet = Boolean(fc && local && local.data === fc.envelope.data);
+  const carnetBox = $id("importCarnet");
+  carnetBox.hidden = !fc || sameCarnet;
+  $id("importCarnetNew").hidden = !fc || local !== undefined;
+  $id("importCarnetReplaceRow").hidden = !fc || local === undefined || sameCarnet;
+  const carnet = !fc || sameCarnet ? null : local === undefined ? "restore" : $id("importCarnetReplace").checked ? "replace" : null;
+  importChoice = { mode, parts, settings: pick, carnet };
+  $id("importExport").hidden = (add && carnet !== "replace") || Boolean(pendingImport.share); // Remplacer : de quoi garder la configuration actuelle
+  if (carnet) changes += 1; // le carnet à écrire compte comme un changement
+  const nothing = !parts.length && !carnet ? t("backup.nothing") : !changes ? t(pendingImport.share ? "share.add.nothing" : add ? "backup.add.nothing" : "backup.replace.nothing") : "";
   $id("importConfirmText").textContent = nothing || t(pendingImport.share ? "share.add.text" : add ? "backup.add.text" : "backup.replace.text");
   const ok = $id("importOk");
   ok.textContent = t(add ? "backup.add.ok" : "backup.replace.ok");
@@ -289,8 +301,9 @@ async function showImportConfirm(result, { focus = true } = {}) {
   $id("importParts").querySelector('.import-part input[value="settings"]').closest(".import-part").after(subs);
   subs.replaceChildren(...IMPORT_SETTINGS.map((id) =>
     row("import-sub", checkbox(id, previous.settings.includes(id), renderImportChoice), settingLabel(id))));
+  if (focus) $id("importCarnetReplace").checked = false; // jamais coché d'office : le carnet d'ici est gardé
   renderImportChoice();
-  const notes = [s.skipped ? t("backup.skipped", { n: s.skipped }) : "", s.unknown ? t("backup.unknown", { n: s.unknown }) : "", s.newer ? t("backup.newer") : ""].filter(Boolean).join(" ");
+  const notes = [s.carnetBad ? t("backup.carnet.bad") : "", s.skipped ? t("backup.skipped", { n: s.skipped }) : "", s.unknown ? t("backup.unknown", { n: s.unknown }) : "", s.newer ? t("backup.newer") : ""].filter(Boolean).join(" ");
   $id("importNotes").textContent = notes;
   $id("importNotes").hidden = !notes;
   importConfirm.hidden = false;
@@ -304,6 +317,7 @@ async function showImportConfirm(result, { focus = true } = {}) {
   (result.share && !$id("importOk").hidden ? $id("importOk") : $id("importCancel")).focus();
 }
 for (const r of importConfirm.querySelectorAll('input[name="importMode"]')) r.addEventListener("change", renderImportChoice);
+$id("importCarnetReplace").addEventListener("change", renderImportChoice);
 $id("importExport").addEventListener("click", async () => {
   flash(t("backup.exported", { file: await exportConfig() }), $id("importExportMsg"), "ok");
 });
@@ -425,10 +439,12 @@ input.addEventListener("input", async () => {
 });
 $id("shareCodeInput").addEventListener("input", () => checkShareCode($id("shareCodeInput"), "settings"));
 $id("importOk").addEventListener("click", async () => {
-  if (!pendingImport || !importChoice || !importChoice.parts.length) return;
+  if (!pendingImport || !importChoice || (!importChoice.parts.length && !importChoice.carnet)) return;
   const result = pendingImport, choice = importChoice, origin = importOrigin;
   hideImportConfirm();
   const current = await chrome.storage.local.get(null);
+  const importCurrent0 = current[CARNET_KEY]; // carnet d'ici avant l'import (pour le bilan)
+  const sameEnv = Boolean(result.carnet && importCurrent0 && importCurrent0.data === result.carnet.envelope.data);
   const merged = mergeConfigImport(current, result, choice);
   // Sites des agences importées qui remplissent un champ : pas de fenêtre de Chrome
   // d'emblée. Elles arrivent cochées, avec la pastille et le bandeau « Autoriser »,
@@ -438,7 +454,15 @@ $id("importOk").addEventListener("click", async () => {
   const request = wantGroups ? { permissions: ["tabGroups"] } : {};
   const asked = Object.keys(request).length ? chrome.permissions.request(request).catch(() => false) : Promise.resolve(true);
 
+  // Carnet chiffré du fichier (forme vérifiée à la lecture) : écrit tel quel, avec son activation et son serveur
+  // de cartes. Un onglet du carnet ouvert voit l'enveloppe changer et se verrouille (carnet.js, onChangedElsewhere).
+  if (choice.carnet && result.carnet) {
+    merged.storage[CARNET_KEY] = result.carnet.envelope;
+    merged.storage[CARNET_ON_KEY] = result.carnet.enabled;
+    if (result.carnet.tiles) merged.storage[CARNET_TILES_KEY] = result.carnet.tiles;
+  }
   await chrome.storage.local.set(merged.storage); // la dernière recherche et le reste sont gardés
+  if (choice.carnet && result.carnet && !result.carnet.tiles) await chrome.storage.local.remove(CARNET_TILES_KEY);
   await chrome.storage.session.remove([AGENCY_DRAFT_KEY, PICK_RESULT_KEY, "fillDraft", "pickSession"]);
   await applyNewAgencyDefaults();
 
@@ -456,10 +480,13 @@ $id("importOk").addEventListener("click", async () => {
     backupMsg.className = "status ok";
     // Résumé écrit après l'import : dans la langue du fichier importé, s'il en change.
     const r = merged.report, s = result.summary;
-    const lines = r.mode === "add"
+    const lines = !r.parts.length ? [] : r.mode === "add"
       ? addedLines(r)
       : [t("backup.replaced", { parts: r.parts.map((p) => t("backup.part." + p).toLowerCase()).join(", ") }),
         r.refused.length ? t("backup.added.refused", { names: r.refused.join(", ") }) : ""];
+    if (choice.carnet) lines.push(t(choice.carnet === "restore" ? "backup.carnet.restored" : "backup.carnet.replaced"));
+    else if (result.carnet && importCurrent0 !== undefined && !sameEnv) lines.push(t("backup.carnet.kept"));
+    if (s.carnetBad) lines.push(t("backup.carnet.bad"));
     lines.push(s.skipped ? t("backup.skipped", { n: s.skipped }) : "", s.unknown ? t("backup.unknown", { n: s.unknown }) : "", s.newer ? t("backup.newer") : "");
     flash(t("backup.imported") + " " + lines.filter(Boolean).join(" ") + (toAllow ? "\n" + t("backup.needPerm") : ""), backupMsg, "ok");
   };

@@ -83,7 +83,7 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   // Écran : « Exporter » ouvre le choix ; avertissement ; dernier choix gardé.
   await p.click('#settings'); await p.waitForSelector('#settingsView:not([hidden])');
   await p.click('#exportBtn');
-  const ui = () => p.evaluate(() => ({ open: !exportBox.hidden, expanded: document.getElementById('exportBtn').getAttribute('aria-expanded'), on: [...exportBox.querySelectorAll('input')].filter((b) => b.checked).map((b) => b.value).join(), ok: !document.getElementById('exportOk').disabled, labels: [...exportBox.querySelectorAll('strong')].map((s) => s.textContent).join() }));
+  const ui = () => p.evaluate(() => ({ open: !exportBox.hidden, expanded: document.getElementById('exportBtn').getAttribute('aria-expanded'), on: exportBoxes().filter((b) => b.checked).map((b) => b.value).join(), ok: !document.getElementById('exportOk').disabled, labels: [...exportBox.querySelectorAll('.import-part:not([hidden]) strong')].map((s) => s.textContent).join() })); // sans carnet : pas de ligne « Carnet »
   const u1 = await ui();
   check('Exporter ouvre le choix, tout coché, quatre noms seuls', u1.open && u1.expanded === 'true' && u1.on === 'settings,agencies,folders,selections' && u1.ok && u1.labels === 'Options,Agences,Dossiers,Sélections', JSON.stringify(u1));
   for (const v of ['settings', 'agencies', 'folders', 'selections']) await p.click(`#exportBox input[value="${v}"]`);

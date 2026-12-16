@@ -40,7 +40,7 @@ Le carnet est **désactivé par défaut** : tant que vous ne l'activez pas dans 
 - **Site web et liens d'une fiche** : ils s'affichent comme de simples liens, en https seulement. Rien n'est chargé ni vérifié en ligne : un lien s'ouvre dans un onglet seulement quand vous cliquez dessus, sans indiquer de quelle page il vient (`rel="noopener noreferrer"`). Le site ouvert relève alors de sa propre politique de confidentialité.
 - **Export et import** : « Exporter » enregistre un fichier `.json` chiffré, avec sa propre phrase secrète, à transmettre séparément du fichier. « Importer » le lit localement ; TabulaPix ne l'envoie nulle part.
 - **Contacts vCard** : un fichier `.vcf` choisi avec « Importer des contacts (.vcf)… » est lu localement et n'est jamais envoyé.
-- **Séparation** : le carnet n'est jamais inclus dans le fichier de configuration ni dans les codes de partage.
+- **Sauvegarde** : l'export complet de la configuration peut inclure le carnet, toujours chiffré (l'enveloppe telle qu'elle est enregistrée, jamais les fiches en clair ni la phrase secrète) ; il se rouvre avec la phrase secrète utilisée lors de l'export. Les codes de partage ne contiennent jamais le carnet.
 - **Effacement** : décocher l'option dans les options masque le carnet mais **le conserve** (chiffré). « Effacer le carnet » le supprime définitivement ; « Rétablir la configuration d'usine » l'efface aussi.
 
 AES-256 est un chiffrement symétrique : on estime que les ordinateurs quantiques connus ou prévisibles en réduisent la sécurité sans la ruiner (de l'ordre de 128 bits). Cela ne dispense pas de choisir une phrase secrète longue, qui reste le point faible.
@@ -104,7 +104,7 @@ The address book is **off by default**: until you turn it on in the settings, Ta
 - **An entry's website and links**: they are shown as plain links, https only. Nothing is loaded or checked online: a link opens in a tab only when you click it, without telling the site which page it came from (`rel="noopener noreferrer"`). The site opened is then covered by its own privacy policy.
 - **Export and import**: “Export” saves an encrypted `.json` file, with its own passphrase, to be sent separately from the file. “Import” reads it locally; TabulaPix never sends it anywhere.
 - **vCard contacts**: a `.vcf` file chosen with “Import contacts (.vcf)…” is read locally and never sent.
-- **Separation**: the address book is never included in the configuration file or in share codes.
+- **Backup**: the full configuration export can include the address book, still encrypted (the envelope as it is stored, never the entries in clear nor the passphrase); it opens again with the passphrase used at export. Share codes never contain the address book.
 - **Erasing**: unticking the option in the settings hides the address book but **keeps it** (encrypted). “Erase the address book” deletes it for good; “Restore factory settings” erases it too.
 
 AES-256 is symmetric encryption: known or foreseeable quantum computers are estimated to reduce its security without destroying it (around 128 bits). That does not replace choosing a long passphrase, which remains the weak point.

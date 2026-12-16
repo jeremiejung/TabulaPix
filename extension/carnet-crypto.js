@@ -40,12 +40,9 @@ async function sealCarnet(data, passphrase, iterations = 600000) {
 
 async function openCarnet(env, passphrase) {
   const bad = () => new Error("bad-envelope");
-  if (!env || typeof env !== "object" || env.v !== 1) throw bad();
-  const { kdf, cipher } = env;
-  if (!kdf || !cipher || kdf.name !== "PBKDF2" || kdf.hash !== "SHA-256" || cipher.name !== "AES-GCM") throw bad();
-  if (!Number.isInteger(kdf.iterations) || kdf.iterations < 1 || kdf.iterations > 10000000) throw bad();
-  const salt = carnetB64Decode(kdf.salt), iv = carnetB64Decode(cipher.iv), data = carnetB64Decode(env.data);
-  if (salt.length !== 16 || iv.length !== 12 || data.length < 16) throw bad();
+  // Forme de l'enveloppe : la même vérification que l'import de configuration (carnetEnvelopeParts, shared.js).
+  const { salt, iv, data } = carnetEnvelopeParts(env);
+  const { kdf } = env;
   let key;
   try { key = await carnetDeriveKey(passphrase, salt, kdf.iterations, "decrypt"); } catch (e) { throw bad(); }
   let plain;
