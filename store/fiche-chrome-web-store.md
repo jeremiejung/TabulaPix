@@ -33,7 +33,7 @@ Vos agences peuvent aussi être regroupées en sélections, par exemple selon le
 
 Une agence ou un dossier se partage par un code court ; la configuration entière s'exporte dans un fichier.
 
-Un carnet de photographes facultatif, désactivé par défaut, garde vos contacts (nom, email, téléphone, ville, notes) chiffrés sur votre ordinateur, avec une carte et une recherche de lieu qui trie par distance. Le bouton « Itinéraire » d'une fiche ouvre openstreetmap.org dans un onglet, avec le point de départ et celui de la fiche ; rien n'est envoyé sans ce clic. Sans la phrase secrète, aucune récupération n'est possible.
+Un carnet de photographes facultatif, désactivé par défaut, garde vos contacts (nom, email, téléphone, ville, notes) chiffrés sur votre ordinateur, avec une carte et une recherche de lieu qui trie par distance. Le bouton « Itinéraire » d'une fiche ouvre openstreetmap.org dans un onglet, avec le point de départ et celui de la fiche ; rien n'est envoyé sans ce clic. Les contacts d'un carnet d'adresses peuvent y être importés depuis des fichiers vCard (.vcf), lus sur l'ordinateur. Sans la phrase secrète, aucune récupération n'est possible.
 
 TabulaPix travaille uniquement en local, sans serveur ni compte : vos réglages restent dans Chrome. Aucune requête réseau, sauf les fonds de carte quand vous utilisez le carnet de photographes. L'accès à l'« historique de navigation » sert seulement à retrouver l'onglet d'une agence déjà ouvert.
 
@@ -53,7 +53,7 @@ Your agencies can also be grouped into selections, for example matching the plan
 
 An agency or a folder is shared with a short code; the whole configuration exports to a file.
 
-An optional photographer address book, off by default, keeps your contacts (name, email, phone, city, notes) encrypted on your computer, with a map and a place search that sorts by distance. The “Directions” button of an entry opens openstreetmap.org in a tab, with the starting point and the entry's point; nothing is sent without that click. Without the passphrase, there is no recovery.
+An optional photographer address book, off by default, keeps your contacts (name, email, phone, city, notes) encrypted on your computer, with a map and a place search that sorts by distance. The “Directions” button of an entry opens openstreetmap.org in a tab, with the starting point and the entry's point; nothing is sent without that click. Contacts from an address book can be imported from vCard (.vcf) files, read on the computer. Without the passphrase, there is no recovery.
 
 TabulaPix works only locally, with no server or account: your settings stay in Chrome. No network request, except for map tiles when you use the photographer address book. Access to your “browsing history” is only used to find an agency tab that is already open.
 

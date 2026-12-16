@@ -152,6 +152,14 @@
     },
     {
       "@type": "Question",
+      "name": "Puis-je importer les contacts de mon carnet d'adresses ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui, si votre carnet d'adresses sait exporter des fichiers vCard (.vcf), comme Contacts sur Mac, Google Contacts ou Outlook. Dans le carnet, « Importer des contacts (.vcf)… » lit ces fichiers sur votre ordinateur, sans rien envoyer, puis montre ce qui va être ajouté. Les fiches déjà présentes ne sont pas modifiées, et une ville absente de la liste de lieux est gardée sans point sur la carte. Les formats courants devraient bien passer, mais certains exports peuvent poser problème : vérifiez l'aperçu avant d'ajouter."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Comment partager une agence avec un collègue ? Que contient le code ?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -261,6 +269,8 @@
       <p>« + Ajouter une agence », en bas de la liste : faites une recherche sur son site, collez l'adresse des résultats et vos mots-clés, puis « Détecter ». Si les mots-clés ne sont pas dans l'adresse, montrez à TabulaPix le champ et le bouton de recherche du site. La vidéo « Mise en route » le montre.</p>
       <h3 id="carnet">Où sont gardées les fiches de mes photographes ?</h3>
       <p>Dans Chrome, sur votre ordinateur, chiffrées en AES-256-GCM avec une clé tirée de votre phrase secrète, qui n'est enregistrée nulle part. Sans elle, aucune récupération n'est possible : « Effacer le carnet » permet de repartir de zéro. Le carnet est facultatif (désactivé par défaut) et se verrouille après 15 minutes d'inactivité. Il n'est jamais dans l'export de configuration ni dans les codes de partage ; pour le transmettre, « Exporter… » crée un fichier chiffré, avec sa propre phrase secrète à envoyer à part. AES-256 est un chiffrement symétrique : sa marge de sécurité reste large, même face à un ordinateur quantique ; la phrase secrète est la vraie limite, d'où une phrase longue.</p>
+      <h3 id="importer-contacts">Puis-je importer les contacts de mon carnet d&#x27;adresses ?</h3>
+      <p>Oui, si votre carnet d'adresses sait exporter des fichiers vCard (.vcf), comme Contacts sur Mac, Google Contacts ou Outlook. Dans le carnet, « Importer des contacts (.vcf)… » lit ces fichiers sur votre ordinateur, sans rien envoyer, puis montre ce qui va être ajouté. Les fiches déjà présentes ne sont pas modifiées, et une ville absente de la liste de lieux est gardée sans point sur la carte. Les formats courants devraient bien passer, mais certains exports peuvent poser problème : vérifiez l'aperçu avant d'ajouter.</p>
     </section>
 
     <section class="block" aria-labelledby="partage">

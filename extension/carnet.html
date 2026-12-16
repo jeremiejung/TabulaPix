@@ -59,6 +59,8 @@
           <button id="exportBtn" type="button" class="link inline" data-i18n="carnet.share.export">Exporter…</button>
           <button id="importBtn" type="button" class="link inline" data-i18n="carnet.share.import">Importer…</button>
           <input id="importFile" type="file" accept=".json,application/json" hidden>
+          <button id="vcardBtn" type="button" class="link inline" data-i18n="carnet.vcard.import">Importer des contacts (.vcf)…</button>
+          <input id="vcardFile" type="file" accept=".vcf,text/vcard,text/x-vcard" multiple hidden>
           <button id="lockNow" type="button" class="link inline" data-i18n="carnet.lockNow">Verrouiller</button>
           <button id="eraseBtn" type="button" class="link inline" data-i18n="carnet.erase">Effacer le carnet</button>
         </p>
@@ -157,6 +159,20 @@
     </form>
   </dialog>
 
+  <dialog id="vcardDialog" aria-labelledby="vcTitle">
+    <form id="vcForm" method="dialog" novalidate>
+      <h2 id="vcTitle" data-i18n="carnet.vcard.title">Importer des contacts</h2>
+      <p id="vcFiles" class="help small"></p>
+      <ul id="vcSummary" class="summary"></ul>
+      <p class="help small" data-i18n="carnet.vcard.help"></p>
+      <div class="acts">
+        <button id="vcAdd" type="button" class="primary" aria-describedby="vcSummary" data-i18n="carnet.share.add">Ajouter</button>
+        <button id="vcCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
+      </div>
+      <p id="vcMsg" class="status err" role="alert"></p>
+    </form>
+  </dialog>
+
   <dialog id="eraseDialog" aria-labelledby="erTitle" aria-describedby="erText">
     <form id="erForm" method="dialog" novalidate>
       <h2 id="erTitle" data-i18n="carnet.erase.title">Effacer le carnet de photographes ?</h2>
@@ -180,5 +196,6 @@
   <script src="carnet-geo.js"></script>
   <script src="carnet.js"></script>
   <script src="carnet-share.js"></script>
+  <script src="carnet-vcard.js"></script>
 </body>
 </html>

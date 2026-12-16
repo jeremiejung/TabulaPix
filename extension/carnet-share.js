@@ -17,12 +17,11 @@ function shareErr(err, action) {
   return err && err.message === "bad-envelope" ? t("carnet.err.notCarnet") : errText(err, action);
 }
 
-// Ferme les fenêtres d'export et d'import (verrou, fin). Renvoie vrai si l'une était ouverte.
+// Ferme les fenêtres d'export et d'import, chiffré ou vCard (verrou, fin). Renvoie vrai si l'une était ouverte.
 function closeShare() {
-  const was = $("exportDialog").open || $("importDialog").open;
-  if ($("exportDialog").open) $("exportDialog").close();
-  if ($("importDialog").open) $("importDialog").close();
-  return was;
+  const ids = ["exportDialog", "importDialog", "vcardDialog"].filter((id) => $(id) && $(id).open);
+  for (const id of ids) $(id).close();
+  return ids.length > 0;
 }
 
 /* ---------- Export ---------- */

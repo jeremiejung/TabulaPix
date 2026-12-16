@@ -162,6 +162,29 @@ const Carnet = (() => {
     return { next, added, updated, unchanged };
   }
 
+  // Contacts venus d'ailleurs (vCard) : doublon = même nom (sans tenir compte de la casse) et même email
+  // non vide, ou, sans email des deux côtés, même nom et même téléphone non vide (chiffres seuls comparés).
+  const digits = (s) => s.replace(/[^0-9]/g, "");
+  function isContactDup(x, p) {
+    if (nameKey(x) !== nameKey(p)) return false;
+    if (p.email || x.email) return Boolean(p.email && x.email && p.email.toLowerCase() === x.email.toLowerCase());
+    return Boolean(digits(p.phone) && digits(p.phone) === digits(x.phone));
+  }
+  // Partage `incoming` (déjà normalisées) entre nouvelles et doublons, contre `base` et les nouvelles
+  // déjà retenues du même import. Rien n'est fusionné : un doublon est laissé de côté.
+  function splitContacts(base, incoming) {
+    const added = [], duplicates = [];
+    for (const p of incoming) {
+      if (base.some((x) => isContactDup(x, p)) || added.some((x) => isContactDup(x, p))) duplicates.push(p);
+      else added.push(p);
+    }
+    return { added, duplicates };
+  }
+  const normalizeContacts = (list) => {
+    if (!Array.isArray(list)) throw new Error("bad-person");
+    return list.map((raw) => { const f = normalize(raw); return { ...f, id: "" }; });
+  };
+
   const api = {
     LOCK_MS: 15 * 60 * 1000,
 
@@ -197,6 +220,36 @@ const Carnet = (() => {
       requireUnlocked();
       const incoming = await openShared(env, filePass);
       return mutate((base) => ({ next: mode === "replace" ? incoming : mergeAdd(base, incoming).next, result: undefined }));
+    },
+
+    // Aperçu d'un import de contacts : ce qui serait ajouté, ce qui est déjà présent. N'écrit rien.
+    previewContacts(list) {
+      requireUnlocked();
+      const incoming = normalizeContacts(list);
+      return enqueue(async () => {
+        requireUnlocked();
+        const { added, duplicates } = splitContacts(people, incoming);
+        return { added: added.map((p) => ({ ...p })), duplicates: duplicates.map((p) => ({ ...p })) };
+      });
+    },
+
+    // Ajoute des contacts (vCard) en une seule écriture, par la file ordinaire : normalize, doublons
+    // laissés de côté (rien de local n'est modifié), id, created et modified neufs pour chaque fiche.
+    async addMany(list) {
+      requireUnlocked();
+      const incoming = normalizeContacts(list);
+      return mutate((base) => {
+        const { added, duplicates } = splitContacts(base, incoming);
+        const now = Date.now();
+        const ids = new Set(base.map((p) => p.id));
+        const fresh = added.map((p) => {
+          let id;
+          do id = newPersonId(); while (ids.has(id)); // plusieurs fiches dans la même milliseconde
+          ids.add(id);
+          return { ...p, id, created: now, modified: now };
+        });
+        return { next: [...base, ...fresh], result: { added: fresh.map((p) => ({ ...p })), duplicates: duplicates.length } };
+      });
     },
 
     create(pass) {
