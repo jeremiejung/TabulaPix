@@ -42,16 +42,16 @@ async function onExport(e) {
   const pass = $("exPass").value, msg = $("exMsg");
   if (pass.length < MIN_PASS) { msg.textContent = t("carnet.err.short"); $("exPass").focus(); return; }
   if (pass !== $("exPass2").value) { msg.textContent = t("carnet.err.mismatch"); $("exPass2").focus(); return; }
-  if (!Carnet.isUnlocked()) { closeShare(); return onLocked(); }
+  if (!Carnet.isUnlocked()) { closeShare(); return onLocked(t("carnet.err.locked")); }
   const btn = $("exGo");
   btn.disabled = true; msg.textContent = "";
   let file;
   try { file = await Carnet.exportSealed(pass); } catch (err) {
-    if (err && err.message === "locked") { closeShare(); return onLocked(); }
+    if (err && err.message === "locked") { closeShare(); return onLocked(t("carnet.err.locked")); }
     msg.textContent = errText(err, "export");
     return;
   } finally { btn.disabled = false; }
-  if (!Carnet.isUnlocked()) { closeShare(); return onLocked(); } // verrou tombé pendant le chiffrement : pas de fichier
+  if (!Carnet.isUnlocked()) { closeShare(); return onLocked(t("carnet.err.locked")); } // verrou tombé pendant le chiffrement : pas de fichier
   const name = `tabulapix-carnet-${new Date().toISOString().slice(0, 10)}.json`;
   downloadJson(name, file);
   $("exportDialog").close();
@@ -120,7 +120,7 @@ async function onPreview(e) {
     const pv = await Carnet.previewImport(share.env, pass);
     share.pass = pass; share.pv = pv;
   } catch (err) {
-    if (err && err.message === "locked") { closeShare(); return onLocked(); }
+    if (err && err.message === "locked") { closeShare(); return onLocked(t("carnet.err.locked")); }
     msg.textContent = shareErr(err, "import");
     $("imPass").select();
     return;

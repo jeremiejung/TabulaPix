@@ -312,6 +312,27 @@ const T = { timeout: 15000 };
     if (!opened) break; // page figée : la suite ne répondrait pas
   }
 
+  // --- verrou pendant l'export ou pendant la lecture d'un import : un message le dit toujours ---
+  if (!(await p.isVisible('#bookView'))) { await p.fill('#pass1', PASS); await p.click('#lockGo'); await p.waitForSelector('#bookView', { state: 'visible', ...T }); }
+  await ev(() => { window.__seal = sealCarnet; window.sealCarnet = async (...a) => { const r = await window.__seal(...a); Carnet.lock(); return r; }; });
+  await p.click('#exportBtn');
+  await p.waitForSelector('#exportDialog[open]', T);
+  await p.fill('#exPass', FP); await p.fill('#exPass2', FP);
+  await p.click('#exGo');
+  await p.waitForSelector('#lockView:not([hidden])', T);
+  check('verrou pendant l’export : fenêtre fermée, message', !(await p.isVisible('#exportDialog')) && /verrouill/.test(await p.textContent('#lockMsg')), await p.textContent('#lockMsg'));
+  await ev(() => { window.sealCarnet = window.__seal; });
+  await p.fill('#pass1', PASS); await p.click('#lockGo');
+  await p.waitForSelector('#bookView', { state: 'visible', ...T });
+  fs.writeFileSync(share, JSON.stringify(await makeFile([P({ id: 'q1', lastName: 'Quand', modified: 5 })])));
+  await p.setInputFiles('#importFile', share);
+  await p.waitForSelector('#importDialog[open]', T);
+  await ev(() => { window.__open = openCarnet; window.openCarnet = async (...a) => { const r = await window.__open(...a); Carnet.lock(); return r; }; });
+  await p.fill('#imPass', FP); await p.click('#imGo');
+  await p.waitForSelector('#lockView:not([hidden])', T);
+  check('verrou pendant la lecture de l’import : fenêtre fermée, message', !(await p.isVisible('#importDialog')) && /verrouill/.test(await p.textContent('#lockMsg')), await p.textContent('#lockMsg'));
+  await ev(() => { window.openCarnet = window.__open; });
+
   console.log('erreurs', JSON.stringify(errs));
   for (const f of [junk, share]) { try { fs.unlinkSync(f); } catch {} }
   await within(ctx.close(), 10000).catch(() => {});

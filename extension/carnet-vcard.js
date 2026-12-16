@@ -60,8 +60,11 @@ function qpDecode(s) {
 
 const headOf = (line) => { const i = line.indexOf(":"); return i < 0 ? line : line.slice(0, i); };
 const isFold = (s) => s[0] === " " || s[0] === "\t";
-// Début d'une propriété ([groupe.]NOM[;…]:) : une coupure douce quoted-printable ne l'avale jamais.
-const PROP_START = /^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z][A-Za-z0-9-]*)?(;[^:]*)?:/;
+// Début d'une propriété ([groupe.]NOM[;…]:) que la lecture connaît (gardée, ou ignorée mais à ne pas mêler
+// au texte : PHOTO, LOGO, SOUND, KEY, X-…), écrite en capitales comme le font les logiciels : une coupure
+// douce quoted-printable ne l'avale jamais (un QP valable ne finit jamais par « = » ; ce garde ne sert qu'aux
+// fichiers abîmés). Un texte comme « Tel: » ou « http: » reste du texte.
+const PROP_START = new RegExp("^([A-Za-z0-9-]+\\.)?(" + [...VCARD_KEEP, "photo", "logo", "sound", "key"].map((n) => n.toUpperCase()).join("|") + "|X-[A-Z0-9-]+)(;[^:]*)?:");
 function propName(line) {
   let h = headOf(line);
   const sc = h.indexOf(";");
@@ -373,7 +376,7 @@ function renderVcardPreview() {
   };
   const noCity = pv.added.filter((p) => p.city && p.lat === null);
   line(withNames("carnet.share.sumAdd", pv.added.length, pv.added));
-  line(withNames("carnet.share.sumSame", pv.duplicates.length, pv.duplicates, pv.inFile ? t(plural("carnet.vcard.dupInFile", pv.inFile), { n: pv.inFile }) : ""));
+  line(withNames("carnet.share.sumSame", pv.duplicates.length, pv.duplicates, pv.inFile ? t("carnet.vcard.dupInFile", { n: pv.inFile }) : ""));
   line(withNames("carnet.vcard.sumNoCity", noCity.length, noCity));
   line(t("carnet.vcard.sumNoName", { n: noName }));
   if (skipped.length) line(t("carnet.vcard.skipped", { files: skipped.join(", ") }));
@@ -389,25 +392,27 @@ async function onVcardFiles() {
   if (list.reduce((n, f) => n + f.size, 0) > VCARD_MAX_TOTAL) { say(t("carnet.vcard.err.tooBigTotal"), "err"); return; }
   if (!Carnet.isUnlocked()) return onLocked();
   const working = t("carnet.share.imWorking");
+  const locked = (note) => { if ($("bookMsg").textContent === working) say(""); return onLocked(note); }; // « Lecture… » ne reste pas
   say(working);
   let res;
   try {
     const bufs = await Promise.all(list.map((f) => f.arrayBuffer()));
-    await new Promise((r) => setTimeout(r, 0)); // « Lecture… » s'affiche avant le travail
+    // « Lecture… » est peint avant le travail (image suivante, puis une tâche ; délai de secours sans image)
+    await new Promise((r) => { const to = setTimeout(r, 100); requestAnimationFrame(() => setTimeout(() => { clearTimeout(to); r(); }, 0)); });
     res = contactsFromVcards(bufs);
   } catch (err) {
     say(t(err && err.message === "too-many" ? "carnet.vcard.err.tooMany" : "carnet.vcard.err.read"), "err");
     return;
   }
   if (!res.cards) { say(t(list.length > 1 ? "carnet.vcard.err.noneMany" : "carnet.vcard.err.none"), "err"); return; }
-  if (!Carnet.isUnlocked()) return onLocked();
+  if (!Carnet.isUnlocked()) return locked();
   let pv;
   try { pv = await Carnet.previewContacts(res.people); } catch (err) {
-    if (err && err.message === "locked") return onLocked(t("carnet.err.locked"));
+    if (err && err.message === "locked") return locked(t("carnet.err.locked"));
     say(errText(err, "import"), "err");
     return;
   }
-  if (!Carnet.isUnlocked()) return onLocked();
+  if (!Carnet.isUnlocked()) return locked();
   if ($("bookMsg").textContent === working) say("");
   vcard = { people: res.people, pv, noName: res.noName, skipped: list.filter((f, k) => !res.perFile[k]).map((f) => f.name) };
   $("vcFiles").textContent = t("carnet.vcard.files", { files: list.map((f) => f.name).join(", ") });
@@ -444,7 +449,9 @@ function wireVcard() {
   $("vcardFile").addEventListener("change", onVcardFiles);
   $("vcAdd").addEventListener("click", applyVcard);
   $("vcCancel").addEventListener("click", () => { if (!vcBusy) $("vcardDialog").close(); });
-  $("vcardDialog").addEventListener("cancel", (e) => { if (vcBusy) e.preventDefault(); }); // Échap pendant l'écriture
+  // Échap pendant l'écriture : ni « cancel » ni la touche elle-même (une seconde pression passerait outre).
+  $("vcardDialog").addEventListener("cancel", (e) => { if (vcBusy) e.preventDefault(); });
+  $("vcardDialog").addEventListener("keydown", (e) => { if (vcBusy && e.key === "Escape") e.preventDefault(); });
   $("vcardDialog").addEventListener("close", () => { // les contacts lus ne restent pas
     vcard = null;
     $("vcSummary").textContent = "";

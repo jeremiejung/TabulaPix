@@ -235,6 +235,7 @@ const files = [
   await p.click('#vcAdd');
   await p.waitForFunction(() => typeof window.__go === 'function', null, T);
   await p.keyboard.press('Escape');
+  await p.keyboard.press('Escape'); // une seconde fois : Chrome peut alors fermer malgré preventDefault
   check('écriture en cours : Annuler désactivé, Échap sans effet', (await p.isVisible('#vcardDialog')) && (await p.isDisabled('#vcCancel')));
   await ev(() => { window.__go(); window.sealCarnet = window.__seal; delete window.__go; });
   await p.waitForSelector('#vcardDialog', { state: 'hidden', ...T });
@@ -250,6 +251,16 @@ const files = [
   check('verrou pendant l’aperçu : fenêtre fermée, message', !(await p.isVisible('#vcardDialog')) && /verrouill/.test(await p.textContent('#lockMsg')), await p.textContent('#lockMsg'));
   check('verrou pendant l’aperçu : rien n’est écrit', (await stored()) === beforeLock);
   check('verrou : rien du fichier ne reste dans la fenêtre', (await p.textContent('#vcSummary')) === '');
+  // verrou pendant l'aperçu en préparation : « Lecture… » ne reste pas
+  await unlockUi();
+  await ev(() => { window.__pc = Carnet.previewContacts; Carnet.previewContacts = async () => { Carnet.lock(); throw new Error('locked'); }; });
+  await p.setInputFiles('#vcardFile', [files[3]]);
+  await p.waitForSelector('#lockView:not([hidden])', T);
+  check('verrou pendant la préparation : message', /verrouill/.test(await p.textContent('#lockMsg')), await p.textContent('#lockMsg'));
+  await ev(() => { Carnet.previewContacts = window.__pc; });
+  await unlockUi();
+  check('verrou pendant la préparation : « Lecture… » ne reste pas', !/Lecture/.test(await p.textContent('#bookMsg')), await p.textContent('#bookMsg'));
+  await ev(() => Carnet.lock());
   check('Carnet.addMany verrouillé : locked', (await ev(() => Carnet.addMany([{ lastName: 'X' }]).then(() => 'ok', (e) => e.message))) === 'locked');
   await unlockUi();
 
@@ -319,6 +330,9 @@ const files = [
   check('Saint-Denis sans pays ni autre fiche : le plus peuplé', r.people[0].country === 'RE', JSON.stringify(r.people[0]));
   r = await parse(card('N:Pr;P\nGEO:10.5;20.5\nADR:;;;Paris;;;Atlantide'));
   check('pays illisible mais GEO : le point de GEO', r.people[0].lat === 10.5 && r.people[0].country === '', JSON.stringify(r.people[0]));
+  // texte quoted-printable qui ressemble à une propriété (« Tel: », « http: »)
+  r = await parse('BEGIN:VCARD\r\nVERSION:2.1\r\nN:Qp;Q\r\nNOTE;ENCODING=QUOTED-PRINTABLE:Appeler=\r\nTel: 06 12=\r\nhttp://ex.org\r\nEND:VCARD\r\n');
+  check('QP : « Tel: » et « http: » restent dans la note', r.people[0].phone === '' && r.people[0].notes === 'AppelerTel: 06 12http://ex.org', JSON.stringify(r.people[0]));
   // noms, virgules
   r = await parse(card('N:;Prince;;;') + card('N:;;;;\nORG:Studio Sud'));
   check('N avec un prénom seul, sans FN : le prénom devient le nom ; sinon ORG', r.people[0].lastName === 'Prince' && r.people[0].firstName === '' && r.people[1].lastName === 'Studio Sud', JSON.stringify(r.people));
