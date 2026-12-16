@@ -524,7 +524,7 @@ chrome.storage.local.get(CARNET_ON_KEY).then((d) => showCarnetEntry(d[CARNET_ON_
 // Réglé ailleurs (autre fenêtre, colonne, configuration d'usine) : bouton, lien et options suivent.
 chrome.storage.local.onChanged.addListener((c) => {
   if (c[CARNET_ON_KEY]) showCarnetEntry(c[CARNET_ON_KEY].newValue === true);
-  if ((c[CARNET_ON_KEY] || c[CARNET_KEY]) && !settingsView.hidden) renderCarnet();
+  if ((c[CARNET_ON_KEY] || c[CARNET_KEY] || c[CARNET_TILES_KEY]) && !settingsView.hidden) renderCarnet();
   if (c[CARNET_ON_KEY] && !settingsView.hidden) renderShortcut();
 });
 
@@ -536,6 +536,9 @@ async function renderCarnet(fill = false) {
   const adv = document.getElementById("carnetAdvanced");
   adv.hidden = !carnetOn.checked;
   carnetOpen.hidden = !carnetOn.checked;
+  document.getElementById("carnetKeep").hidden = !carnetOn.checked;
+  // Ce que voit OpenStreetMap, sous ce qui concerne la carte ; autre serveur : dit dans le réglage avancé.
+  document.getElementById("carnetPrivacy").hidden = !carnetOn.checked || carnetTileUrl(d[CARNET_TILES_KEY]) !== CARNET_TILES_DEFAULT;
   if (fill && typeof d[CARNET_TILES_KEY] === "string" && d[CARNET_TILES_KEY]) adv.open = true;
   if (fill) {
     carnetTiles.value = typeof d[CARNET_TILES_KEY] === "string" ? d[CARNET_TILES_KEY] : "";

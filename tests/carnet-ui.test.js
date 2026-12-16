@@ -138,7 +138,7 @@ async function addPerson(p, f) {
   check('copie annoncée', /copié/i.test(await p.textContent('#bookMsg')), await p.textContent('#bookMsg'));
   check('liens mailto et tel (E.164), en texte', (await p.textContent(`#people li[data-id="${martin.id}"] a[href="mailto:martin@example.org"]`)) === 'martin@example.org' && !!(await p.$(`#people li[data-id="${martin.id}"] a[href="tel:+33389000000"]`)));
   const copyMail = p.locator(`#people li[data-id="${martin.id}"] .copy-email`);
-  check('bouton copier l’email : nom accessible', (await copyMail.getAttribute('aria-label')) === "Copier l'email de Martin Durand", await copyMail.getAttribute('aria-label'));
+  check('bouton copier l’e-mail : nom accessible', (await copyMail.getAttribute('aria-label')) === "Copier l'e-mail de Martin Durand", await copyMail.getAttribute('aria-label'));
   await copyMail.click(); await p.waitForTimeout(200);
   check('email copié', (await p.evaluate(() => window.__copied)).pop() === 'martin@example.org', JSON.stringify(await p.evaluate(() => window.__copied)));
   check('ligne calme : plus de pastilles Écrire / Appeler / Copier', (await p.$$(`#people li[data-id="${martin.id}"] .mini:not(.route)`)).length === 0);
@@ -289,8 +289,8 @@ async function addPerson(p, f) {
   await B.p.waitForSelector('#lockView:not([hidden])', T);
   await B.p.fill('#pass1', PASS); await B.p.click('#lockGo');
   await B.p.waitForSelector('#bookView', { state: 'visible', ...T });
-  await B.p.waitForFunction(() => /Fond de carte indisponible/.test(document.querySelector('#mapStatus').textContent), null, T);
-  check('sans tuiles : « Fond de carte indisponible »', /Fond de carte indisponible/.test(await B.p.textContent('#mapStatus')), await B.p.textContent('#mapStatus'));
+  await B.p.waitForFunction(() => /Carte indisponible/.test(document.querySelector('#mapStatus').textContent), null, T);
+  check('sans tuiles : « Carte indisponible »', /Carte indisponible/.test(await B.p.textContent('#mapStatus')), await B.p.textContent('#mapStatus'));
   check('sans tuiles : la liste marche', (await ids(B.p)).length === 3);
   await B.p.waitForTimeout(300);
   check('nom en HTML affiché comme texte', /<img src=x onerror=window.__x=1>/.test(await B.p.textContent('#people')) && !(await B.p.$('#people img, #people b')) && (await B.p.evaluate(() => window.__x)) === undefined);

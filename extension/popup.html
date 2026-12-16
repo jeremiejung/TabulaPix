@@ -213,18 +213,20 @@
     <p class="help access-line"><span id="shortcutText"></span><span id="carnetKeyText" hidden></span> <button type="button" id="shortcutBtn" class="link inline" data-i18n="access.change">Changer le raccourci</button></p>
 
     <h2 data-i18n="carnet.opt.title">Photographes</h2>
-    <label class="check-line"><input type="checkbox" id="carnetOn" aria-describedby="carnetOnHelp carnetPermNote"> <span data-i18n="carnet.opt.on">Carnet de photographes</span> <span id="carnetSaved" class="saved" role="status"></span></label>
+    <label class="check-line"><input type="checkbox" id="carnetOn" aria-describedby="carnetOnHelp carnetKeep"> <span data-i18n="carnet.opt.on">Carnet de photographes</span> <span id="carnetSaved" class="saved" role="status"></span></label>
+    <p id="carnetOnHelp" class="help" data-i18n="carnet.opt.help">Un carnet privé pour retrouver les photographes près d'un lieu.</p>
+    <p id="carnetKeep" class="help small" data-i18n="carnet.opt.keep" hidden>Décocher masque le carnet sans l'effacer.</p>
     <p id="carnetWhere" class="help carnet-where" role="status"></p>
     <p id="carnetOpenLine" hidden><button type="button" id="carnetOpen" class="secondary" data-i18n="carnet.opt.open">Ouvrir le carnet</button></p>
-    <p id="carnetOnHelp" class="help" data-i18n="carnet.opt.help">Un carnet privé pour retrouver les photographes près d'un lieu, sur une carte.</p>
-    <div id="carnetPermNote" class="perm-note" hidden><p class="help" data-i18n="carnet.opt.permNote">Pour afficher la carte, Chrome doit vous demander l'accès à OpenStreetMap.</p> <button type="button" id="carnetPermAsk" class="secondary" data-i18n="carnet.opt.permAsk">Autoriser l'accès à la carte</button></div>
+    <div id="carnetPermNote" class="perm-note" hidden><p id="carnetPermText" class="help" data-i18n="carnet.opt.permNote">La carte vient d'OpenStreetMap : Chrome vous demandera de l'autoriser.</p> <button type="button" id="carnetPermAsk" class="secondary" aria-describedby="carnetPermText" data-i18n="carnet.opt.permAsk">Autoriser la carte</button></div>
+    <p id="carnetPrivacy" class="help small" data-i18n="carnet.opt.privacy" hidden>OpenStreetMap voit la région affichée, jamais vos fiches.</p>
     <details id="carnetAdvanced" class="advanced" hidden>
     <summary data-i18n="carnet.opt.advanced">Réglage avancé : autre serveur de cartes</summary>
     <div id="carnetTilesField" class="field">
-      <label for="carnetTiles" class="with-status"><span data-i18n="carnet.opt.tiles">Serveur de fonds de carte</span> <span id="carnetTilesSaved" class="saved" role="status"></span></label>
-      <input id="carnetTiles" maxlength="500" autocomplete="off" spellcheck="false" placeholder="https://tile.openstreetmap.org/{z}/{x}/{y}.png" aria-describedby="carnetTilesErr carnetTilesHelp">
+      <label for="carnetTiles" class="with-status"><span data-i18n="carnet.opt.tiles">Serveur de cartes</span> <span id="carnetTilesSaved" class="saved" role="status"></span></label>
+      <input id="carnetTiles" maxlength="500" autocomplete="off" spellcheck="false" placeholder="Laisser vide : OpenStreetMap" data-i18n-placeholder="carnet.opt.tilesPh" aria-describedby="carnetTilesErr carnetTilesHelp">
       <p class="status err field-err" id="carnetTilesErr"></p>
-      <p class="help" id="carnetTilesHelp" data-i18n="carnet.opt.tilesHelp">Adresse en https, avec {z}, {x} et {y}. Laissée vide : OpenStreetMap.</p>
+      <p class="help" id="carnetTilesHelp" data-i18n="carnet.opt.tilesHelp">Adresse en https, avec {z}, {x} et {y}.</p>
     </div>
     </details>
     <button type="button" id="carnetErase" class="danger" data-i18n="carnet.erase" hidden>Effacer le carnet</button>

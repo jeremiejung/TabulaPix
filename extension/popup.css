@@ -403,7 +403,11 @@ code { font-size: 12px; }
 .carnet-foot:not([hidden]) + .credit { margin-top: 6px; }
 html.panel .carnet-foot { position: sticky; bottom: 0; z-index: 5; margin: auto -12px 0; padding: 4px 12px; border-top: 1px solid var(--line); background: Canvas; }
 html.panel .carnet-foot:not([hidden]) + .credit { margin-top: 0; }
-#carnetOpenLine { margin: 4px 0 6px; }
+#carnetOpenLine { margin: 4px 0 8px; }
+#carnetKeep { margin-top: -2px; }
+.carnet-where { color: CanvasText; }
+.carnet-where:empty { display: none; }
+#carnetPrivacy { margin: -4px 0 8px; } /* sous « Autoriser la carte », ou sous « Ouvrir le carnet » */
 .credit .px { color: var(--pix); } /* ♡, point final, points de la version : le rouge des pixels */
 @media (prefers-color-scheme: dark) { .credit .px { color: #d65a52; } } /* texte de 11 px : le même rouge, éclairci pour se lire (4,5:1) */
 .credit a { display: inline-block; padding: 5px 0; margin: -5px 0; line-height: 15px; color: inherit; text-underline-offset: 2px; }

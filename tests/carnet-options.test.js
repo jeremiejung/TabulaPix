@@ -47,12 +47,16 @@ const TILE_HOSTS = ['tile.openstreetmap.org', 'tiles.example.org'];
   // --- activation ---
   await p.click('#settings'); await p.waitForTimeout(300);
   const help = await p.evaluate(() => document.getElementById('carnetOnHelp')?.textContent || '');
-  check('activation : à quoi sert le carnet, la phrase secrète, OpenStreetMap', /retrouver les photographes près d'un lieu/.test(help) && /phrase secrète/.test(help) && /OpenStreetMap, qui voit la région affichée mais jamais vos fiches/.test(help), help);
-  check('activation : le texte dit que le carnet est gardé', /sans l'effacer/.test(help), help);
+  check('aide : deux phrases, à quoi sert le carnet et la phrase secrète', help === "Un carnet privé pour retrouver les photographes près d'un lieu. Il est protégé par une phrase secrète que vous choisirez : si vous l'oubliez, personne ne peut le rouvrir.", help);
+  const order = await p.evaluate(() => { const ids = ['carnetOn', 'carnetOnHelp', 'carnetOpen']; const els = ids.map((i) => document.getElementById(i)); return els.every((el, i) => !i || (els[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)); });
+  check('Options : la case, puis l’aide, puis « Ouvrir le carnet »', order);
   check('case : « Carnet de photographes »', (await p.textContent('label.check-line:has(#carnetOn)')).trim().startsWith('Carnet de photographes'));
   check('Accès rapide : pas de ligne pour le carnet tant qu’il est désactivé', await p.evaluate(() => document.getElementById('carnetKeyText').hidden));
   await p.check('#carnetOn'); await p.waitForTimeout(300);
   check('activation : carnetEnabled vrai', (await all()).carnetEnabled === true);
+  const lines = await p.evaluate(() => ({ keep: !document.getElementById('carnetKeep').hidden && document.getElementById('carnetKeep').textContent, privacy: document.getElementById('carnetPrivacy').hidden ? '' : document.getElementById('carnetPrivacy').textContent }));
+  check('activation : lignes courtes « décocher » et « ce que voit OpenStreetMap »', lines.keep === "Décocher masque le carnet sans l'effacer." && lines.privacy === 'OpenStreetMap voit la région affichée, jamais vos fiches.', JSON.stringify(lines));
+  check('réglage avancé : « serveur » seulement dans le pli, champ sans adresse complète', await p.evaluate(() => { const sec = [...document.querySelectorAll('#settingsView > *')]; const i = sec.findIndex((e) => e.matches('h2[data-i18n="carnet.opt.title"]')); const out = []; for (let k = i + 1; k < sec.length && !sec[k].matches('h2'); k++) if (!sec[k].matches('#carnetAdvanced') && !sec[k].hidden) out.push(sec[k].textContent); return !/serveur/i.test(out.join(' ')) && document.getElementById('carnetTiles').placeholder === 'Laisser vide : OpenStreetMap'; }));
   check('activation : une indication dit où le retrouver', (await p.textContent('#carnetWhere')) === "Vous le retrouvez aussi par le bouton Photographes en haut, en bas de la liste et par un clic droit sur l'icône de TabulaPix.", await p.textContent('#carnetWhere'));
   const keyLine = await p.evaluate(() => ({ shown: !document.getElementById('carnetKeyText').hidden, text: document.getElementById('carnetKeyText').textContent, btn: document.getElementById('shortcutBtn').textContent }));
   check('Accès rapide : raccourci du carnet « non défini », lien pour le changer', keyLine.shown && keyLine.text === 'Carnet de photographes : non défini' && keyLine.btn === 'Changer les raccourcis', JSON.stringify(keyLine));
