@@ -101,6 +101,38 @@ function sortByDistance(people, from) {
   return near.concat(withKm.filter((p) => p.km === null));
 }
 
+// Pays entier (lieu « tout le pays ») : le point de sa capitale (data/countries.js), indicatif ; null si inconnu.
+function countryPoint(cc) {
+  const c = typeof PLACE_COUNTRIES !== 'undefined' ? PLACE_COUNTRIES[String(cc || '').toUpperCase()] : null;
+  return c ? { lat: c[0] / 1000, lon: c[1] / 1000 } : null;
+}
+// Noms des pays, en français et en anglais (forme normalisée), calculés une fois.
+let countryNames = null;
+function countryNamesIndex() {
+  if (!countryNames) {
+    countryNames = [];
+    for (const cc of typeof PLACE_COUNTRIES !== 'undefined' ? Object.keys(PLACE_COUNTRIES) : []) {
+      const names = [...new Set(['fr', 'en'].map((l) => normalizePlace(countryName(cc, l))))].filter((n) => n && n !== cc.toLowerCase());
+      countryNames.push({ cc, names });
+    }
+  }
+  return countryNames;
+}
+// Pays dont le nom (français ou anglais) est la requête, ou commence par elle (3 lettres au moins) :
+// [{ country, lat, lon, whole: true }], les noms exacts d'abord.
+function searchCountries(query, limit = 2) {
+  const q = normalizePlace(query || '');
+  if (!q) return [];
+  const exact = [], prefix = [];
+  for (const { cc, names } of countryNamesIndex()) {
+    if (names.includes(q)) exact.push(cc);
+    else if (q.length >= 3 && names.some((n) => n.startsWith(q))) prefix.push(cc);
+  }
+  return exact.concat(prefix).slice(0, limit).map((cc) => ({ country: cc, ...countryPoint(cc), whole: true }));
+}
+// Noms d'un pays pour le filtre de la liste (français et anglais).
+const countryWords = (cc) => ['fr', 'en'].map((l) => countryName(cc, l)).join(' ');
+
 function countryName(code, lang) {
   try { return new Intl.DisplayNames([lang], { type: 'region' }).of(String(code).toUpperCase()) || code; } catch { return code; }
 }

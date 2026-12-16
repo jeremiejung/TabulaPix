@@ -176,6 +176,7 @@ body.locked #bookView { visibility: hidden; }
 .pin::before { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; box-sizing: border-box; transform: translate(-50%, -50%); background: var(--pin-ink); box-shadow: 0 0 0 2px var(--pin-halo); }
 .pin.hot::before { width: 14px; height: 14px; box-shadow: 0 0 0 2px var(--pin-halo), 0 0 0 4px var(--pin-ink); } /* fiche survolée ou sous le focus */
 .pin.editing { cursor: move; }
+.pin.country::before { background: var(--pin-halo); border: 3px solid var(--pin-ink); } /* pays entier : carré creux, point indicatif */
 .pin.inert { pointer-events: none; } /* fiche ouverte : les marqueurs des autres ne réagissent plus */
 /* Placement sur demande : le lieu armé est marqué, la carte prend un curseur en croix, une ligne dit quoi faire */
 .arm-line { margin: 0; }
@@ -232,3 +233,4 @@ dialog::backdrop { background: rgb(20 20 20 / .35); }
   .map-slot #map { height: 40vh; }
   .side > .credits { padding: 10px 0 0; } /* « Lieux : GeoNames » en bas de la page (voir placeMap), pas entre la carte et la recherche */
 }
+.help .whole-country + .reset-point { margin-left: 10px; } /* deux liens côte à côte sous un lieu : séparés */

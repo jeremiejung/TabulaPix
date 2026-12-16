@@ -39,11 +39,15 @@ const Carnet = (() => {
 
   const MAX_PLACES = 5;
   // Un lieu : ville, pays et point (lat et lon ensemble, ou ni l'un ni l'autre). Sans ville ni point : null.
+  // Un pays entier (« tout le pays ») : whole: true (strictement), sans ville, avec un code pays ISO2 ; son point est
+  // celui de la capitale, indicatif. whole absent veut dire faux (anciennes fiches inchangées).
   function normPlace(src) {
     const s = src && typeof src === "object" ? src : {};
     let lat = num(s.lat), lon = num(s.lon);
     if (!inRange(lat, lon)) lat = lon = null; // hors limites (ou à moitié) : le lieu n'a pas de point
-    const city = str(s.city), country = str(s.country);
+    const country = str(s.country);
+    if (s.whole === true && /^[A-Za-z]{2}$/.test(country)) return { city: "", country: country.toUpperCase(), lat, lon, whole: true };
+    const city = str(s.city);
     return city || lat !== null ? { city, country, lat, lon } : null;
   }
   // Lieux d'une fiche, le principal d'abord. Sans `places` (ou liste vide : anciennes fiches, anciens
@@ -59,7 +63,7 @@ const Carnet = (() => {
     for (const r of raw) {
       const pl = normPlace(r);
       if (!pl) continue;
-      const k = [pl.city.toLowerCase(), pl.country.toUpperCase(), pl.lat, pl.lon].join("|");
+      const k = [pl.city.toLowerCase(), pl.country.toUpperCase(), pl.lat, pl.lon, pl.whole === true].join("|");
       if (seen.has(k)) continue;
       seen.add(k);
       out.push(pl);

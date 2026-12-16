@@ -89,7 +89,7 @@ for (const line of unzipEntry(zip, 'cities500.txt').toString('utf8').split('\n')
   const f = line.split('\t');
   if (f.length < 19) continue;
   if (DROPPED_CODES.has(f[7])) { dropped[f[7]] = (dropped[f[7]] || 0) + 1; continue; }
-  cities.push({ name: clean(f[1]), ascii: clean(f[2]), lat: Number(f[4]), lon: Number(f[5]), country: f[8], population: Number(f[14]) || 0, pplx: f[7] === 'PPLX' });
+  cities.push({ name: clean(f[1]), ascii: clean(f[2]), lat: Number(f[4]), lon: Number(f[5]), country: f[8], population: Number(f[14]) || 0, pplx: f[7] === 'PPLX', pplc: f[7] === 'PPLC' });
 }
 
 // Quartiers (PPLX) : un même nom dans le même pays à moins de ~1 km d'un autre quartier gardé est un doublon ;
@@ -137,3 +137,22 @@ const out =
 const target = path.join(__dirname, '..', '..', 'extension', 'data', 'places.js');
 fs.writeFileSync(target, out);
 console.log(rows.length, 'lieux,', Buffer.byteLength(out), 'octets ;', asciiAlts, 'noms ASCII ajoutés ; écartés :', JSON.stringify(dropped), '; quartiers en double retirés :', pplxDupes, '; quartiers en fin de fichier :', rows.filter((r) => r.pplx).length);
+
+// Point d'un pays entier (lieu « tout le pays » du carnet) : sa capitale (GeoNames PPLC ; s'il y en a plusieurs, la
+// plus peuplée), à défaut son lieu le plus peuplé. Écrit dans extension/data/countries.js : PLACE_COUNTRIES[ISO2] = [lat, lon]
+// en millièmes de degré, comme places.js.
+const capitals = new Map();
+for (const c of cities) {
+  if (!c.country) continue;
+  const cur = capitals.get(c.country);
+  const better = !cur || (c.pplc && !cur.pplc) || (c.pplc === cur.pplc && c.population > cur.population);
+  if (better) capitals.set(c.country, c);
+}
+const countryLines = [...capitals.keys()].sort().map((cc) => `  ${cc}: [${trim(capitals.get(cc).lat)}, ${trim(capitals.get(cc).lon)}]`);
+const countriesOut =
+  '// Point de chaque pays pour un lieu « tout le pays » : sa capitale (GeoNames PPLC), à défaut son lieu le plus peuplé.\n' +
+  '// GeoNames cities500 (CC BY 4.0). Fichier généré par tools/geo/build-places.js, ne pas modifier à la main.\n' +
+  '// PLACE_COUNTRIES[ISO2] = [lat, lon] en millièmes de degré.\n' +
+  'const PLACE_COUNTRIES = {\n' + countryLines.join(',\n') + '\n};\n';
+fs.writeFileSync(path.join(__dirname, '..', '..', 'extension', 'data', 'countries.js'), countriesOut);
+console.log(capitals.size, 'pays ;', [...capitals.values()].filter((c) => c.pplc).length, 'avec une capitale PPLC');

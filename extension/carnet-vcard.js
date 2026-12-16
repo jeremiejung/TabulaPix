@@ -318,8 +318,9 @@ function cardFields(props) {
   const telP = pick(all("tel").filter((p) => text(p)), (p) => (mobile(p) ? 0 : 1000) + prefRank(p));
   const phone = text(telP).replace(/^tel:/i, "");
 
-  // Chaque ADR avec une ville devient un lieu (5 au plus) : préférée d'abord, puis l'ordre du fichier.
-  const adrs = all("adr").map((p, i) => ({ p, i, c: comps(p) })).filter((x) => x.c[3]).sort((a, b) => prefRank(a.p) - prefRank(b.p) || a.i - b.i)
+  // Chaque ADR avec une ville devient un lieu (5 au plus) : préférée d'abord, puis l'ordre du fichier. Un pays
+  // sans ville devient un pays entier (« tout le pays »), si ce pays est reconnu.
+  const adrs = all("adr").map((p, i) => ({ p, i, c: comps(p) })).filter((x) => x.c[3] || x.c[6]).sort((a, b) => prefRank(a.p) - prefRank(b.p) || a.i - b.i)
     .slice(0, VCARD_MAX_PLACES).map((x) => ({ city: clip(x.c[3]), countryText: x.c[6] || "" }));
   // Adresses web : la première URL en https devient le site, les autres et les profils des liens (5 au plus,
   // normalize s'en charge). Une adresse en http est écartée et comptée ; toute autre adresse refusée est écartée
@@ -370,13 +371,19 @@ function contactsFromVcards(bufs) {
       const { adrs, geo, urlsDropped: dropped, ...p } = f;
       urlsDropped += dropped;
       p.places = adrs.map((a) => {
+        if (!a.city) { // pays seul : le pays entier, point de sa capitale ; pays inconnu : rien
+          const pt = a.country && countryPoint(a.country);
+          return pt ? { city: "", country: a.country, lat: pt.lat, lon: pt.lon, whole: true } : null;
+        }
         const pl = { city: a.city, country: a.country, lat: null, lon: null };
         if (a.country || !a.countryText) {
           const hit = a.country ? places.place(a.city, a.country) : places.placeNoCountry(a.city, counts);
           if (hit) { pl.lat = hit.lat; pl.lon = hit.lon; if (!pl.country) pl.country = hit.country; }
         }
         return pl;
-      });
+      }).filter(Boolean);
+      // Un pays entier n'ajoute rien si une ville du même pays est déjà là (adresse sans ville en plus d'une adresse complète).
+      p.places = p.places.filter((pl) => !pl.whole || !p.places.some((o) => !o.whole && o.country === pl.country));
       if (geo) {
         if (p.places.length) Object.assign(p.places[0], { lat: geo.lat, lon: geo.lon });
         else p.places.push({ city: "", country: "", lat: geo.lat, lon: geo.lon });
