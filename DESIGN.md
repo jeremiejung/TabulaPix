@@ -33,6 +33,13 @@ colors:
   dark-tabbar: "#0c0d0e"
   dark-tab: "#26272a"
   dark-pix: "#c8463f"
+  dark-pix-text: "#d65a52"
+  err: "#c62828"
+  dark-err: "#ff8a80"
+  err-muted: "#8f3a36"
+  dark-err-muted: "#d98a84"
+  pin-ink: "#141414"
+  pin-halo: "#ffffff"
 typography:
   display:
     fontFamily: Libre Franklin
@@ -68,6 +75,8 @@ rounded:
   folder: 9px (top-right corner in pixels)
   tab: 8px 8px 0 0
   input: 7px (top-right corner in pixels)
+  control: 7px (the extension's buttons and fields; its search button keeps its pixel corner)
+  box: 0 (the address book's dialogs and lock box: square, top-right corner cut as a staircase)
   count: 999px (pill)
   tab-icon: 3px
 spacing:
@@ -103,8 +112,8 @@ components:
 - **Logo**: a frame rounded on the left and square at the bottom right, whose top-right corner is drawn in big pixels (two steps the width of the stroke), with that corner pixel in red `#a8302c`; a thin pixel text cursor (split bars) inside; a magnifier in the same red at the bottom right. The 16 px icon is drawn pixel by pixel (`extension/icons/icon-16.svg`); larger sizes come from `icon.svg`. In dark mode, the extension's header and the site (masthead, demo) show a dark variant (`icon-{16,32}-dark`, `tabulapix-{16,32}-dark.svg`): light outline, dark inside, white cursor, the dark-mode red. The toolbar icon, the store and the favicon keep the light icon, which reads on both backgrounds (Chrome's theme is not the system's).
 - **Search button**: dark grey `#3a3b3e` (`#4a4c50` in dark), white text; its top-right corner is a pixel staircase, then a transparent gap, then two red pixels; its bottom-right corner is square. The two red pixels go away on hover (the staircase stays), in the extension and on the site. The site's install button is the same button.
 - **Keyword field** (extension): a border one pixel thick (3 px), the top-right corner as a staircase with the logo's red pixel on the step, the bottom-right corner square; on focus the border turns to ink.
-- **Pixel corners elsewhere**: folder titles and blocks in the extension (the button's staircase, bottom-right corner square; the two red pixels appear when the folder — its title or one of its agencies — is hovered), the demo's folder rows on the site. Nothing else gets one.
-- **Red**: only in touches — the logo's pixel and magnifier, the button's two pixels. Bright red stays for errors and irreversible actions in the extension, never as a fill for an ordinary action.
+- **Pixel corners elsewhere**: folder titles and blocks in the extension (the button's staircase, bottom-right corner square; the two red pixels appear when the folder — its title or one of its agencies — is hovered), the demo's folder rows on the site. In the photographer address book (`carnet.html`): the primary action of each screen and dialog (Créer le carnet / Déverrouiller, Enregistrer, Exporter…) is the search button, two red pixels included; the « Lieu ou nom » field is the keyword field; dialogs and the lock box are square boxes whose top-right corner is cut as the staircase, without red. The list itself has no pixel object besides its field (adding an entry is occasional). Nothing else gets one. The tokens and rules live in `extension/pix.css`, shared by both pages.
+- **Red**: only in touches — the logo's pixel and magnifier, the button's two pixels. Bright red (`err`) stays for errors and irreversible actions in the extension, never as a fill for an ordinary action; a muted red (`err-muted`) marks an irreversible action that is kept out of the way (« Effacer le carnet » at the end of the address book's tools). The signature's ♡ and dots use the pixels' red, lightened in dark mode (`dark-pix-text`) so 11 px text reads at 4.5:1.
 
 ## Overview
 
@@ -138,7 +147,8 @@ One self-hosted OFL variable face, **Libre Franklin** (`docs/assets/fonts/`, rom
 
 ## Components
 
-- **Masthead**: thick top rule, logo + "TabulaPix", language link, thin bottom rule. Nothing else in it.
+- **Masthead**: thick top rule, logo + "TabulaPix", language link, thin bottom rule. Nothing else in it. The extension's secondary pages (the photographer address book) use the same masthead: thick rule, the 16 px icon, « TabulaPix · Photographes », thin rule, and the page's one global action at the right (« Verrouiller », hidden while locked, its place kept).
+- **Map pins** (address book): small square pixels in ink (`pin-ink`) with a white halo (`pin-halo`) in both themes, so they read on light tiles; a 24 px transparent box around each is the click target. The pin of a hovered or focused entry grows and gets an ink ring, and the entry's row is tinted, both ways. The starting place is an ink cross with a white halo and a hollow pixel at its centre; the pin being placed is a hollow square.
 - **Install button**: the extension's search button (grey, pixel corner, two red pixels), "Ajouter à Chrome" / "Add to Chrome", alone (the source code link is in the footer only); clearly larger than the demo's button (56 px against 38 px: it is the page's only real action); under it the fine print (free, for Chrome on a computer; about fifty agencies, press services and search engines come ready; agency subscriptions still needed). On touch devices without a mouse (`(hover: none) and (pointer: coarse)`, where the store cannot install), the same button reads "Recevoir le lien sur mon ordinateur" / "Send the link to my computer": it opens the phone's share sheet with the site's address, or a prefilled mail without it (also without JavaScript); the fine print says it installs in Chrome on a computer. CSS picks the version, so nothing jumps; nothing is sent by the site.
 - **Demo popup**: icon + name, keywords input (pixel-thick border, staircase corner with the red pixel, as in the extension), the grey search button with the tab count, eight tinted folder rows with pixel corners and the same counts as the capture (6 tabs; People, Services presse, Archives and Moteurs de recherche at 0), no checkbox glyph. Each row is a toggle button, as the folder checkbox of the extension: a click ticks all its agencies (from none or some) or none (from all), with `aria-pressed` true / mixed / false; the count and the button's tab count follow, and the tabs open at the next search (narrower when there are many, as in Chrome). The demo button never disables: a new search restarts the opening and keeps focus (`aria-busy` while tabs open); an empty field puts the example back in the field. While nobody touches it, the demo plays by itself when in view: five example searches of a picture desk (one of them boolean) come in a random order — each comes back only once all the others have been shown, never twice in a row — the query is typed letter by letter, the button presses, the tabs open, a 5 s pause, the field is erased and it starts again. On arrival the field starts empty and the first example is typed too (without JavaScript or under reduced motion, the page keeps the first example and its tabs already shown); the tabs of a search stay until the next one is launched (the strip is never empty during the loop; with no tab at all, on arrival, the frame under the strip is transparent, a browser at rest), and if the visitor takes over mid-typing, the tabs catch up with the field; the status line keeps its place (hidden, never emptied: no layout jump), the live region stays silent during autoplay, and the first focus or pointer on the form hands control to the visitor for good. No autoplay under `prefers-reduced-motion`.
 - **Browser strip**: rounded tabs; "Page en cours" / "Current page" then one tab per agency with a small icon in the folder's colour (a white abstract shape, different on each tab, never an agency logo) and the keywords as the title (folder name as screen-reader text); one row on phones, the last tabs fading out; a line under it with the count only.

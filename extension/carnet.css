@@ -32,9 +32,10 @@ button, input, textarea { font: inherit; color: inherit; }
 .mast-sep { color: var(--muted); font-weight: 400; }
 .mast-btn { min-height: 28px; padding: 0 10px; font-size: 12px; }
 body.locked #lockNow { visibility: hidden; } /* rien à verrouiller (verrou, carnet désactivé) ; sa place reste : le bandeau ne bouge pas */
-h2 { margin: 0; font-size: 15px; font-weight: 750; }
+h2 { margin: 0; font-size: 16px; font-weight: 750; }
 
-/* Champs et boutons, comme dans la fenêtre de TabulaPix */
+/* Champs et boutons, comme dans la fenêtre de TabulaPix. Tailles de texte : celles de la fenêtre (11, 12, 13, 14, 16 px),
+   et 20 px pour le titre de l'écran de verrou. Arrondis : 7 px pour les contrôles ; boîtes et marqueurs à angles droits. */
 .lbl { display: block; margin: 10px 0 3px; font-size: 12px; font-weight: 650; color: var(--ink-2); }
 input:not([type=checkbox]), textarea { width: 100%; padding: 7px 9px; border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); border-radius: var(--r-control); background: var(--card); }
 input:focus-visible, textarea:focus-visible { outline-offset: 0; }
@@ -63,9 +64,9 @@ textarea { resize: vertical; }
 body.locked #bookView { visibility: hidden; }
 .lock { position: absolute; inset: 0; z-index: 1100; overflow: auto; background: var(--paper); padding: 40px 16px; }
 .lock-box { max-width: 420px; margin: 0 auto; padding: 22px 24px 20px; border: 1px solid var(--hair); }
-.lock-box h2 { font-size: 1.25rem; font-weight: 800; letter-spacing: -.01em; }
+.lock-box h2 { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
 #lockHelp, #offView .help { padding-bottom: 12px; border-bottom: 1px solid var(--hair); }
-.lock-erase { margin: 18px 0 0; font-size: 12.5px; } /* phrase oubliée : discret, sous le bouton */
+.lock-erase { margin: 18px 0 0; font-size: 12px; } /* phrase oubliée : discret, sous le bouton */
 #lockGo { margin-top: 14px; width: 100%; min-height: 38px; }
 .primary.pix-go:disabled { color: var(--muted); background: var(--fold-corner), color-mix(in srgb, var(--ink) 7%, var(--card)); box-shadow: none; }
 #where { padding: 5px 7px; background: var(--q-pix), var(--card); } /* bord, escalier et pixel rouge : pix-field */
@@ -89,8 +90,8 @@ body.locked #bookView { visibility: hidden; }
 .suggest { position: absolute; z-index: 1200; left: 0; right: 0; top: 100%; margin: 2px 0 0; padding: 4px 0; list-style: none; max-height: 280px; overflow: auto; background: var(--card); border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); border-radius: var(--r-control); }
 .suggest li { padding: 6px 10px; cursor: pointer; }
 .suggest li:hover, .suggest li[aria-selected=true] { background: color-mix(in srgb, var(--ink) 9%, var(--card)); }
-.suggest .country { color: var(--muted); font-size: 12.5px; }
-.origin { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-2); }
+.suggest .country { color: var(--muted); font-size: 12px; }
+.origin { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); }
 .origin .link { margin-left: 4px; vertical-align: baseline; min-height: 0; }
 
 .list-head { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
@@ -102,12 +103,12 @@ body.locked #bookView { visibility: hidden; }
 .head { display: flex; align-items: baseline; gap: 8px; }
 .who { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; padding: 2px 4px; margin: 0 -4px; border: 0; border-radius: var(--r-control); background: none; text-align: left; cursor: pointer; }
 .who:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
-.who .name { font-weight: 700; font-size: 14.5px; }
-.who .place { font-size: 12.5px; color: var(--muted); }
+.who .name { font-weight: 700; font-size: 14px; }
+.who .place { font-size: 12px; color: var(--muted); }
 .links { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 2px 0 0; font-size: 12px; }
 .links a { color: var(--ink-2); text-underline-offset: 2px; overflow-wrap: anywhere; }
 .links a:hover { color: var(--ink); }
-.doubt { align-self: center; font-size: 11.5px; color: var(--muted); border-bottom: 1px dotted currentColor; }
+.doubt { align-self: center; font-size: 11px; color: var(--muted); border-bottom: 1px dotted currentColor; }
 .lbl-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .doubt-hint { font-size: 12px; color: var(--muted); } /* à côté de l'étiquette : rien ne bouge quand elle paraît */
 .who .also { font-size: 12px; color: var(--muted); font-style: italic; }
@@ -135,7 +136,7 @@ body.locked #bookView { visibility: hidden; }
 .tools .erase { margin-left: auto; color: var(--err-muted); }
 
 /* Suppression annulable : la ligne laisse place à « supprimée — Annuler » */
-.undo-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 4px 4px 4px 10px; font-size: 12.5px; color: var(--muted); border: 1px dashed color-mix(in srgb, var(--ink) 30%, transparent); border-radius: var(--r-control); }
+.undo-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 4px 4px 4px 10px; font-size: 12px; color: var(--muted); border: 1px dashed color-mix(in srgb, var(--ink) 30%, transparent); border-radius: var(--r-control); }
 .undo-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .cd { --cd-p: 1; position: relative; isolation: isolate; overflow: hidden; height: 26px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--ink) 45%, transparent); border-radius: var(--r-control); background: var(--card); color: var(--ink); font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; cursor: pointer; }
 .cd::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--cd-p) * 100%); background: color-mix(in srgb, var(--ink) 16%, transparent); z-index: -1; transition: width .2s linear; }
