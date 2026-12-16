@@ -63,7 +63,7 @@ textarea { resize: vertical; }
 .stage { position: relative; flex: 1; min-height: 0; display: flex; }
 body.locked #bookView { visibility: hidden; }
 .lock { position: absolute; inset: 0; z-index: 1100; overflow: auto; background: var(--paper); padding: 40px 16px; }
-.lock-box { max-width: 420px; margin: 0 auto; padding: 22px 24px 20px; border: 1px solid var(--hair); }
+.lock-box { max-width: 420px; margin: 0 auto; padding: 22px 24px 20px; border: 1px solid var(--hair); --pix-edge-c: var(--ink-2); } /* l'escalier du coin se voit : un cran plus foncé que le bord */
 .lock-box h2 { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
 #lockHelp, #offView .help { padding-bottom: 12px; border-bottom: 1px solid var(--hair); }
 .lock-erase { margin: 18px 0 0; font-size: 12px; } /* phrase oubliée : discret, sous le bouton */
@@ -134,6 +134,7 @@ body.locked #bookView { visibility: hidden; }
 .head .route { flex: none; height: 24px; } /* sur la ligne de base du nom et des kilomètres */
 .mini { display: inline-flex; align-items: center; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--card); font-size: 12px; font-weight: 600; color: inherit; text-decoration: none; cursor: pointer; }
 .mini:hover { background: color-mix(in srgb, var(--ink) 7%, var(--card)); }
+.empty .link { font-size: inherit; color: var(--ink); }
 .empty { margin: 12px 0 0; padding: 10px; font-size: 13px; color: var(--muted); border: 1px dashed color-mix(in srgb, var(--ink) 28%, transparent); border-radius: var(--r-control); }
 /* Outils sous la liste : partage groupé, phrase secrète à côté, l'effacement seul au bout, en rouge éteint */
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; margin: 16px 0 0; padding-top: 8px; border-top: 1px solid var(--hair); font-size: 12px; }
@@ -154,8 +155,9 @@ body.locked #bookView { visibility: hidden; }
 /* Fiche */
 .person { margin-top: 14px; }
 /* Le titre et Enregistrer / Annuler restent visibles pendant le défilement du formulaire */
-.person h2 { position: sticky; top: -12px; z-index: 2; margin-top: -12px; padding: 20px 0 8px; border-bottom: 2px solid var(--ink); background: var(--paper); }
-.person > .acts { position: sticky; bottom: -16px; z-index: 2; margin: 12px 0 0; padding: 10px 0 26px; margin-bottom: -16px; border-top: 1px solid var(--hair); background: var(--paper); }
+.person h2 { position: sticky; top: -12px; z-index: 2; margin-top: -12px; padding: 20px 0 8px; border-bottom: 2px solid var(--ink); background: var(--paper); box-shadow: -16px 0 0 var(--paper), 16px 0 0 var(--paper); }
+.person > .acts { position: sticky; bottom: -16px; z-index: 2; margin: 12px 0 0; padding: 10px 0 26px; margin-bottom: -16px; border-top: 1px solid var(--hair); background: var(--paper); box-shadow: -16px 0 0 var(--paper), 16px 0 0 var(--paper); }
+/* (les ombres pleines couvrent la marge de la colonne : le filet du lieu actif, à 8 px du bord, ne dépasse pas sous le titre) */
 .del-line { margin: 4px 0 0; padding-top: 12px; border-top: 1px solid var(--hair); }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
 .place-line { display: flex; gap: 8px; align-items: center; }
@@ -221,4 +223,5 @@ dialog::backdrop { background: rgb(20 20 20 / .35); }
   body.map-off #map, body.map-off .map-status, body.map-off .credits { display: none; }
   .map-slot .mapcol { padding: 0; }
   .map-slot #map { height: 40vh; }
+  .side > .credits { padding: 10px 0 0; } /* « Lieux : GeoNames » en bas de la page (voir placeMap), pas entre la carte et la recherche */
 }

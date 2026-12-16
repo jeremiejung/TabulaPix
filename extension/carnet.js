@@ -203,6 +203,7 @@ function openBook() {
 
 function strength() {
   if (lockMode !== "create") return;
+  if ($("lockMsg").textContent === t("carnet.err.short")) $("lockMsg").textContent = ""; // on corrige : l'erreur laisse place à l'indication
   const n = $("pass1").value.length;
   $("strength").textContent = !n ? "" : n < MIN_PASS ? t("carnet.strength.short", { n }) : t(n < 20 ? "carnet.strength.fair" : "carnet.strength.good");
 }
@@ -211,7 +212,7 @@ async function onLockSubmit(e) {
   e.preventDefault();
   const pass = $("pass1").value, msg = $("lockMsg");
   if (lockMode === "create") {
-    if (pass.length < MIN_PASS) { msg.textContent = t("carnet.err.short"); return; }
+    if (pass.length < MIN_PASS) { $("strength").textContent = ""; msg.textContent = t("carnet.err.short"); return; } // dit une fois, en rouge
     if (pass !== $("pass2").value) { msg.textContent = t("carnet.err.mismatch"); return; }
   } else if (!pass) { msg.textContent = t("carnet.err.empty"); return; }
   const btn = $("lockGo"), text = btn.textContent;
@@ -468,12 +469,25 @@ function render(pinsLater = false) {
   $("listTitle").textContent = n === total ? countKey(total) : t("carnet.count.of", { n, total: countKey(total) });
   const empty = $("empty");
   empty.hidden = n > 0;
-  empty.textContent = total ? t("carnet.empty.filter", { q: $("where").value.trim() }) : t("carnet.empty.none");
+  if (total) empty.textContent = t("carnet.empty.filter", { q: $("where").value.trim() });
+  else emptyNone(empty);
   $("origin").hidden = !origin;
   if (origin) $("originText").textContent = origin.label ? t("carnet.origin.place", { place: origin.label }) : t("carnet.origin.point");
   clearTimeout(pinsTimer);
   if (pinsLater) pinsTimer = setTimeout(() => { if (isOpen) drawPins(visiblePeople()); }, 200);
   else drawPins(list);
+}
+// Carnet vide : la phrase et ses deux actions (ajouter une fiche, importer des contacts .vcf), en liens.
+function emptyNone(el) {
+  const act = (key, onClick) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "link inline"; b.textContent = t(key);
+    b.addEventListener("click", onClick);
+    return b;
+  };
+  const parts = t("carnet.empty.none").split(/(\{add\}|\{vcf\})/);
+  el.replaceChildren(...parts.map((x) => (x === "{add}" ? act("carnet.empty.add", () => openForm(null))
+    : x === "{vcf}" ? act("carnet.empty.vcf", () => $("vcardBtn").click()) : x)));
 }
 // Pendant la frappe dans le filtre, les marqueurs sont redessinés une fois la frappe posée (200 ms).
 let pinsTimer = null;
@@ -724,17 +738,23 @@ function openForm(id) {
   $("listPane").hidden = true;
   $("personForm").hidden = false;
   placeMap(); // petit écran : la carte vient près des lieux
-  if (hasCoords(main)) {
-    setSlotPoint(mainSlot, main.lat, main.lon, !isCityPoint(main)); // point déplacé à la main : il le reste
-    map.setView([main.lat, main.lon], Math.max(map.getZoom(), 9), { animate: false });
-  } else slotNote(mainSlot);
+  if (hasCoords(main)) setSlotPoint(mainSlot, main.lat, main.lon, !isCityPoint(main)); // point déplacé à la main : il le reste
+  else slotNote(mainSlot);
   for (const pl of places.slice(1)) addPlaceRow(pl);
+  fitForm();
   renumberSlots();
   render();
   $("personForm").closest(".side").scrollTop = 0; // le formulaire s'ouvre par son début
   $("pfFirst").focus();
 }
 
+// Formulaire ouvert : la carte cadre tous les lieux de la fiche qui ont un point (un seul : centré dessus).
+function fitForm() {
+  if (!editing || !map) return;
+  const pts = editing.slots.filter(hasCoords).map((sl) => [sl.lat, sl.lon]);
+  if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [48, 48], paddingBottomRight: [48, 64], maxZoom: 11, animate: false });
+  else if (pts.length) map.setView(pts[0], Math.max(map.getZoom(), 9), { animate: false });
+}
 // Retire les emplacements en plus et tous les points du formulaire.
 function clearSlots() {
   for (const slot of editing.slots) { slot.combo.close(); dropSlotPoint(slot); if (slot.row) slot.row.remove(); }
@@ -933,6 +953,9 @@ function placeMap() {
   const col = $("mapCol"), inForm = narrowMq.matches && !!editing;
   const home = inForm ? $("pfMapSlot") : $("bookView");
   if (col.parentElement !== home) home.append(col);
+  // Sous 860 px, la mention « Lieux : GeoNames » va en bas de la colonne : la carte touche la recherche.
+  const credits = document.querySelector(".credits"), creditsHome = narrowMq.matches ? document.querySelector(".side") : col;
+  if (credits.parentElement !== creditsHome) creditsHome.append(credits);
   const hidden = mapHidden();
   document.body.classList.toggle("map-off", hidden);
   $("mapToggle").hidden = inForm;
@@ -940,9 +963,8 @@ function placeMap() {
   $("mapToggle").setAttribute("aria-expanded", String(!hidden));
   if (map && !hidden) {
     map.invalidateSize({ animate: false });
-    const slot = editing && (editing.active || editing.slots[0]);
-    if (slot && hasCoords(slot)) map.setView([slot.lat, slot.lon], Math.max(map.getZoom(), 9), { animate: false }); // formulaire : son lieu
-    else if (fitLater && !editing) fitOrigin();
+    if (editing) fitForm(); // formulaire : tous ses lieux
+    else if (fitLater) fitOrigin();
   }
 }
 function wireMapPlace() {
