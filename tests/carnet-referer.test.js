@@ -97,6 +97,11 @@ const waitRule = (sw) => sw.evaluate(async () => { for (let i = 0; i < 50; i++) 
       return { gone, rules: await chrome.declarativeNetRequest.getDynamicRules() };
     });
     check('règle effacée puis remise par le gestionnaire des écouteurs', back.gone && back.rules.length === 1 && back.rules[0].action.requestHeaders[0].value === 'https://tabulapix.com/', JSON.stringify(back));
+    // Branchement dans background.js : installation, démarrage, autorisation accordée.
+    const bg = fs.readFileSync(path.join(EXT, 'background.js'), 'utf8');
+    check('background.js : installRefererRule branché sur onInstalled, onStartup et onAdded (tuiles)',
+      /chrome\.runtime\.onInstalled\.addListener\(installRefererRule\)/.test(bg) && /chrome\.runtime\.onStartup\.addListener\(installRefererRule\)/.test(bg)
+      && /chrome\.permissions\.onAdded\.addListener\(\(p\) => \{ if \(\(p\.origins \|\| \[\]\)\.includes\(CARNET_TILES_ORIGIN\)\) installRefererRule\(\); \}\)/.test(bg));
     check('autorisation des tuiles non accordée d’office', !(await sw.evaluate((o) => chrome.permissions.contains({ origins: [o] }), TILES)));
 
     await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done', carnetEnabled: true })));
@@ -112,6 +117,13 @@ const waitRule = (sw) => sw.evaluate(async () => { for (let i = 0; i < 50; i++) 
     await c.close();
 
     const b = await ctx.newPage(); watch(b);
+    // Les écouteurs onAdded / onRemoved de la page sont gardés, pour les déclencher comme Chrome
+    // (une autorisation ne peut être ni accordée ni retirée pour de vrai ici).
+    await b.addInitScript(() => {
+      window.__permL = { added: [], removed: [] };
+      const keep = (ev, k) => { const orig = ev.addListener.bind(ev); ev.addListener = (fn) => { window.__permL[k].push(fn); return orig(fn); }; };
+      keep(chrome.permissions.onAdded, 'added'); keep(chrome.permissions.onRemoved, 'removed');
+    });
     await b.goto(`chrome-extension://${id}/carnet.html`);
     await b.waitForFunction(() => !document.getElementById('tilesAllow').hidden, null, { timeout: 10000 }).catch(() => {});
     // Carnet créé et ouvert (la carte est cachée tant qu'il est verrouillé).
@@ -120,16 +132,49 @@ const waitRule = (sw) => sw.evaluate(async () => { for (let i = 0; i < 50; i++) 
     await b.click('#lockGo');
     await b.waitForSelector('#bookView', { state: 'visible', timeout: 15000 });
     check('carnet ouvert : le bouton est visible', await b.isVisible('#tilesAllow'));
-    // Clic : la demande part du clic (geste) ; accordée (simulée), bouton et ligne d'état partent et
-    // les tuiles visibles sont redemandées une fois avec un paramètre (pas de 403 repris du cache),
-    // puis l'adresse normale revient pour les suivantes.
-    await b.evaluate(() => { window.__req = []; chrome.permissions.request = async (x) => { window.__req.push({ x, active: navigator.userActivation.isActive }); return true; }; chrome.permissions.contains = async () => true; });
+    check('page : écouteurs onAdded et onRemoved posés', await b.evaluate(() => window.__permL.added.length === 1 && window.__permL.removed.length === 1));
+    // Clic : la demande part du clic (geste) ; accordée (simulée), Chrome déclenche aussi onAdded :
+    // les deux chemins arrivent ensemble. Bouton et ligne d'état partent, et les tuiles visibles sont
+    // redemandées une seule fois avec un paramètre (pas de 403 repris du cache), puis l'adresse
+    // normale revient pour les suivantes.
+    await b.evaluate(() => {
+      window.__req = []; window.__tp = 0;
+      const set = tiles.setUrl.bind(tiles); tiles.setUrl = (u, n) => { if (/\?tp=/.test(u)) window.__tp++; return set(u, n); };
+      chrome.permissions.contains = async () => true;
+      chrome.permissions.request = async (x) => {
+        window.__req.push({ x, active: navigator.userActivation.isActive });
+        for (const fn of window.__permL.added) fn({ origins: [x.origins[0]], permissions: [] });
+        return true;
+      };
+    });
     seen.length = 0;
     await b.click('#tilesAllow'); await b.waitForTimeout(1200);
-    const after = await b.evaluate(() => ({ req: window.__req, hidden: document.getElementById('tilesAllow').hidden, status: document.getElementById('mapStatus').textContent, url: tiles._url }));
+    const after = await b.evaluate(() => ({ req: window.__req, hidden: document.getElementById('tilesAllow').hidden, status: document.getElementById('mapStatus').textContent, url: tiles._url, tp: window.__tp }));
     const fresh = fromExt();
+    check('accordée par les deux chemins à la fois (réponse et onAdded) : un seul cycle ?tp=', after.tp === 1 && new Set(fresh.map((x) => x.url.split('?tp=')[1])).size === 1, JSON.stringify({ tp: after.tp, urls: fresh.map((x) => x.url).slice(0, 4) }));
     check('bouton : demande tile.openstreetmap.org depuis le clic, puis bouton et ligne d’état partent', after.req.length === 1 && after.req[0].x.origins[0] === 'https://tile.openstreetmap.org/*' && after.req[0].active && after.hidden && after.status === '', JSON.stringify(after));
     check('accordée : tuiles visibles redemandées une fois hors cache (?tp=), adresse normale ensuite', fresh.length > 0 && fresh.every((x) => /\?tp=/.test(x.url)) && after.url === 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', JSON.stringify({ fresh: fresh.slice(0, 2), url: after.url }));
+    // onRemoved (autorisation retirée ailleurs) : bouton et ligne d'état reviennent ; onAdded : ils repartent.
+    await b.evaluate(() => { chrome.permissions.contains = async () => false; for (const fn of window.__permL.removed) fn({ origins: ['https://tile.openstreetmap.org/*'], permissions: [] }); });
+    await b.waitForTimeout(300);
+    const rem = await b.evaluate(() => ({ btn: !document.getElementById('tilesAllow').hidden, status: document.getElementById('mapStatus').textContent }));
+    check('onRemoved : bouton et ligne d’état reviennent', rem.btn && rem.status === "Sans l'autorisation, OpenStreetMap refuse les fonds de carte.", JSON.stringify(rem));
+    // onAdded et un second appel du gestionnaire au même moment ; la pose de la règle est retenue puis
+    // relâchée d'un coup, pour que les deux appels reprennent ensemble (le pire cas) : un seul cycle ?tp=.
+    await b.evaluate(() => {
+      window.__tp = 0; chrome.permissions.contains = async () => true;
+      let open; const gate = new Promise((ok) => { open = ok; });
+      installCarnetRefererRule = () => gate; // règle déjà posée : seule l'attente compte ici
+      for (const fn of window.__permL.added) fn({ origins: ['https://tile.openstreetmap.org/*'], permissions: [] });
+      onTilesGranted();
+      setTimeout(open, 50);
+    });
+    await b.waitForTimeout(900);
+    const add = await b.evaluate(() => ({ btn: !document.getElementById('tilesAllow').hidden, status: document.getElementById('mapStatus').textContent, tp: window.__tp }));
+    check('onAdded (avec un second appel simultané) : bouton et ligne d’état repartent, tuiles redemandées une seule fois', !add.btn && add.status === '' && add.tp === 1, JSON.stringify(add));
+    await b.evaluate(() => { for (const fn of window.__permL.added) fn({ origins: ['https://example.net/*'], permissions: [] }); });
+    await b.waitForTimeout(300);
+    check('onAdded pour un autre site : rien ne change', await b.evaluate(() => window.__tp === 1));
     // Autre serveur de tuiles en échec : pas de bouton.
     await sw.evaluate(() => chrome.storage.local.set({ carnetTiles: 'https://tiles.example.org/{z}/{x}/{y}.png' }));
     await ctx.route('https://tiles.example.org/**', (route) => route.abort());
@@ -175,6 +220,14 @@ const waitRule = (sw) => sw.evaluate(async () => { for (let i = 0; i < 50; i++) 
     await p.check('#carnetOn'); await p.waitForTimeout(400);
     check('Options : accordée, pas de phrase', await p.evaluate(() => window.__req.length === 1 && document.getElementById('carnetPermNote').hidden));
     await p.uncheck('#carnetOn'); await p.waitForTimeout(300);
+    // Décoché pendant la demande, puis accordée : l'accès est rendu une fois la réponse arrivée.
+    await p.evaluate(() => { window.__rm = []; let ok; window.__answer = () => ok(true); chrome.permissions.request = () => new Promise((r) => { ok = r; }); });
+    await p.check('#carnetOn'); await p.waitForTimeout(200);
+    await p.uncheck('#carnetOn'); await p.waitForTimeout(200);
+    const rmBefore = await p.evaluate(() => window.__rm.length);
+    await p.evaluate(() => window.__answer()); await p.waitForTimeout(300);
+    const late = await p.evaluate(() => window.__rm.map((x) => x.origins[0]));
+    check('Options : décoché pendant la demande, accordée ensuite : l’accès est rendu', rmBefore === 1 && late.length === 2 && late.every((o) => o === 'https://tile.openstreetmap.org/*'), JSON.stringify({ rmBefore, late }));
     // Autre serveur de tuiles dans les Options : rien à demander.
     await sw.evaluate(() => chrome.storage.local.set({ carnetTiles: 'https://tiles.example.org/{z}/{x}/{y}.png' }));
     await p.reload(); await p.waitForSelector('#list li'); await p.click('#settings'); await p.waitForTimeout(300);
@@ -212,6 +265,25 @@ const waitRule = (sw) => sw.evaluate(async () => { for (let i = 0; i < 50; i++) 
     await f.waitForTimeout(300);
     check('usine : l’autorisation du serveur de tuiles est retirée', removed.some((x) => (x.origins || []).includes(TILES)), JSON.stringify(removed));
     await ctx.close();
+  }
+
+  // --- démarrage du navigateur : règle effacée, puis remise au lancement suivant du même profil ---
+  {
+    const prof = fs.mkdtempSync(path.join(OUT, 'profile-'));
+    const go = async () => {
+      const ctx = await chromium.launchPersistentContext(prof, { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+      let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
+      return { ctx, sw };
+    };
+    let { ctx, sw } = await go();
+    await waitRule(sw);
+    const gone = await sw.evaluate(async () => { await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [1] }); return (await chrome.declarativeNetRequest.getDynamicRules()).length; });
+    await ctx.close();
+    ({ ctx, sw } = await go());
+    const again = await waitRule(sw);
+    check('nouveau lancement du navigateur : la règle effacée est remise', gone === 0 && again.length === 1 && again[0].action.requestHeaders[0].value === REF, JSON.stringify({ gone, again }));
+    await ctx.close();
+    fs.rmSync(prof, { recursive: true, force: true });
   }
 
   // --- copie de test, autorisation accordée : l'en-tête sur le réseau ---

@@ -269,4 +269,4 @@ async function addPerson(p, f) {
   check('sans tuiles : le tri par distance marche', o2[0] === 'Martin Durand, Colmar', JSON.stringify(o2));
   console.log('erreurs', JSON.stringify(B.errs));
   await B.ctx.close();
-})();
+})().finally(() => fs.rmSync(EXT, { recursive: true, force: true })); // copie de test retirée

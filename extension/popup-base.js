@@ -555,8 +555,10 @@ carnetOn.addEventListener("change", async () => {
   await renderCarnet();
   showSaved(document.getElementById("carnetSaved"), t("opt.saved"));
   if (!asked) return;
-  await asked;
+  const granted = await asked;
   carnetAsking = false;
+  // Décoché pendant la demande : l'accès accordé entre-temps est rendu.
+  if (granted && !carnetOn.checked) await chrome.permissions.remove({ origins: [CARNET_TILES_ORIGIN] }).catch(() => {});
   await renderCarnet();
 });
 

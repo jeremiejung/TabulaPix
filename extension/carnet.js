@@ -52,11 +52,17 @@ function reloadTilesFresh() {
   tiles.setUrl(url + (url.includes("?") ? "&" : "?") + "tp=" + Date.now().toString(36));
 }
 // Autorisation accordée (ici ou dans les Options) : règle reposée, tuiles redemandées avec le Referer.
-async function onTilesGranted() {
-  await installCarnetRefererRule().catch(() => {}); // aussi posée par l'arrière-plan ; sans risque deux fois
-  const was = tilesBlocked;
-  await checkTilesPermission();
-  if (was && !tilesBlocked && tileUrlNow === CARNET_TILES_DEFAULT) reloadTilesFresh();
+// Appelée deux fois pour une même autorisation (réponse de la demande et permissions.onAdded) :
+// les appels simultanés partagent le même travail, et les tuiles ne sont redemandées qu'une fois.
+let granting = null;
+function onTilesGranted() {
+  if (!granting) granting = (async () => {
+    await installCarnetRefererRule().catch(() => {}); // aussi posée par l'arrière-plan ; sans risque deux fois
+    const was = tilesBlocked;
+    await checkTilesPermission();
+    if (was && !tilesBlocked && tileUrlNow === CARNET_TILES_DEFAULT) reloadTilesFresh();
+  })().finally(() => { granting = null; });
+  return granting;
 }
 function wireTilesAllow() {
   $("tilesAllow").addEventListener("click", () => {
