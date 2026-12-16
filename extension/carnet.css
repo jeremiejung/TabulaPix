@@ -148,7 +148,7 @@ body.locked #bookView { visibility: hidden; }
 .person { margin-top: 14px; }
 /* Le titre et Enregistrer / Annuler restent visibles pendant le défilement du formulaire */
 .person h2 { position: sticky; top: -12px; z-index: 2; margin-top: -12px; padding: 20px 0 8px; border-bottom: 2px solid var(--ink); background: var(--paper); }
-.person > .acts { position: sticky; bottom: 0; z-index: 2; margin: 12px 0 0; padding: 10px 0; border-top: 1px solid var(--hair); background: var(--paper); }
+.person > .acts { position: sticky; bottom: -16px; z-index: 2; margin: 12px 0 0; padding: 10px 0 26px; margin-bottom: -16px; border-top: 1px solid var(--hair); background: var(--paper); }
 .del-line { margin: 4px 0 0; padding-top: 12px; border-top: 1px solid var(--hair); }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
 .place-line { display: flex; gap: 8px; align-items: center; }
