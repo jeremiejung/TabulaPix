@@ -314,6 +314,7 @@ function linkWords(url) {
   try { host = new URL(url).hostname; } catch { /* adresse illisible : son nom suffit */ }
   return [l.text, host].join(" ");
 }
+const LINKS_SHOWN = 2; // liens montrés d'emblée sur une ligne de la liste
 // Liens d'une fiche, en petit sous son nom. Texte seulement (textContent) ; ouverts dans un onglet au clic,
 // sans Referer ni accès à cette page. Rien n'est chargé avant le clic.
 function webLinks(p) {
@@ -330,6 +331,17 @@ function webLinks(p) {
     a.target = "_blank"; a.rel = "noopener noreferrer";
     a.setAttribute("aria-label", t("carnet.link.aria", { label: text, name: fullName(p) }));
     box.append(a);
+  }
+  // Au-delà de deux liens : « +n liens », qui montre les autres sur place (le focus va au premier montré).
+  const extra = [...box.children].slice(LINKS_SHOWN);
+  if (extra.length) {
+    for (const a of extra) a.hidden = true;
+    const more = document.createElement("button");
+    more.type = "button"; more.className = "more";
+    more.textContent = t(extra.length === 1 ? "carnet.links.more.one" : "carnet.links.more", { n: extra.length });
+    more.setAttribute("aria-label", t(extra.length === 1 ? "carnet.links.more.aria.one" : "carnet.links.more.aria", { n: extra.length, name: fullName(p) }));
+    more.addEventListener("click", () => { for (const a of extra) a.hidden = false; more.remove(); extra[0].focus(); });
+    box.append(more);
   }
   return box.children.length ? box : null;
 }

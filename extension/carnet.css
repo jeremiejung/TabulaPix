@@ -92,7 +92,8 @@ body.locked #bookView { visibility: hidden; }
 .suggest li:hover, .suggest li[aria-selected=true] { background: color-mix(in srgb, var(--ink) 9%, var(--card)); }
 .suggest .country { color: var(--muted); font-size: 12px; }
 .origin { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); }
-.origin .link { margin-left: 4px; vertical-align: baseline; min-height: 0; }
+.origin .link { position: relative; margin-left: 4px; vertical-align: baseline; min-height: 0; }
+.origin .link::after { content: ""; position: absolute; inset: -4px -4px; } /* « Retirer » : 17 px de haut à l'œil, 25 px au clic */
 
 .list-head { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
 .count-title { flex: 1; font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
@@ -102,12 +103,17 @@ body.locked #bookView { visibility: hidden; }
 #people > li.hot { box-shadow: -8px 0 0 color-mix(in srgb, var(--ink) 5%, var(--paper)), 8px 0 0 color-mix(in srgb, var(--ink) 5%, var(--paper)); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); } /* ligne dont le marqueur est survolé */
 .head { display: flex; align-items: baseline; gap: 8px; }
 .who { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; padding: 2px 4px; margin: 0 -4px; border: 0; border-radius: var(--r-control); background: none; text-align: left; cursor: pointer; }
-.who:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .who .name { font-weight: 700; font-size: 14px; }
 .who .place { font-size: 12px; color: var(--muted); }
 .links { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 2px 0 0; font-size: 12px; }
-.links a { color: var(--ink-2); text-underline-offset: 2px; overflow-wrap: anywhere; }
-.links a:hover { color: var(--ink); }
+/* Site et liens : en retrait (encre atténuée, sans soulignement) ; soulignés au survol et au focus. Au-delà de deux,
+   « +n liens » montre les autres sur place. E-mail et téléphone restent la ligne de contact, à l'encre. */
+.links a { color: var(--muted); text-decoration: none; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.links a:hover, .links a:focus-visible { color: var(--ink); text-decoration: underline; }
+.links .more { padding: 0; border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; position: relative; }
+.links .more:hover, .links .more:focus-visible { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+.links a, .links .more { position: relative; }
+.links a::after, .links .more::after { content: ""; position: absolute; inset: -4px -3px; }
 .doubt { align-self: center; font-size: 11px; color: var(--muted); border-bottom: 1px dotted currentColor; }
 .lbl-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .doubt-hint { font-size: 12px; color: var(--muted); } /* à côté de l'étiquette : rien ne bouge quand elle paraît */
@@ -118,7 +124,8 @@ body.locked #bookView { visibility: hidden; }
 /* Ligne d'une fiche : email et téléphone en liens texte, chacun suivi d'un bouton « copier » (icône, cible de 24 px) */
 .contact { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin: 2px 0 0; font-size: 13px; }
 .contact-item { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
-.contact a { color: var(--ink); text-underline-offset: 2px; overflow-wrap: anywhere; }
+.contact a { position: relative; color: var(--ink); text-underline-offset: 2px; overflow-wrap: anywhere; }
+.contact a::after { content: ""; position: absolute; inset: -3px -2px; } /* 18 px de texte, 24 px au clic */
 .contact .tel { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .copy { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r-control); background: none; color: var(--muted); cursor: pointer; }
 .copy:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
