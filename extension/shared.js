@@ -45,6 +45,22 @@ async function installCarnetRefererRule() {
   if (!chrome.declarativeNetRequest) return;
   await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [CARNET_REFERER_RULE_ID], addRules: [carnetRefererRule(chrome.runtime.id)] });
 }
+// Ouvre le carnet : son onglet s'il est déjà ouvert (onglet et fenêtre mis devant), sinon un nouvel onglet.
+// Pour la fenêtre (bouton, lien, Options) et l'arrière-plan (menu de l'icône, raccourci). Lève en cas d'échec.
+async function openCarnetTab() {
+  const url = chrome.runtime.getURL("carnet.html");
+  let [tab] = await chrome.tabs.query({ url }).catch(() => []);
+  if (!tab && chrome.runtime.getContexts) {
+    const [c] = await chrome.runtime.getContexts({ contextTypes: ["TAB"], documentUrls: [url] }).catch(() => []);
+    if (c && c.tabId >= 0) tab = await chrome.tabs.get(c.tabId).catch(() => undefined);
+  }
+  if (tab) {
+    await chrome.tabs.update(tab.id, { active: true });
+    await chrome.windows.update(tab.windowId, { focused: true });
+  } else {
+    await chrome.tabs.create({ url });
+  }
+}
 const OPTION_BY_ID = new Map(OPTIONS.map((o) => [o.id, o]));
 
 // Valeur effective d'une option : celle de l'utilisateur si elle est valide,

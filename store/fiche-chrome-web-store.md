@@ -115,6 +115,12 @@ On agency sites the extension is allowed to access, injects a small function tha
 Lets the user keep TabulaPix open in Chrome's side panel ("Keep open" button) to chain several searches.
 ```
 
+**contextMenus**
+
+```text
+Adds one item, "Photographer address book", to the menu shown when the user right-clicks the TabulaPix toolbar icon, only while the optional address book is turned on. It opens the address book page. Nothing is read.
+```
+
 **declarativeNetRequestWithHostAccess**
 
 ```text

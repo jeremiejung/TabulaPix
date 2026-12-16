@@ -66,6 +66,17 @@ html.panel body { width: auto; }
 #organize[aria-pressed="true"] { background: var(--ink-btn); color: var(--on-accent); border-color: var(--ink-btn); padding: 0 9px 0 7px; }
 #organize[aria-pressed="true"] .done { display: inline; }
 #pin[aria-pressed="true"] { background: color-mix(in srgb, CanvasText 9%, Canvas); border-color: color-mix(in srgb, CanvasText 45%, Canvas); } /* colonne : enfoncé, sans peser comme « Terminé » */
+/* Bouton « Photographes » (carnet activé) : une icône de plus. Pour que l'en-tête tienne, « Modifier »
+   passe en icône dans le popup, « Options » dans une colonne de moins de 360 px ; leur nom reste dans
+   l'infobulle et pour les lecteurs d'écran. Pendant la modification de la liste, le bouton Photographes
+   s'efface : « Terminé » reste écrit (les messages y renvoient). */
+html:not(.panel) header:has(#carnetBtn:not([hidden])) #organize:not([aria-pressed="true"]) .lbl { display: none !important; }
+html:not(.panel) header:has(#carnetBtn:not([hidden])) #organize:not([aria-pressed="true"]) { padding: 0 6px; }
+header:has(#organize[aria-pressed="true"]) #carnetBtn { display: none; }
+@media (max-width: 359px) {
+  html.panel header:has(#carnetBtn:not([hidden])) #settings .lbl { display: none; }
+  html.panel header:has(#carnetBtn:not([hidden])) #settings { padding: 0 6px; }
+}
 @media (prefers-color-scheme: dark) { #pin[aria-pressed="true"] { background: color-mix(in srgb, CanvasText 26%, Canvas); border-color: color-mix(in srgb, CanvasText 75%, Canvas); } } /* en sombre, un gris plus clair : l'état se voit */
 
 input[type=search] { width: 100%; box-sizing: border-box; padding: 7px 9px; font-size: 14px; border: 1px solid color-mix(in srgb, CanvasText 35%, transparent); border-radius: var(--r-control); background: Canvas; color: inherit; }
@@ -385,9 +396,13 @@ code { font-size: 12px; }
 /* Lignes serrées, mais une zone cliquable de 24 px gardée (marges négatives). */
 .credit p { line-height: 15px; }
 .credit p + p { margin-top: 2px; }
-/* Lien vers le carnet de photographes (activé) : discret, en tête du pied de page, sous la liste */
-.credit .carnet-foot { margin: 0 0 6px; white-space: normal; font-size: 12px; }
-.credit .carnet-foot .link { min-height: 24px; color: inherit; }
+/* Lien vers le carnet de photographes (activé) : discret, juste au-dessus de la signature, sous la liste.
+   Dans la colonne, il reste collé en bas de la fenêtre (sur un filet), la liste défilant au-dessus. */
+.carnet-foot { margin: 14px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
+.carnet-foot .link { min-height: 24px; color: inherit; }
+.carnet-foot:not([hidden]) + .credit { margin-top: 6px; }
+html.panel .carnet-foot { position: sticky; bottom: 0; z-index: 5; margin: auto -12px 0; padding: 4px 12px; border-top: 1px solid var(--line); background: Canvas; }
+html.panel .carnet-foot:not([hidden]) + .credit { margin-top: 0; }
 #carnetOpenLine { margin: 4px 0 6px; }
 .credit .px { color: var(--pix); } /* ♡, point final, points de la version : le rouge des pixels */
 @media (prefers-color-scheme: dark) { .credit .px { color: #d65a52; } } /* texte de 11 px : le même rouge, éclairci pour se lire (4,5:1) */

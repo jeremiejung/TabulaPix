@@ -159,6 +159,32 @@ chrome.runtime.onInstalled.addListener(installRefererRule);
 chrome.runtime.onStartup.addListener(installRefererRule);
 chrome.permissions.onAdded.addListener((p) => { if ((p.origins || []).includes(CARNET_TILES_ORIGIN)) installRefererRule(); });
 
+// Carnet : « Carnet de photographes » dans le menu du clic droit sur l'icône de TabulaPix, seulement
+// quand le carnet est activé ; et un raccourci clavier facultatif (« open-carnet », sans touche proposée),
+// sans effet quand le carnet est désactivé. Les deux ouvrent l'onglet du carnet ou le ramènent devant.
+const CARNET_MENU_ID = "open-carnet";
+let carnetMenuQueue = Promise.resolve();
+const carnetEnabled = async () => (await chrome.storage.local.get(CARNET_ON_KEY))[CARNET_ON_KEY] === true;
+function syncCarnetMenu() {
+  if (!chrome.contextMenus) return Promise.resolve();
+  carnetMenuQueue = carnetMenuQueue.then(async () => {
+    const on = await carnetEnabled();
+    await loadLang();
+    await chrome.contextMenus.removeAll(); // le seul élément de menu de TabulaPix
+    if (on) await new Promise((done) => chrome.contextMenus.create({ id: CARNET_MENU_ID, title: t("carnet.menu"), contexts: ["action"] }, () => { void chrome.runtime.lastError; done(); }));
+  }).catch(() => {});
+  return carnetMenuQueue;
+}
+chrome.runtime.onInstalled.addListener(() => syncCarnetMenu());
+chrome.runtime.onStartup.addListener(() => syncCarnetMenu());
+chrome.storage.onChanged.addListener((changes, area) => { if (area === "local" && (CARNET_ON_KEY in changes || LANG_KEY in changes)) syncCarnetMenu(); });
+if (chrome.contextMenus) chrome.contextMenus.onClicked.addListener((info) => {
+  if (info.menuItemId === CARNET_MENU_ID) carnetEnabled().then((on) => (on ? openCarnetTab() : syncCarnetMenu())).catch(() => {});
+});
+chrome.commands.onCommand.addListener((command) => {
+  if (command === CARNET_MENU_ID) carnetEnabled().then((on) => { if (on) return openCarnetTab(); }).catch(() => {});
+});
+
 // Ne garde que les recherches qui pointent, en https, vers le site déclaré
 // pour cette agence (config.js ou agence ajoutée par l'utilisateur).
 function validJobs(jobs, options, agencies) {
