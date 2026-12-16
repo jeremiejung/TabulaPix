@@ -537,14 +537,14 @@ function drawPins(list) {
     for (const pl of placesOf(p)) {
       if (!hasCoords(pl)) continue;
       const name = pl.city ? `${fullName(p)}, ${pl.city}` : fullName(p);
-      const m = L.marker([pl.lat, pl.lon], { icon: pinIcon(""), keyboard: true, title: name }).addTo(pins);
-      m.on("click", () => {
-        if (!editing) return openForm(p.id);
-        const ll = m.getLatLng().wrap();
-        setSlotPoint(editing.active || editing.slots[0], ll.lat, ll.lng, true);
-      });
+      // Fiche ouverte : les marqueurs des autres sont inertes (ni clic, ni focus) ; un clic à cet endroit va à la
+      // carte, qui ne place un point que si « Placer sur la carte » a été demandé. Sinon, un clic ouvre la fiche.
+      const inert = Boolean(editing);
+      const m = L.marker([pl.lat, pl.lon], { icon: pinIcon(inert ? "inert" : ""), keyboard: !inert, interactive: !inert, title: inert ? "" : name }).addTo(pins);
+      if (!inert) m.on("click", () => openForm(p.id));
       const el = m.getElement();
-      if (el) {
+      if (el && inert) el.setAttribute("aria-hidden", "true");
+      else if (el) {
         el.setAttribute("aria-label", name); el.dataset.id = p.id;
         el.addEventListener("focus", () => highlight(p.id, true));
         el.addEventListener("blur", () => highlight(p.id, false));
@@ -562,9 +562,17 @@ function drawPins(list) {
 function onMapClick(e) {
   if (!isOpen) return;
   // Un clic sur un marqueur est traité par le marqueur (voir drawPins) : la carte ne le reprend pas.
-  if (e.originalEvent && e.originalEvent.target instanceof Element && e.originalEvent.target.closest(".leaflet-marker-icon")) return;
   const ll = e.latlng.wrap();
-  if (editing) return setSlotPoint(editing.active || editing.slots[0], ll.lat, ll.lng, true);
+  // Fiche ouverte : un clic ne fait rien, sauf après « Placer sur la carte » (placement demandé pour un lieu).
+  if (editing) {
+    if (!arming) return;
+    const slot = arming;
+    disarm();
+    setSlotPoint(slot, ll.lat, ll.lng, true);
+    slot.input.focus();
+    return;
+  }
+  if (e.originalEvent && e.originalEvent.target instanceof Element && e.originalEvent.target.closest(".leaflet-marker-icon")) return;
   const box = document.createElement("div");
   const b = document.createElement("button");
   b.type = "button"; b.id = "searchHere"; b.className = "primary"; b.textContent = t("carnet.searchHere");
@@ -638,6 +646,37 @@ function wireSlot(slot) {
   (slot.row || slot.input).addEventListener("focusin", () => setActiveSlot(slot));
 }
 
+// Placement sur demande : « Placer sur la carte » arme un lieu ; le clic suivant sur la carte place son point,
+// puis tout redevient inerte. Échap, ou le même bouton, annule. Un seul lieu armé à la fois.
+let arming = null;
+function armButton(slot, aria) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "link inline place-arm"; b.textContent = t("carnet.f.place");
+  b.setAttribute("aria-pressed", "false");
+  if (aria) b.setAttribute("aria-label", aria);
+  b.addEventListener("click", () => (arming === slot ? disarm() : arm(slot)));
+  return b;
+}
+function arm(slot) {
+  disarm();
+  arming = slot;
+  slot.arm.setAttribute("aria-pressed", "true");
+  slot.armLine.classList.add("arming");
+  $("map").classList.add("placing");
+  $("mapHint").textContent = t("carnet.f.placeHint");
+  $("mapHint").hidden = false;
+}
+function disarm() {
+  if (!arming) return;
+  const slot = arming;
+  arming = null;
+  slot.arm.setAttribute("aria-pressed", "false");
+  slot.armLine.classList.remove("arming");
+  $("map").classList.remove("placing");
+  $("mapHint").textContent = "";
+  $("mapHint").hidden = true;
+}
+
 // Lieu actif : celui que place un clic sur la carte (ou sur un marqueur). Le focus dans un autre champ du
 // formulaire le ramène au lieu principal. Avec plusieurs lieux, un filet à gauche le montre.
 function setActiveSlot(slot) {
@@ -675,9 +714,13 @@ function addPlaceRow(place) {
   line.append(box, rm);
   const note = document.createElement("p");
   note.id = "pfPoint" + k; note.className = "help small";
-  row.append(lbl, line, note);
+  const armLine = document.createElement("p");
+  armLine.className = "arm-line";
+  row.append(lbl, line, note, armLine);
   $("pfPlaces").append(row);
-  const slot = { input, list, note, row, label: lbl, remove: rm, country: "", lat: null, lon: null, manual: false, pin: null };
+  const slot = { input, list, note, row, label: lbl, remove: rm, armLine, country: "", lat: null, lon: null, manual: false, pin: null };
+  slot.arm = armButton(slot);
+  armLine.append(slot.arm);
   editing.slots.push(slot);
   wireSlot(slot);
   rm.addEventListener("click", () => removeSlot(slot));
@@ -695,6 +738,7 @@ function removeSlot(slot) {
   if (!editing) return;
   const i = editing.slots.indexOf(slot);
   if (i < 1) return;
+  if (arming === slot) disarm();
   slot.combo.close();
   dropSlotPoint(slot);
   slot.row.remove();
@@ -709,6 +753,7 @@ function renumberSlots() {
     if (!slot.row) return;
     slot.label.textContent = t("carnet.f.placeN", { n: i + 1 });
     slot.remove.setAttribute("aria-label", t("carnet.f.removePlace.aria", { n: i + 1 }));
+    slot.arm.setAttribute("aria-label", t("carnet.f.place.aria", { n: i + 1 }));
   });
   $("pfAddPlace").hidden = editing.slots.length >= Carnet.MAX_PLACES;
   setActiveSlot(editing.slots.includes(editing.active) ? editing.active : mainSlot);
@@ -757,6 +802,7 @@ function fitForm() {
 }
 // Retire les emplacements en plus et tous les points du formulaire.
 function clearSlots() {
+  disarm();
   for (const slot of editing.slots) { slot.combo.close(); dropSlotPoint(slot); if (slot.row) slot.row.remove(); }
   editing.slots = [mainSlot];
   mainSlot.input.closest(".where-box").classList.remove("active-place");
@@ -997,8 +1043,12 @@ function wire() {
   $("personForm").addEventListener("submit", onSave);
   $("pfCancel").addEventListener("click", () => closeForm());
   $("pfDelete").addEventListener("click", onDelete);
-  $("personForm").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); closeForm(); } });
-  Object.assign(mainSlot, { input: $("pfCity"), list: $("pfCityList"), note: $("pfPoint") });
+  $("personForm").addEventListener("keydown", (e) => { if (e.key === "Escape" && !arming) { e.preventDefault(); closeForm(); } });
+  // Échap annule un placement demandé (depuis le formulaire comme depuis la carte), sans fermer la fiche.
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && arming) { e.preventDefault(); e.stopPropagation(); const s = arming; disarm(); s.arm.focus(); } }, true);
+  Object.assign(mainSlot, { input: $("pfCity"), list: $("pfCityList"), note: $("pfPoint"), armLine: $("pfArmLine") });
+  mainSlot.arm = armButton(mainSlot, t("carnet.f.place.main"));
+  $("pfArmLine").append(mainSlot.arm);
   wireSlot(mainSlot);
   $("pfPhone").addEventListener("blur", phoneHint);
   $("pfPhone").addEventListener("input", () => { if ($("pfPhoneHint").textContent) phoneHint(); }); // l'indication part dès que c'est bon

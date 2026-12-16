@@ -116,23 +116,48 @@ const RIGA = { city: 'Riga', country: 'LV', lat: 56.946, lon: 24.1059 };
   check('formulaire : lieu 2 avec son étiquette, sa ville et « Retirer le lieu 2 »', JSON.stringify(form) === JSON.stringify([['Lieu 2', 'Tartu', true, 'Retirer le lieu 2']]), JSON.stringify(form));
   check('formulaire : deux points déplaçables (le principal et le lieu 2)', (await p.$$('#map .pin.editing')).length === 2 && (await p.$$('#map .pin.editing.extra')).length === 1);
   check('formulaire : les marqueurs de la fiche ouverte sont remplacés par ses points', (await pins()) === 3, await pins());
-  // pendant la modification, un clic sur le marqueur d'une autre personne place le point actif, sans changer de fiche
+  // pendant la modification : les marqueurs des autres sont inertes, un clic sur la carte ne fait rien ;
+  // « Placer sur la carte » arme un lieu, le clic suivant place son point, Échap annule.
   check('lieu actif marqué (lieu principal par défaut)', await p.evaluate(() => document.querySelector('#pfCity').closest('.where-box').classList.contains('active-place') && !document.querySelector('#pfPlaces .place-row.active-place')));
   await p.focus('#pfPlaces .place-row input');
   check('focus dans le lieu 2 : le filet passe au lieu 2', await p.evaluate(() => document.querySelector('#pfPlaces .place-row').classList.contains('active-place') && !document.querySelector('#pfCity').closest('.where-box').classList.contains('active-place')));
   await p.fill('#pfNotes', 'brouillon non enregistré');
   await p.evaluate(() => map.setView([58, 25], 6, { animate: false })); // Riga visible (le formulaire a zoomé sur Tallinn)
-  await p.focus('#pfPlaces .place-row input');
-  await p.locator('#map .leaflet-marker-pane .pin[aria-label="Anna Ozola, Riga"]').click();
-  const during = await p.evaluate(() => ({ last: document.querySelector('#pfLast').value, notes: document.querySelector('#pfNotes').value, slot2: [editing.slots[1].lat, editing.slots[1].lon, editing.slots[1].manual], main: [editing.slots[0].lat] }));
-  check('clic sur un autre marqueur pendant la modification : le formulaire reste', during.last === 'Kask' && during.notes === 'brouillon non enregistré' && await p.isVisible('#personForm'), JSON.stringify(during));
-  check('… et le point actif (lieu 2) va sur ce marqueur', Math.abs(during.slot2[0] - 56.946) < 1e-6 && Math.abs(during.slot2[1] - 24.1059) < 1e-6 && during.slot2[2] === true && during.main[0] === 59.437, JSON.stringify(during));
+  const pts = () => p.evaluate(() => editing.slots.map((s) => [s.lat, s.lon, s.manual]));
+  const p0 = await pts();
+  const riga = p.locator('#map .leaflet-marker-pane .pin[aria-hidden="true"]').first();
+  const inert = await p.evaluate(() => [...document.querySelectorAll('#map .leaflet-marker-pane .pin:not(.editing)')].every((m) => m.classList.contains('inert') && m.tabIndex < 0 && getComputedStyle(m).pointerEvents === 'none'));
+  check('fiche ouverte : marqueurs des autres inertes (ni clic, ni focus)', inert);
+  const rb = await riga.boundingBox();
+  await p.mouse.click(rb.x + rb.width / 2, rb.y + rb.height / 2);
+  await p.waitForTimeout(200);
+  const during = await p.evaluate(() => ({ last: document.querySelector('#pfLast').value, notes: document.querySelector('#pfNotes').value, popup: !!document.querySelector('.leaflet-popup') }));
+  check('clic sur un autre marqueur pendant la modification : rien ne change, le formulaire reste', during.last === 'Kask' && during.notes === 'brouillon non enregistré' && !during.popup && await p.isVisible('#personForm') && JSON.stringify(await pts()) === JSON.stringify(p0), JSON.stringify([during, await pts()]));
+  await p.evaluate(() => map.fire('click', { latlng: L.latLng(57.5, 23.5) }));
+  check('clic sur la carte sans « Placer sur la carte » : rien ne change', JSON.stringify(await pts()) === JSON.stringify(p0));
+  const arm2 = p.locator('#pfPlaces .place-row .place-arm');
+  check('chaque lieu a « Placer sur la carte », nommé', (await arm2.textContent()) === 'Placer sur la carte' && (await arm2.getAttribute('aria-label')) === 'Placer le lieu 2 sur la carte' && (await p.getAttribute('#pfArmLine .place-arm', 'aria-label')) === 'Placer le lieu principal sur la carte');
+  await arm2.click();
+  const armed = await p.evaluate(() => ({ pressed: document.querySelector('#pfPlaces .place-arm').getAttribute('aria-pressed'), cue: document.querySelector('#pfPlaces .arm-line').classList.contains('arming'), cursor: getComputedStyle(document.getElementById('map')).cursor, hint: document.getElementById('mapHint').hidden ? '' : document.getElementById('mapHint').textContent }));
+  check('armé : repère sur le lieu, curseur en croix, consigne', armed.pressed === 'true' && armed.cue && armed.cursor === 'crosshair' && armed.hint === 'Cliquez sur la carte pour placer ce lieu — Échap pour annuler', JSON.stringify(armed));
+  await p.keyboard.press('Escape');
+  check('Échap : désarmé, le formulaire reste ouvert', await p.evaluate(() => !arming && document.getElementById('mapHint').hidden && document.querySelector('#pfPlaces .place-arm').getAttribute('aria-pressed') === 'false') && await p.isVisible('#personForm'));
+  await p.evaluate(() => map.fire('click', { latlng: L.latLng(57.5, 23.5) }));
+  check('après Échap, un clic ne place rien', JSON.stringify(await pts()) === JSON.stringify(p0));
+  await arm2.click(); await arm2.click();
+  check('le même bouton annule', await p.evaluate(() => !arming));
+  await p.locator('#pfArmLine .place-arm').click(); await arm2.click();
+  check('un seul lieu armé à la fois', await p.evaluate(() => arming === editing.slots[1] && document.querySelector('#pfArmLine .place-arm').getAttribute('aria-pressed') === 'false'));
+  await p.evaluate(() => map.fire('click', { latlng: L.latLng(56.946, 24.1059) }));
+  const placed = await pts();
+  check('armé puis clic : le point du lieu 2 est placé, puis désarmé', Math.abs(placed[1][0] - 56.946) < 1e-6 && placed[1][2] === true && placed[0][0] === p0[0][0] && await p.evaluate(() => !arming), JSON.stringify(placed));
   await p.focus('#pfNotes');
   check('focus dans un autre champ : le lieu principal redevient actif', await p.evaluate(() => editing.active === editing.slots[0] && document.querySelector('#pfCity').closest('.where-box').classList.contains('active-place')));
-  const tabbable = await p.$$eval('#map .leaflet-marker-pane .pin[aria-label]', (l) => l.every((m) => m.tabIndex === 0 && m.getAttribute('role') === 'button'));
-  check('marqueurs : boutons au clavier, avec un nom', tabbable);
   await p.click('#pfCancel');
   await p.waitForSelector('#personForm', { state: 'hidden', ...T });
+
+  const tabbable = await p.$$eval('#map .leaflet-marker-pane .pin[aria-label]', (l) => l.length > 0 && l.every((m) => m.tabIndex === 0 && m.getAttribute('role') === 'button'));
+  check('fiche fermée : marqueurs de nouveau boutons au clavier, avec un nom', tabbable);
 
   // formulaire au clavier : trois lieux (choisi, choisi, tapé), un retiré, limite de 5
   await p.click('#addBtn');
@@ -156,10 +181,10 @@ const RIGA = { city: 'Riga', country: 'LV', lat: 56.946, lon: 24.1059 };
   await p.locator('#pfPlaces .place-row button[aria-label="Retirer le lieu 5"]').click();
   await p.locator('#pfPlaces .place-row button[aria-label="Retirer le lieu 4"]').click();
   check('« Retirer » : le bouton d’ajout revient', await p.isVisible('#pfAddPlace'));
-  // lieu 3 actif, clic sur la carte : son point est placé à la main
-  await p.focus('#pfPlaces .place-row:nth-child(2) input');
+  // lieu 3 : « Placer sur la carte », puis clic sur la carte : son point est placé à la main
+  await p.locator('#pfPlaces .place-row:nth-child(2) .place-arm').click();
   await p.evaluate(() => map.fire('click', { latlng: L.latLng(47.3, -1.6) }));
-  check('clic sur la carte : place le point du lieu actif', /à la main/.test(await p.textContent('#pfPlaces .place-row:nth-child(2) .help')), await p.textContent('#pfPlaces .place-row:nth-child(2) .help'));
+  check('placer sur la carte : le point du lieu 3 est placé', /à la main/.test(await p.textContent('#pfPlaces .place-row:nth-child(2) .help')), await p.textContent('#pfPlaces .place-row:nth-child(2) .help'));
   await p.click('#pfSave');
   await p.waitForSelector('#personForm', { state: 'hidden', ...T });
   const trois = (await ev(() => Carnet.list())).find((x) => x.lastName === 'Trois');

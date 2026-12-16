@@ -85,6 +85,7 @@
           <ul id="pfCityList" class="suggest" role="listbox" data-i18n-aria="carnet.places" aria-label="Lieux" hidden></ul>
         </div>
         <p id="pfPoint" class="help small"></p>
+        <p id="pfArmLine" class="arm-line"></p>
         <div id="pfPlaces"></div>
         <p class="add-place"><button id="pfAddPlace" type="button" class="link inline" data-i18n="carnet.f.addPlace">+ Ajouter un lieu</button></p>
         <div id="pfMapSlot" class="map-slot"></div> <!-- sous 860 px, la carte vient ici, près des lieux -->
@@ -103,6 +104,7 @@
 
     <section class="mapcol" id="mapCol">
       <p class="map-bar"><button id="mapToggle" type="button" class="link inline" aria-controls="map" aria-expanded="true" data-i18n="carnet.map.hide">Masquer la carte</button></p>
+      <p id="mapHint" class="map-hint" role="status" hidden></p>
       <div id="map" role="region" aria-label="Carte" data-i18n-aria="carnet.map"></div>
       <div class="map-status"><p id="mapStatus" class="status" role="status"></p> <button id="tilesAllow" type="button" class="link inline" data-i18n="carnet.tiles.allow" hidden>Autoriser la carte</button></div>
       <p class="credits"><span data-i18n="carnet.placesCredit">Lieux : GeoNames (CC BY 4.0)</span></p>

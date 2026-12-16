@@ -176,6 +176,13 @@ body.locked #bookView { visibility: hidden; }
 .pin::before { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; box-sizing: border-box; transform: translate(-50%, -50%); background: var(--pin-ink); box-shadow: 0 0 0 2px var(--pin-halo); }
 .pin.hot::before { width: 14px; height: 14px; box-shadow: 0 0 0 2px var(--pin-halo), 0 0 0 4px var(--pin-ink); } /* fiche survolée ou sous le focus */
 .pin.editing { cursor: move; }
+.pin.inert { pointer-events: none; } /* fiche ouverte : les marqueurs des autres ne réagissent plus */
+/* Placement sur demande : le lieu armé est marqué, la carte prend un curseur en croix, une ligne dit quoi faire */
+.arm-line { margin: 0; }
+.arm-line .place-arm[aria-pressed="true"] { font-weight: 700; text-decoration-thickness: 2px; opacity: 1; }
+.arm-line.arming::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: var(--ink); vertical-align: middle; }
+#map.placing, #map.placing .leaflet-interactive { cursor: crosshair; }
+.map-hint { margin: 0 0 6px; padding: 5px 8px; font-size: 12px; font-weight: 650; color: var(--ink); border: 1px solid var(--ink); background: var(--card); }
 .pin.editing::before { width: 16px; height: 16px; background: var(--pin-halo); border: 4px solid var(--pin-ink); }
 .pin.editing.extra::before { width: 14px; height: 14px; border-width: 3px; }
 /* Lieu de départ : une croix d'encre au halo blanc, un pixel creux au centre */
