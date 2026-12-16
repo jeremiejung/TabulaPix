@@ -151,6 +151,14 @@ syncActionWithPanel();
 chrome.runtime.onStartup.addListener(() => syncActionWithPanel());
 chrome.runtime.onInstalled.addListener(() => syncActionWithPanel());
 
+// Carnet : Referer de TabulaPix sur les tuiles OpenStreetMap demandées par les pages de
+// l'extension (voir shared.js). Posée à l'installation, au démarrage et quand l'autorisation
+// du serveur de tuiles est accordée ; sans cette autorisation, la règle n'agit pas.
+const installRefererRule = () => installCarnetRefererRule().catch(() => {});
+chrome.runtime.onInstalled.addListener(installRefererRule);
+chrome.runtime.onStartup.addListener(installRefererRule);
+chrome.permissions.onAdded.addListener((p) => { if ((p.origins || []).includes(CARNET_TILES_ORIGIN)) installRefererRule(); });
+
 // Ne garde que les recherches qui pointent, en https, vers le site déclaré
 // pour cette agence (config.js ou agence ajoutée par l'utilisateur).
 function validJobs(jobs, options, agencies) {

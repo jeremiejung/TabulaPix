@@ -495,7 +495,8 @@ $id("factoryBtn").addEventListener("click", async () => {
   const perms = (await optionalOriginsGranted()).length;
   if (perms) items.push(t("factory.fx.perms", { n: perms }));
   // Le carnet de photographes part aussi (enveloppe chiffrée, activation, serveur de cartes).
-  if (st[CARNET_KEY] !== undefined || st[CARNET_ON_KEY] !== undefined || st[CARNET_TILES_KEY] !== undefined) items.push(t("factory.fx.carnet"));
+  const tilesPerm = await chrome.permissions.contains({ origins: [CARNET_TILES_ORIGIN] }).catch(() => false);
+  if (st[CARNET_KEY] !== undefined || st[CARNET_ON_KEY] !== undefined || st[CARNET_TILES_KEY] !== undefined || tilesPerm) items.push(t("factory.fx.carnet"));
   items.push(t("factory.fx.always"));
   $id("factoryList").replaceChildren(...items.map((text) => { const li = document.createElement("li"); li.textContent = text; return li; }));
   $id("factoryMsg").textContent = "";
@@ -513,6 +514,8 @@ $id("factoryOk").addEventListener("click", async () => {
   for (const origin of await optionalOriginsGranted()) {
     try { await chrome.permissions.remove({ origins: [origin] }); } catch (_) { /* déjà retirée */ }
   }
+  // Autorisation du serveur de tuiles du carnet (comptée avec le carnet, pas avec les sites).
+  try { await chrome.permissions.remove({ origins: [CARNET_TILES_ORIGIN] }); } catch (_) { /* pas accordée */ }
   await chrome.storage.local.clear();
   await chrome.storage.session.clear();
   location.hash = "";

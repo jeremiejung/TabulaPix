@@ -13,14 +13,37 @@ const $ = (id) => document.getElementById(id);
 // Crée la carte (Europe, zoom 4) avec les fonds de carte de tileUrl et l'attribution requise.
 // Fonds indisponibles : une ligne discrète (#mapStatus), effacée dès qu'une tuile arrive.
 function initMap(el, tileUrl) {
+  tileUrlNow = tileUrl;
   const m = L.map(el, { worldCopyJump: true }).setView([50, 10], 4);
   tiles = L.tileLayer(tileUrl, { maxZoom: 19, attribution: t("carnet.attribution") }).addTo(m);
-  tiles.on("tileerror", () => { $("mapStatus").textContent = t("carnet.mapStatus.off"); });
+  tiles.on("tileerror", () => { $("mapStatus").textContent = t("carnet.mapStatus.off"); offerTilesPermission(); });
   tiles.on("tileload", () => { $("mapStatus").textContent = ""; });
   return m;
 }
 
 let map, pins, tiles;       // carte, calque des marqueurs, fonds de carte
+let tileUrlNow = "", tilesPermChecked = false; // adresse des tuiles en cours ; autorisation déjà vérifiée
+
+// Tuile OpenStreetMap en échec sans l'autorisation de tile.openstreetmap.org (le Referer de
+// TabulaPix n'est alors pas envoyé, OSM répond 403) : un bouton pour la demander. Autre serveur : rien.
+async function offerTilesPermission() {
+  if (tileUrlNow !== CARNET_TILES_DEFAULT || tilesPermChecked) return;
+  tilesPermChecked = true;
+  $("tilesAllow").hidden = await chrome.permissions.contains({ origins: [CARNET_TILES_ORIGIN] }).catch(() => true);
+}
+// Autorisation accordée (ici ou dans les Options) : tuiles redemandées, avec le Referer.
+async function onTilesGranted() {
+  $("tilesAllow").hidden = true;
+  await installCarnetRefererRule().catch(() => {}); // aussi posée par l'arrière-plan ; sans risque deux fois
+  if (tiles && tileUrlNow === CARNET_TILES_DEFAULT) tiles.redraw();
+}
+function wireTilesAllow() {
+  $("tilesAllow").addEventListener("click", () => {
+    // Directement depuis le clic : la demande a besoin du geste de l'utilisateur.
+    chrome.permissions.request({ origins: [CARNET_TILES_ORIGIN] }).then((ok) => { if (ok) onTilesGranted(); }).catch(() => {});
+  });
+  chrome.permissions.onAdded.addListener((p) => { if ((p.origins || []).includes(CARNET_TILES_ORIGIN)) onTilesGranted(); });
+}
 let carnetOff = false;      // carnet désactivé dans les Options : la page ne montre que le message
 let erasing = false;        // effacement lancé depuis cette page (son message l'emporte)
 let isOpen = false;          // la page montre le carnet ouvert
@@ -654,7 +677,12 @@ function onSettingsChanged(c) {
     else if (on && carnetOff) location.reload(); // réactivé : la page repart du verrou
   }
   if (carnetOff) return;
-  if (c[CARNET_TILES_KEY] && tiles) tiles.setUrl(carnetTileUrl(c[CARNET_TILES_KEY].newValue));
+  if (c[CARNET_TILES_KEY] && tiles) {
+    tileUrlNow = carnetTileUrl(c[CARNET_TILES_KEY].newValue);
+    tilesPermChecked = false;
+    $("tilesAllow").hidden = true;
+    tiles.setUrl(tileUrlNow);
+  }
   // Carnet effacé ailleurs (Options) : l'onglet n'en garde rien et propose d'en créer un.
   if (c[CARNET_KEY] && c[CARNET_KEY].newValue === undefined) {
     if (erasing) erasing = false; // effacé ici : la page a déjà tout fait
@@ -682,6 +710,7 @@ function onChangedElsewhere() {
   if (st[CARNET_ON_KEY] !== true) return showOff(); // désactivé : ni carte, ni tuile, ni verrou
   map = initMap($("map"), carnetTileUrl(st[CARNET_TILES_KEY]));
   pins = L.layerGroup().addTo(map);
+  wireTilesAllow();
   wire();
   wireErase();
   await showLock();

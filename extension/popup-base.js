@@ -508,6 +508,7 @@ tabGroupsCollapse.addEventListener("change", async () => { await saveTabGroups()
 const carnetBtn = document.getElementById("carnetBtn"), carnetOn = document.getElementById("carnetOn");
 const carnetTiles = document.getElementById("carnetTiles"), carnetTilesErr = document.getElementById("carnetTilesErr");
 const carnetErase = document.getElementById("carnetErase"), carnetEraseBox = document.getElementById("carnetEraseConfirm");
+let carnetAsking = false; // demande d'autorisation du serveur de tuiles en cours
 chrome.storage.local.get(CARNET_ON_KEY).then((d) => { carnetBtn.hidden = d[CARNET_ON_KEY] !== true; });
 // Réglé ailleurs (autre fenêtre, colonne, configuration d'usine) : bouton et options suivent.
 chrome.storage.local.onChanged.addListener((c) => {
@@ -525,6 +526,11 @@ async function renderCarnet(fill = false) {
     carnetTilesErr.textContent = "";
     carnetTiles.removeAttribute("aria-invalid");
   }
+  // Fonds OpenStreetMap sans l'autorisation (refusée) : une phrase sous la case.
+  // Pendant la demande, rien : la réponse n'est pas encore connue.
+  const needsPerm = carnetOn.checked && carnetTileUrl(d[CARNET_TILES_KEY]) === CARNET_TILES_DEFAULT;
+  const granted = !needsPerm || carnetAsking || await chrome.permissions.contains({ origins: [CARNET_TILES_ORIGIN] }).catch(() => true);
+  document.getElementById("carnetPermNote").hidden = granted;
   const exists = d[CARNET_KEY] !== undefined;
   if (!exists) carnetEraseBox.hidden = true;
   carnetErase.hidden = !exists || !carnetEraseBox.hidden; // rien à effacer : pas de bouton
@@ -533,10 +539,23 @@ function showSaved(el, text) {
   el.textContent = text;
   setTimeout(() => { if (el.textContent === text) el.textContent = ""; }, 2500);
 }
+// En cochant, avec les fonds OpenStreetMap : l'autorisation de tile.openstreetmap.org est demandée
+// directement depuis le clic (elle permet d'envoyer le Referer de TabulaPix, voir shared.js).
+// Refusée, le carnet est activé quand même (liste, recherche et distances marchent sans fond).
+// La popup peut se fermer pendant la demande : le carnet est déjà enregistré comme activé, et
+// une autorisation accordée est prise en compte par l'arrière-plan (permissions.onAdded).
 carnetOn.addEventListener("change", async () => {
-  await chrome.storage.local.set({ [CARNET_ON_KEY]: carnetOn.checked });
+  const on = carnetOn.checked;
+  const ask = on && carnetTileUrl(carnetTiles.value.trim()) === CARNET_TILES_DEFAULT;
+  const asked = ask ? chrome.permissions.request({ origins: [CARNET_TILES_ORIGIN] }).catch(() => false) : null;
+  carnetAsking = Boolean(asked);
+  await chrome.storage.local.set({ [CARNET_ON_KEY]: on });
   await renderCarnet();
   showSaved(document.getElementById("carnetSaved"), t("opt.saved"));
+  if (!asked) return;
+  await asked;
+  carnetAsking = false;
+  await renderCarnet();
 });
 
 // Fonds de carte : en https, avec {z}, {x} et {y} ; sinon un message et rien n'est enregistré.

@@ -64,6 +64,8 @@ body.locked #bookView { visibility: hidden; }
 #map { flex: 1; min-height: 360px; border: 1px solid var(--hair); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
 .leaflet-container { font: inherit; }
 #mapStatus { min-height: 0; }
+.map-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.map-status #tilesAllow { margin-top: 6px; }
 .credits { margin: 0; padding: 6px 0 10px; color: var(--muted); font-size: 12px; }
 
 .where-box { position: relative; }

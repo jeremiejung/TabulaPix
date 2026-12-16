@@ -23,6 +23,28 @@ function carnetTilesError(url) {
 }
 // Adresse des fonds de carte à utiliser : celle des Options si elle est valable, sinon la valeur par défaut.
 const carnetTileUrl = (v) => (typeof v === "string" && v && !carnetTilesError(v) ? v : CARNET_TILES_DEFAULT);
+// Serveur de tuiles par défaut (OpenStreetMap) : sa règle d'usage demande un Referer qui
+// identifie l'application. Une page chrome-extension:// n'en envoie aucun (réponse 403
+// « No referer sent ») : une règle declarativeNetRequest ajoute celui du site de TabulaPix,
+// sur les seules requêtes d'images faites par les pages de l'extension vers ce serveur.
+// Elle n'agit qu'avec l'autorisation facultative CARNET_TILES_ORIGIN, demandée en activant le carnet.
+const CARNET_TILES_HOST = "tile.openstreetmap.org";
+const CARNET_TILES_ORIGIN = "https://" + CARNET_TILES_HOST + "/*";
+const CARNET_REFERER = "https://tabulapix.com/";
+const CARNET_REFERER_RULE_ID = 1; // seule règle dynamique de l'extension
+function carnetRefererRule(extId) {
+  return {
+    id: CARNET_REFERER_RULE_ID,
+    priority: 1,
+    condition: { requestDomains: [CARNET_TILES_HOST], initiatorDomains: [extId], resourceTypes: ["image"] },
+    action: { type: "modifyHeaders", requestHeaders: [{ header: "Referer", operation: "set", value: CARNET_REFERER }] },
+  };
+}
+// Pose (ou remet) la règle : remplace toute règle précédente de même numéro.
+async function installCarnetRefererRule() {
+  if (!chrome.declarativeNetRequest) return;
+  await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [CARNET_REFERER_RULE_ID], addRules: [carnetRefererRule(chrome.runtime.id)] });
+}
 const OPTION_BY_ID = new Map(OPTIONS.map((o) => [o.id, o]));
 
 // Valeur effective d'une option : celle de l'utilisateur si elle est valide,
@@ -1241,9 +1263,9 @@ async function parseShareCode(text) {
 }
 
 // Autorisations de sites facultatives actuellement accordées (hors sites
-// déclarés dans le manifeste).
+// déclarés dans le manifeste et hors serveur de tuiles du carnet, géré à part).
 async function optionalOriginsGranted() {
-  const required = new Set(chrome.runtime.getManifest().host_permissions || []);
+  const required = new Set([...(chrome.runtime.getManifest().host_permissions || []), CARNET_TILES_ORIGIN]);
   const { origins = [] } = await chrome.permissions.getAll();
   return origins.filter((o) => !required.has(o));
 }

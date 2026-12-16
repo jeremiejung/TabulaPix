@@ -33,13 +33,15 @@
     "storage",
     "scripting",
     "tabs",
-    "sidePanel"
+    "sidePanel",
+    "declarativeNetRequestWithHostAccess"
   ],
   "optional_permissions": [
     "tabGroups"
   ],
   "optional_host_permissions": [
-    "https://*/*"
+    "https://*/*",
+    "https://tile.openstreetmap.org/*"
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'none'"
