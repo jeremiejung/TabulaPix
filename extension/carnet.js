@@ -443,7 +443,8 @@ async function copy(text, okKey) {
 
 /* ---------- Carte ---------- */
 
-const pinIcon = (cls) => L.divIcon({ className: "pin " + cls, iconSize: cls === "editing" ? [22, 22] : cls === "editing extra" ? [18, 18] : cls === "origin" ? [16, 16] : [14, 14], html: "" });
+// Marqueurs : un pixel dessiné en CSS dans une boîte transparente de 24 px (cible du clic) ; la croix du lieu de départ, 32 px.
+const pinIcon = (cls) => L.divIcon({ className: "pin " + cls, iconSize: cls === "origin" ? [32, 32] : [24, 24], html: cls === "origin" ? "<i></i>" : "" });
 
 // Un marqueur par lieu avec un point : un bouton (Tab, Entrée) nommé par la personne et le lieu. Un clic ouvre
 // la fiche ; pendant une modification, il place le point du lieu actif, comme un clic sur la carte, et n'ouvre

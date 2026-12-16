@@ -6,14 +6,18 @@
   <title>Photographes</title>
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="carnet.css">
+  <link rel="stylesheet" href="pix.css">
 </head>
 <body class="locked">
-  <header class="top"><h1 data-i18n="carnet.title">Photographes</h1></header>
+  <header class="mast">
+    <h1 class="brand"><picture><source media="(prefers-color-scheme: dark)" srcset="icons/icon-16-dark.png 1x, icons/icon-32-dark.png 2x"><img src="icons/icon-16.png" srcset="icons/icon-16.png 1x, icons/icon-32.png 2x" width="16" height="16" alt=""></picture><span>TabulaPix</span><span class="mast-sep" aria-hidden="true">·</span><span data-i18n="carnet.title">Photographes</span></h1>
+    <button id="lockNow" type="button" class="secondary mast-btn" data-i18n="carnet.lockNow">Verrouiller</button>
+  </header>
 
   <div class="stage">
   <!-- Verrou : créer le carnet (première fois) ou le déverrouiller -->
   <section id="lockView" class="lock" aria-labelledby="lockTitle" hidden>
-    <form id="lockForm" class="lock-box" novalidate>
+    <form id="lockForm" class="lock-box pix-box" novalidate>
       <h2 id="lockTitle"></h2>
       <p id="lockHelp" class="help"></p>
       <label for="pass1" class="lbl" data-i18n="carnet.lock.pass">Phrase secrète</label>
@@ -24,14 +28,14 @@
         <p id="strength" class="help small" aria-live="polite"></p>
       </div>
       <p id="lockMsg" class="status" role="alert"></p>
-      <button id="lockGo" class="primary" type="submit"></button>
+      <button id="lockGo" class="primary pix-go" type="submit"></button>
       <p class="lock-erase"><button id="lockErase" type="button" class="link inline" data-i18n="carnet.erase.forgot" hidden>Phrase secrète oubliée ? Effacer le carnet</button></p>
     </form>
   </section>
 
   <!-- Carnet désactivé dans les Options : ni verrou, ni carte (aucune tuile chargée) -->
   <section id="offView" class="lock" aria-labelledby="offTitle" hidden>
-    <div class="lock-box">
+    <div class="lock-box pix-box">
       <h2 id="offTitle" data-i18n="carnet.off.title">Carnet désactivé</h2>
       <p class="help" data-i18n="carnet.off.text">Le carnet de photographes est désactivé. Pour l'utiliser, activez-le dans les Options de TabulaPix (section « Photographes »).</p>
     </div>
@@ -41,7 +45,7 @@
     <section class="side" aria-labelledby="listTitle">
       <div class="where-box">
         <label for="where" class="lbl" data-i18n="carnet.where.label">Lieu ou nom</label>
-        <input id="where" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="placeList" data-i18n-placeholder="carnet.where.ph" placeholder="Une ville, un nom, un mot des notes…">
+        <input id="where" class="pix-field" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="placeList" data-i18n-placeholder="carnet.where.ph" placeholder="Une ville, un nom, un mot des notes…">
         <ul id="placeList" class="suggest" role="listbox" data-i18n-aria="carnet.places" aria-label="Lieux" hidden></ul>
       </div>
       <p id="origin" class="origin" hidden><span id="originText"></span> <button id="originClear" type="button" class="link inline" data-i18n="carnet.origin.clear">Retirer</button></p>
@@ -61,7 +65,6 @@
           <input id="importFile" type="file" accept=".json,application/json" hidden>
           <button id="vcardBtn" type="button" class="link inline" data-i18n="carnet.vcard.import">Importer des contacts (.vcf)…</button>
           <input id="vcardFile" type="file" accept=".vcf,text/vcard,text/x-vcard" multiple hidden>
-          <button id="lockNow" type="button" class="link inline" data-i18n="carnet.lockNow">Verrouiller</button>
           <button id="eraseBtn" type="button" class="link inline" data-i18n="carnet.erase">Effacer le carnet</button>
         </p>
       </div>
@@ -88,7 +91,7 @@
         <label for="pfNotes" class="lbl" data-i18n="carnet.f.notes">Notes</label><textarea id="pfNotes" rows="4"></textarea>
         <p id="formMsg" class="status err" role="alert"></p>
         <div class="acts">
-          <button id="pfSave" type="submit" class="primary" data-i18n="carnet.f.save">Enregistrer</button>
+          <button id="pfSave" type="submit" class="primary pix-go" data-i18n="carnet.f.save">Enregistrer</button>
           <button id="pfCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
           <button id="pfDelete" type="button" class="danger" data-i18n="carnet.f.delete">Supprimer la fiche</button>
         </div>
@@ -103,7 +106,7 @@
   </main>
   </div>
 
-  <dialog id="passDialog" aria-labelledby="cpTitle">
+  <dialog id="passDialog" class="pix-box" aria-labelledby="cpTitle">
     <form id="cpForm" method="dialog" novalidate>
       <h2 id="cpTitle" data-i18n="carnet.changePass">Changer la phrase secrète</h2>
       <label for="cpOld" class="lbl" data-i18n="carnet.cp.old">Phrase secrète actuelle</label><input id="cpOld" type="password" autocomplete="off">
@@ -112,13 +115,13 @@
       <p class="help small" data-i18n="carnet.cp.help"></p>
       <p id="cpMsg" class="status err" role="alert"></p>
       <div class="acts">
-        <button id="cpGo" type="submit" class="primary" data-i18n="carnet.cp.go">Changer</button>
+        <button id="cpGo" type="submit" class="primary pix-go" data-i18n="carnet.cp.go">Changer</button>
         <button id="cpCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
       </div>
     </form>
   </dialog>
 
-  <dialog id="exportDialog" aria-labelledby="exTitle">
+  <dialog id="exportDialog" class="pix-box" aria-labelledby="exTitle">
     <form id="exForm" method="dialog" novalidate>
       <h2 id="exTitle" data-i18n="carnet.share.exTitle">Exporter le carnet</h2>
       <p class="help small" data-i18n="carnet.share.exHelp"></p>
@@ -126,13 +129,13 @@
       <label for="exPass2" class="lbl" data-i18n="carnet.lock.confirm">Confirmer la phrase secrète</label><input id="exPass2" type="password" autocomplete="off" spellcheck="false">
       <p id="exMsg" class="status err" role="alert"></p>
       <div class="acts">
-        <button id="exGo" type="submit" class="primary" data-i18n="carnet.share.exGo">Exporter</button>
+        <button id="exGo" type="submit" class="primary pix-go" data-i18n="carnet.share.exGo">Exporter</button>
         <button id="exCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
       </div>
     </form>
   </dialog>
 
-  <dialog id="importDialog" aria-labelledby="imTitle">
+  <dialog id="importDialog" class="pix-box" aria-labelledby="imTitle">
     <form id="imForm" method="dialog" novalidate>
       <h2 id="imTitle" data-i18n="carnet.share.imTitle">Importer un carnet</h2>
       <div id="imAsk">
@@ -140,7 +143,7 @@
         <p id="imFileName" class="help small"></p>
         <label for="imPass" class="lbl" data-i18n="carnet.share.imPass">Phrase secrète du fichier</label><input id="imPass" type="password" autocomplete="off" spellcheck="false">
         <div class="acts">
-          <button id="imGo" type="submit" class="primary" data-i18n="carnet.share.imGo">Voir ce qui va changer</button>
+          <button id="imGo" type="submit" class="primary pix-go" data-i18n="carnet.share.imGo">Voir ce qui va changer</button>
           <button id="imAskCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
         </div>
       </div>
@@ -148,7 +151,7 @@
         <ul id="imSummary" class="summary"></ul>
         <p class="help small" data-i18n="carnet.share.addHelp"></p>
         <div class="acts">
-          <button id="imAdd" type="button" class="primary" aria-describedby="imSummary" data-i18n="carnet.share.add">Ajouter</button>
+          <button id="imAdd" type="button" class="primary pix-go" aria-describedby="imSummary" data-i18n="carnet.share.add">Ajouter</button>
           <button id="imReplace" type="button" class="secondary" data-i18n="carnet.share.replace">Remplacer</button>
           <button id="imCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
         </div>
@@ -164,21 +167,21 @@
     </form>
   </dialog>
 
-  <dialog id="vcardDialog" aria-labelledby="vcTitle">
+  <dialog id="vcardDialog" class="pix-box" aria-labelledby="vcTitle">
     <form id="vcForm" method="dialog" novalidate>
       <h2 id="vcTitle" data-i18n="carnet.vcard.title">Importer des contacts</h2>
       <p id="vcFiles" class="help small"></p>
       <ul id="vcSummary" class="summary"></ul>
       <p class="help small" data-i18n="carnet.vcard.help"></p>
       <div class="acts">
-        <button id="vcAdd" type="button" class="primary" aria-describedby="vcSummary" data-i18n="carnet.share.add">Ajouter</button>
+        <button id="vcAdd" type="button" class="primary pix-go" aria-describedby="vcSummary" data-i18n="carnet.share.add">Ajouter</button>
         <button id="vcCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
       </div>
       <p id="vcMsg" class="status err" role="alert"></p>
     </form>
   </dialog>
 
-  <dialog id="eraseDialog" aria-labelledby="erTitle" aria-describedby="erText">
+  <dialog id="eraseDialog" class="pix-box" aria-labelledby="erTitle" aria-describedby="erText">
     <form id="erForm" method="dialog" novalidate>
       <h2 id="erTitle" data-i18n="carnet.erase.title">Effacer le carnet de photographes ?</h2>
       <p id="erText" class="help"><span data-i18n="carnet.erase.text">L'effacement est définitif. Sans la phrase secrète, les fiches ne peuvent pas être récupérées.</span> <span id="erHint"></span></p>

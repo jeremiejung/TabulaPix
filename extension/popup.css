@@ -9,36 +9,17 @@
      et le rouge de la loupe seulement en touches (deux pixels du bouton de
      recherche) ; le rouge vif reste aux erreurs et aux actions sans retour.
      Les dossiers ont leurs propres couleurs de repérage ; tout le reste est neutre. */
-  --brand: #a8302c;            /* rouge de la loupe et du pixel du logo */
-  --pix: var(--brand);         /* pixels rouges du bouton de recherche */
   --ink-btn: #3a3b3e;          /* boutons et pastilles pleins : gris sombre, pas noir */
   --ink-btn-hover: #2c2d30;
   --accent: var(--ink-btn);
   --accent-hover: var(--ink-btn-hover);
-  --go-hover: #1f2022;          /* bouton de recherche : survol franc, clic plus sombre, ombre très légère */
-  --go-active: #141516;
-  --go-shadow: 0 2px 1px -1px rgb(20 20 20 / .22);
   --on-accent: #fff;
-  /* Coin en pixels, en haut à droite (comme le logo) : cases peintes de la couleur du fond.
-     Un escalier de cases de 3 px, un liseré transparent, puis deux pixels rouges.
-     Bouton de recherche : les pixels rouges au repos, retirés au survol (sa signature reste).
-     Dossiers : le même escalier, les pixels rouges seulement au survol de l'en-tête.
-     Le coin bas-droit est droit (angle franc), comme l'autre moitié du pixel. */
-  --pix-steps: linear-gradient(Canvas, Canvas) right 0 top 0 / 3px 3px no-repeat, linear-gradient(Canvas, Canvas) right 6px top 0 / 3px 3px no-repeat, linear-gradient(Canvas, Canvas) right 3px top 3px / 3px 3px no-repeat, linear-gradient(Canvas, Canvas) right 0 top 6px / 3px 3px no-repeat;
-  --pix-reds: linear-gradient(var(--pix), var(--pix)) right 3px top 0 / 3px 3px no-repeat, linear-gradient(var(--pix), var(--pix)) right 0 top 3px / 3px 3px no-repeat;
-  --pix-blank: linear-gradient(Canvas, Canvas) right 3px top 0 / 3px 3px no-repeat, linear-gradient(Canvas, Canvas) right 0 top 3px / 3px 3px no-repeat;
-  --go-corner: var(--pix-steps), var(--pix-reds);
-  --fold-corner: var(--pix-steps), var(--pix-blank);
-  --fold-corner-hot: var(--pix-steps), var(--pix-reds);
+  /* Coin en pixels (escalier, pixels rouges, découpe) : jetons de pix.css, partagés avec le carnet. */
   /* Même silhouette sans pixels rouges, pour un contour d'1 px (recherche en pause, sélection en cours de modification) :
      le contour est découpé en escalier (--pix-clip) et les marches sont redessinées, en tirets de 2,5 px
      comme le pointillé de Chrome (--pause-steps) ou en trait plein (--strip-steps). */
-  --pix-clip: polygon(0 0, calc(100% - 9px) 0, calc(100% - 9px) 3px, calc(100% - 6px) 3px, calc(100% - 6px) 6px, calc(100% - 3px) 6px, calc(100% - 3px) 9px, 100% 9px, 100% 100%, 0 100%);
   --pause-steps: linear-gradient(color-mix(in srgb, CanvasText 30%, transparent), color-mix(in srgb, CanvasText 30%, transparent)) right 9px top 0px / 1px 2.5px no-repeat border-box, linear-gradient(color-mix(in srgb, CanvasText 30%, transparent), color-mix(in srgb, CanvasText 30%, transparent)) right 6px top 3px / 2px 1px no-repeat border-box, linear-gradient(color-mix(in srgb, CanvasText 30%, transparent), color-mix(in srgb, CanvasText 30%, transparent)) right 6px top 4px / 1px 0.5px no-repeat border-box, linear-gradient(color-mix(in srgb, CanvasText 30%, transparent), color-mix(in srgb, CanvasText 30%, transparent)) right 3.5px top 6px / 2.5px 1px no-repeat border-box, linear-gradient(color-mix(in srgb, CanvasText 30%, transparent), color-mix(in srgb, CanvasText 30%, transparent)) right 3px top 9px / 1px 1px no-repeat border-box, linear-gradient(color-mix(in srgb, CanvasText 30%, transparent), color-mix(in srgb, CanvasText 30%, transparent)) right 1.5px top 9px / 1.5px 1px no-repeat border-box;
-  --strip-steps: linear-gradient(CanvasText, CanvasText) right 9px top 0px / 1px 4px no-repeat border-box, linear-gradient(CanvasText, CanvasText) right 6px top 3px / 3px 1px no-repeat border-box, linear-gradient(CanvasText, CanvasText) right 6px top 4px / 1px 3px no-repeat border-box, linear-gradient(CanvasText, CanvasText) right 3px top 6px / 3px 1px no-repeat border-box, linear-gradient(CanvasText, CanvasText) right 3px top 7px / 1px 3px no-repeat border-box, linear-gradient(CanvasText, CanvasText) right 0px top 9px / 3px 1px no-repeat border-box;
-  /* Champ des mots-clés : un bord de l'épaisseur d'un pixel, coin en escalier, le pixel rouge du logo à la marche */
-  --q-line: color-mix(in srgb, CanvasText 28%, Canvas);
-  --q-pix: linear-gradient(var(--pix), var(--pix)) right 3px top 3px / 3px 3px no-repeat border-box;
+  --strip-steps: var(--pix-edge);
   --focus: CanvasText;         /* focus clavier : l'encre, pas le rouge (le rouge reste à l'action) */
   --ink: CanvasText;           /* cases hors dossier : encre, pas le bleu du navigateur */
   --line: color-mix(in srgb, CanvasText 16%, transparent);
@@ -53,11 +34,10 @@
 @media (prefers-color-scheme: dark) {
   /* Thème sombre composé, pas inversé : un gris un peu plus clair que le fond,
      des pixels rouges éclaircis, des textes d'état lisibles sur fond sombre. */
-  :root { --ok: #81c784; --err: #ff8a80; --warn: #e0b437; --ink-btn: #4a4c50; --ink-btn-hover: #5a5c61; --pix: #c8463f; --go-hover: #64666b; --go-active: #3f4145; --go-shadow: 0 2px 1px -1px rgb(0 0 0 / .6); }
+  :root { --ok: #81c784; --err: #ff8a80; --warn: #e0b437; --ink-btn: #4a4c50; --ink-btn-hover: #5a5c61; }
 }
 ::placeholder { color: var(--muted); opacity: 1; }
 body { width: 260px; margin: 0; padding: 12px; font: 13px/1.35 system-ui, sans-serif; background: Canvas; color: CanvasText; }
-::selection { background: color-mix(in srgb, CanvasText 22%, Canvas); } /* neutre : le rouge reste au bouton */
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 input[type=checkbox] { accent-color: var(--ink); }
 button, input, select, textarea { font-family: inherit; } /* sinon Arial selon le système */
@@ -101,10 +81,7 @@ header:has(#organize[aria-pressed="true"]) #carnetBtn { display: none; }
 
 input[type=search] { width: 100%; box-sizing: border-box; padding: 7px 9px; font-size: 14px; border: 1px solid color-mix(in srgb, CanvasText 35%, transparent); border-radius: var(--r-control); background: Canvas; color: inherit; }
 input[type=search]:focus-visible { outline-offset: 0; }
-#q { padding: 5px 7px; border: 3px solid var(--q-line); border-radius: var(--r-control) 0 0 var(--r-control); background: var(--q-pix), Canvas;
-  clip-path: polygon(0 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px, 100% 100%, 0 100%); }
-/* Focus : le bord lui-même passe à l'encre (un contour serait coupé par l'escalier) */
-#q:focus, #q:focus-visible { outline: none; border-color: var(--focus); }
+#q { padding: 5px 7px; } /* bord, escalier et pixel rouge : .pix-field (pix.css) */
 .bar { display: flex; gap: 6px; margin: 8px 0 6px; }
 .bar button { flex: 1; height: 26px; padding: 0 6px; font: 600 12px system-ui, sans-serif; color: inherit; background: Canvas; border: 1px solid var(--line); border-radius: var(--r-control); cursor: pointer; }
 .bar button:hover { background: color-mix(in srgb, CanvasText 7%, Canvas); }
@@ -259,9 +236,7 @@ html.organizing #list li.agency label:active { cursor: grabbing; }
 .new-folder input { flex: 1; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 8px; font-size: 13px; border: 1px dashed color-mix(in srgb, CanvasText 35%, transparent); border-radius: var(--r-control); background: none; color: inherit; }
 .new-folder input:focus { border-style: solid; }
 
-#go { width: 100%; margin-top: var(--space-2); padding: 8px; font-size: 13.5px; font-weight: 650; color: var(--on-accent); background: var(--go-corner), var(--accent); border: 0; border-radius: var(--r-control) 0 0 var(--r-control); cursor: pointer; box-shadow: var(--go-shadow); transition: transform .1s, box-shadow .1s; }
-#go:hover { background: var(--fold-corner), var(--go-hover); } /* survol : l'escalier seul, les pixels rouges retirés */
-#go:active:not(:disabled) { background: var(--fold-corner), var(--go-active); transform: translateY(1px); box-shadow: none; }
+#go { width: 100%; margin-top: var(--space-2); padding: 8px; font-size: 13.5px; font-weight: 650; } /* gris, escalier, pixels rouges, survol et clic : .pix-go (pix.css) */
 #go:disabled, input[type=search]:disabled { opacity: .4; cursor: not-allowed; }
 html.organizing #q:disabled { opacity: 1; color: var(--muted); background: var(--q-pix), color-mix(in srgb, CanvasText 4%, Canvas); } /* sa consigne doit se lire */
 html.organizing input[type=search]:disabled::placeholder { color: var(--muted); opacity: 1; }
@@ -295,7 +270,7 @@ html.organizing #go > .go-paused { display: inline; }
 .folding { overflow: hidden; animation: fold .22s ease-in forwards; }
 @keyframes unfold { from { max-height: 0; opacity: 0; } to { max-height: 4em; opacity: 1; } }
 @keyframes fold { from { max-height: 4em; opacity: 1; } to { max-height: 0; opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .unfold, .folding { animation: none; } #go:active:not(:disabled) { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .unfold, .folding { animation: none; } }
 /* En-tête de la recherche (marque, boutons, mots-clés, Rechercher) : reste en
    haut quand la liste défile. Il couvre la marge du haut du corps de page ;
    un filet apparaît dessous dès que la liste passe derrière. */
@@ -486,12 +461,6 @@ html.organizing .group-head:is(:hover, .kbd-tools) :is(.fdel, .fhide) { display:
 .step-summary[hidden] { display: none; }
 .step-summary span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: CanvasText; }
 
-/* Croix d'effacement du champ de recherche : à l'encre, pas le bleu du navigateur */
-input[type=search]::-webkit-search-cancel-button {
-  -webkit-appearance: none; appearance: none; width: 14px; height: 14px; cursor: pointer; opacity: .55; background: CanvasText;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 4l8 8M12 4l-8 8' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-input[type=search]::-webkit-search-cancel-button:hover { opacity: .9; }
 /* Organiser, colonne étroite : nom de dossier moins espacé pour tenir en entier */
 @container list (max-width: 330px) { html.organizing .fname-input:not(:focus) { letter-spacing: 0; font-size: 11px; padding: 0 2px; } }
 

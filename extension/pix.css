@@ -1,0 +1,63 @@
+/* Coin en pixels de TabulaPix (DESIGN.md), partagé par la fenêtre (popup.html) et le carnet (carnet.html).
+   Le coin haut-droit est dessiné comme celui du logo : un escalier de cases de 3 px, un liseré
+   transparent, puis deux pixels rouges ; le coin bas-droit est droit (l'autre moitié du pixel).
+   Les cases de l'escalier sont peintes de la couleur du fond (--pix-bg) : une page sur un autre fond
+   redéfinit --pix-bg sur :root, et une surface d'un autre fond (fenêtre de dialogue) aussi, avec la
+   classe pix-ground (les jetons sont recalculés là où le fond change).
+   Le rouge n'est qu'une touche : un seul objet à pixels rouges par écran, sur l'action principale ;
+   le champ de saisie principal porte le pixel rouge du logo à la marche. */
+/* Chargé après la feuille de la page : les valeurs par défaut sont sous :where(:root) (spécificité nulle),
+   la page les redéfinit sur :root ; les règles .pix-go et .pix-field passent devant les styles génériques des champs. */
+:where(:root) {
+  --pix: #a8302c;              /* rouge de la loupe et du pixel du logo */
+  --pix-bg: Canvas;            /* fond sur lequel l'escalier est découpé */
+  --pix-edge-c: CanvasText;    /* trait des marches d'un contour découpé (voir --pix-edge) */
+  --pix-btn: #3a3b3e;          /* action principale : gris sombre, pas noir */
+  --pix-btn-hover: #1f2022;    /* survol franc, clic plus sombre, ombre très légère */
+  --pix-btn-active: #141516;
+  --pix-shadow: 0 2px 1px -1px rgb(20 20 20 / .22);
+  --pix-on: #fff;
+  --pix-r: 7px;                /* arrondi des coins gauches ; les coins droits sont en pixels */
+  --pix-line: color-mix(in srgb, CanvasText 28%, Canvas); /* bord du champ principal */
+  --pix-focus: CanvasText;     /* focus : le bord passe à l'encre (un contour serait coupé par l'escalier) */
+}
+@media (prefers-color-scheme: dark) {
+  :where(:root) { --pix: #c8463f; --pix-btn: #4a4c50; --pix-btn-hover: #64666b; --pix-btn-active: #3f4145; --pix-shadow: 0 2px 1px -1px rgb(0 0 0 / .6); }
+}
+:root, .pix-ground, .pix-box {
+  --pix-steps: linear-gradient(var(--pix-bg), var(--pix-bg)) right 0 top 0 / 3px 3px no-repeat, linear-gradient(var(--pix-bg), var(--pix-bg)) right 6px top 0 / 3px 3px no-repeat, linear-gradient(var(--pix-bg), var(--pix-bg)) right 3px top 3px / 3px 3px no-repeat, linear-gradient(var(--pix-bg), var(--pix-bg)) right 0 top 6px / 3px 3px no-repeat;
+  --pix-reds: linear-gradient(var(--pix), var(--pix)) right 3px top 0 / 3px 3px no-repeat, linear-gradient(var(--pix), var(--pix)) right 0 top 3px / 3px 3px no-repeat;
+  --pix-blank: linear-gradient(var(--pix-bg), var(--pix-bg)) right 3px top 0 / 3px 3px no-repeat, linear-gradient(var(--pix-bg), var(--pix-bg)) right 0 top 3px / 3px 3px no-repeat;
+  --go-corner: var(--pix-steps), var(--pix-reds);      /* action principale : escalier et pixels rouges */
+  --fold-corner: var(--pix-steps), var(--pix-blank);   /* escalier seul (survol de l'action, dossiers au repos) */
+  --fold-corner-hot: var(--pix-steps), var(--pix-reds);
+  /* Même silhouette, découpée (contour d'1 px) : --pix-clip coupe la boîte en escalier,
+     --pix-edge redessine les marches du contour en trait plein. */
+  --pix-clip: polygon(0 0, calc(100% - 9px) 0, calc(100% - 9px) 3px, calc(100% - 6px) 3px, calc(100% - 6px) 6px, calc(100% - 3px) 6px, calc(100% - 3px) 9px, 100% 9px, 100% 100%, 0 100%);
+  --pix-edge: linear-gradient(var(--pix-edge-c), var(--pix-edge-c)) right 9px top 0px / 1px 4px no-repeat border-box, linear-gradient(var(--pix-edge-c), var(--pix-edge-c)) right 6px top 3px / 3px 1px no-repeat border-box, linear-gradient(var(--pix-edge-c), var(--pix-edge-c)) right 6px top 4px / 1px 3px no-repeat border-box, linear-gradient(var(--pix-edge-c), var(--pix-edge-c)) right 3px top 6px / 3px 1px no-repeat border-box, linear-gradient(var(--pix-edge-c), var(--pix-edge-c)) right 3px top 7px / 1px 3px no-repeat border-box, linear-gradient(var(--pix-edge-c), var(--pix-edge-c)) right 0px top 9px / 3px 1px no-repeat border-box;
+  /* Champ principal : un bord de l'épaisseur d'un pixel (3 px), coin en escalier, le pixel rouge du logo à la marche */
+  --q-pix: linear-gradient(var(--pix), var(--pix)) right 3px top 3px / 3px 3px no-repeat border-box;
+  --q-clip: polygon(0 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px, 100% 100%, 0 100%);
+}
+
+/* Action principale (une par écran) : gris sombre, escalier et deux pixels rouges ; au survol, l'escalier seul. */
+.pix-go { color: var(--pix-on); background: var(--go-corner), var(--pix-btn); border: 0; border-radius: var(--pix-r) 0 0 var(--pix-r); box-shadow: var(--pix-shadow); cursor: pointer; transition: transform .1s, box-shadow .1s; }
+.pix-go:hover { background: var(--fold-corner), var(--pix-btn-hover); }
+.pix-go:active:not(:disabled) { background: var(--fold-corner), var(--pix-btn-active); transform: translateY(1px); box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .pix-go:active:not(:disabled) { transform: none; } }
+/* Champ principal : bord de 3 px, coin haut-droit en escalier avec le pixel rouge à la marche, coin bas-droit droit. */
+input.pix-field { border: 3px solid var(--pix-line); border-radius: var(--pix-r) 0 0 var(--pix-r); background: var(--q-pix), Canvas; clip-path: var(--q-clip); } /* une page sur un autre fond le redonne : var(--q-pix), son fond */
+input.pix-field:focus, input.pix-field:focus-visible { outline: none; border-color: var(--pix-focus); }
+
+/* Boîte (fenêtre de dialogue, écran de verrou) : coins droits, le coin haut-droit découpé en escalier,
+   sans rouge ; ses marches sont redessinées dans la couleur du bord (--pix-edge-c, bord de 1 px).
+   Son fond (--pix-box-bg) devient le fond de l'escalier des boutons qu'elle contient. */
+.pix-box { --pix-bg: var(--pix-box-bg, Canvas); border-radius: 0; clip-path: var(--pix-clip); background: var(--pix-edge), var(--pix-bg); }
+
+/* Sélection de texte et croix des champs de recherche : neutres, pas le bleu du navigateur (le rouge reste à l'action) */
+::selection { background: color-mix(in srgb, CanvasText 22%, Canvas); }
+input[type=search]::-webkit-search-cancel-button {
+  -webkit-appearance: none; appearance: none; width: 14px; height: 14px; cursor: pointer; opacity: .55; background: CanvasText;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 4l8 8M12 4l-8 8' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+input[type=search]::-webkit-search-cancel-button:hover { opacity: .9; }

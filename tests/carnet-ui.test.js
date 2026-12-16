@@ -154,7 +154,7 @@ async function addPerson(p, f) {
   // --- clavier ---
   await p.evaluate(() => document.activeElement && document.activeElement.blur());
   let reachedWhere = false;
-  for (let i = 0; i < 6 && !reachedWhere; i++) { await p.keyboard.press('Tab'); reachedWhere = await p.evaluate(() => document.activeElement?.id === 'where'); }
+  for (let i = 0; i < 8 && !reachedWhere; i++) { await p.keyboard.press('Tab'); reachedWhere = await p.evaluate(() => document.activeElement?.id === 'where'); }
   check('Tab atteint #where', reachedWhere);
   let inList = false;
   for (let i = 0; i < 4 && !inList; i++) { await p.keyboard.press('Tab'); inList = await p.evaluate(() => !!document.activeElement?.closest('#people li[data-id]')); }
