@@ -249,6 +249,10 @@ const files = [
   await p.waitForFunction(() => /Aucun contact/.test(document.querySelector('#bookMsg').textContent), null, T);
   check('fichier sans vCard : message clair', !(await p.isVisible('#vcardDialog')) && (await stored()) === beforeCap);
 
+  // --- N sans nom de famille : FN donne prénom et nom, sans doublon du prénom ---
+  const fnOnly = await ev(() => contactsFromVcards([new TextEncoder().encode('BEGIN:VCARD\nVERSION:3.0\nN:;Kadri;;;\nFN:Kadri Tamm\nEND:VCARD\nBEGIN:VCARD\nVERSION:3.0\nN:;Solo;;;\nFN:Solo\nEND:VCARD\n')]).people.map((x) => [x.firstName, x.lastName]));
+  check('N sans nom, FN complet : prénom et nom de FN', JSON.stringify(fnOnly) === JSON.stringify([['Kadri', 'Tamm'], ['', 'Solo']]), JSON.stringify(fnOnly));
+
   // --- anglais ---
   await sw.evaluate(() => chrome.storage.local.set({ lang: 'en' }));
   await p.reload();

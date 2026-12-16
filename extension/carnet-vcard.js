@@ -229,7 +229,7 @@ function cardToPerson(props, places) {
   if (n) { const c = parts(n); lastName = c[0] || ""; firstName = c[1] || ""; }
   if (!lastName) {
     const words = text(one("fn")).split(/\s+/).filter(Boolean);
-    if (words.length) { lastName = words.pop(); if (words.length) firstName = words.join(" "); }
+    if (words.length) { lastName = words.pop(); firstName = words.join(" "); } // FN entier : pas de prénom en double
   }
   const orgP = one("org");
   const org = orgP ? parts(orgP).filter(Boolean).join(", ") : "";
