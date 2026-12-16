@@ -70,11 +70,21 @@ const OSM = 'https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&ro
   check('seuls les deux points partent, sans referer', osmHits.length === 1 && osmHits[0].url === want && !osmHits[0].referer, JSON.stringify(osmHits));
   await tab.close();
 
-  // Départ choisi sur la carte : 5 décimales au plus, nom accessible adapté.
-  await p.evaluate(() => setOrigin({ lat: 48.123456789, lon: -7.000001, label: null }));
+  const hrefNow = async () => (await routeOf(martin)).evaluate((x) => x.href);
+  // Départ nommé : 5 décimales au plus, sans « -0 ».
+  await p.evaluate(() => setOrigin({ lat: -0.000001, lon: -33.868849, label: 'Repère' }));
+  check('5 décimales au plus, négatif sans -0', (await hrefNow()) === OSM + '0%2C-33.86885%3B48.081%2C7.356', await hrefNow());
+  // Départ choisi sur la carte (« Chercher ici ») : 4 décimales (~11 m) ; le point de la fiche garde les siennes.
+  await p.evaluate(() => setOrigin({ lat: 48.123456789, lon: -0.00004, label: null }));
   const b = await (await routeOf(martin)).evaluate((x) => ({ href: x.href, aria: x.getAttribute('aria-label') }));
-  check('5 décimales au plus', b.href === OSM + '48.12346%2C-7%3B48.081%2C7.356', b.href);
+  check('point de la carte : 4 décimales, sans -0', b.href === OSM + '48.1235%2C0%3B48.081%2C7.356', b.href);
   check('nom accessible depuis un point de la carte', b.aria === 'Itinéraire vers Martin Durand depuis le point choisi sur la carte', b.aria);
+  await p.evaluate(() => setOrigin({ lat: -12.3456789, lon: -77.0123456, label: null }));
+  check('point de la carte négatif : 4 décimales', (await hrefNow()) === OSM + '-12.3457%2C-77.0123%3B48.081%2C7.356', await hrefNow());
+  // « Retirer » le lieu de départ retire les boutons.
+  await p.click('#originClear');
+  await p.waitForFunction(() => !document.querySelector('#people a.route'), null, T);
+  check('« Retirer » : plus de bouton Itinéraire', (await p.$$('#people a.route')).length === 0 && (await p.$$('#people li[data-id]')).length === 2);
 
   // Anglais
   await p.evaluate(() => chrome.storage.local.set({ lang: 'en' }));

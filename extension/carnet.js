@@ -293,10 +293,15 @@ function miniLink(href, text, aria) {
   return a;
 }
 
-// Itinéraire en voiture sur OpenStreetMap, du lieu de départ à la fiche ; 5 décimales au plus (~1 m).
-const coord = (n) => String(Number(n.toFixed(5)));
-const routeUrl = (from, to) => "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route="
-  + encodeURIComponent(`${coord(from.lat)},${coord(from.lon)};${coord(to.lat)},${coord(to.lon)}`);
+// Itinéraire en voiture sur OpenStreetMap, du lieu de départ à la fiche. La fiche garde 5 décimales au plus (~1 m) ;
+// un départ cliqué sur la carte (label null) est arrondi à 4 décimales (~11 m), il n'a pas à être plus précis.
+// Number() puis String() retire les zéros finaux, et « -0 » devient « 0 ».
+const coord = (n, d) => String(Number(n.toFixed(d)) || 0);
+const routeUrl = (from, to) => {
+  const d = from.label ? 5 : 4;
+  return "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route="
+    + encodeURIComponent(`${coord(from.lat, d)},${coord(from.lon, d)};${coord(to.lat, 5)},${coord(to.lon, 5)}`);
+};
 
 function row(p) {
   const li = document.createElement("li");
