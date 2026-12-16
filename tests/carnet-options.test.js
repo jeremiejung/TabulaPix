@@ -44,8 +44,9 @@ const TILE_HOSTS = ['tile.openstreetmap.org', 'tiles.example.org'];
   // --- activation ---
   await p.click('#settings'); await p.waitForTimeout(300);
   const help = await p.evaluate(() => document.getElementById('carnetOnHelp')?.textContent || '');
-  check('activation : la phrase sur les fonds de carte', /charge des fonds de carte depuis un serveur de cartes/.test(help) && /jamais vos fiches/.test(help), help);
-  check('activation : le texte dit que le carnet est gardé', /conserv|gard/.test(help), help);
+  check('activation : à quoi sert le carnet, la phrase secrète, OpenStreetMap', /retrouver les photographes près d'un lieu/.test(help) && /phrase secrète/.test(help) && /OpenStreetMap, qui voit la région affichée mais jamais vos fiches/.test(help), help);
+  check('activation : le texte dit que le carnet est gardé', /sans l'effacer/.test(help), help);
+  check('case : « Carnet de photographes »', (await p.textContent('label.check-line:has(#carnetOn)')).trim().startsWith('Carnet de photographes'));
   await p.check('#carnetOn'); await p.waitForTimeout(300);
   check('activation : carnetEnabled vrai', (await all()).carnetEnabled === true);
   await p.click('#back'); await p.waitForTimeout(300);
@@ -80,6 +81,8 @@ const TILE_HOSTS = ['tile.openstreetmap.org', 'tiles.example.org'];
 
   // --- tuiles réglables ---
   await p.click('#settings'); await p.waitForTimeout(300);
+  check('serveur de cartes : réglage avancé replié', await p.evaluate(() => { const d = document.getElementById('carnetAdvanced'); return !d.hidden && !d.open && /Réglage avancé/.test(d.querySelector('summary').textContent); }));
+  await p.click('#carnetAdvanced summary');
   const setTiles = async (v) => { await p.fill('#carnetTiles', v); await p.press('#carnetTiles', 'Enter'); await p.waitForTimeout(250); };
   await setTiles('http://tiles.example.org/{z}/{x}/{y}.png');
   check('tuiles : http refusé, avec un message', !('carnetTiles' in await all()) && /https/.test(await p.textContent('#carnetTilesErr')), await p.textContent('#carnetTilesErr'));
@@ -140,6 +143,9 @@ const TILE_HOSTS = ['tile.openstreetmap.org', 'tiles.example.org'];
   await p.click('#carnetErase'); await p.waitForTimeout(200);
   const conf = await p.evaluate(() => { const b = document.getElementById('carnetEraseConfirm'); return { open: !b.hidden, text: b.textContent }; });
   check('effacer : confirmation (définitif, phrase, exporter)', conf.open && /définitivement|définitif/.test(conf.text) && /phrase secrète/.test(conf.text) && /export/i.test(conf.text), conf.text);
+  check('effacer : bouton « Ouvrir le carnet pour exporter »', await p.isVisible('#carnetEraseOpen') && (await p.textContent('#carnetEraseOpen')) === 'Ouvrir le carnet pour exporter');
+  await p.click('#carnetEraseOpen'); await p.waitForTimeout(600);
+  check('effacer : « Ouvrir le carnet pour exporter » ramène à l’onglet du carnet', (await carnetTabs()) === 1);
   await p.click('#carnetEraseCancel'); await p.waitForTimeout(200);
   check('effacer : Annuler ne touche à rien', 'carnet' in await all());
   await p.click('#carnetErase'); await p.waitForTimeout(200);

@@ -176,7 +176,7 @@ const T = { timeout: 15000 };
   await p.click('#exportBtn');
   await p.waitForSelector('#exportDialog[open]', T);
   const help = await p.textContent('#exportDialog');
-  check('export : dit d’envoyer la phrase à part', /à part/.test(help) && /jamais/i.test(help), help);
+  check('export : la phrase à donner à la personne qui reçoit le fichier, par un autre moyen', /la phrase à donner à la personne qui recevra le fichier, par un autre moyen/.test(help), help);
   await p.fill('#exPass', 'onze caract'); await p.fill('#exPass2', 'onze caract');
   await p.click('#exGo');
   check('export : phrase de 11 caractères refusée', /12/.test(await p.textContent('#exMsg')), await p.textContent('#exMsg'));

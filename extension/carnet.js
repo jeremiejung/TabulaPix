@@ -152,6 +152,10 @@ async function showLock(note = "") {
   $("lockGo").textContent = t(create ? "carnet.lock.create" : "carnet.lock.unlock");
   $("pass1").setAttribute("autocomplete", create ? "new-password" : "current-password");
   $("pass2Row").hidden = !create;
+  // Création : un exemple de phrase, et quand elle sera redemandée (inactivité, fermeture de l'onglet).
+  $("lockExample").hidden = !create;
+  if (create) $("pass1").setAttribute("aria-describedby", "lockExample lockWhen"); else $("pass1").removeAttribute("aria-describedby");
+  $("lockWhen").textContent = create ? t("carnet.lock.when", { n: Math.round(Carnet.LOCK_MS / 60000) }) : "";
   $("strength").textContent = "";
   $("lockView").hidden = false;
   document.body.classList.add("locked");
@@ -554,7 +558,24 @@ function onMapClick(e) {
 // chacun avec son champ de ville en combobox, son point déplaçable et sa ligne d'aide.
 function slotNote(slot) {
   slot.note.textContent = !hasCoords(slot) ? t("carnet.f.point.none")
-    : slot.manual ? t("carnet.f.point.moved", { lat: fmt(slot.lat, 4), lon: fmt(slot.lon, 4) }) : t("carnet.f.point.city");
+    : slot.manual ? t("carnet.f.point.moved") : t("carnet.f.point.city");
+  const city = slot.manual && hasCoords(slot) && cityOf(slot);
+  if (!city) return;
+  // Point placé à la main : « Revenir à la ville » le replace sur la ville du lieu.
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "link inline reset-point"; b.textContent = t("carnet.f.point.reset");
+  b.addEventListener("click", () => {
+    setSlotPoint(slot, city.lat, city.lon, false);
+    map.setView([city.lat, city.lon], Math.max(map.getZoom(), 9), { animate: false });
+    slot.input.focus();
+  });
+  slot.note.append(" ", b);
+}
+// La ville d'un lieu dans l'index (même nom, même pays s'il est connu), ou null.
+function cityOf(slot) {
+  const n = normalizePlace(slot.input.value || "");
+  if (!n) return null;
+  return searchPlaces(slot.input.value, 50).find((pl) => normalizePlace(pl.name) === n && (!slot.country || pl.country === slot.country)) || null;
 }
 
 function setSlotPoint(slot, lat, lon, manual) {
@@ -976,7 +997,7 @@ function wire() {
 // Seule la clé du carnet est retirée : réglages et agences ne changent pas.
 function askErase() {
   const open = isOpen && Carnet.isUnlocked();
-  $("erHint").textContent = t(open ? "carnet.erase.openHint" : "carnet.erase.lockHint");
+  $("erHint").textContent = open ? "" : t("carnet.erase.lockHint"); // ouvert : « Exporter d'abord » est là
   $("eraseExport").hidden = !open;
   $("erMsg").textContent = "";
   $("eraseDialog").showModal();

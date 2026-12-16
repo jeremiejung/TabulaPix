@@ -407,9 +407,10 @@ function renderVcardPreview() {
   };
   const noCity = pv.added.filter((p) => placesOf(p).some((pl) => pl.city && pl.lat === null));
   line(withNames("carnet.share.sumAdd", pv.added.length, pv.added));
-  line(withNames("carnet.share.sumSame", pv.duplicates.length, pv.duplicates, pv.inFile ? t("carnet.vcard.dupInFile", { n: pv.inFile }) : ""));
-  line(withNames("carnet.vcard.sumNoCity", noCity.length, noCity));
-  line(t("carnet.vcard.sumNoName", { n: noName }));
+  // « à ajouter » toujours (à 0, il dit pourquoi « Ajouter » est grisé) ; les autres lignes seulement si elles comptent quelque chose.
+  if (pv.duplicates.length) line(withNames("carnet.share.sumSame", pv.duplicates.length, pv.duplicates, pv.inFile ? t("carnet.vcard.dupInFile", { n: pv.inFile }) : ""));
+  if (noCity.length) line(withNames("carnet.vcard.sumNoCity", noCity.length, noCity));
+  if (noName) line(t("carnet.vcard.sumNoName", { n: noName }));
   if (urlsDropped) line(t("carnet.vcard.sumUrls", { n: urlsDropped }));
   if (skipped.length) line(t("carnet.vcard.skipped", { files: skipped.join(", ") }));
   if (noCity.length) line(t("carnet.vcard.noCityHelp"), "note");

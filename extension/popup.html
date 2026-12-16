@@ -213,20 +213,24 @@
     <p class="help access-line"><span id="shortcutText"></span> <button type="button" id="shortcutBtn" class="link inline" data-i18n="access.change">Changer le raccourci</button></p>
 
     <h2 data-i18n="carnet.opt.title">Photographes</h2>
-    <label class="check-line"><input type="checkbox" id="carnetOn" aria-describedby="carnetOnHelp carnetPermNote"> <span data-i18n="carnet.opt.on">Carnet de photographes, avec une carte</span> <span id="carnetSaved" class="saved" role="status"></span></label>
-    <p id="carnetOnHelp" class="help" data-i18n="carnet.opt.help">La carte charge des fonds de carte depuis un serveur de cartes ; il voit la zone affichée, jamais vos fiches. Les fiches sont chiffrées sur cet ordinateur. Décocher masque le carnet sans l'effacer : il est conservé.</p>
-    <p id="carnetPermNote" class="help" hidden><span data-i18n="carnet.opt.permNote">Sans cette autorisation, OpenStreetMap refuse les fonds de carte : la carte les affiche comme bloqués.</span> <button type="button" id="carnetPermAsk" class="link inline" data-i18n="carnet.opt.permAsk">Autoriser</button></p>
-    <div id="carnetTilesField" class="field" hidden>
+    <label class="check-line"><input type="checkbox" id="carnetOn" aria-describedby="carnetOnHelp carnetPermNote"> <span data-i18n="carnet.opt.on">Carnet de photographes</span> <span id="carnetSaved" class="saved" role="status"></span></label>
+    <p id="carnetOnHelp" class="help" data-i18n="carnet.opt.help">Un carnet privé pour retrouver les photographes près d'un lieu, sur une carte.</p>
+    <div id="carnetPermNote" class="perm-note" hidden><p class="help" data-i18n="carnet.opt.permNote">Pour afficher la carte, Chrome doit vous demander l'accès à OpenStreetMap.</p> <button type="button" id="carnetPermAsk" class="secondary" data-i18n="carnet.opt.permAsk">Autoriser l'accès à la carte</button></div>
+    <details id="carnetAdvanced" class="advanced" hidden>
+    <summary data-i18n="carnet.opt.advanced">Réglage avancé : autre serveur de cartes</summary>
+    <div id="carnetTilesField" class="field">
       <label for="carnetTiles" class="with-status"><span data-i18n="carnet.opt.tiles">Serveur de fonds de carte</span> <span id="carnetTilesSaved" class="saved" role="status"></span></label>
       <input id="carnetTiles" maxlength="500" autocomplete="off" spellcheck="false" placeholder="https://tile.openstreetmap.org/{z}/{x}/{y}.png" aria-describedby="carnetTilesErr carnetTilesHelp">
       <p class="status err field-err" id="carnetTilesErr"></p>
       <p class="help" id="carnetTilesHelp" data-i18n="carnet.opt.tilesHelp">Adresse en https, avec {z}, {x} et {y}. Laissée vide : OpenStreetMap.</p>
     </div>
+    </details>
     <button type="button" id="carnetErase" class="danger" data-i18n="carnet.erase" hidden>Effacer le carnet</button>
     <div id="carnetEraseConfirm" class="replace-box" role="alertdialog" aria-labelledby="carnetEraseTitle" aria-describedby="carnetEraseText" hidden>
       <p id="carnetEraseTitle" class="replace-title"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.5l6 11H2z"/><path d="M8 6.5v3.2M8 11.6v.1"/></svg><span data-i18n="carnet.erase.title">Effacer le carnet de photographes ?</span></p>
-      <p id="carnetEraseText"><span data-i18n="carnet.erase.text">L'effacement est définitif. Sans la phrase secrète, les fiches ne peuvent pas être récupérées.</span> <span data-i18n="carnet.erase.optHint">Pour en garder une copie, ouvrez d'abord le carnet et exportez-le (« Exporter… »).</span></p>
+      <p id="carnetEraseText"><span data-i18n="carnet.erase.text">L'effacement est définitif : les fiches ne pourront pas être récupérées, même avec la phrase secrète. Gardez d'abord une copie (fichier chiffré).</span></p>
       <div class="replace-actions">
+        <button type="button" id="carnetEraseOpen" class="secondary" data-i18n="carnet.erase.optHint">Ouvrir le carnet pour exporter</button>
         <button type="button" id="carnetEraseOk" class="danger" data-i18n="carnet.erase.go">Effacer le carnet</button>
         <button type="button" id="carnetEraseCancel" class="secondary" data-i18n="backup.replace.cancel">Annuler</button>
       </div>

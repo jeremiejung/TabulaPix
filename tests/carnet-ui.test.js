@@ -58,6 +58,7 @@ async function addPerson(p, f) {
   const help = await p.textContent('#lockView');
   check('premier usage : créer une phrase', /Créer/.test(help) && (await p.isVisible('#pass2')), help);
   check('aucune récupération possible, dit clairement', /aucune récupération/i.test(help), help);
+  check('création : un exemple de phrase, et quand elle sera redemandée', /par exemple/.test(help) && /après 15 minutes sans activité et quand l'onglet est fermé/.test(help), help);
   check('le carnet est caché', !(await p.isVisible('#bookView')));
   await p.fill('#pass1', ''); await p.fill('#pass2', '');
   await p.click('#lockGo');
@@ -215,7 +216,10 @@ async function addPerson(p, f) {
   check('point déplacé : lat et lon changent, la ville reste', after.lat !== before.lat && after.lon !== before.lon && after.city === 'Colmar', JSON.stringify([before, after]));
   await p.click(`#people li[data-id="${martin.id}"] .who`);
   await p.waitForSelector('#personForm:not([hidden])', T);
-  check('point à la main gardé à la réouverture', /à la main/.test(await p.textContent('#pfPoint')), await p.textContent('#pfPoint'));
+  check('point à la main gardé à la réouverture, sans coordonnées', /à la main/.test(await p.textContent('#pfPoint')) && !/\d,\d{4}/.test(await p.textContent('#pfPoint')), await p.textContent('#pfPoint'));
+  await p.click('#pfPoint .reset-point');
+  const reset = await p.evaluate(() => ({ note: document.getElementById('pfPoint').textContent, lat: mainSlot.lat, manual: mainSlot.manual }));
+  check('« Revenir à la ville » : le point revient sur Colmar', /sur la ville/.test(reset.note) && !reset.manual && Math.abs(reset.lat - 48.08) < 0.05, JSON.stringify(reset));
   await p.click('#pfCancel');
   await p.waitForSelector('#personForm', { state: 'hidden', ...T });
   const fmtC = (v) => v.toLocaleString('fr', { minimumFractionDigits: 4, maximumFractionDigits: 4 });

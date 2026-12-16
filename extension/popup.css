@@ -308,6 +308,11 @@ details { margin: 0 0 10px; }
 summary { min-height: 24px; line-height: 24px; cursor: pointer; font-size: 12px; font-weight: 600; margin-bottom: 4px; border-radius: var(--r-control); }
 summary:hover { color: color-mix(in srgb, CanvasText 80%, var(--focus)); }
 .help { margin: 3px 0 6px; font-size: 12px; color: var(--muted); }
+/* Carnet de photographes : l'accès à la carte demandé par un vrai bouton ; le serveur de cartes en réglage avancé, replié */
+.perm-note { margin: 0 0 10px; }
+.perm-note .help { margin-bottom: 6px; }
+details.advanced { margin: 2px 0 10px; }
+details.advanced .field { margin-top: 4px; }
 .primary { min-height: 30px; padding: 0 14px; font: 600 13px system-ui, sans-serif; color: var(--on-accent); background: var(--accent); border: 0; border-radius: var(--r-control); cursor: pointer; }
 #back, #edBack { display: inline-flex; align-items: center; gap: 5px; flex: none; margin-left: auto; height: 28px; padding: 0 10px; font: 600 12px system-ui, sans-serif; color: inherit; background: Canvas; border: 1px solid var(--line); border-radius: var(--r-control); cursor: pointer; }
 #back:hover, #edBack:hover { background: color-mix(in srgb, CanvasText 7%, Canvas); }

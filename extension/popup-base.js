@@ -520,7 +520,10 @@ chrome.storage.local.onChanged.addListener((c) => {
 async function renderCarnet(fill = false) {
   const d = await chrome.storage.local.get([CARNET_ON_KEY, CARNET_TILES_KEY, CARNET_KEY]);
   carnetOn.checked = d[CARNET_ON_KEY] === true;
-  document.getElementById("carnetTilesField").hidden = !carnetOn.checked;
+  // Serveur de cartes : un réglage avancé, replié ; ouvert d'office si une autre adresse est enregistrée.
+  const adv = document.getElementById("carnetAdvanced");
+  adv.hidden = !carnetOn.checked;
+  if (fill && typeof d[CARNET_TILES_KEY] === "string" && d[CARNET_TILES_KEY]) adv.open = true;
   if (fill) {
     carnetTiles.value = typeof d[CARNET_TILES_KEY] === "string" ? d[CARNET_TILES_KEY] : "";
     carnetTilesErr.textContent = "";
@@ -602,6 +605,7 @@ carnetErase.addEventListener("click", () => {
   document.getElementById("carnetEraseCancel").focus(); // le choix sans risque d'abord
 });
 document.getElementById("carnetEraseCancel").addEventListener("click", () => closeCarnetErase());
+document.getElementById("carnetEraseOpen").addEventListener("click", () => openCarnet()); // l'export se fait dans le carnet ouvert
 carnetEraseBox.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); closeCarnetErase(); } });
 document.getElementById("carnetEraseOk").addEventListener("click", async () => {
   await chrome.storage.local.remove(CARNET_KEY); // le carnet seul : réglages et agences ne changent pas

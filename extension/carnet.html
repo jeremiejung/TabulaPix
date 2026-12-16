@@ -21,12 +21,14 @@
       <h2 id="lockTitle"></h2>
       <p id="lockHelp" class="help"></p>
       <label for="pass1" class="lbl" data-i18n="carnet.lock.pass">Phrase secrète</label>
-      <input id="pass1" type="password" autocomplete="off" spellcheck="false">
+      <input id="pass1" type="password" autocomplete="off" spellcheck="false" aria-describedby="lockExample">
+      <p id="lockExample" class="help small" data-i18n="carnet.lock.example">Une courte phrase facile à retenir suffit.</p>
       <div id="pass2Row">
         <label for="pass2" class="lbl" data-i18n="carnet.lock.confirm">Confirmer la phrase secrète</label>
         <input id="pass2" type="password" autocomplete="off" spellcheck="false">
         <p id="strength" class="help small" aria-live="polite"></p>
       </div>
+      <p id="lockWhen" class="help small"></p>
       <p id="lockMsg" class="status" role="alert"></p>
       <button id="lockGo" class="primary pix-go" type="submit"></button>
       <p class="lock-erase"><button id="lockErase" type="button" class="link inline" data-i18n="carnet.erase.forgot" hidden>Phrase secrète oubliée ? Effacer le carnet</button></p>
@@ -186,7 +188,7 @@
   <dialog id="eraseDialog" class="pix-box" aria-labelledby="erTitle" aria-describedby="erText">
     <form id="erForm" method="dialog" novalidate>
       <h2 id="erTitle" data-i18n="carnet.erase.title">Effacer le carnet de photographes ?</h2>
-      <p id="erText" class="help"><span data-i18n="carnet.erase.text">L'effacement est définitif. Sans la phrase secrète, les fiches ne peuvent pas être récupérées.</span> <span id="erHint"></span></p>
+      <p id="erText" class="help"><span data-i18n="carnet.erase.text">L'effacement est définitif : les fiches ne pourront pas être récupérées, même avec la phrase secrète. Gardez d'abord une copie (fichier chiffré).</span> <span id="erHint"></span></p>
       <p id="erMsg" class="status err" role="alert"></p>
       <div class="acts">
         <button id="eraseCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
