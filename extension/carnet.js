@@ -315,10 +315,13 @@ function webLinks(p) {
   return box.children.length ? box : null;
 }
 
-function miniButton(cls, text, aria, onClick) {
+// Bouton « copier » d'une ligne : une icône, son nom accessible dit quoi et de qui (« Copier l'email de Prénom Nom »).
+const COPY_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M3.5 10.5h-1v-8h8v1"/></svg>';
+function copyButton(cls, aria, onClick) {
   const b = document.createElement("button");
-  b.type = "button"; b.className = "mini " + cls; b.textContent = text;
+  b.type = "button"; b.className = "copy " + cls; b.innerHTML = COPY_SVG; // icône fixe, aucune donnée de la fiche
   b.setAttribute("aria-label", aria);
+  b.title = t("carnet.copy");
   b.addEventListener("click", onClick);
   return b;
 }
@@ -327,6 +330,15 @@ function miniLink(href, text, aria) {
   a.className = "mini"; a.href = href; a.textContent = text;
   a.setAttribute("aria-label", aria);
   return a;
+}
+// Email ou téléphone en lien texte (mailto:, tel:), suivi de son bouton « copier ».
+function contactItem(cls, href, text, copyBtn) {
+  const span = document.createElement("span");
+  span.className = "contact-item";
+  const a = document.createElement("a");
+  a.className = cls; a.href = href; a.textContent = text;
+  span.append(a, copyBtn);
+  return span;
 }
 
 // Itinéraire en voiture sur OpenStreetMap, du lieu de départ à la fiche. La fiche garde 5 décimales au plus (~1 m) ;
@@ -359,6 +371,7 @@ function row(p) {
     who.append(also);
   }
   who.addEventListener("click", () => openForm(p.id));
+  const n = fullName(p);
   const head = document.createElement("div");
   head.className = "head";
   head.append(who);
@@ -370,40 +383,41 @@ function row(p) {
     who.setAttribute("aria-describedby", km.id);
     head.append(km);
   }
-  li.append(head);
-  const links = webLinks(p);
-  if (links) li.append(links);
-  const n = fullName(p);
-  const acts = document.createElement("div");
-  acts.className = "acts";
-  if (p.email) {
-    acts.append(miniButton("copy-email", t("carnet.copyEmail"), t("carnet.copyEmail.aria", { name: n }), () => copy(p.email, "carnet.copied.email")));
-    acts.append(miniLink("mailto:" + encodeURIComponent(p.email).replace(/%40/g, "@"), t("carnet.mail"), t("carnet.mail.aria", { name: n })));
-  }
-  if (p.phone) {
-    // Le numéro est enregistré au format international s'il est valable : la copie le donne tel quel,
-    // tel: prend sa forme E.164. Un numéro douteux est gardé tel que tapé, avec une marque discrète.
-    const ph = phoneInfo(p.phone, p.country);
-    acts.append(miniButton("copy-phone", t("carnet.copyPhone"), t("carnet.copyPhone.aria", { name: n }), () => copy(p.phone, "carnet.copied.phone")));
-    acts.append(miniLink("tel:" + (ph.e164 || p.phone.replace(/[^\d+]/g, "")), t("carnet.call"), t("carnet.call.aria", { name: n })));
-    if (ph.valid === false) {
-      const d = document.createElement("span");
-      d.className = "doubt"; d.textContent = t("carnet.phone.check");
-      d.title = t("carnet.phone.check.title", { phone: p.phone });
-      acts.append(d);
-    }
-  }
   if (origin && p.near) {
     // Ouvre openstreetmap.org dans un onglet, au clic seulement : l'adresse ne porte que les deux points.
-    // Plusieurs lieux : vers le plus proche du départ.
+    // Plusieurs lieux : vers le plus proche du départ. Seule pastille de la ligne, à côté des kilomètres.
     const to = placesOf(p).length > 1 && p.near.city ? `${n} (${p.near.city})` : n;
     const a = miniLink(routeUrl(origin, p.near), t("carnet.route"), t("carnet.route.aria", { name: to, place: origin.label || t("carnet.route.point") }));
     a.classList.add("route");
     a.title = t("carnet.route.title");
     a.target = "_blank"; a.rel = "noopener noreferrer";
-    acts.append(a);
+    head.append(a);
   }
-  if (acts.children.length) li.append(acts);
+  li.append(head);
+  const links = webLinks(p);
+  if (links) li.append(links);
+  // Email et téléphone en liens texte, chacun avec son bouton « copier ».
+  const contact = document.createElement("div");
+  contact.className = "contact";
+  if (p.email) {
+    contact.append(contactItem("mail", "mailto:" + encodeURIComponent(p.email).replace(/%40/g, "@"), p.email,
+      copyButton("copy-email", t("carnet.copyEmail.aria", { name: n }), () => copy(p.email, "carnet.copied.email"))));
+  }
+  if (p.phone) {
+    // Le numéro est enregistré au format international s'il est valable : la copie le donne tel quel,
+    // tel: prend sa forme E.164. Un numéro douteux est gardé tel que tapé, avec une marque discrète.
+    const ph = phoneInfo(p.phone, p.country);
+    const item = contactItem("tel", "tel:" + (ph.e164 || p.phone.replace(/[^\d+]/g, "")), p.phone,
+      copyButton("copy-phone", t("carnet.copyPhone.aria", { name: n }), () => copy(p.phone, "carnet.copied.phone")));
+    if (ph.valid === false) {
+      const d = document.createElement("span");
+      d.className = "doubt"; d.textContent = t("carnet.phone.check");
+      d.title = t("carnet.phone.check.title", { phone: p.phone });
+      item.append(d);
+    }
+    contact.append(item);
+  }
+  if (contact.children.length) li.append(contact);
   return li;
 }
 

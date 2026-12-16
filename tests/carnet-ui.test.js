@@ -127,7 +127,12 @@ async function addPerson(p, f) {
   await p.waitForTimeout(200);
   check('téléphone copié (format international)', (await p.evaluate(() => window.__copied)).join() === '+33 3 89 00 00 00', JSON.stringify(await p.evaluate(() => window.__copied)));
   check('copie annoncée', /copié/i.test(await p.textContent('#bookMsg')), await p.textContent('#bookMsg'));
-  check('liens mailto et tel', !!(await p.$(`#people li[data-id="${martin.id}"] a[href="mailto:martin@example.org"]`)) && !!(await p.$(`#people li[data-id="${martin.id}"] a[href^="tel:"]`)));
+  check('liens mailto et tel (E.164), en texte', (await p.textContent(`#people li[data-id="${martin.id}"] a[href="mailto:martin@example.org"]`)) === 'martin@example.org' && !!(await p.$(`#people li[data-id="${martin.id}"] a[href="tel:+33389000000"]`)));
+  const copyMail = p.locator(`#people li[data-id="${martin.id}"] .copy-email`);
+  check('bouton copier l’email : nom accessible', (await copyMail.getAttribute('aria-label')) === "Copier l'email de Martin Durand", await copyMail.getAttribute('aria-label'));
+  await copyMail.click(); await p.waitForTimeout(200);
+  check('email copié', (await p.evaluate(() => window.__copied)).pop() === 'martin@example.org', JSON.stringify(await p.evaluate(() => window.__copied)));
+  check('ligne calme : plus de pastilles Écrire / Appeler / Copier', (await p.$$(`#people li[data-id="${martin.id}"] .mini:not(.route)`)).length === 0);
 
   // --- supprimer et annuler ---
   await p.click(`#people li[data-id="${martin.id}"] .who`);
