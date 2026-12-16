@@ -125,7 +125,7 @@ async function addPerson(p, f) {
   check('bouton « Copier le téléphone »', /Copier le téléphone/.test(await copyBtn.textContent()) || /Copier le téléphone/.test(await copyBtn.getAttribute('aria-label')));
   await copyBtn.click();
   await p.waitForTimeout(200);
-  check('téléphone copié', (await p.evaluate(() => window.__copied)).join() === '03 89 00 00 00', JSON.stringify(await p.evaluate(() => window.__copied)));
+  check('téléphone copié (format international)', (await p.evaluate(() => window.__copied)).join() === '+33 3 89 00 00 00', JSON.stringify(await p.evaluate(() => window.__copied)));
   check('copie annoncée', /copié/i.test(await p.textContent('#bookMsg')), await p.textContent('#bookMsg'));
   check('liens mailto et tel', !!(await p.$(`#people li[data-id="${martin.id}"] a[href="mailto:martin@example.org"]`)) && !!(await p.$(`#people li[data-id="${martin.id}"] a[href^="tel:"]`)));
 

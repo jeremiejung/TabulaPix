@@ -20,6 +20,7 @@ TabulaPix is a Chrome extension (Manifest V3) in plain HTML/JavaScript: no depen
 - `docs/`: the website [tabulapix.com](https://tabulapix.com), plain static HTML/CSS served by GitHub Pages (French at `/`, English at `/en/`, self-hosted fonts, no analytics or cookies). Its design system is in `DESIGN.md`, product facts in `PRODUCT.md`. Also there: `robots.txt`, `sitemap.xml` (both pages, with their language alternates) and `404.html`.
 - `tests/`: Playwright tests of the extension (see “Tests” below).
 - `tools/geo/`: builds `extension/data/places.js` (address book places) from GeoNames “cities500” (CC BY 4.0): `cd tools/geo && node build-places.js`. The source file is pinned by its SHA-256 in `tools/geo/cities500.sha256` and downloaded to `tools/geo/.cache/` (ignored by git). GeoNames regenerates this file every day: rebuilding from a new download means updating the hash (the script says how), then reviewing the diff and running `node tests/run.js carnet-geo`. To force a fresh download, delete `tools/geo/.cache/cities500.zip` and run it again. The pinned zip cannot be downloaded a second time (GeoNames only keeps the current day's version): keep a copy of the cache to rebuild exactly the same `places.js`. FR/EN exonyms are in `tools/geo/exonyms.js`.
+- `tools/phone/`: copies `libphonenumber-js` (MIT; its phone metadata comes from Google's libphonenumber, Apache 2.0), version pinned exactly in `tools/phone/package.json`, into `extension/vendor/libphonenumber/` (`libphonenumber-min.js`, the browser “min” bundle that exposes the `libphonenumber` global, about 175 KB, plus `LICENSE` and `VERSION`), loaded only by the address book page: `cd tools/phone && npm ci --ignore-scripts && node vendor-phone.js`. The copied file is pinned by its SHA-256 in `tools/phone/libphonenumber-min.sha256`; to change version, edit `package.json`, run `npm install --ignore-scripts`, then `node vendor-phone.js --update-hash`, review the diff and run `node tests/run.js carnet-phone`.
 - `tools/og-image.html`: template of the link-preview images `docs/assets/og-fr.png` and `og-en.png` (1200 × 630). Not published. To regenerate them, open it in Chrome at 1200 × 630 (add `?lang=en` for English) and take a screenshot, for instance with Playwright.
 - Documentation, in English and French: `README`, `CHANGELOG` (an **[Unreleased]** heading always at the top), `ROADMAP`, this file; privacy policy in `PRIVACY.md`.
 
@@ -124,7 +125,7 @@ The listing materials (descriptions, permission justifications, review instructi
 1. Choose the number (see “Version numbers”) and set it in `extension/manifest.json`.
 2. In `CHANGELOG.md` and `CHANGELOG.fr.md`, add the version heading (number, date, “Chrome Web Store”) under **[Unreleased]**, which stays at the top, empty.
 3. Update the version in the configuration file example (“Configuration file” above), the package name in `store/fiche-chrome-web-store.md`, and, in `docs/index.html` and `docs/en/index.html`, the version shown in the footer and `softwareVersion` in the structured data (`application/ld+json`) at the end of `<head>`.
-4. Build the package from the `extension` folder, without the SVG sources (43 files):
+4. Build the package from the `extension` folder, without the SVG sources (48 files):
 
    ```bash
    cd extension && zip -q -X -D -r ../TabulaPix-X.Y.Z.zip . -x '*.svg'

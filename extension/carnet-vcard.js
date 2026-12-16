@@ -381,6 +381,7 @@ function contactsFromVcards(bufs) {
         else p.places.push({ city: "", country: "", lat: geo.lat, lon: geo.lon });
       }
       const main = p.places[0] || { city: "", country: "", lat: null, lon: null };
+      p.phoneRegion = (p.places.find((pl) => pl.country) || {}).country || ""; // téléphone : premier pays trouvé
       Object.assign(p, { city: main.city, country: main.country, lat: main.lat, lon: main.lon });
       people.push(p);
     }

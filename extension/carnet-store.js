@@ -78,7 +78,9 @@ const Carnet = (() => {
       firstName: str(s.firstName),
       lastName,
       email: str(s.email),
-      phone: str(s.phone),
+      // Numéro valable : format international ; sinon tel que tapé. Pays par défaut : `phoneRegion` (indice
+      // d'un import, non gardé), sinon le lieu principal, sinon la langue de l'interface.
+      phone: phoneInfo(str(s.phone), str(s.phoneRegion) || main.country).text,
       city: main.city,
       country: main.country,
       lat: main.lat,

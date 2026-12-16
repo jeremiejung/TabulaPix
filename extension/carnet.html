@@ -73,7 +73,7 @@
           <div><label for="pfLast" class="lbl" data-i18n="carnet.f.last">Nom (obligatoire)</label><input id="pfLast" autocomplete="off" required aria-required="true"></div>
         </div>
         <label for="pfEmail" class="lbl" data-i18n="carnet.f.email">Email</label><input id="pfEmail" type="email" autocomplete="off">
-        <label for="pfPhone" class="lbl" data-i18n="carnet.f.phone">Téléphone</label><input id="pfPhone" type="tel" autocomplete="off">
+        <div class="lbl-row"><label for="pfPhone" class="lbl" data-i18n="carnet.f.phone">Téléphone</label><span id="pfPhoneHint" class="doubt-hint" aria-live="polite"></span></div><input id="pfPhone" type="tel" autocomplete="off" aria-describedby="pfPhoneHint">
         <label for="pfCity" class="lbl" data-i18n="carnet.f.city">Ville</label>
         <div class="where-box">
           <input id="pfCity" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pfCityList" aria-describedby="pfPoint">
@@ -196,6 +196,7 @@
   <script src="shared.js"></script>
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="carnet-crypto.js"></script>
+  <script src="vendor/libphonenumber/libphonenumber-min.js"></script>
   <script src="carnet-fields.js"></script>
   <script src="carnet-store.js"></script>
   <script src="data/places.js"></script>

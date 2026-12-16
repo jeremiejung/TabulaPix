@@ -1,0 +1,13 @@
+{
+  "name": "tabulapix-phone-tools",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Copie le paquet libphonenumber-js (MIT) dans extension/vendor/libphonenumber/ (hors extension, jamais livré).",
+  "scripts": {
+    "vendor": "node vendor-phone.js"
+  },
+  "devDependencies": {
+    "libphonenumber-js": "1.13.17"
+  },
+  "license": "ISC"
+}

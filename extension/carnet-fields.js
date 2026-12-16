@@ -1,6 +1,7 @@
 "use strict";
 /*
- * Carnet de photographes : adresses web d'une fiche (site et liens). Chargé avant carnet-store.js.
+ * Carnet de photographes : adresses web d'une fiche (site et liens) et téléphone. Chargé avant
+ * carnet-store.js, après vendor/libphonenumber/libphonenumber-min.js (global `libphonenumber`).
  * Rien n'est demandé au réseau : les adresses sont seulement vérifiées et affichées ; un lien ne s'ouvre
  * qu'au clic de la personne.
  */
@@ -77,4 +78,30 @@ function cleanLinks(website, links) {
     if (out.length === LINKS_MAX) break;
   }
   return { website: w, links: out };
+}
+
+/* ---------- Téléphone ---------- */
+
+// Pays par défaut d'un numéro national : celui donné (lieu principal de la fiche) s'il est connu de la
+// bibliothèque, sinon la langue de l'interface (fr → FR ; en : aucun, le numéro doit être international).
+function phoneRegion(country) {
+  const lib = globalThis.libphonenumber;
+  const c = String(country || "").toUpperCase();
+  if (lib && /^[A-Z]{2}$/.test(c) && lib.isSupportedCountry(c)) return c;
+  return typeof LANG !== "undefined" && LANG === "fr" ? "FR" : "";
+}
+
+// Numéro saisi → { text, valid, e164 }. Valable : text au format international (« +33 6 12 34 56 78 »),
+// e164 pour tel: (« +33612345678 »). Sinon : text tel que tapé (sans les espaces autour), valid false,
+// e164 vide ; le numéro n'est jamais refusé. Vide : valid true. Sans la bibliothèque : tel quel, valid null.
+function phoneInfo(raw, country) {
+  const text = typeof raw === "string" ? raw.trim() : raw == null ? "" : String(raw).trim();
+  if (!text) return { text: "", valid: true, e164: "" };
+  const lib = globalThis.libphonenumber;
+  if (!lib) return { text, valid: null, e164: "" };
+  const region = phoneRegion(country);
+  let n = null;
+  try { n = lib.parsePhoneNumberFromString(text, region ? { defaultCountry: region } : {}); } catch { n = null; }
+  if (n && n.isValid()) return { text: n.formatInternational(), valid: true, e164: n.number };
+  return { text, valid: false, e164: "" };
 }

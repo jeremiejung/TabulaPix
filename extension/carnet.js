@@ -379,8 +379,17 @@ function row(p) {
     acts.append(miniLink("mailto:" + encodeURIComponent(p.email).replace(/%40/g, "@"), t("carnet.mail"), t("carnet.mail.aria", { name: n })));
   }
   if (p.phone) {
+    // Le numéro est enregistré au format international s'il est valable : la copie le donne tel quel,
+    // tel: prend sa forme E.164. Un numéro douteux est gardé tel que tapé, avec une marque discrète.
+    const ph = phoneInfo(p.phone, p.country);
     acts.append(miniButton("copy-phone", t("carnet.copyPhone"), t("carnet.copyPhone.aria", { name: n }), () => copy(p.phone, "carnet.copied.phone")));
-    acts.append(miniLink("tel:" + p.phone.replace(/[^\d+]/g, ""), t("carnet.call"), t("carnet.call.aria", { name: n })));
+    acts.append(miniLink("tel:" + (ph.e164 || p.phone.replace(/[^\d+]/g, "")), t("carnet.call"), t("carnet.call.aria", { name: n })));
+    if (ph.valid === false) {
+      const d = document.createElement("span");
+      d.className = "doubt"; d.textContent = t("carnet.phone.check");
+      d.title = t("carnet.phone.check.title", { phone: p.phone });
+      acts.append(d);
+    }
   }
   if (origin && p.near) {
     // Ouvre openstreetmap.org dans un onglet, au clic seulement : l'adresse ne porte que les deux points.
@@ -427,7 +436,7 @@ async function copy(text, okKey) {
 
 /* ---------- Carte ---------- */
 
-const pinIcon = (cls) => L.divIcon({ className: "pin " + cls, iconSize: cls === "editing" ? [22, 22] : cls === "origin" ? [16, 16] : [14, 14], html: "" });
+const pinIcon = (cls) => L.divIcon({ className: "pin " + cls, iconSize: cls === "editing" ? [22, 22] : cls === "editing extra" ? [18, 18] : cls === "origin" ? [16, 16] : [14, 14], html: "" });
 
 // Un marqueur par lieu avec un point ; son nom dit la personne et le lieu, un clic ouvre la fiche.
 function drawPins(list) {
@@ -583,6 +592,7 @@ function openForm(id) {
   $("pfLast").value = p ? p.lastName : "";
   $("pfEmail").value = p ? p.email : "";
   $("pfPhone").value = p ? p.phone : "";
+  phoneHint();
   $("pfCity").value = main.city;
   mainSlot.country = main.country;
   $("pfNotes").value = p ? p.notes : "";
@@ -629,6 +639,13 @@ function closeForm(refocus = true) {
 function isCityPoint(p) {
   const n = normalizePlace(p.city || "");
   return !!n && searchPlaces(p.city, 50).some((pl) => normalizePlace(pl.name) === n && Math.abs(pl.lat - p.lat) < 1e-6 && Math.abs(pl.lon - p.lon) < 1e-6);
+}
+
+// « numéro à vérifier » sous le champ, si le numéro tapé n'est pas valable (avec le pays du lieu principal,
+// sinon celui de la langue). Une indication seulement : l'enregistrement n'est jamais refusé.
+function phoneHint() {
+  const ok = !editing || phoneInfo($("pfPhone").value, mainSlot.country).valid !== false;
+  $("pfPhoneHint").textContent = ok ? "" : t("carnet.phone.check");
 }
 
 // Site et liens du formulaire, vérifiés : { website, links } ou { error, focus }. Une adresse refusée
@@ -804,6 +821,8 @@ function wire() {
   $("personForm").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); closeForm(); } });
   Object.assign(mainSlot, { input: $("pfCity"), list: $("pfCityList"), note: $("pfPoint") });
   wireSlot(mainSlot);
+  $("pfPhone").addEventListener("blur", phoneHint);
+  $("pfPhone").addEventListener("input", () => { if ($("pfPhoneHint").textContent) phoneHint(); }); // l'indication part dès que c'est bon
   $("pfAddPlace").addEventListener("click", () => {
     if (!editing || editing.slots.length >= Carnet.MAX_PLACES) return;
     addPlaceRow(null).input.focus();
