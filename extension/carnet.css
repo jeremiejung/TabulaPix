@@ -115,6 +115,9 @@ body.locked #bookView { visibility: hidden; }
 .person h2 { padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
 .place-line { display: flex; gap: 8px; align-items: center; }
+.place-row { position: relative; }
+.active-place::before { content: ""; position: absolute; left: -8px; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: var(--ink); opacity: .55; }
+.leaflet-marker-icon.pin:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .place-line .where-box { flex: 1; min-width: 0; }
 .remove-place { flex: none; min-height: 30px; padding: 0 10px; font-size: 12px; }
 .add-place { margin: 8px 0 0; }

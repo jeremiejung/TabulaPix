@@ -322,13 +322,14 @@ function cardFields(props) {
   const adrs = all("adr").map((p, i) => ({ p, i, c: comps(p) })).filter((x) => x.c[3]).sort((a, b) => prefRank(a.p) - prefRank(b.p) || a.i - b.i)
     .slice(0, VCARD_MAX_PLACES).map((x) => ({ city: clip(x.c[3]), countryText: x.c[6] || "" }));
   // Adresses web : la première URL en https devient le site, les autres et les profils des liens (5 au plus,
-  // normalize s'en charge). Une adresse web qui n'est pas en https est écartée, et comptée.
+  // normalize s'en charge). Une adresse en http est écartée et comptée ; toute autre adresse refusée est écartée
+  // sans bruit (IMPP skype:, X-SOCIALPROFILE x-apple:…).
   let urlsDropped = 0;
   const web = (p) => {
     const v = text(p);
     const r = cleanUrl(v);
     if (r.url) return r.url;
-    if (p.name === "url" ? v : /^http:/i.test(v)) urlsDropped++;
+    if (/^http:/i.test(v.trim())) urlsDropped++;
     return "";
   };
   const sorted = (name) => all(name).map((p, i) => ({ p, i })).sort((a, b) => prefRank(a.p) - prefRank(b.p) || a.i - b.i).map((x) => x.p);

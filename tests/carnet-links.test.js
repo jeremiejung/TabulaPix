@@ -47,10 +47,12 @@ const T = { timeout: 15000 };
     'https://x.com/jane', 'https://twitter.com/jane', 'https://www.facebook.com/jane.doe', 'https://www.threads.net/@jane',
     'https://www.youtube.com/@jane', 'https://vimeo.com/jane', 'https://www.behance.net/jane', 'https://www.flickr.com/photos/jane',
     'https://www.tiktok.com/@jane', 'https://mastodon.social/@jane', 'https://www.site.fr/', 'https://instagram.com/p/abc', 'https://photo.example.org/a/b',
+    'https://piaille.fr/@jane', 'https://social.example.org/@jane', 'https://medium.com/@jane', 'https://www.instagram.com/@foo',
   ].map((u) => linkLabel(u).text));
   const want = ['Instagram · @xyz', 'Instagram · @xyz', 'LinkedIn · jane-doe', 'Bluesky · @jane.bsky.social', 'X · @jane', 'X · @jane', 'Facebook · jane.doe',
     'Threads · @jane', 'YouTube · @jane', 'Vimeo · jane', 'Behance · jane', 'Flickr · jane', 'TikTok · @jane', 'Mastodon · @jane@mastodon.social',
-    'site.fr', 'Instagram', 'photo.example.org'];
+    'site.fr', 'Instagram', 'photo.example.org',
+    'Mastodon · @jane@piaille.fr', 'social.example.org · @jane', 'Medium · @jane', 'Instagram · @foo'];
   check('noms tirés du nom d’hôte, avec le profil', JSON.stringify(labels) === JSON.stringify(want), JSON.stringify(labels.map((l, i) => (l === want[i] ? null : l))));
 
   // --- normalize ---
@@ -120,7 +122,7 @@ const T = { timeout: 15000 };
 
   // --- vCard ---
   const vc = await ev(() => contactsFromVcards([new TextEncoder().encode([
-    'BEGIN:VCARD', 'VERSION:3.0', 'N:Web;W', 'URL;TYPE=WORK:www.studio.fr', 'URL:http://old.example.org', 'URL:https://portfolio.example.org/w',
+    'BEGIN:VCARD', 'VERSION:3.0', 'N:Web;W', 'URL;TYPE=WORK:www.studio.fr', 'URL:http://old.example.org', 'URL:pas une adresse', 'URL:ftp://files.example.org', 'URL:https://portfolio.example.org/w',
     'X-SOCIALPROFILE;TYPE=instagram:https://instagram.com/wweb', 'X-SOCIALPROFILE;TYPE=twitter:http://twitter.com/wweb', 'X-SOCIALPROFILE;TYPE=x-apple:wweb',
     'IMPP;X-SERVICE-TYPE=Skype:skype:wweb', 'IMPP:https://matrix.to/#/@wweb:matrix.org', 'END:VCARD',
     'BEGIN:VCARD', 'VERSION:4.0', 'N:Quatre;Q', 'SOCIALPROFILE;SERVICE-TYPE=Mastodon:https://mastodon.social/@q', 'END:VCARD', '',
@@ -128,7 +130,7 @@ const T = { timeout: 15000 };
   const w = vc.people[0];
   check('vCard : URL → site, autres URL et profils → liens', w.website === 'https://www.studio.fr/' && JSON.stringify(w.links) === JSON.stringify(['https://portfolio.example.org/w', 'https://instagram.com/wweb', 'https://matrix.to/#/@wweb:matrix.org']), JSON.stringify(w));
   check('vCard : SOCIALPROFILE (4.0) → lien', JSON.stringify(vc.people[1].links) === JSON.stringify(['https://mastodon.social/@q']), JSON.stringify(vc.people[1]));
-  check('vCard : adresses http écartées et comptées (2)', vc.urlsDropped === 2, vc.urlsDropped);
+  check('vCard : seules les adresses http sont comptées (2) ; les autres refusées sont écartées sans bruit', vc.urlsDropped === 2, vc.urlsDropped);
   const added = await ev((list) => Carnet.addMany(list), vc.people);
   check('vCard : ajouté avec site et liens', added.added[0].website === 'https://www.studio.fr/' && added.added[0].links.length === 3);
 

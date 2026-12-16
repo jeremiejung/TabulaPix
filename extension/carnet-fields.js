@@ -36,8 +36,9 @@ function cleanUrl(input) {
 const seg = (path) => path.split("/").filter(Boolean).map((x) => { try { return decodeURIComponent(x); } catch { return x; } });
 const handleOk = (h) => /^[\p{L}\p{N}._-]{1,60}$/u.test(h);
 const at = (h) => (h && handleOk(h) ? "@" + h : null);
+const atPath = (s) => (s.length === 1 && s[0].startsWith("@") ? at(s[0].slice(1)) : null); // « /@nom »
 const LINK_SITES = [
-  { hosts: ["instagram.com"], name: "Instagram", handle: (s) => (s.length === 1 && !["p", "reel", "reels", "explore", "stories", "tv", "accounts"].includes(s[0]) ? at(s[0]) : null) },
+  { hosts: ["instagram.com"], name: "Instagram", handle: (s) => (s.length === 1 && !["p", "reel", "reels", "explore", "stories", "tv", "accounts"].includes(s[0]) ? at(s[0].replace(/^@/, "")) : null) },
   { hosts: ["linkedin.com"], name: "LinkedIn", handle: (s) => ((s[0] === "in" || s[0] === "company") && s.length === 2 && handleOk(s[1]) ? s[1] : null) },
   { hosts: ["bsky.app"], name: "Bluesky", handle: (s) => (s[0] === "profile" && s.length === 2 ? at(s[1]) : null) },
   { hosts: ["x.com", "twitter.com"], name: "X", handle: (s) => (s.length === 1 && !["home", "i", "intent", "share", "search", "explore", "hashtag", "settings"].includes(s[0]) ? at(s[0]) : null) },
@@ -47,11 +48,15 @@ const LINK_SITES = [
   { hosts: ["vimeo.com"], name: "Vimeo", handle: (s) => (s.length === 1 && !/^\d+$/.test(s[0]) && handleOk(s[0]) ? s[0] : null) },
   { hosts: ["behance.net"], name: "Behance", handle: (s) => (s.length === 1 && handleOk(s[0]) ? s[0] : null) },
   { hosts: ["flickr.com"], name: "Flickr", handle: (s) => ((s[0] === "photos" || s[0] === "people") && s.length === 2 && handleOk(s[1]) ? s[1] : null) },
-  { hosts: ["tiktok.com"], name: "TikTok", handle: (s) => (s.length === 1 && s[0].startsWith("@") ? at(s[0].slice(1)) : null) },
+  { hosts: ["tiktok.com"], name: "TikTok", handle: atPath },
+  { hosts: ["medium.com"], name: "Medium", handle: atPath },
 ];
+// Quelques serveurs Mastodon connus (liste courte, volontairement) : leur nom est remplacé par « Mastodon ».
+const MASTODON_HOSTS = ["mastodon.social", "mastodon.online", "mastodon.world", "mstdn.social", "piaille.fr", "mamot.fr", "framapiaf.org"];
 
 // Nom affiché d'un lien : { site, handle } (handle null sans profil reconnu), et text = « Instagram · @xyz ».
-// Un serveur Mastodon se reconnaît à son chemin « /@nom » ; un autre site garde son nom d'hôte sans « www. ».
+// Ailleurs, un chemin « /@nom » donne « hôte · @nom » (« Mastodon · @nom@hôte » pour un serveur Mastodon connu) ;
+// un autre site garde son nom d'hôte sans « www. ».
 function linkLabel(url) {
   let u;
   try { u = new URL(url); } catch { return { site: String(url), handle: null, text: String(url) }; }
@@ -60,7 +65,9 @@ function linkLabel(url) {
   const known = LINK_SITES.find((x) => x.hosts.some((h) => host === h || host.endsWith("." + h)));
   let site, handle = null;
   if (known) { site = known.name; handle = known.handle(parts); }
-  else if (parts.length === 1 && /^@[^@]+$/.test(parts[0]) && handleOk(parts[0].slice(1))) { site = "Mastodon"; handle = `${parts[0]}@${host}`; }
+  else if (parts.length === 1 && /^@[^@]+$/.test(parts[0]) && handleOk(parts[0].slice(1))) {
+    if (MASTODON_HOSTS.includes(host)) { site = "Mastodon"; handle = `${parts[0]}@${host}`; } else { site = host; handle = parts[0]; }
+  }
   else site = host;
   return { site, handle, text: handle ? `${site} · ${handle}` : site };
 }
@@ -82,12 +89,13 @@ function cleanLinks(website, links) {
 
 /* ---------- Téléphone ---------- */
 
+const PHONE_LIB = globalThis.libphonenumber || null; // vendor/libphonenumber, chargé juste avant
+
 // Pays par défaut d'un numéro national : celui donné (lieu principal de la fiche) s'il est connu de la
 // bibliothèque, sinon la langue de l'interface (fr → FR ; en : aucun, le numéro doit être international).
 function phoneRegion(country) {
-  const lib = globalThis.libphonenumber;
   const c = String(country || "").toUpperCase();
-  if (lib && /^[A-Z]{2}$/.test(c) && lib.isSupportedCountry(c)) return c;
+  if (PHONE_LIB && /^[A-Z]{2}$/.test(c) && PHONE_LIB.isSupportedCountry(c)) return c;
   return typeof LANG !== "undefined" && LANG === "fr" ? "FR" : "";
 }
 
@@ -97,11 +105,20 @@ function phoneRegion(country) {
 function phoneInfo(raw, country) {
   const text = typeof raw === "string" ? raw.trim() : raw == null ? "" : String(raw).trim();
   if (!text) return { text: "", valid: true, e164: "" };
-  const lib = globalThis.libphonenumber;
-  if (!lib) return { text, valid: null, e164: "" };
+  if (!PHONE_LIB) return { text, valid: null, e164: "" };
   const region = phoneRegion(country);
   let n = null;
-  try { n = lib.parsePhoneNumberFromString(text, region ? { defaultCountry: region } : {}); } catch { n = null; }
+  try { n = PHONE_LIB.parsePhoneNumberFromString(text, region ? { defaultCountry: region } : {}); } catch { n = null; }
   if (n && n.isValid()) return { text: n.formatInternational(), valid: true, e164: n.number };
   return { text, valid: false, e164: "" };
+}
+
+// Numéro déjà enregistré : mis au format international seulement s'il l'est déjà (« + » ou « 00 » en tête),
+// sans pays par défaut, donc sans dépendre de la langue ni du lieu. Tout autre numéro reste tel quel.
+function phoneIntl(raw) {
+  const text = typeof raw === "string" ? raw.trim() : raw == null ? "" : String(raw).trim();
+  if (!PHONE_LIB || !/^(\+|00)/.test(text)) return text;
+  let n = null;
+  try { n = PHONE_LIB.parsePhoneNumberFromString(text.replace(/^00/, "+")); } catch { n = null; }
+  return n && n.isValid() ? n.formatInternational() : text;
 }

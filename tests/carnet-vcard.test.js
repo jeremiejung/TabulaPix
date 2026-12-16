@@ -72,7 +72,7 @@ VERSION:4.0
 N:Rossi;Marco;;;
 EMAIL;TYPE=work:marco.work@ex.it
 EMAIL;PREF=1:marco@ex.it
-TEL;VALUE=uri;TYPE="voice,home":tel:+39-06-1234
+TEL;VALUE=uri;TYPE="voice,home":tel:+39-06-6982-1234
 GEO:geo:41.9028,12.4964
 ADR:;;;Roma;;;Italy
 PHOTO:data:image/png;base64,iVBORw0KGgo=
@@ -199,7 +199,7 @@ const files = [
   const anais = by('Lefèvre');
   check('2.1 WINDOWS-1252 : Anaïs Lefèvre, Besançon', anais && anais.firstName === 'Anaïs' && anais.city === 'Besançon' && anais.country === 'FR' && near(anais.lat, 47.249), JSON.stringify(anais));
   const rossi = by('Rossi');
-  check('4.0 : PREF=1, GEO:geo: prioritaire, téléphone sans « tel: », au format international', rossi && rossi.email === 'marco@ex.it' && rossi.lat === 41.9028 && rossi.lon === 12.4964 && rossi.phone === '+39 06 1234' && rossi.country === 'IT', JSON.stringify(rossi));
+  check('4.0 : PREF=1, GEO:geo: prioritaire, téléphone sans « tel: », au format international', rossi && rossi.email === 'marco@ex.it' && rossi.lat === 41.9028 && rossi.lon === 12.4964 && rossi.phone === '+39 06 6982 1234' && rossi.country === 'IT', JSON.stringify(rossi));
   const nina = by('Nowhere');
   check('ville introuvable : ville gardée, pas de point', nina && nina.city === 'Zyxwvuville' && nina.lat === null && nina.lon === null && nina.country === 'FR', JSON.stringify(nina));
   const pays = by('Sans');

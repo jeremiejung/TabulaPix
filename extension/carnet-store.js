@@ -48,8 +48,13 @@ const Carnet = (() => {
   }
   // Lieux d'une fiche, le principal d'abord. Sans `places` (ou liste vide : anciennes fiches, anciens
   // fichiers), le lieu vient des champs city, country, lat, lon. Au plus MAX_PLACES, doublons exacts retirés.
+  // Une liste `places` non vide mais sans aucun lieu valable compte aussi comme absente. Si les champs à plat
+  // et places[0] diffèrent, places[0] l'emporte (les champs à plat n'en sont que la copie).
   function normPlaces(s) {
-    const raw = Array.isArray(s.places) && s.places.length ? s.places : [s];
+    const listed = Array.isArray(s.places) && s.places.length ? collectPlaces(s.places) : [];
+    return listed.length ? listed : collectPlaces([s]);
+  }
+  function collectPlaces(raw) {
     const out = [], seen = new Set();
     for (const r of raw) {
       const pl = normPlace(r);
@@ -66,7 +71,10 @@ const Carnet = (() => {
   // Seuls les champs de la fiche sont gardés, texte nettoyé. Sans nom : name-required.
   // city, country, lat, lon restent à plat, copie du lieu principal (places[0]) : une version
   // antérieure qui lit la fiche garde au moins ce lieu.
-  function normalize(src) {
+  // Téléphone, `phones` : "entry" (formulaire, import vCard ou d'un fichier : la fiche entre) lit un numéro
+  // national avec un pays par défaut ; "keep" (lecture du carnet, annulation d'une suppression) ne met en forme
+  // qu'un numéro déjà international (+ ou 00) et garde tout autre numéro tel qu'enregistré, sans deviner de pays.
+  function normalize(src, phones = "entry") {
     const s = src || {};
     const lastName = str(s.lastName);
     if (!lastName) throw new Error("name-required");
@@ -78,9 +86,9 @@ const Carnet = (() => {
       firstName: str(s.firstName),
       lastName,
       email: str(s.email),
-      // Numéro valable : format international ; sinon tel que tapé. Pays par défaut : `phoneRegion` (indice
-      // d'un import, non gardé), sinon le lieu principal, sinon la langue de l'interface.
-      phone: phoneInfo(str(s.phone), str(s.phoneRegion) || main.country).text,
+      // Numéro valable : format international ; sinon tel que tapé. Pays par défaut (entrée seulement) :
+      // `phoneRegion` (indice d'un import, non gardé), sinon le lieu principal, sinon la langue de l'interface.
+      phone: phones === "entry" ? phoneInfo(str(s.phone), str(s.phoneRegion) || main.country).text : phoneIntl(str(s.phone)),
       city: main.city,
       country: main.country,
       lat: main.lat,
@@ -94,7 +102,7 @@ const Carnet = (() => {
   // Fiche lue dans le carnet enregistré : mise à la forme du jour en mémoire seulement (la prochaine
   // écriture l'enregistre). id, created et modified sont gardés tels quels ; une fiche illisible reste telle quelle.
   function migrate(raw) {
-    try { return { ...normalize(raw), id: raw.id, created: raw.created, modified: raw.modified }; } catch { return raw; }
+    try { return { ...normalize(raw, "keep"), id: raw.id, created: raw.created, modified: raw.modified }; } catch { return raw; }
   }
 
   function arm() {
@@ -372,7 +380,7 @@ const Carnet = (() => {
     },
 
     async restore(person) {
-      const f = normalize(person);
+      const f = normalize(person, "keep"); // fiche déjà enregistrée : son numéro n'est pas relu
       if (!f.id) throw new Error("bad-person");
       const now = Date.now();
       const full = { ...f, created: ts(person.created, now), modified: ts(person.modified, now) };

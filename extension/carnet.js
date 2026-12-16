@@ -302,7 +302,9 @@ function webLinks(p) {
   if (!urls.length) return null;
   const box = document.createElement("div");
   box.className = "links";
-  for (const url of urls) {
+  for (const raw of urls) {
+    const url = cleanUrl(raw).url; // revérifiée ici aussi : seul un lien https devient un href
+    if (!url) continue;
     const a = document.createElement("a");
     const text = linkLabel(url).text;
     a.href = url; a.textContent = text; a.title = url;
@@ -310,7 +312,7 @@ function webLinks(p) {
     a.setAttribute("aria-label", t("carnet.link.aria", { label: text, name: fullName(p) }));
     box.append(a);
   }
-  return box;
+  return box.children.length ? box : null;
 }
 
 function miniButton(cls, text, aria, onClick) {
@@ -405,7 +407,7 @@ function row(p) {
   return li;
 }
 
-function render() {
+function render(pinsLater = false) {
   if (!isOpen) return;
   const ul = $("people"), list = visiblePeople();
   ul.textContent = "";
@@ -419,8 +421,13 @@ function render() {
   empty.textContent = total ? t("carnet.empty.filter", { q: $("where").value.trim() }) : t("carnet.empty.none");
   $("origin").hidden = !origin;
   if (origin) $("originText").textContent = origin.label ? t("carnet.origin.place", { place: origin.label }) : t("carnet.origin.point");
-  drawPins(list);
+  clearTimeout(pinsTimer);
+  if (pinsLater) pinsTimer = setTimeout(() => { if (isOpen) drawPins(visiblePeople()); }, 200);
+  else drawPins(list);
 }
+// Pendant la frappe dans le filtre, les marqueurs sont redessinés une fois la frappe posée (200 ms).
+let pinsTimer = null;
+function renderTyping() { render(true); }
 
 function focusRow(id) {
   const li = $("people").querySelector(`li[data-id="${CSS.escape(id)}"]`);
@@ -438,17 +445,25 @@ async function copy(text, okKey) {
 
 const pinIcon = (cls) => L.divIcon({ className: "pin " + cls, iconSize: cls === "editing" ? [22, 22] : cls === "editing extra" ? [18, 18] : cls === "origin" ? [16, 16] : [14, 14], html: "" });
 
-// Un marqueur par lieu avec un point ; son nom dit la personne et le lieu, un clic ouvre la fiche.
+// Un marqueur par lieu avec un point : un bouton (Tab, Entrée) nommé par la personne et le lieu. Un clic ouvre
+// la fiche ; pendant une modification, il place le point du lieu actif, comme un clic sur la carte, et n'ouvre
+// jamais une autre fiche (le formulaire en cours n'est pas perdu).
 function drawPins(list) {
+  clearTimeout(pinsTimer);
   pins.clearLayers();
   for (const p of list) {
     if (editing && editing.id === p.id) continue;
     for (const pl of placesOf(p)) {
       if (!hasCoords(pl)) continue;
       const name = pl.city ? `${fullName(p)}, ${pl.city}` : fullName(p);
-      const m = L.marker([pl.lat, pl.lon], { icon: pinIcon(""), keyboard: false, title: name }).on("click", () => openForm(p.id)).addTo(pins);
+      const m = L.marker([pl.lat, pl.lon], { icon: pinIcon(""), keyboard: true, title: name }).addTo(pins);
+      m.on("click", () => {
+        if (!editing) return openForm(p.id);
+        const ll = m.getLatLng().wrap();
+        setSlotPoint(editing.active || editing.slots[0], ll.lat, ll.lng, true);
+      });
       const el = m.getElement();
-      if (el) { el.setAttribute("role", "img"); el.setAttribute("aria-label", name); el.dataset.id = p.id; }
+      if (el) { el.setAttribute("aria-label", name); el.dataset.id = p.id; }
     }
   }
   if (origin) L.marker([origin.lat, origin.lon], { icon: pinIcon("origin"), keyboard: false, interactive: false, zIndexOffset: -1000 }).addTo(pins);
@@ -456,6 +471,8 @@ function drawPins(list) {
 
 function onMapClick(e) {
   if (!isOpen) return;
+  // Un clic sur un marqueur est traité par le marqueur (voir drawPins) : la carte ne le reprend pas.
+  if (e.originalEvent && e.originalEvent.target instanceof Element && e.originalEvent.target.closest(".leaflet-marker-icon")) return;
   const ll = e.latlng.wrap();
   if (editing) return setSlotPoint(editing.active || editing.slots[0], ll.lat, ll.lng, true);
   const box = document.createElement("div");
@@ -501,6 +518,7 @@ function wireSlot(slot) {
     slot.country = pl.country;
     setSlotPoint(slot, pl.lat, pl.lon, false);
     map.setView([pl.lat, pl.lon], Math.max(map.getZoom(), 9), { animate: false });
+    if (slot === mainSlot) phoneHint(); // le pays par défaut du numéro a changé
   });
   // Ville retapée sans choix : le pays et le point de l'ancienne ville ne valent plus.
   slot.input.addEventListener("input", () => {
@@ -508,8 +526,18 @@ function wireSlot(slot) {
     slot.country = "";
     if (!slot.manual) dropSlotPoint(slot);
     slotNote(slot);
+    if (slot === mainSlot) phoneHint();
   });
-  (slot.row || slot.input).addEventListener("focusin", () => { if (editing) editing.active = slot; });
+  (slot.row || slot.input).addEventListener("focusin", () => setActiveSlot(slot));
+}
+
+// Lieu actif : celui que place un clic sur la carte (ou sur un marqueur). Le focus dans un autre champ du
+// formulaire le ramène au lieu principal. Avec plusieurs lieux, un filet à gauche le montre.
+function setActiveSlot(slot) {
+  if (!editing) return;
+  editing.active = slot;
+  const many = editing.slots.length > 1;
+  for (const s of editing.slots) (s.row || s.input.closest(".where-box")).classList.toggle("active-place", many && s === slot);
 }
 
 const mainSlot = { input: null, list: null, note: null, row: null, combo: { close() {} }, country: "", lat: null, lon: null, manual: false, pin: null };
@@ -564,8 +592,7 @@ function removeSlot(slot) {
   dropSlotPoint(slot);
   slot.row.remove();
   editing.slots.splice(i, 1);
-  if (editing.active === slot) editing.active = editing.slots[0];
-  renumberSlots();
+  renumberSlots(); // le lieu retiré n'est plus actif : le principal le redevient
   (editing.slots[i] ? editing.slots[i].input : $("pfAddPlace")).focus();
 }
 
@@ -577,6 +604,7 @@ function renumberSlots() {
     slot.remove.setAttribute("aria-label", t("carnet.f.removePlace.aria", { n: i + 1 }));
   });
   $("pfAddPlace").hidden = editing.slots.length >= Carnet.MAX_PLACES;
+  setActiveSlot(editing.slots.includes(editing.active) ? editing.active : mainSlot);
 }
 
 function openForm(id) {
@@ -616,6 +644,7 @@ function openForm(id) {
 function clearSlots() {
   for (const slot of editing.slots) { slot.combo.close(); dropSlotPoint(slot); if (slot.row) slot.row.remove(); }
   editing.slots = [mainSlot];
+  mainSlot.input.closest(".where-box").classList.remove("active-place");
 }
 
 // Ferme le formulaire ; `refocus` ramène le focus sur la fiche (ou sur « Ajouter »).
@@ -807,7 +836,11 @@ function wire() {
     map.setView([pl.lat, pl.lon], 8, { animate: false });
     setOrigin({ lat: pl.lat, lon: pl.lon, label: `${pl.name} (${countryName(pl.country, LANG)})` });
   });
-  $("where").addEventListener("input", render);
+  $("where").addEventListener("input", renderTyping);
+  // Focus dans un champ qui n'est pas un lieu : le lieu actif redevient le lieu principal.
+  $("personForm").addEventListener("focusin", (e) => {
+    if (editing && !editing.slots.some((s) => (s.row || s.input).contains(e.target))) setActiveSlot(mainSlot);
+  });
   $("originClear").addEventListener("click", () => {
     if ($("where").value === placeText) $("where").value = "";
     placeText = null;

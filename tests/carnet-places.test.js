@@ -43,6 +43,10 @@ const RIGA = { city: 'Riga', country: 'LV', lat: 56.946, lon: 24.1059 };
   check('au plus 5 lieux', many.places.length === 5, JSON.stringify(many.places));
   check('doublon exact (ville, pays, point) retiré, l’ordre gardé', many.places.map((x) => x.city).join() === 'Tallinn,Tartu,Demi,Riga,Pärnu', many.places.map((x) => x.city).join());
   check('point à moitié : ni lat ni lon', many.places[2].lat === null && many.places[2].lon === null, JSON.stringify(many.places[2]));
+  const conflict = await ev(([a, c]) => Carnet.normalize({ lastName: 'C', ...c, places: [a] }), [TALLINN, RIGA]);
+  check('champs à plat et places[0] en désaccord : places[0] l’emporte', conflict.city === 'Tallinn' && conflict.country === 'EE' && conflict.lat === TALLINN.lat && conflict.places.length === 1, JSON.stringify(conflict));
+  const allBad = await ev(([c]) => Carnet.normalize({ lastName: 'B', ...c, places: [{ city: '' }, { lat: 95, lon: 3 }, null] }), [RIGA]);
+  check('places non vide mais sans lieu valable : les champs à plat servent', allBad.places.length === 1 && allBad.places[0].city === 'Riga' && allBad.lat === RIGA.lat, JSON.stringify(allBad));
   check('champs à plat réécrits depuis places[0]', many.city === 'Tallinn' && many.country === 'EE' && many.lat === TALLINN.lat && many.lon === TALLINN.lon, JSON.stringify(many));
 
   // --- migration à la lecture, sans écriture au déverrouillage ---
@@ -112,6 +116,21 @@ const RIGA = { city: 'Riga', country: 'LV', lat: 56.946, lon: 24.1059 };
   check('formulaire : lieu 2 avec son étiquette, sa ville et « Retirer le lieu 2 »', JSON.stringify(form) === JSON.stringify([['Lieu 2', 'Tartu', true, 'Retirer le lieu 2']]), JSON.stringify(form));
   check('formulaire : deux points déplaçables (le principal et le lieu 2)', (await p.$$('#map .pin.editing')).length === 2 && (await p.$$('#map .pin.editing.extra')).length === 1);
   check('formulaire : les marqueurs de la fiche ouverte sont remplacés par ses points', (await pins()) === 3, await pins());
+  // pendant la modification, un clic sur le marqueur d'une autre personne place le point actif, sans changer de fiche
+  check('lieu actif marqué (lieu principal par défaut)', await p.evaluate(() => document.querySelector('#pfCity').closest('.where-box').classList.contains('active-place') && !document.querySelector('#pfPlaces .place-row.active-place')));
+  await p.focus('#pfPlaces .place-row input');
+  check('focus dans le lieu 2 : le filet passe au lieu 2', await p.evaluate(() => document.querySelector('#pfPlaces .place-row').classList.contains('active-place') && !document.querySelector('#pfCity').closest('.where-box').classList.contains('active-place')));
+  await p.fill('#pfNotes', 'brouillon non enregistré');
+  await p.evaluate(() => map.setView([58, 25], 6, { animate: false })); // Riga visible (le formulaire a zoomé sur Tallinn)
+  await p.focus('#pfPlaces .place-row input');
+  await p.locator('#map .leaflet-marker-pane .pin[aria-label="Anna Ozola, Riga"]').click();
+  const during = await p.evaluate(() => ({ last: document.querySelector('#pfLast').value, notes: document.querySelector('#pfNotes').value, slot2: [editing.slots[1].lat, editing.slots[1].lon, editing.slots[1].manual], main: [editing.slots[0].lat] }));
+  check('clic sur un autre marqueur pendant la modification : le formulaire reste', during.last === 'Kask' && during.notes === 'brouillon non enregistré' && await p.isVisible('#personForm'), JSON.stringify(during));
+  check('… et le point actif (lieu 2) va sur ce marqueur', Math.abs(during.slot2[0] - 56.946) < 1e-6 && Math.abs(during.slot2[1] - 24.1059) < 1e-6 && during.slot2[2] === true && during.main[0] === 59.437, JSON.stringify(during));
+  await p.focus('#pfNotes');
+  check('focus dans un autre champ : le lieu principal redevient actif', await p.evaluate(() => editing.active === editing.slots[0] && document.querySelector('#pfCity').closest('.where-box').classList.contains('active-place')));
+  const tabbable = await p.$$eval('#map .leaflet-marker-pane .pin[aria-label]', (l) => l.every((m) => m.tabIndex === 0 && m.getAttribute('role') === 'button'));
+  check('marqueurs : boutons au clavier, avec un nom', tabbable);
   await p.click('#pfCancel');
   await p.waitForSelector('#personForm', { state: 'hidden', ...T });
 
@@ -182,6 +201,11 @@ const RIGA = { city: 'Riga', country: 'LV', lat: 56.946, lon: 24.1059 };
   const updFile = await ev(async ([fp, x]) => ({ kind: 'tabulapix-carnet', ...(await sealCarnet({ people: [x] }, fp, 1000)) }), [FP, upd]);
   const pv = await ev(([f, fp]) => Carnet.previewImport(f, fp), [updFile, FP]);
   check('« Ajouter » : un lieu de plus compte comme une mise à jour', pv.updated.length === 1 && pv.updated[0].places.length === 3, JSON.stringify(pv));
+  const swapped = { ...orig.find((x) => x.lastName === 'Kask'), modified: Date.now() + 5000 };
+  swapped.places = [swapped.places[1], swapped.places[0]];
+  const swFile = await ev(async ([fp, x]) => ({ kind: 'tabulapix-carnet', ...(await sealCarnet({ people: [x] }, fp, 1000)) }), [FP, swapped]);
+  const pv3 = await ev(([f, fp]) => Carnet.previewImport(f, fp), [swFile, FP]);
+  check('« Ajouter » : les mêmes lieux dans un autre ordre comptent comme une mise à jour', pv3.updated.length === 1 && pv3.updated[0].city === 'Tartu', JSON.stringify(pv3.updated.map((x) => x.city)));
 
   console.log('erreurs', JSON.stringify(errs));
   check('aucune erreur de page', errs.length === 0);

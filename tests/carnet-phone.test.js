@@ -136,6 +136,38 @@ const T = { timeout: 15000 };
   const markEn = await p.$eval(`#people li[data-id="${dId}"] .doubt`, (e) => e.textContent).catch(() => '');
   check('EN : “check this number”', markEn === 'check this number', markEn);
 
+  // --- carnet non migré : les numéros nationaux ne sont relus qu'à leur entrée, quelle que soit la langue ---
+  const OLD = [
+    { id: 'de', lastName: 'Dex', phone: '06 12 34 56 78', city: 'Berlin', country: 'DE', lat: 52.52, lon: 13.405, created: 1, modified: 1 },
+    { id: 'be', lastName: 'Bel', phone: '0470 12 34 56', created: 1, modified: 1 },
+    { id: 'zz', lastName: 'Zero', phone: '0033 6 12 34 56 78', created: 1, modified: 1 },
+    { id: 'pl', lastName: 'Plus', phone: '+33612345678', created: 1, modified: 1 },
+    { id: 'x', lastName: 'Autre', phone: '', created: 1, modified: 1 },
+  ];
+  const readAs = (lang) => ev(async ([lang, pass, old]) => {
+    Carnet.lock(); LANG = lang;
+    if (old) await chrome.storage.local.set({ carnet: await sealCarnet({ people: old }, pass, 1000) });
+    await Carnet.unlock(pass);
+    return Carnet.list();
+  }, [lang, PASS, null]);
+  await ev(async ([pass, old]) => { Carnet.lock(); await chrome.storage.local.set({ carnet: await sealCarnet({ people: old }, pass, 1000) }); }, [PASS, OLD]);
+  const fr = await readAs('fr'), en = await readAs('en');
+  const ph = Object.fromEntries(fr.map((x) => [x.id, x.phone]));
+  check('lecture : « 06 12 34 56 78 » (lieu en Allemagne) gardé tel quel, pas +49', ph.de === '06 12 34 56 78', ph.de);
+  check('lecture : « 0470 12 34 56 » (langue fr) gardé tel quel, pas +33', ph.be === '0470 12 34 56', ph.be);
+  check('lecture : numéros déjà internationaux mis en forme (00 et +)', ph.zz === '+33 6 12 34 56 78' && ph.pl === '+33 6 12 34 56 78', JSON.stringify(ph));
+  check('lecture : même résultat en français et en anglais', JSON.stringify(fr) === JSON.stringify(en), JSON.stringify(en.map((x) => x.phone)));
+  await ev(() => Carnet.remove('x'));
+  const raw = await ev(async (pass) => (await openCarnet((await chrome.storage.local.get('carnet')).carnet, pass)).people, PASS);
+  const rph = Object.fromEntries(raw.map((x) => [x.id, x.phone]));
+  check('suppression d’une autre fiche : numéros nationaux intacts dans le carnet enregistré', rph.de === '06 12 34 56 78' && rph.be === '0470 12 34 56', JSON.stringify(rph));
+  const gone = await ev(() => Carnet.remove('de'));
+  await ev((g) => Carnet.restore(g), gone);
+  check('annulation d’une suppression : numéro national gardé', (await ev(() => Carnet.list())).find((x) => x.id === 'de').phone === '06 12 34 56 78');
+  await ev(() => { LANG = 'fr'; });
+  const saved = await ev(() => Carnet.save({ ...Carnet.list().find((x) => x.id === 'de') }));
+  check('enregistrement de CETTE fiche : lu avec le pays de son lieu (DE)', saved.phone === '+49 6123 45678', saved.phone);
+
   console.log('erreurs', JSON.stringify(errs));
   check('aucune erreur de page', errs.length === 0);
   await ctx.close();
