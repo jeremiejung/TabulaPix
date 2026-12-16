@@ -30,11 +30,12 @@
   --c-red: #cc3f3c; --c-pink: #c43f86; --c-violet: #7b52c7; --c-gray: #7b8089;
   /* Statuts : lisibles (≥ 4,5:1) sur le fond clair comme sur le fond sombre */
   --ok: #2e7d32; --err: #c62828;
+  --err-muted: #8f3a36; /* rouge éteint : action sans retour gardée à l'écart (Effacer le carnet), comme dans le carnet */
 }
 @media (prefers-color-scheme: dark) {
   /* Thème sombre composé, pas inversé : un gris un peu plus clair que le fond,
      des pixels rouges éclaircis, des textes d'état lisibles sur fond sombre. */
-  :root { --ok: #81c784; --err: #ff8a80; --warn: #e0b437; --ink-btn: #4a4c50; --ink-btn-hover: #5a5c61; }
+  :root { --err-muted: #d98a84; --ok: #81c784; --err: #ff8a80; --warn: #e0b437; --ink-btn: #4a4c50; --ink-btn-hover: #5a5c61; }
 }
 ::placeholder { color: var(--muted); opacity: 1; }
 body { width: 260px; margin: 0; padding: 12px; font: 13px/1.35 system-ui, sans-serif; background: Canvas; color: CanvasText; }
@@ -407,6 +408,10 @@ html.panel .carnet-foot:not([hidden]) + .credit { margin-top: 0; }
 #carnetKeep { margin-top: -2px; }
 .carnet-where { color: CanvasText; }
 .carnet-where:empty { display: none; }
+/* « Effacer le carnet » : un lien rouge éteint au bout de la section, comme dans le carnet */
+.carnet-erase-line { margin: 2px 0 0; }
+.carnet-erase-line:has(> [hidden]) { display: none; }
+.link.erase-link { color: var(--err-muted); }
 #carnetPrivacy { margin: -4px 0 8px; } /* sous « Autoriser la carte », ou sous « Ouvrir le carnet » */
 .credit .px { color: var(--pix); } /* ♡, point final, points de la version : le rouge des pixels */
 @media (prefers-color-scheme: dark) { .credit .px { color: #d65a52; } } /* texte de 11 px : le même rouge, éclairci pour se lire (4,5:1) */
