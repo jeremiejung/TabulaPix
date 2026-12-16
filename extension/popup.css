@@ -508,6 +508,7 @@ label.with-status { display: flex; align-items: baseline; gap: 8px; }
 .check-line.sub { margin-left: 23px; }
 .check-line:has(input:disabled) { color: var(--muted); cursor: default; }
 .access-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.access-line .access-key { flex-basis: 100%; } /* un raccourci par ligne */
 
 /* Import : confirmation dans la page, bien visible (tout sera remplacé). */
 .replace-box { margin: 8px 0 6px; padding: 10px 12px 12px; border: 2px solid var(--err); border-radius: var(--r-block); background: color-mix(in srgb, var(--err) 9%, Canvas); }
@@ -693,3 +694,4 @@ html.sel-editing #go { display: none; }
 .import-carnet { margin: 0 0 8px; padding-top: 6px; border-top: 1px solid var(--line); }
 .import-carnet > .help { margin: 0; font-size: 12.5px; color: CanvasText; }
 .replace-box.share-mode .import-carnet { display: none; }
+.export-carnet-help { margin: 0 0 4px 22px; }

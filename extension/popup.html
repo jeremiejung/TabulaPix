@@ -210,7 +210,7 @@
     </div>
 
     <h2 data-i18n="access.title">Accès rapide</h2>
-    <p class="help access-line"><span id="shortcutText"></span><span id="carnetKeyText" hidden></span> <button type="button" id="shortcutBtn" class="link inline" data-i18n="access.change">Changer le raccourci</button></p>
+    <p class="help access-line"><span id="shortcutText" class="access-key"></span><span id="carnetKeyText" class="access-key" hidden></span> <button type="button" id="shortcutBtn" class="link inline" data-i18n="access.change">Changer le raccourci</button></p>
 
     <h2 data-i18n="carnet.opt.title">Photographes</h2>
     <label class="check-line"><input type="checkbox" id="carnetOn" aria-describedby="carnetOnHelp carnetKeep"> <span data-i18n="carnet.opt.on">Carnet de photographes</span> <span id="carnetSaved" class="saved" role="status"></span></label>
@@ -256,6 +256,8 @@
         <label class="import-part"><input type="checkbox" value="folders" checked> <span><strong data-i18n="backup.part.folders">Dossiers</strong></span></label>
         <label class="import-part"><input type="checkbox" value="selections" checked> <span><strong data-i18n="backup.part.selections">Sélections</strong></span></label>
         <label id="exportCarnetRow" class="import-part" hidden><input type="checkbox" value="carnet" checked> <span><strong data-i18n="backup.part.carnet">Carnet de photographes (chiffré)</strong> <span class="help" data-i18n="backup.part.carnet.help">tel qu'il est enregistré ; il s'ouvrira avec sa phrase secrète</span></span></label>
+        <p id="exportCarnetHelp" class="help export-carnet-help" data-i18n="backup.part.carnet.colleagues" hidden>À décocher si le fichier est destiné à des collègues.</p>
+        <p id="exportCarnetBig" class="help export-carnet-help" data-i18n="backup.part.carnet.big" hidden>Avec le carnet, ce fichier dépasse 1 Mo : les versions plus anciennes de TabulaPix ne pourront pas l'ouvrir.</p>
       </fieldset>
       <div class="replace-actions">
         <button type="button" id="exportOk" class="primary" data-i18n="backup.export.ok">Exporter</button>

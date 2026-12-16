@@ -617,7 +617,9 @@ const EXPORT_PARTS = ["settings", "agencies", "folders", "selections"];
 const EXPORT_PARTS_KEY = "exportParts"; // dernier choix fait à l'export
 const CARNET_PART = "carnet"; // partie facultative : le carnet de photographes, chiffré (seulement s'il existe)
 const CONFIG_MAX_BYTES = 1024 * 1024; // code de partage
-const CONFIG_FILE_MAX_BYTES = 16 * 1024 * 1024; // fichier de configuration (le carnet chiffré peut peser plusieurs Mo)
+const CONFIG_FILE_MAX_BYTES = 10 * 1024 * 1024; // fichier de configuration : chrome.storage.local tient 10 Mo en tout
+const CARNET_ENVELOPE_MAX_B64 = 8 * 1024 * 1024; // données chiffrées d'un carnet importé (base64) : au-delà, l'écriture échouerait
+const CONFIG_FORMAT_VERSION_BASE = 8; // format écrit sans carnet : lisible tel quel par les versions publiées
 
 // Enveloppe du carnet : vérifie sa forme seulement, sans la déchiffrer (version, dérivation, chiffrement,
 // longueurs du sel et du vecteur, plafond d'itérations). Renvoie { salt, iv, data } en octets, ou lève
@@ -637,9 +639,15 @@ function carnetEnvelopeParts(env) {
   if (!kdf || !cipher || typeof kdf !== "object" || typeof cipher !== "object") throw bad();
   if (kdf.name !== "PBKDF2" || kdf.hash !== "SHA-256" || cipher.name !== "AES-GCM") throw bad();
   if (!Number.isInteger(kdf.iterations) || kdf.iterations < 1 || kdf.iterations > 10000000) throw bad();
+  if (typeof env.data !== "string" || env.data.length > CARNET_ENVELOPE_MAX_B64) throw bad(); // avant atob : trop gros pour le stockage
   const salt = bytes(kdf.salt), iv = bytes(cipher.iv), data = bytes(env.data);
   if (salt.length !== 16 || iv.length !== 12 || data.length < 16) throw bad();
   return { salt, iv, data };
+}
+// Serveur de cartes autre que celui par défaut : son nom d'hôte (pour le dire), sinon "".
+function carnetTilesHost(url) {
+  if (typeof url !== "string" || !url || url === CARNET_TILES_DEFAULT) return "";
+  try { return new URL(url.replace(/\{[^}]*\}/g, "a")).hostname; } catch (_) { return ""; }
 }
 // Copie propre d'une enveloppe valable (seulement ses champs connus), ou null.
 function cleanCarnetEnvelope(env) {
@@ -756,6 +764,8 @@ async function buildConfigExport(parts = [...EXPORT_PARTS, CARNET_PART]) {
     file.contains.push(CARNET_PART);
     file.carnet = { envelope, enabled: data[CARNET_ON_KEY] === true, ...(typeof data[CARNET_TILES_KEY] === "string" && data[CARNET_TILES_KEY] ? { tiles: data[CARNET_TILES_KEY] } : {}) };
   }
+  // Format 9 seulement avec le carnet : sans lui, le fichier reste au format 8 des versions publiées.
+  file.formatVersion = file.carnet ? CONFIG_FORMAT_VERSION : CONFIG_FORMAT_VERSION_BASE;
   return file;
 }
 
@@ -1296,7 +1306,7 @@ async function buildShareCode({ agencyIds, folderId }) {
   if (!agencies.length) return null; // dossier vide : rien à partager
   // À l'arrivée, les agences partagées sont cochées (comme une agence ajoutée à la main).
   agencies = agencies.map((a) => ({ ...a, checked: true, hidden: false }));
-  const mini = { format: CONFIG_FORMAT, formatVersion: CONFIG_FORMAT_VERSION, minReaderVersion: 1, share: true, folders, agencies, removedBuiltins: [] };
+  const mini = { format: CONFIG_FORMAT, formatVersion: CONFIG_FORMAT_VERSION_BASE, minReaderVersion: 1, share: true, folders, agencies, removedBuiltins: [] };
   const code = `${SHARE_PREFIX}:${SHARE_VERSION}:${toB64url(await gzipBytes(new TextEncoder().encode(JSON.stringify(mini))))}`;
   return { code, agencies: agencies.length, name: folderId ? folders[0].name : agencies[0].name };
 }
