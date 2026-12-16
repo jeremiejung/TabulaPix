@@ -86,6 +86,7 @@ body.locked #bookView { visibility: hidden; }
 .who:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .who .name { font-weight: 700; font-size: 14.5px; }
 .who .place { font-size: 12.5px; color: var(--muted); }
+.who .also { font-size: 12px; color: var(--muted); font-style: italic; }
 .km { flex: none; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .km.none { font-weight: 400; font-size: 12px; color: var(--muted); }
 .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
@@ -107,12 +108,17 @@ body.locked #bookView { visibility: hidden; }
 .person { margin-top: 14px; }
 .person h2 { padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.place-line { display: flex; gap: 8px; align-items: center; }
+.place-line .where-box { flex: 1; min-width: 0; }
+.remove-place { flex: none; min-height: 30px; padding: 0 10px; font-size: 12px; }
+.add-place { margin: 8px 0 0; }
 .person .acts, #cpForm .acts { gap: 8px; margin-top: 12px; }
 #pfDelete { margin-left: auto; }
 
 /* Marqueurs dessinés en CSS (aucune image) */
 .pin { border-radius: 50%; background: var(--ink); border: 2px solid var(--card); box-shadow: 0 0 0 1px var(--ink); }
 .pin.editing { background: var(--card); border: 3px solid var(--ink); box-shadow: 0 0 0 2px var(--card); cursor: move; }
+.pin.editing.extra { border-width: 2px; border-style: dashed; }
 .pin.origin::before, .pin.origin::after { content: ""; position: absolute; left: 50%; top: 50%; background: var(--ink); transform: translate(-50%, -50%); }
 .pin.origin { box-shadow: none; border: 2px solid var(--ink); background: color-mix(in srgb, var(--card) 60%, transparent); }
 .pin.origin::before { width: 30px; height: 2px; }

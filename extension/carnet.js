@@ -79,8 +79,7 @@ let isOpen = false;          // la page montre le carnet ouvert
 let people = [];            // copie de Carnet.list() (carnet ouvert seulement)
 let origin = null;          // lieu de recherche { lat, lon, label } ; label null : point de la carte
 let placeText = null;       // texte du champ qui a servi à choisir le lieu : il ne filtre pas
-let editing = null;         // fiche du formulaire { id, lat, lon, country, manual }
-let editPin = null;         // marqueur déplaçable de la fiche en cours
+let editing = null;         // fiche du formulaire { id, slots, active } : un emplacement par lieu, le principal d'abord
 let undo = null;            // { person, index, left, total }
 let undoTimer = null;
 let undoMs = UNDO_DEFAULT * 1000;
@@ -88,6 +87,14 @@ let lockMode = "unlock";    // "create" (premier usage) ou "unlock"
 
 const fullName = (p) => [p.firstName, p.lastName].filter(Boolean).join(" ");
 const label = (p) => (p.city ? `${fullName(p)}, ${p.city}` : fullName(p)); // nom accessible d'une fiche
+const placeLine = (pl) => [pl.city, pl.country ? countryName(pl.country, LANG) : ""].filter(Boolean).join(" · ");
+// Lieu montré sur la ligne : le plus proche du lieu de départ s'il y en a un, sinon le principal ; les autres villes à part.
+function shownPlaces(p) {
+  const all = placesOf(p);
+  const main = origin && p.near ? p.near : all[0];
+  const others = all.filter((pl) => pl !== main && pl.city).map((pl) => pl.city);
+  return { main: main || null, others };
+}
 const byName = (a, b) => a.lastName.localeCompare(b.lastName, LANG) || a.firstName.localeCompare(b.firstName, LANG);
 const fmt = (n, d = 0) => n.toLocaleString(LANG, { maximumFractionDigits: d, minimumFractionDigits: d });
 function kmText(km) {
@@ -274,7 +281,7 @@ function visiblePeople() {
   const q = $("where").value.trim(), nq = normalizePlace(q);
   let list = people;
   if (nq && $("where").value !== placeText) {
-    list = list.filter((p) => normalizePlace([p.firstName, p.lastName, p.city, p.notes].join(" ")).includes(nq));
+    list = list.filter((p) => normalizePlace([p.firstName, p.lastName, ...placesOf(p).map((pl) => pl.city), p.notes].join(" ")).includes(nq));
   }
   return origin ? sortByDistance(list, origin) : [...list].sort(byName);
 }
@@ -308,13 +315,20 @@ function row(p) {
   li.dataset.id = p.id;
   const who = document.createElement("button");
   who.type = "button"; who.className = "who";
-  who.setAttribute("aria-label", label(p));
+  const { main, others } = shownPlaces(p);
+  const alsoText = others.length ? t("carnet.also", { places: others.join(", ") }) : "";
+  who.setAttribute("aria-label", [main && main.city ? `${fullName(p)}, ${main.city}` : fullName(p), alsoText].filter(Boolean).join(" ; "));
   const name = document.createElement("span");
   name.className = "name"; name.textContent = fullName(p);
   const place = document.createElement("span");
   place.className = "place";
-  place.textContent = [p.city, p.country ? countryName(p.country, LANG) : ""].filter(Boolean).join(" · ");
+  place.textContent = main ? placeLine(main) : "";
   who.append(name, place);
+  if (alsoText) {
+    const also = document.createElement("span");
+    also.className = "also"; also.textContent = alsoText;
+    who.append(also);
+  }
   who.addEventListener("click", () => openForm(p.id));
   const head = document.createElement("div");
   head.className = "head";
@@ -339,9 +353,11 @@ function row(p) {
     acts.append(miniButton("copy-phone", t("carnet.copyPhone"), t("carnet.copyPhone.aria", { name: n }), () => copy(p.phone, "carnet.copied.phone")));
     acts.append(miniLink("tel:" + p.phone.replace(/[^\d+]/g, ""), t("carnet.call"), t("carnet.call.aria", { name: n })));
   }
-  if (origin && hasCoords(p)) {
+  if (origin && p.near) {
     // Ouvre openstreetmap.org dans un onglet, au clic seulement : l'adresse ne porte que les deux points.
-    const a = miniLink(routeUrl(origin, p), t("carnet.route"), t("carnet.route.aria", { name: n, place: origin.label || t("carnet.route.point") }));
+    // Plusieurs lieux : vers le plus proche du départ.
+    const to = placesOf(p).length > 1 && p.near.city ? `${n} (${p.near.city})` : n;
+    const a = miniLink(routeUrl(origin, p.near), t("carnet.route"), t("carnet.route.aria", { name: to, place: origin.label || t("carnet.route.point") }));
     a.classList.add("route");
     a.title = t("carnet.route.title");
     a.target = "_blank"; a.rel = "noopener noreferrer";
@@ -384,11 +400,18 @@ async function copy(text, okKey) {
 
 const pinIcon = (cls) => L.divIcon({ className: "pin " + cls, iconSize: cls === "editing" ? [22, 22] : cls === "origin" ? [16, 16] : [14, 14], html: "" });
 
+// Un marqueur par lieu avec un point ; son nom dit la personne et le lieu, un clic ouvre la fiche.
 function drawPins(list) {
   pins.clearLayers();
   for (const p of list) {
-    if (!hasCoords(p) || (editing && editing.id === p.id)) continue;
-    L.marker([p.lat, p.lon], { icon: pinIcon(""), keyboard: false, title: label(p) }).on("click", () => focusRow(p.id)).addTo(pins);
+    if (editing && editing.id === p.id) continue;
+    for (const pl of placesOf(p)) {
+      if (!hasCoords(pl)) continue;
+      const name = pl.city ? `${fullName(p)}, ${pl.city}` : fullName(p);
+      const m = L.marker([pl.lat, pl.lon], { icon: pinIcon(""), keyboard: false, title: name }).on("click", () => openForm(p.id)).addTo(pins);
+      const el = m.getElement();
+      if (el) { el.setAttribute("role", "img"); el.setAttribute("aria-label", name); el.dataset.id = p.id; }
+    }
   }
   if (origin) L.marker([origin.lat, origin.lon], { icon: pinIcon("origin"), keyboard: false, interactive: false, zIndexOffset: -1000 }).addTo(pins);
 }
@@ -396,7 +419,7 @@ function drawPins(list) {
 function onMapClick(e) {
   if (!isOpen) return;
   const ll = e.latlng.wrap();
-  if (editing) return setEditPoint(ll.lat, ll.lng, true);
+  if (editing) return setSlotPoint(editing.active || editing.slots[0], ll.lat, ll.lng, true);
   const box = document.createElement("div");
   const b = document.createElement("button");
   b.type = "button"; b.id = "searchHere"; b.className = "primary"; b.textContent = t("carnet.searchHere");
@@ -412,50 +435,154 @@ function onMapClick(e) {
 
 /* ---------- Formulaire d'une fiche ---------- */
 
-function pointNote() {
-  const e = editing;
-  $("pfPoint").textContent = !hasCoords(e) ? t("carnet.f.point.none")
-    : e.manual ? t("carnet.f.point.moved", { lat: fmt(e.lat, 4), lon: fmt(e.lon, 4) }) : t("carnet.f.point.city");
+// Emplacements de lieu du formulaire : le principal (#pfCity, toujours là) et jusqu'à quatre autres,
+// chacun avec son champ de ville en combobox, son point déplaçable et sa ligne d'aide.
+function slotNote(slot) {
+  slot.note.textContent = !hasCoords(slot) ? t("carnet.f.point.none")
+    : slot.manual ? t("carnet.f.point.moved", { lat: fmt(slot.lat, 4), lon: fmt(slot.lon, 4) }) : t("carnet.f.point.city");
 }
 
-function setEditPoint(lat, lon, manual) {
-  Object.assign(editing, { lat, lon, manual });
-  if (!editPin) {
-    editPin = L.marker([lat, lon], { icon: pinIcon("editing"), draggable: true, keyboard: false, autoPan: true }).addTo(map);
-    editPin.on("dragend", () => { const ll = editPin.getLatLng().wrap(); Object.assign(editing, { lat: ll.lat, lon: ll.lng, manual: true }); pointNote(); });
-  } else editPin.setLatLng([lat, lon]);
-  pointNote();
+function setSlotPoint(slot, lat, lon, manual) {
+  Object.assign(slot, { lat, lon, manual });
+  if (!slot.pin) {
+    const main = editing && slot === editing.slots[0];
+    slot.pin = L.marker([lat, lon], { icon: pinIcon(main ? "editing" : "editing extra"), draggable: true, keyboard: false, autoPan: true }).addTo(map);
+    slot.pin.on("dragend", () => { const ll = slot.pin.getLatLng().wrap(); Object.assign(slot, { lat: ll.lat, lon: ll.lng, manual: true }); slotNote(slot); });
+  } else slot.pin.setLatLng([lat, lon]);
+  slotNote(slot);
+}
+function dropSlotPoint(slot) {
+  if (slot.pin) { slot.pin.remove(); slot.pin = null; }
+  slot.lat = slot.lon = null;
+}
+
+// Branche un emplacement : propositions de lieux, ville retapée, emplacement actif (le clic sur la carte le place).
+function wireSlot(slot) {
+  slot.combo = placeCombo(slot.input, slot.list, (pl) => {
+    slot.input.value = pl.name;
+    slot.country = pl.country;
+    setSlotPoint(slot, pl.lat, pl.lon, false);
+    map.setView([pl.lat, pl.lon], Math.max(map.getZoom(), 9), { animate: false });
+  });
+  // Ville retapée sans choix : le pays et le point de l'ancienne ville ne valent plus.
+  slot.input.addEventListener("input", () => {
+    if (!editing) return;
+    slot.country = "";
+    if (!slot.manual) dropSlotPoint(slot);
+    slotNote(slot);
+  });
+  (slot.row || slot.input).addEventListener("focusin", () => { if (editing) editing.active = slot; });
+}
+
+const mainSlot = { input: null, list: null, note: null, row: null, combo: { close() {} }, country: "", lat: null, lon: null, manual: false, pin: null };
+let slotSerial = 0;
+
+function addPlaceRow(place) {
+  const k = ++slotSerial;
+  const row = document.createElement("div");
+  row.className = "place-row";
+  const lbl = document.createElement("label");
+  lbl.className = "lbl"; lbl.htmlFor = "pfCity" + k;
+  const line = document.createElement("div");
+  line.className = "place-line";
+  const box = document.createElement("div");
+  box.className = "where-box";
+  const input = document.createElement("input");
+  input.id = "pfCity" + k;
+  input.autocomplete = "off"; input.spellcheck = false;
+  input.setAttribute("role", "combobox"); input.setAttribute("aria-autocomplete", "list");
+  input.setAttribute("aria-expanded", "false"); input.setAttribute("aria-controls", "pfCityList" + k);
+  input.setAttribute("aria-describedby", "pfPoint" + k);
+  const list = document.createElement("ul");
+  list.id = "pfCityList" + k; list.className = "suggest"; list.hidden = true;
+  list.setAttribute("role", "listbox"); list.setAttribute("aria-label", t("carnet.places"));
+  box.append(input, list);
+  const rm = document.createElement("button");
+  rm.type = "button"; rm.className = "secondary remove-place"; rm.textContent = t("carnet.f.removePlace");
+  line.append(box, rm);
+  const note = document.createElement("p");
+  note.id = "pfPoint" + k; note.className = "help small";
+  row.append(lbl, line, note);
+  $("pfPlaces").append(row);
+  const slot = { input, list, note, row, label: lbl, remove: rm, country: "", lat: null, lon: null, manual: false, pin: null };
+  editing.slots.push(slot);
+  wireSlot(slot);
+  rm.addEventListener("click", () => removeSlot(slot));
+  if (place) {
+    input.value = place.city;
+    slot.country = place.country;
+    if (hasCoords(place)) setSlotPoint(slot, place.lat, place.lon, !isCityPoint(place));
+  }
+  slotNote(slot);
+  renumberSlots();
+  return slot;
+}
+
+function removeSlot(slot) {
+  if (!editing) return;
+  const i = editing.slots.indexOf(slot);
+  if (i < 1) return;
+  slot.combo.close();
+  dropSlotPoint(slot);
+  slot.row.remove();
+  editing.slots.splice(i, 1);
+  if (editing.active === slot) editing.active = editing.slots[0];
+  renumberSlots();
+  (editing.slots[i] ? editing.slots[i].input : $("pfAddPlace")).focus();
+}
+
+// Étiquettes distinctes (« Lieu 2 », « Lieu 3 »…) et bouton « Ajouter un lieu » caché à la limite.
+function renumberSlots() {
+  editing.slots.forEach((slot, i) => {
+    if (!slot.row) return;
+    slot.label.textContent = t("carnet.f.placeN", { n: i + 1 });
+    slot.remove.setAttribute("aria-label", t("carnet.f.removePlace.aria", { n: i + 1 }));
+  });
+  $("pfAddPlace").hidden = editing.slots.length >= Carnet.MAX_PLACES;
 }
 
 function openForm(id) {
   const p = id ? people.find((x) => x.id === id) : null;
   if (id && !p) return;
-  editing = { id: p ? p.id : "", lat: null, lon: null, country: p ? p.country : "", manual: false };
+  if (editing) clearSlots();
+  Object.assign(mainSlot, { country: "", lat: null, lon: null, manual: false, pin: null });
+  editing = { id: p ? p.id : "", slots: [mainSlot], active: mainSlot };
+  const places = p ? placesOf(p) : [];
+  const main = places[0] || { city: "", country: "", lat: null, lon: null };
   $("pfTitle").textContent = t(p ? "carnet.f.edit" : "carnet.f.new");
   $("pfFirst").value = p ? p.firstName : "";
   $("pfLast").value = p ? p.lastName : "";
   $("pfEmail").value = p ? p.email : "";
   $("pfPhone").value = p ? p.phone : "";
-  $("pfCity").value = p ? p.city : "";
+  $("pfCity").value = main.city;
+  mainSlot.country = main.country;
   $("pfNotes").value = p ? p.notes : "";
   $("formMsg").textContent = "";
   $("pfDelete").hidden = !p;
   $("listPane").hidden = true;
   $("personForm").hidden = false;
-  if (p && hasCoords(p)) {
-    setEditPoint(p.lat, p.lon, !isCityPoint(p)); // point déplacé à la main : il le reste
-    map.setView([p.lat, p.lon], Math.max(map.getZoom(), 9), { animate: false });
-  } else pointNote();
+  if (hasCoords(main)) {
+    setSlotPoint(mainSlot, main.lat, main.lon, !isCityPoint(main)); // point déplacé à la main : il le reste
+    map.setView([main.lat, main.lon], Math.max(map.getZoom(), 9), { animate: false });
+  } else slotNote(mainSlot);
+  for (const pl of places.slice(1)) addPlaceRow(pl);
+  renumberSlots();
   render();
   $("pfFirst").focus();
+}
+
+// Retire les emplacements en plus et tous les points du formulaire.
+function clearSlots() {
+  for (const slot of editing.slots) { slot.combo.close(); dropSlotPoint(slot); if (slot.row) slot.row.remove(); }
+  editing.slots = [mainSlot];
 }
 
 // Ferme le formulaire ; `refocus` ramène le focus sur la fiche (ou sur « Ajouter »).
 function closeForm(refocus = true) {
   const id = editing && editing.id;
+  if (editing) clearSlots();
   editing = null;
-  if (editPin) { editPin.remove(); editPin = null; }
-  cityCombo.close();
+  $("pfPlaces").textContent = "";
   $("personForm").reset();
   $("formMsg").textContent = "";
   $("pfSave").disabled = false;
@@ -467,18 +594,18 @@ function closeForm(refocus = true) {
   (li || $("addBtn")).focus();
 }
 
-// Le point de la fiche est-il celui d'une ville du même nom (et non un point placé à la main) ?
+// Le point du lieu est-il celui d'une ville du même nom (et non un point placé à la main) ?
 function isCityPoint(p) {
   const n = normalizePlace(p.city || "");
   return !!n && searchPlaces(p.city, 50).some((pl) => normalizePlace(pl.name) === n && Math.abs(pl.lat - p.lat) < 1e-6 && Math.abs(pl.lon - p.lon) < 1e-6);
 }
 
 // Ville tapée sans choisir de proposition : une proposition du même nom s'il y en a une.
-function resolveTypedCity() {
-  const city = $("pfCity").value.trim();
-  if (!city || editing.country || editing.manual) return;
+function resolveTypedCity(slot) {
+  const city = slot.input.value.trim();
+  if (!city || slot.country || slot.manual) return;
   const same = searchPlaces(city, 8).find((pl) => normalizePlace(pl.name) === normalizePlace(city));
-  if (same) { editing.country = same.country; setEditPoint(same.lat, same.lon, false); }
+  if (same) { slot.country = same.country; setSlotPoint(slot, same.lat, same.lon, false); }
 }
 
 async function onSave(e) {
@@ -486,11 +613,12 @@ async function onSave(e) {
   if (!Carnet.isUnlocked()) return onLocked();
   const msg = $("formMsg");
   if (!$("pfLast").value.trim()) { msg.textContent = t("carnet.err.name"); $("pfLast").focus(); return; }
-  resolveTypedCity();
+  editing.slots.forEach(resolveTypedCity);
+  const places = editing.slots.map((sl) => ({ city: sl.input.value, country: sl.country, lat: sl.lat, lon: sl.lon }));
   const input = {
     id: editing.id || undefined,
     firstName: $("pfFirst").value, lastName: $("pfLast").value, email: $("pfEmail").value, phone: $("pfPhone").value,
-    city: $("pfCity").value, country: editing.country, lat: editing.lat, lon: editing.lon, notes: $("pfNotes").value,
+    places, notes: $("pfNotes").value,
   };
   $("pfSave").disabled = true; msg.textContent = "";
   let saved;
@@ -604,8 +732,6 @@ async function onChangePass(e) {
 
 /* ---------- Mise en route ---------- */
 
-let cityCombo = { close() {} };
-
 function wire() {
   $("lockForm").addEventListener("submit", onLockSubmit);
   $("pass1").addEventListener("input", strength);
@@ -626,18 +752,11 @@ function wire() {
   $("pfCancel").addEventListener("click", () => closeForm());
   $("pfDelete").addEventListener("click", onDelete);
   $("personForm").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); closeForm(); } });
-  cityCombo = placeCombo($("pfCity"), $("pfCityList"), (pl) => {
-    $("pfCity").value = pl.name;
-    editing.country = pl.country;
-    setEditPoint(pl.lat, pl.lon, false);
-    map.setView([pl.lat, pl.lon], Math.max(map.getZoom(), 9), { animate: false });
-  });
-  // Ville retapée sans choix : le pays et le point de l'ancienne ville ne valent plus.
-  $("pfCity").addEventListener("input", () => {
-    if (!editing) return;
-    editing.country = "";
-    if (!editing.manual && editPin) { editPin.remove(); editPin = null; editing.lat = editing.lon = null; }
-    pointNote();
+  Object.assign(mainSlot, { input: $("pfCity"), list: $("pfCityList"), note: $("pfPoint") });
+  wireSlot(mainSlot);
+  $("pfAddPlace").addEventListener("click", () => {
+    if (!editing || editing.slots.length >= Carnet.MAX_PLACES) return;
+    addPlaceRow(null).input.focus();
   });
   $("changePass").addEventListener("click", () => { $("cpForm").reset(); $("cpMsg").textContent = ""; $("passDialog").showModal(); });
   $("cpForm").addEventListener("submit", onChangePass);

@@ -37,25 +37,59 @@ const Carnet = (() => {
   const inRange = (lat, lon) => lat !== null && lon !== null && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
   const ts = (v, dflt) => (typeof v === "number" && Number.isFinite(v) ? v : dflt);
 
+  const MAX_PLACES = 5;
+  // Un lieu : ville, pays et point (lat et lon ensemble, ou ni l'un ni l'autre). Sans ville ni point : null.
+  function normPlace(src) {
+    const s = src && typeof src === "object" ? src : {};
+    let lat = num(s.lat), lon = num(s.lon);
+    if (!inRange(lat, lon)) lat = lon = null; // hors limites (ou à moitié) : le lieu n'a pas de point
+    const city = str(s.city), country = str(s.country);
+    return city || lat !== null ? { city, country, lat, lon } : null;
+  }
+  // Lieux d'une fiche, le principal d'abord. Sans `places` (ou liste vide : anciennes fiches, anciens
+  // fichiers), le lieu vient des champs city, country, lat, lon. Au plus MAX_PLACES, doublons exacts retirés.
+  function normPlaces(s) {
+    const raw = Array.isArray(s.places) && s.places.length ? s.places : [s];
+    const out = [], seen = new Set();
+    for (const r of raw) {
+      const pl = normPlace(r);
+      if (!pl) continue;
+      const k = [pl.city.toLowerCase(), pl.country.toUpperCase(), pl.lat, pl.lon].join("|");
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(pl);
+      if (out.length === MAX_PLACES) break;
+    }
+    return out;
+  }
+
   // Seuls les champs de la fiche sont gardés, texte nettoyé. Sans nom : name-required.
+  // city, country, lat, lon restent à plat, copie du lieu principal (places[0]) : une version
+  // antérieure qui lit la fiche garde au moins ce lieu.
   function normalize(src) {
     const s = src || {};
     const lastName = str(s.lastName);
     if (!lastName) throw new Error("name-required");
-    let lat = num(s.lat), lon = num(s.lon);
-    if (!inRange(lat, lon)) lat = lon = null; // hors limites (ou à moitié) : la fiche n'a pas de point
+    const places = normPlaces(s);
+    const main = places[0] || { city: "", country: "", lat: null, lon: null };
     return {
       id: str(s.id),
       firstName: str(s.firstName),
       lastName,
       email: str(s.email),
       phone: str(s.phone),
-      city: str(s.city),
-      country: str(s.country),
-      lat,
-      lon,
+      city: main.city,
+      country: main.country,
+      lat: main.lat,
+      lon: main.lon,
+      places: places.map((pl) => ({ ...pl })),
       notes: typeof s.notes === "string" ? s.notes.trim() : "",
     };
+  }
+  // Fiche lue dans le carnet enregistré : mise à la forme du jour en mémoire seulement (la prochaine
+  // écriture l'enregistre). id, created et modified sont gardés tels quels ; une fiche illisible reste telle quelle.
+  function migrate(raw) {
+    try { return { ...normalize(raw), id: raw.id, created: raw.created, modified: raw.modified }; } catch { return raw; }
   }
 
   function arm() {
@@ -90,6 +124,7 @@ const Carnet = (() => {
     if (!data || !Array.isArray(data.people)) throw new Error("bad-envelope");
     return data.people;
   }
+  const openPeople = async (env, pass) => (await openList(env, pass)).map(migrate);
 
   // Modification validée : exécutée dans la file, à partir de la liste à jour.
   // `fn(base)` renvoie { next, result }. L'écriture a lieu même si le verrou d'inactivité est
@@ -108,7 +143,7 @@ const Carnet = (() => {
         const env = await readEnvelope();
         if (!env) throw new Error("erased");
         if (dataOf(env) !== expect) { api.lock(); throw new Error("stale"); }
-        base = await openList(env, pass);
+        base = await openPeople(env, pass);
       }
       const { next, result } = fn(base);
       const env = await sealCarnet({ people: next }, pass);
@@ -137,7 +172,8 @@ const Carnet = (() => {
   }
 
   const nameKey = (p) => (p.firstName + "\n" + p.lastName).toLowerCase();
-  const sameFields = (a, b) => ["firstName", "lastName", "email", "phone", "city", "country", "lat", "lon", "notes"].every((k) => a[k] === b[k]);
+  const SAME_KEYS = ["firstName", "lastName", "email", "phone", "city", "country", "lat", "lon", "places", "notes"];
+  const sameFields = (a, b) => SAME_KEYS.every((k) => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null));
   // Doublon : même id, sinon même nom ET même email (non vide).
   function findDuplicate(list, p) { // `list` : le carnet local d'origine seulement
     const byId = list.findIndex((x) => x.id === p.id);
@@ -200,6 +236,8 @@ const Carnet = (() => {
 
   const api = {
     LOCK_MS: 15 * 60 * 1000,
+    MAX_PLACES,
+    normalize, // pour les tests et l'aperçu : la fiche telle qu'elle serait enregistrée
 
     async exists() { return (await readEnvelope()) !== null; },
 
@@ -281,7 +319,7 @@ const Carnet = (() => {
       return enqueue(async () => {
         const env = await readEnvelope();
         if (!env) throw new Error("bad-envelope");
-        const list = await openList(env, pass);
+        const list = await openPeople(env, pass); // migration en mémoire : rien n'est écrit au déverrouillage
         passphrase = pass;
         people = list;
         known = dataOf(env);
@@ -344,7 +382,7 @@ const Carnet = (() => {
         if (!env) throw new Error(passphrase !== null || known !== null ? "erased" : "bad-envelope");
         const open = gen === myGen && passphrase !== null;
         if (open && dataOf(env) !== known) { api.lock(); throw new Error("stale"); }
-        const list = await openList(env, oldP);
+        const list = await openPeople(env, oldP);
         const sealed = await sealCarnet({ people: list }, newP);
         await guard(dataOf(env));
         await write(sealed);

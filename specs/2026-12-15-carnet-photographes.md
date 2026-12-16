@@ -128,3 +128,9 @@ Un carnet commun du service : un fichier chiffré posé sur un dossier partagé 
 - Le regroupement des points proches sur la carte, si nécessaire. Sans nouvelle bibliothèque de préférence.
 - Le nombre d'itérations PBKDF2 au-delà du minimum, selon le temps de déverrouillage mesuré (cible : moins d'une seconde).
 - Le découpage du code (par exemple `carnet.html`, `carnet.js`, `carnet-crypto.js`, `carnet-geo.js`) et les tests, à ajouter dans `tests/`.
+
+## Évolutions
+
+Décisions de Jérémie du 16 décembre 2026, après la première version.
+
+- **Plusieurs lieux par fiche** : jusqu'à 5, dans `places: [{ city, country, lat, lon }]`, le premier étant le lieu principal. Les champs `city`, `country`, `lat`, `lon` restent à plat, copie de `places[0]` : une version antérieure qui lit une fiche ou un fichier plus récent garde au moins le lieu principal. Les anciennes fiches et les anciens fichiers sans `places` sont repris à la lecture (leur lieu à plat devient `places[0]`) ; la reprise est enregistrée à la prochaine écriture, jamais au seul déverrouillage. Doublons exacts (ville, pays, point) retirés. Avec un lieu de départ, le tri, la distance affichée et « Itinéraire » utilisent le lieu le plus proche de chaque fiche. La carte montre un point par lieu ; un clic ouvre la fiche. À l'import vCard, chaque adresse devient un lieu (la préférée d'abord).

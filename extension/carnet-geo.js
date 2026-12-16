@@ -76,9 +76,27 @@ function distanceKm(a, b) {
 // Un point n'existe que si lat et lon sont des nombres dans leurs bornes (mêmes règles que Carnet.normalize).
 const hasCoords = (p) => typeof p.lat === 'number' && typeof p.lon === 'number' && p.lat >= -90 && p.lat <= 90 && p.lon >= -180 && p.lon <= 180;
 
-// Les fiches sans coordonnées vont à la fin (km: null), dans leur ordre d'origine.
+// Lieux d'une fiche, le principal d'abord. Une fiche sans `places` (forme d'avant) n'a que son lieu à plat.
+const placesOf = (p) => (Array.isArray(p.places) && p.places.length ? p.places : [{ city: p.city || '', country: p.country || '', lat: p.lat, lon: p.lon }]);
+// La fiche a-t-elle au moins un lieu avec un point ?
+const anyCoords = (p) => placesOf(p).some(hasCoords);
+
+// Lieu de la fiche le plus proche de `from` : { place, index, km }, ou null si aucun lieu n'a de point.
+// À égalité, le premier dans l'ordre de la fiche (le principal d'abord).
+function nearestPlace(p, from) {
+  let best = null;
+  placesOf(p).forEach((place, index) => {
+    if (!hasCoords(place)) return;
+    const km = distanceKm(from, place);
+    if (!best || km < best.km) best = { place, index, km };
+  });
+  return best;
+}
+
+// Chaque fiche est classée par son lieu le plus proche : km (null sans point) et near (ce lieu, ou null).
+// Les fiches sans coordonnées vont à la fin, dans leur ordre d'origine.
 function sortByDistance(people, from) {
-  const withKm = people.map((p) => ({ ...p, km: hasCoords(p) ? distanceKm(from, p) : null }));
+  const withKm = people.map((p) => { const n = nearestPlace(p, from); return { ...p, km: n ? n.km : null, near: n ? n.place : null }; });
   const near = withKm.filter((p) => p.km !== null).sort((a, b) => a.km - b.km);
   return near.concat(withKm.filter((p) => p.km === null));
 }

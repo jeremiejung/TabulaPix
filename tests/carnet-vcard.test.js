@@ -367,6 +367,12 @@ const files = [
   r = await parse(card('N:Vir;V\nORG:Studio, Paris\nADR:;;;Saint-Jean-de-Luz, Ciboure;;;France'));
   check('virgule non échappée dans la ville (3.0) : fait partie du texte', r.people[0].city === 'Saint-Jean-de-Luz, Ciboure' && /^Studio, Paris/.test(r.people[0].notes), JSON.stringify(r.people[0]));
 
+  // plusieurs adresses : chacune devient un lieu, la préférée d'abord, puis l'ordre du fichier ; 5 au plus
+  r = await parse(card('N:Multi;M\nADR;TYPE=HOME:;;;Tartu;;;Estonia\nADR;TYPE=WORK,PREF:;;;Tallinn;;;Eesti\nADR:;;;;;;Estonia'));
+  check('vCard : 2 ADR → 2 lieux, la préférée en lieu principal', r.people[0].places.map((x) => x.city + ':' + x.country + ':' + (x.lat !== null)).join() === 'Tallinn:EE:true,Tartu:EE:true' && r.people[0].city === 'Tallinn', JSON.stringify(r.people[0].places));
+  r = await parse(card('N:Six;S\n' + ['Lyon', 'Lille', 'Nice', 'Brest', 'Metz', 'Caen'].map((c) => `ADR:;;;${c};;;France`).join('\n') + '\nGEO:43.1;5.9'));
+  check('vCard : 5 lieux au plus, GEO sur le lieu principal', r.people[0].places.length === 5 && r.people[0].places[0].city === 'Lyon' && r.people[0].places[0].lat === 43.1 && r.people[0].lat === 43.1, JSON.stringify(r.people[0].places));
+
   // --- N sans nom de famille : FN donne prénom et nom, sans doublon du prénom ---
   const fnOnly = await ev(() => contactsFromVcards([new TextEncoder().encode('BEGIN:VCARD\nVERSION:3.0\nN:;Kadri;;;\nFN:Kadri Tamm\nEND:VCARD\nBEGIN:VCARD\nVERSION:3.0\nN:;Solo;;;\nFN:Solo\nEND:VCARD\n')]).people.map((x) => [x.firstName, x.lastName]));
   check('N sans nom, FN complet : prénom et nom de FN', JSON.stringify(fnOnly) === JSON.stringify([['Kadri', 'Tamm'], ['', 'Solo']]), JSON.stringify(fnOnly));

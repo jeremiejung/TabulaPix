@@ -13,6 +13,7 @@ const VCARD_MAX_TOTAL = 15 * 1024 * 1024;  // pour tous les fichiers d'un import
 const VCARD_MAX_CARDS = 5000;            // par import
 const VCARD_NOTES_MAX = 2000;
 const VCARD_FIELD_MAX = 200;
+const VCARD_MAX_PLACES = 5;
 const VCARD_WANTED = new Set(["version", "n", "fn", "org", "title", "email", "tel", "adr", "geo", "note"]);
 const VCARD_KEEP = new Set([...VCARD_WANTED, "begin", "end", "agent"]); // lignes à assembler
 let vcard = null;    // { people, pv, noName, skipped } pendant un import
@@ -316,21 +317,23 @@ function cardFields(props) {
   const telP = pick(all("tel").filter((p) => text(p)), (p) => (mobile(p) ? 0 : 1000) + prefRank(p));
   const phone = text(telP).replace(/^tel:/i, "");
 
-  const adrP = pick(all("adr"), (p) => ((comps(p)[3] || "") ? 0 : 1000) + prefRank(p));
-  const adr = adrP ? comps(adrP) : [];
+  // Chaque ADR avec une ville devient un lieu (5 au plus) : préférée d'abord, puis l'ordre du fichier.
+  const adrs = all("adr").map((p, i) => ({ p, i, c: comps(p) })).filter((x) => x.c[3]).sort((a, b) => prefRank(a.p) - prefRank(b.p) || a.i - b.i)
+    .slice(0, VCARD_MAX_PLACES).map((x) => ({ city: clip(x.c[3]), countryText: x.c[6] || "" }));
   const geoP = one("geo");
   const head = [org, text(one("title"))].filter(Boolean).join(" — ");
   const note = all("note").map(text).filter(Boolean).join("\n");
   return {
     firstName: clip(firstName), lastName: clip(lastName), email: clip(email), phone: clip(phone),
-    city: clip(adr[3] || ""), countryText: adr[6] || "", geo: geoP ? parseGeo(valueText(geoP)) : null,
+    adrs, geo: geoP ? parseGeo(valueText(geoP)) : null,
     notes: clip([head, note].filter(Boolean).join("\n"), VCARD_NOTES_MAX),
   };
 }
 
 // Contacts de tous les fichiers (tableaux d'octets) : { people, noName, cards, perFile } ; too-many au-delà
-// de la limite. Pays écrit mais inconnu : la ville est gardée, sans pays ni point (« ville introuvable »).
-// GEO l'emporte sur le point de la ville.
+// de la limite. Chaque adresse avec une ville devient un lieu. Pays écrit mais inconnu : la ville est gardée,
+// sans pays ni point (« ville introuvable »). GEO l'emporte sur le point du lieu principal (sans adresse,
+// GEO seul fait un lieu sans ville).
 function contactsFromVcards(bufs) {
   const { cards, perFile } = readCards(bufs);
   const people = [];
@@ -341,18 +344,28 @@ function contactsFromVcards(bufs) {
     for (const c of cards) {
       const f = cardFields(c);
       if (!f) { noName++; continue; }
-      f.country = f.countryText ? places.country(f.countryText) : "";
-      if (f.country) counts.set(f.country, (counts.get(f.country) || 0) + 1);
+      for (const a of f.adrs) {
+        a.country = a.countryText ? places.country(a.countryText) : "";
+        if (a.country) counts.set(a.country, (counts.get(a.country) || 0) + 1);
+      }
       found.push(f);
     }
     for (const f of found) {
-      const { countryText, geo, ...p } = f;
-      p.lat = p.lon = null;
-      if (p.city && (p.country || !countryText)) {
-        const pl = p.country ? places.place(p.city, p.country) : places.placeNoCountry(p.city, counts);
-        if (pl) { p.lat = pl.lat; p.lon = pl.lon; if (!p.country) p.country = pl.country; }
+      const { adrs, geo, ...p } = f;
+      p.places = adrs.map((a) => {
+        const pl = { city: a.city, country: a.country, lat: null, lon: null };
+        if (a.country || !a.countryText) {
+          const hit = a.country ? places.place(a.city, a.country) : places.placeNoCountry(a.city, counts);
+          if (hit) { pl.lat = hit.lat; pl.lon = hit.lon; if (!pl.country) pl.country = hit.country; }
+        }
+        return pl;
+      });
+      if (geo) {
+        if (p.places.length) Object.assign(p.places[0], { lat: geo.lat, lon: geo.lon });
+        else p.places.push({ city: "", country: "", lat: geo.lat, lon: geo.lon });
       }
-      if (geo) { p.lat = geo.lat; p.lon = geo.lon; }
+      const main = p.places[0] || { city: "", country: "", lat: null, lon: null };
+      Object.assign(p, { city: main.city, country: main.country, lat: main.lat, lon: main.lon });
       people.push(p);
     }
   }
@@ -374,7 +387,7 @@ function renderVcardPreview() {
     const inner = [names && names.length ? namesText(names) : "", extra || ""].filter(Boolean).join(LANG === "fr" ? " ; " : "; ");
     return t(key, { n }) + (inner ? ` (${inner})` : "");
   };
-  const noCity = pv.added.filter((p) => p.city && p.lat === null);
+  const noCity = pv.added.filter((p) => placesOf(p).some((pl) => pl.city && pl.lat === null));
   line(withNames("carnet.share.sumAdd", pv.added.length, pv.added));
   line(withNames("carnet.share.sumSame", pv.duplicates.length, pv.duplicates, pv.inFile ? t("carnet.vcard.dupInFile", { n: pv.inFile }) : ""));
   line(withNames("carnet.vcard.sumNoCity", noCity.length, noCity));
