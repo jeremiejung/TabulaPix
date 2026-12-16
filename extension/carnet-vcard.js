@@ -8,12 +8,15 @@
  * les contacts lus ne vivent que dans `vcard`, effacé à la fermeture de la fenêtre (et donc au verrou).
  */
 
-const VCARD_MAX_BYTES = 5 * 1024 * 1024; // par fichier
+const VCARD_MAX_BYTES = 5 * 1024 * 1024;   // par fichier
+const VCARD_MAX_TOTAL = 15 * 1024 * 1024;  // pour tous les fichiers d'un import
 const VCARD_MAX_CARDS = 5000;            // par import
 const VCARD_NOTES_MAX = 2000;
 const VCARD_FIELD_MAX = 200;
 const VCARD_WANTED = new Set(["version", "n", "fn", "org", "title", "email", "tel", "adr", "geo", "note"]);
-let vcard = null; // { people, pv, noName } pendant un import
+const VCARD_KEEP = new Set([...VCARD_WANTED, "begin", "end", "agent"]); // lignes à assembler
+let vcard = null;    // { people, pv, noName, skipped } pendant un import
+let vcBusy = false;  // « Ajouter » en cours : la fenêtre ne se ferme pas
 
 /* ---------- Octets et lignes ---------- */
 
@@ -49,26 +52,49 @@ function qpDecode(s) {
   let n = 0;
   for (let i = 0; i < s.length; i++) {
     if (s[i] === "=" && /^[0-9A-Fa-f]{2}$/.test(s.substr(i + 1, 2))) { out[n++] = parseInt(s.substr(i + 1, 2), 16); i += 2; }
+    else if (s[i] === "=" && i === s.length - 1) break; // coupure douce en fin de valeur
     else out[n++] = s.charCodeAt(i) & 255;
   }
   return out.subarray(0, n);
 }
 
 const headOf = (line) => { const i = line.indexOf(":"); return i < 0 ? line : line.slice(0, i); };
-// Lignes logiques : une ligne qui commence par une espace ou une tabulation prolonge la précédente ;
-// en quoted-printable, un « = » en fin de ligne (coupure douce) la prolonge aussi.
+const isFold = (s) => s[0] === " " || s[0] === "\t";
+// Début d'une propriété ([groupe.]NOM[;…]:) : une coupure douce quoted-printable ne l'avale jamais.
+const PROP_START = /^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z][A-Za-z0-9-]*)?(;[^:]*)?:/;
+function propName(line) {
+  let h = headOf(line);
+  const sc = h.indexOf(";");
+  if (sc >= 0) h = h.slice(0, sc);
+  h = h.trim().toLowerCase();
+  const dot = h.lastIndexOf(".");
+  return dot >= 0 ? h.slice(dot + 1) : h;
+}
+// Lignes logiques utiles, en une passe. Une ligne qui commence par une espace ou une tabulation prolonge la
+// précédente ; en quoted-printable, un « = » en fin de ligne (coupure douce) aussi, sauf devant le début d'une
+// propriété ou END:VCARD. Les morceaux sont joints une seule fois ; ceux des propriétés ignorées (PHOTO, LOGO,
+// SOUND, KEY…) sont sautés sans être assemblés.
 function logicalLines(bin) {
   const raw = bin.split(/\r\n|\r|\n/);
   const out = [];
-  for (let i = 0; i < raw.length; i++) {
-    const line = raw[i];
-    if (out.length && (line[0] === " " || line[0] === "\t")) out[out.length - 1] += line.slice(1);
-    else out.push(line);
-    let cur = out[out.length - 1];
-    if (cur.endsWith("=") && /quoted-printable/i.test(headOf(cur))) {
-      while (cur.endsWith("=") && i + 1 < raw.length) cur = cur.slice(0, -1) + raw[++i];
-      out[out.length - 1] = cur;
+  let i = 0;
+  while (i < raw.length) {
+    const first = raw[i++];
+    if (!first || isFold(first)) continue; // ligne vide, ou suite sans début
+    const pieces = VCARD_KEEP.has(propName(first)) ? [first] : null;
+    const qp = /quoted-printable/i.test(headOf(first));
+    let last = first;
+    while (i < raw.length) {
+      const next = raw[i];
+      if (qp && last.endsWith("=") && !PROP_START.test(next)) {
+        if (pieces) { pieces[pieces.length - 1] = pieces[pieces.length - 1].slice(0, -1); pieces.push(next); }
+      } else if (next && isFold(next)) {
+        if (pieces) pieces.push(next.slice(1));
+      } else break;
+      last = next;
+      i++;
     }
+    if (pieces) out.push(pieces.length === 1 ? first : pieces.join(""));
   }
   return out;
 }
@@ -112,28 +138,37 @@ function parseLine(line) {
   return { name, params, value: line.slice(i + 1) };
 }
 
-// Fiches brutes (listes de propriétés utiles) de tous les fichiers ; plus de VCARD_MAX_CARDS : too-many.
-// BEGIN/END imbriqués (AGENT en 2.1) : seules les propriétés de la carte extérieure comptent.
+// Fiches brutes (listes de propriétés utiles) de tous les fichiers, et leur nombre par fichier ;
+// plus de VCARD_MAX_CARDS : too-many. Un BEGIN:VCARD juste après « AGENT: » vide (2.1) ouvre une carte
+// imbriquée, ignorée ; tout autre BEGIN:VCARD termine la carte en cours (END manquant) et en ouvre une neuve.
 function readCards(bufs) {
-  const cards = [];
+  const cards = [], perFile = [];
   const push = (c) => { cards.push(c); if (cards.length > VCARD_MAX_CARDS) throw new Error("too-many"); };
   for (const buf of bufs) {
-    let depth = 0, cur = null;
+    const before = cards.length;
+    let depth = 0, cur = null, agent = false;
     for (const line of logicalLines(fileBinary(buf))) {
-      if (!line.trim()) continue;
       const pr = parseLine(line);
       if (!pr) continue;
       const isCard = pr.value.trim().toLowerCase() === "vcard";
-      if (pr.name === "begin" && isCard) { if (depth++ === 0) cur = []; continue; }
-      if (pr.name === "end" && isCard) {
-        if (depth > 0 && --depth === 0) { push(cur); cur = null; }
+      if (pr.name === "begin" && isCard) {
+        if (depth > 0 && agent) depth++;
+        else { if (cur && cur.length) push(cur); cur = []; depth = 1; }
+        agent = false;
         continue;
       }
+      if (pr.name === "end" && isCard) {
+        if (depth > 0 && --depth === 0) { push(cur); cur = null; }
+        agent = false;
+        continue;
+      }
+      agent = pr.name === "agent" && !pr.value.trim();
       if (depth === 1 && VCARD_WANTED.has(pr.name)) cur.push(pr);
     }
     if (cur && cur.length) push(cur); // carte non terminée en fin de fichier : gardée
+    perFile.push(cards.length - before);
   }
-  return cards;
+  return { cards, perFile };
 }
 
 /* ---------- Valeurs ---------- */
@@ -177,62 +212,98 @@ function parseGeo(s) {
 
 /* ---------- Lieux ---------- */
 
-// Pays (nom français ou anglais, ou code ISO) et noms exacts des lieux, préparés une fois par import
-// à partir de l'index de carnet-geo.js (construit d'un coup s'il ne l'est pas encore).
+// Noms de pays dans leur langue, et variantes courantes, en plus des noms français et anglais d'Intl.
+const COUNTRY_ALIASES = {
+  DE: ["Deutschland"], ES: ["España", "Espanya", "Espainia"], IT: ["Italia"], CH: ["Schweiz", "Suisse", "Svizzera", "Svizra"],
+  AT: ["Österreich"], NL: ["Nederland", "Holland"], BE: ["België", "Belgique", "Belgien"], LU: ["Lëtzebuerg", "Luxemburg"],
+  PL: ["Polska"], EE: ["Eesti"], LV: ["Latvija"], LT: ["Lietuva"], FI: ["Suomi"], SE: ["Sverige"], NO: ["Norge", "Noreg"],
+  DK: ["Danmark"], IS: ["Ísland"], IE: ["Éire"], PT: ["Portugal"], GR: ["Ελλάδα", "Ellada", "Hellas"], CY: ["Κύπρος"],
+  CZ: ["Česko", "Česká republika"], SK: ["Slovensko"], SI: ["Slovenija"], HR: ["Hrvatska"], HU: ["Magyarország"],
+  RO: ["România"], BG: ["България"], RS: ["Srbija", "Србија"], RU: ["Россия", "Rossiya"], UA: ["Україна", "Ukraina"],
+  TR: ["Türkiye"], BR: ["Brasil"], MX: ["México"], JP: ["日本", "Nippon", "Nihon"], CN: ["中国"], KR: ["대한민국"],
+  US: ["US", "U.S.", "USA", "U.S.A.", "United States", "United States of America", "États-Unis d'Amérique"],
+  GB: ["UK", "U.K.", "Great Britain", "Britain", "England", "Scotland", "Wales", "Northern Ireland", "Angleterre", "Écosse", "Pays de Galles"],
+};
+const countryKey = (s) => normalizePlace(s || "").replace(/\./g, "").replace(/\s+/g, " ").trim();
+
+// Pays et lieux, préparés une fois par import à partir de l'index de carnet-geo.js (construit d'un coup
+// s'il ne l'est pas encore).
 function placeResolver() {
-  searchPlaces("a", 1);
-  const exact = new Map(), countries = new Map(), codes = new Set(), cache = new Map();
-  for (const e of placesIndex) {
-    codes.add(e.place.country);
-    for (const n of new Set(e.names)) {
-      let l = exact.get(n);
-      if (!l) exact.set(n, (l = []));
-      l.push(e.place); // ordre de l'index : population décroissante, quartiers à la fin
-    }
+  if (!placesIndex) placesIndex = buildPlacesIndex();
+  const exact = new Map(), main = new Map(), byCountry = new Map(), sorted = new Map(), cache = new Map();
+  const add = (m, k, v) => { const l = m.get(k); if (l) l.push(v); else m.set(k, [v]); };
+  for (const e of placesIndex) { // ordre de l'index : population décroissante, quartiers à la fin
+    for (const n of new Set(e.names)) add(exact, n, e.place);
+    add(main, e.names[0], e.place);
+    add(byCountry, e.place.country, e);
   }
-  for (const code of codes) {
+  const countries = new Map();
+  for (const code of byCountry.keys()) {
     countries.set(code.toLowerCase(), code);
     for (const lang of ["fr", "en"]) {
       const n = countryName(code, lang);
-      if (n && n !== code) countries.set(normalizePlace(n), code);
+      if (n && n !== code) countries.set(countryKey(n), code);
     }
   }
-  for (const [k, c] of [["usa", "US"], ["uk", "GB"]]) if (codes.has(c)) countries.set(k, c);
+  for (const [code, names] of Object.entries(COUNTRY_ALIASES)) for (const n of names) countries.set(countryKey(n), code);
+  // Premier lieu du pays (ordre de l'index) dont un nom commence par `key` : liste triée par nom, construite
+  // une fois par pays, recherche dichotomique.
+  function prefixIn(cc, key) {
+    let s = sorted.get(cc);
+    if (!s) {
+      s = [];
+      (byCountry.get(cc) || []).forEach((e, rank) => { for (const n of new Set(e.names)) s.push([n, rank, e.place]); });
+      s.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]));
+      sorted.set(cc, s);
+    }
+    let lo = 0, hi = s.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (s[m][0] < key) lo = m + 1; else hi = m; }
+    let best = null;
+    for (let k = lo, seen = 0; k < s.length && seen < 5000 && s[k][0].startsWith(key); k++, seen++) if (!best || s[k][1] < best[1]) best = s[k];
+    return best ? best[2] : null;
+  }
   return {
-    country(text) { return countries.get(normalizePlace(text || "")) || ""; },
-    // Avec un pays : nom exact dans ce pays, sinon premier résultat de la recherche dans ce pays.
-    // Sans pays : nom exact seulement, le lieu le plus peuplé.
+    country(text) { return countries.get(countryKey(text)) || ""; },
+    // Pays connu : nom exact dans ce pays, sinon premier lieu du pays dont le nom commence ainsi.
     place(city, cc) {
-      const key = normalizePlace(city) + "|" + cc;
-      if (cache.has(key)) return cache.get(key);
-      const same = exact.get(normalizePlace(city)) || [];
-      const found = cc ? (same.find((p) => p.country === cc) || searchPlaces(city, 500).find((p) => p.country === cc) || null) : (same[0] || null);
-      cache.set(key, found);
-      return found;
+      const key = normalizePlace(city), ck = key + "|" + cc;
+      if (!cache.has(ck)) cache.set(ck, (exact.get(key) || []).find((p) => p.country === cc) || prefixIn(cc, key));
+      return cache.get(ck);
+    },
+    // Sans pays : nom principal exact seulement (ni nom alternatif ni exonyme) ; entre plusieurs pays, celui
+    // qui revient le plus dans les fiches de cet import dont le pays est connu, sinon le lieu le plus peuplé.
+    placeNoCountry(city, counts) {
+      const same = main.get(normalizePlace(city)) || [];
+      let best = null, bestN = 0;
+      for (const p of same) { const n = counts.get(p.country) || 0; if (n > bestN) { best = p; bestN = n; } }
+      return best || same[0] || null;
     },
   };
 }
 
 /* ---------- Carte → fiche ---------- */
 
-function cardToPerson(props, places) {
+// Champs d'une carte, sans les lieux. null : aucun nom.
+function cardFields(props) {
   const ver = props.find((p) => p.name === "version");
   const v21 = Boolean(ver && /^\s*2/.test(ver.value));
   const all = (name) => props.filter((p) => p.name === name);
   const one = (name) => all(name)[0] || null;
   const text = (p) => (p ? unesc(valueText(p), v21).trim() : "");
-  // Valeur structurée : composantes séparées par « ; », listes par « , » (3.0 et 4.0) jointes par une espace.
-  const parts = (p) => splitEsc(valueText(p), ";").map((c) => (v21 ? [c] : splitEsc(c, ",")).map((x) => unesc(x, v21).trim()).filter(Boolean).join(" "));
+  // Valeur structurée : composantes séparées par « ; ». Pour N seulement, les listes « , » (3.0 et 4.0) sont
+  // jointes par une espace ; ailleurs (ADR, ORG), une virgule fait partie du texte.
+  const comps = (p, lists) => splitEsc(valueText(p), ";").map((c) => (lists && !v21 ? splitEsc(c, ",") : [c]).map((x) => unesc(x, v21).trim()).filter(Boolean).join(" "));
 
-  let lastName = "", firstName = "";
+  let lastName = "", firstName = "", given = "";
   const n = one("n");
-  if (n) { const c = parts(n); lastName = c[0] || ""; firstName = c[1] || ""; }
+  if (n) { const c = comps(n, true); lastName = c[0] || ""; given = firstName = c[1] || ""; }
   if (!lastName) {
     const words = text(one("fn")).split(/\s+/).filter(Boolean);
     if (words.length) { lastName = words.pop(); firstName = words.join(" "); } // FN entier : pas de prénom en double
   }
+  if (!lastName && given) { lastName = given; firstName = ""; } // N avec un prénom seul, sans FN
   const orgP = one("org");
-  const org = orgP ? parts(orgP).filter(Boolean).join(", ") : "";
+  const org = orgP ? comps(orgP).filter(Boolean).join(", ") : "";
   if (!lastName) lastName = org;
   if (!lastName) return null;
 
@@ -242,57 +313,71 @@ function cardToPerson(props, places) {
   const telP = pick(all("tel").filter((p) => text(p)), (p) => (mobile(p) ? 0 : 1000) + prefRank(p));
   const phone = text(telP).replace(/^tel:/i, "");
 
-  const adrP = pick(all("adr"), (p) => ((parts(p)[3] || "") ? 0 : 1000) + prefRank(p));
-  const adr = adrP ? parts(adrP) : [];
-  const city = clip(adr[3] || "");
-  let country = places.country(adr[6] || "");
-  let lat = null, lon = null;
-  if (city) {
-    const pl = places.place(city, country);
-    if (pl) { lat = pl.lat; lon = pl.lon; if (!country) country = pl.country; }
-  }
+  const adrP = pick(all("adr"), (p) => ((comps(p)[3] || "") ? 0 : 1000) + prefRank(p));
+  const adr = adrP ? comps(adrP) : [];
   const geoP = one("geo");
-  const geo = geoP ? parseGeo(valueText(geoP)) : null;
-  if (geo) { lat = geo.lat; lon = geo.lon; } // GEO l'emporte sur le point de la ville
-
   const head = [org, text(one("title"))].filter(Boolean).join(" — ");
   const note = all("note").map(text).filter(Boolean).join("\n");
-  const notes = clip([head, note].filter(Boolean).join("\n"), VCARD_NOTES_MAX);
-  return { firstName: clip(firstName), lastName: clip(lastName), email: clip(email), phone: clip(phone), city, country, lat, lon, notes };
+  return {
+    firstName: clip(firstName), lastName: clip(lastName), email: clip(email), phone: clip(phone),
+    city: clip(adr[3] || ""), countryText: adr[6] || "", geo: geoP ? parseGeo(valueText(geoP)) : null,
+    notes: clip([head, note].filter(Boolean).join("\n"), VCARD_NOTES_MAX),
+  };
 }
 
-// Contacts de tous les fichiers (tableaux d'octets). { people, noName, cards } ; too-many au-delà de la limite.
+// Contacts de tous les fichiers (tableaux d'octets) : { people, noName, cards, perFile } ; too-many au-delà
+// de la limite. Pays écrit mais inconnu : la ville est gardée, sans pays ni point (« ville introuvable »).
+// GEO l'emporte sur le point de la ville.
 function contactsFromVcards(bufs) {
-  const cards = readCards(bufs);
+  const { cards, perFile } = readCards(bufs);
   const people = [];
   let noName = 0;
   if (cards.length) {
     const places = placeResolver();
+    const found = [], counts = new Map();
     for (const c of cards) {
-      const p = cardToPerson(c, places);
-      if (p) people.push(p); else noName++;
+      const f = cardFields(c);
+      if (!f) { noName++; continue; }
+      f.country = f.countryText ? places.country(f.countryText) : "";
+      if (f.country) counts.set(f.country, (counts.get(f.country) || 0) + 1);
+      found.push(f);
+    }
+    for (const f of found) {
+      const { countryText, geo, ...p } = f;
+      p.lat = p.lon = null;
+      if (p.city && (p.country || !countryText)) {
+        const pl = p.country ? places.place(p.city, p.country) : places.placeNoCountry(p.city, counts);
+        if (pl) { p.lat = pl.lat; p.lon = pl.lon; if (!p.country) p.country = pl.country; }
+      }
+      if (geo) { p.lat = geo.lat; p.lon = geo.lon; }
+      people.push(p);
     }
   }
-  return { people, noName, cards: cards.length };
+  return { people, noName, cards: cards.length, perFile };
 }
 
 /* ---------- Interface ---------- */
 
 function renderVcardPreview() {
-  const { pv, noName } = vcard, ul = $("vcSummary");
+  const { pv, noName, skipped } = vcard, ul = $("vcSummary");
   ul.textContent = "";
-  const line = (key, n, names, cls) => {
+  const line = (text, cls) => {
     const li = document.createElement("li");
     if (cls) li.className = cls;
-    li.textContent = n === null ? t(key) : t(key, { n }) + (names && names.length ? ` (${namesText(names)})` : "");
+    li.textContent = text;
     ul.append(li);
   };
+  const withNames = (key, n, names, extra) => {
+    const inner = [names && names.length ? namesText(names) : "", extra || ""].filter(Boolean).join(LANG === "fr" ? " ; " : "; ");
+    return t(key, { n }) + (inner ? ` (${inner})` : "");
+  };
   const noCity = pv.added.filter((p) => p.city && p.lat === null);
-  line("carnet.share.sumAdd", pv.added.length, pv.added);
-  line("carnet.share.sumSame", pv.duplicates.length);
-  line("carnet.vcard.sumNoCity", noCity.length, noCity);
-  line("carnet.vcard.sumNoName", noName);
-  if (noCity.length) line("carnet.vcard.noCityHelp", null, null, "note");
+  line(withNames("carnet.share.sumAdd", pv.added.length, pv.added));
+  line(withNames("carnet.share.sumSame", pv.duplicates.length, pv.duplicates, pv.inFile ? t(plural("carnet.vcard.dupInFile", pv.inFile), { n: pv.inFile }) : ""));
+  line(withNames("carnet.vcard.sumNoCity", noCity.length, noCity));
+  line(t("carnet.vcard.sumNoName", { n: noName }));
+  if (skipped.length) line(t("carnet.vcard.skipped", { files: skipped.join(", ") }));
+  if (noCity.length) line(t("carnet.vcard.noCityHelp"), "note");
 }
 
 async function onVcardFiles() {
@@ -301,22 +386,30 @@ async function onVcardFiles() {
   if (!list.length) return;
   const big = list.find((f) => f.size > VCARD_MAX_BYTES);
   if (big) { say(t("carnet.vcard.err.tooBig", { file: big.name }), "err"); return; }
+  if (list.reduce((n, f) => n + f.size, 0) > VCARD_MAX_TOTAL) { say(t("carnet.vcard.err.tooBigTotal"), "err"); return; }
   if (!Carnet.isUnlocked()) return onLocked();
+  const working = t("carnet.share.imWorking");
+  say(working);
   let res;
-  try { res = contactsFromVcards(await Promise.all(list.map((f) => f.arrayBuffer()))); } catch (err) {
+  try {
+    const bufs = await Promise.all(list.map((f) => f.arrayBuffer()));
+    await new Promise((r) => setTimeout(r, 0)); // « Lecture… » s'affiche avant le travail
+    res = contactsFromVcards(bufs);
+  } catch (err) {
     say(t(err && err.message === "too-many" ? "carnet.vcard.err.tooMany" : "carnet.vcard.err.read"), "err");
     return;
   }
-  if (!res.cards) { say(t("carnet.vcard.err.none"), "err"); return; }
+  if (!res.cards) { say(t(list.length > 1 ? "carnet.vcard.err.noneMany" : "carnet.vcard.err.none"), "err"); return; }
   if (!Carnet.isUnlocked()) return onLocked();
   let pv;
   try { pv = await Carnet.previewContacts(res.people); } catch (err) {
-    if (err && err.message === "locked") return onLocked();
+    if (err && err.message === "locked") return onLocked(t("carnet.err.locked"));
     say(errText(err, "import"), "err");
     return;
   }
   if (!Carnet.isUnlocked()) return onLocked();
-  vcard = { people: res.people, pv, noName: res.noName };
+  if ($("bookMsg").textContent === working) say("");
+  vcard = { people: res.people, pv, noName: res.noName, skipped: list.filter((f, k) => !res.perFile[k]).map((f) => f.name) };
   $("vcFiles").textContent = t("carnet.vcard.files", { files: list.map((f) => f.name).join(", ") });
   $("vcMsg").textContent = "";
   renderVcardPreview();
@@ -326,16 +419,18 @@ async function onVcardFiles() {
 }
 
 async function applyVcard() {
-  if (!vcard) return;
-  const btn = $("vcAdd"), msg = $("vcMsg");
-  btn.disabled = true; msg.textContent = "";
+  if (!vcard || vcBusy) return;
+  const btns = ["vcAdd", "vcCancel"].map($), msg = $("vcMsg");
+  vcBusy = true;
+  btns.forEach((b) => { b.disabled = true; });
+  msg.textContent = "";
   let res;
   try { res = await writeOp(Carnet.addMany(vcard.people)); } catch (err) {
-    if (err && err.message === "locked") { closeShare(); return onLocked(); }
+    if (err && err.message === "locked") { vcBusy = false; closeShare(); return onLocked(t("carnet.err.locked")); }
     if (lockedByOther(err)) return;
     msg.textContent = errText(err, "import"); // la fenêtre reste ouverte : rien n'a été modifié
     return;
-  } finally { btn.disabled = false; }
+  } finally { vcBusy = false; btns.forEach((b) => { b.disabled = false; }); }
   if (!Carnet.isUnlocked()) return lockedAfterWrite(t("carnet.lock.importedLocked")); // onLocked ferme la fenêtre
   people = Carnet.list();
   $("vcardDialog").close();
@@ -348,7 +443,8 @@ function wireVcard() {
   $("vcardBtn").addEventListener("click", () => $("vcardFile").click());
   $("vcardFile").addEventListener("change", onVcardFiles);
   $("vcAdd").addEventListener("click", applyVcard);
-  $("vcCancel").addEventListener("click", () => $("vcardDialog").close());
+  $("vcCancel").addEventListener("click", () => { if (!vcBusy) $("vcardDialog").close(); });
+  $("vcardDialog").addEventListener("cancel", (e) => { if (vcBusy) e.preventDefault(); }); // Échap pendant l'écriture
   $("vcardDialog").addEventListener("close", () => { // les contacts lus ne restent pas
     vcard = null;
     $("vcSummary").textContent = "";

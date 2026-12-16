@@ -108,6 +108,7 @@ N:Sans;Pays;;;
 ADR:;;;Tartu;;;
 END:VCARD
 `, 'utf8');
+const card0 = (body) => `BEGIN:VCARD\nVERSION:3.0\n${body}\nEND:VCARD\n`;
 const files = [
   { name: 'contacts-30.vcf', mimeType: 'text/vcard', buffer: v30 },
   { name: 'outlook-21.vcf', mimeType: 'text/x-vcard', buffer: v21 },
@@ -152,7 +153,7 @@ const files = [
   await p.waitForSelector('#vcardDialog[open]', T);
   const pv = await p.textContent('#vcSummary');
   check('aperçu : à ajouter : 9, cinq noms puis « et 4 autres »', /à ajouter : 9/.test(pv) && /et 4 autres/.test(pv) && /Kadri Tamm/.test(pv), pv);
-  check('aperçu : déjà présentes : 2 (même nom et email ; même nom, sans email, même téléphone)', /déjà présentes : 2/.test(pv), pv);
+  check('aperçu : déjà présentes : 2, avec les noms (même nom et email ; même nom, sans email, même téléphone)', /déjà présentes : 2 \(Marc Petit, PAUL roux\)/.test(pv), pv);
   check('aperçu : ville introuvable : 1 (Nina Nowhere)', /ville introuvable : 1 \(Nina Nowhere\)/.test(pv), pv);
   check('aperçu : ignorées (sans nom) : 1', /ignorées \(sans nom\) : 1/.test(pv), pv);
   check('aperçu : « Ajouter » a le focus, pas de « Remplacer »', (await ev(() => document.activeElement.id)) === 'vcAdd' && /primary/.test(await p.getAttribute('#vcAdd', 'class'))
@@ -219,9 +220,25 @@ const files = [
   // --- importer deux fois : tout est déjà présent ---
   await p.setInputFiles('#vcardFile', [files[0]]);
   await p.waitForSelector('#vcardDialog[open]', T);
-  check('réimport : déjà présentes : 2 (fiches sans email ni téléphone : ajoutées de nouveau)', /déjà présentes : 2/.test(await p.textContent('#vcSummary')), await p.textContent('#vcSummary'));
+  check('réimport : tout est déjà présent (sans email ni téléphone des deux côtés : même nom = doublon)', /à ajouter : 0/.test(await p.textContent('#vcSummary')) && /déjà présentes : 3/.test(await p.textContent('#vcSummary')), await p.textContent('#vcSummary'));
+  check('réimport : rien à ajouter, « Ajouter » désactivé', await p.isDisabled('#vcAdd'));
   await p.click('#vcCancel');
   await p.waitForSelector('#vcardDialog', { state: 'hidden', ...T });
+
+  // --- pendant l'écriture : ni Annuler ni Échap ; doublons dans les fichiers ---
+  const dupFile = Buffer.from(card0('N:Petit;Marc\nEMAIL:marc@ex.org') + card0('N:Dou;Ble\nEMAIL:d@ex.org') + card0('N:dou;ble\nEMAIL:D@EX.ORG'));
+  await p.setInputFiles('#vcardFile', [{ name: 'double.vcf', mimeType: 'text/vcard', buffer: dupFile }]);
+  await p.waitForSelector('#vcardDialog[open]', T);
+  const dupTxt = await p.textContent('#vcSummary');
+  check('doublon dans les fichiers : nommé et compté à part', /déjà présentes : 2 \(Marc Petit, ble dou ; dont 1 en double dans les fichiers\)/.test(dupTxt) && /à ajouter : 1 \(Ble Dou\)/.test(dupTxt), dupTxt);
+  await ev(() => { window.__seal = sealCarnet; window.sealCarnet = (...a) => new Promise((res) => { window.__go = () => res(window.__seal(...a)); }); });
+  await p.click('#vcAdd');
+  await p.waitForFunction(() => typeof window.__go === 'function', null, T);
+  await p.keyboard.press('Escape');
+  check('écriture en cours : Annuler désactivé, Échap sans effet', (await p.isVisible('#vcardDialog')) && (await p.isDisabled('#vcCancel')));
+  await ev(() => { window.__go(); window.sealCarnet = window.__seal; delete window.__go; });
+  await p.waitForSelector('#vcardDialog', { state: 'hidden', ...T });
+  check('écriture finie : 1 fiche ajoutée', (await ev(() => Carnet.list())).filter((x) => x.lastName === 'Dou').length === 1);
 
   // --- verrou pendant l'aperçu ---
   await p.setInputFiles('#vcardFile', files);
@@ -246,8 +263,67 @@ const files = [
   await p.waitForFunction(() => /5\s000/.test(document.querySelector('#bookMsg').textContent), null, T);
   check('plus de 5 000 contacts : message, rien d’importé', !(await p.isVisible('#vcardDialog')) && (await stored()) === beforeCap, await p.textContent('#bookMsg'));
   await p.setInputFiles('#vcardFile', [{ name: 'vide.vcf', mimeType: 'text/vcard', buffer: Buffer.from('rien ici') }]);
-  await p.waitForFunction(() => /Aucun contact/.test(document.querySelector('#bookMsg').textContent), null, T);
+  await p.waitForFunction(() => /Aucune vCard trouvée dans ce fichier/.test(document.querySelector('#bookMsg').textContent), null, T);
   check('fichier sans vCard : message clair', !(await p.isVisible('#vcardDialog')) && (await stored()) === beforeCap);
+
+  // --- plusieurs fichiers sans vCard, ou certains seulement ---
+  await p.setInputFiles('#vcardFile', [{ name: 'a.vcf', mimeType: 'text/vcard', buffer: Buffer.from('x') }, { name: 'b.vcf', mimeType: 'text/vcard', buffer: Buffer.from('y') }]);
+  await p.waitForFunction(() => /Aucune vCard trouvée dans ces fichiers/.test(document.querySelector('#bookMsg').textContent), null, T);
+  check('plusieurs fichiers sans vCard : message au pluriel', (await stored()) === beforeCap);
+  await p.setInputFiles('#vcardFile', [{ name: 'notes.vcf', mimeType: 'text/vcard', buffer: Buffer.from('rien') }, { name: 'bon.vcf', mimeType: 'text/vcard', buffer: Buffer.from('BEGIN:VCARD\nVERSION:3.0\nN:Neuf;Nils\nEND:VCARD\n') }]);
+  await p.waitForSelector('#vcardDialog[open]', T);
+  check('fichier sans vCard parmi d’autres : nommé dans l’aperçu', /sans vCard, ignorés : notes\.vcf/.test(await p.textContent('#vcSummary')), await p.textContent('#vcSummary'));
+  await p.click('#vcCancel');
+  await p.waitForSelector('#vcardDialog', { state: 'hidden', ...T });
+  // 15 Mo en tout
+  const four = Buffer.alloc(4 * 1024 * 1024, 0x41);
+  await p.setInputFiles('#vcardFile', [1, 2, 3, 4].map((k) => ({ name: `q${k}.vcf`, mimeType: 'text/vcard', buffer: four })));
+  await p.waitForFunction(() => /15 Mo/.test(document.querySelector('#bookMsg').textContent), null, T);
+  check('plus de 15 Mo en tout : message, rien d’importé', !(await p.isVisible('#vcardDialog')) && (await stored()) === beforeCap, await p.textContent('#bookMsg'));
+
+  // --- analyse directe (contactsFromVcards) ---
+  const parse = (txt) => ev((t) => { const r = contactsFromVcards([new TextEncoder().encode(t)]); return { ...r, people: r.people.map((x) => ({ ...x })) }; }, txt);
+  const card = (body, v = '3.0') => `BEGIN:VCARD\nVERSION:${v}\n${body}\nEND:VCARD\n`;
+  // cartes perdues : END manquant, END avalé par une coupure douce
+  let r = await parse('BEGIN:VCARD\nVERSION:3.0\nN:A;a\nEND:VCARD\nBEGIN:VCARD\nVERSION:3.0\nN:B;b\nBEGIN:VCARD\nVERSION:3.0\nN:C;c\nEND:VCARD\nBEGIN:VCARD\nVERSION:3.0\nN:D;d\nEND:VCARD\n');
+  check('END:VCARD manquant : les cartes suivantes sont gardées (A, B, C, D)', r.people.map((x) => x.lastName).join() === 'A,B,C,D', JSON.stringify(r.people.map((x) => x.lastName)));
+  r = await parse('BEGIN:VCARD\r\nVERSION:2.1\r\nN:E;e\r\nNOTE;ENCODING=QUOTED-PRINTABLE:fin =\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:2.1\r\nN:F;f\r\nNOTE;ENCODING=QUOTED-PRINTABLE:a=\r\nTEL:01 02\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:2.1\r\nN:G;g\r\nEND:VCARD\r\n');
+  check('« = » final avant END:VCARD : END n’est pas avalé', r.people.map((x) => x.lastName).join() === 'E,F,G' && r.people[0].notes === 'fin' && r.people[1].phone === '01 02', JSON.stringify(r.people));
+  r = await parse('BEGIN:VCARD\nVERSION:2.1\nN:Outer;O\nAGENT:\nBEGIN:VCARD\nVERSION:2.1\nN:Inner;I\nEMAIL:inner@ex.org\nEND:VCARD\nEMAIL:outer@ex.org\nEND:VCARD\n' + card('N:Next;N'));
+  check('AGENT 2.1 : la carte imbriquée est ignorée, la carte extérieure continue', r.people.map((x) => x.lastName).join() === 'Outer,Next' && r.people[0].email === 'outer@ex.org', JSON.stringify(r.people));
+  // vitesse : PHOTO repliée de 4 Mo, chaîne quoted-printable de 1,2 Mo
+  const photoLines = []; for (let k = 0; k < 4 * 1024 * 1024 / 76; k++) photoLines.push(' ' + 'QUJD'.repeat(19));
+  const bigPhoto = card('N:Photo;P\nPHOTO;ENCODING=b;TYPE=JPEG:QUJD\n' + photoLines.join('\n') + '\nEMAIL:p@ex.org');
+  const t0 = await ev((t) => { const b = new TextEncoder().encode(t); const s = performance.now(); const r = contactsFromVcards([b]); return [performance.now() - s, r.people.length, r.people[0].email]; }, bigPhoto);
+  check('PHOTO repliée de 4 Mo : lue en moins d’une seconde', t0[0] < 1000 && t0[1] === 1 && t0[2] === 'p@ex.org', JSON.stringify(t0));
+  const qpLines = []; for (let k = 0; k < 1.2 * 1024 * 1024 / 75; k++) qpLines.push('abc=C3=A9'.repeat(8) + '=');
+  const bigQp = card('N:Qp;Q\nNOTE;ENCODING=QUOTED-PRINTABLE:' + qpLines.join('\n') + 'fin\nEMAIL:q@ex.org', '2.1');
+  const t1 = await ev((t) => { const b = new TextEncoder().encode(t); const s = performance.now(); const r = contactsFromVcards([b]); return [performance.now() - s, r.people.length, r.people[0].email, r.people[0].notes.length]; }, bigQp);
+  check('chaîne quoted-printable de 1,2 Mo : lue en moins d’une seconde, note coupée à 2 000', t1[0] < 1000 && t1[1] === 1 && t1[2] === 'q@ex.org' && t1[3] <= 2000, JSON.stringify(t1));
+  // 2 000 cartes, villes introuvables toutes différentes
+  let lots = ''; for (let k = 0; k < 2000; k++) lots += card(`N:Lot${k};L\nADR:;;;Qzxville${k};;;France`);
+  const t2 = await ev((t) => { const b = new TextEncoder().encode(t); const s = performance.now(); const r = contactsFromVcards([b]); return [performance.now() - s, r.people.length, r.people.filter((x) => x.lat === null).length]; }, lots);
+  check('2 000 cartes aux villes introuvables : moins de 3 s', t2[0] < 3000 && t2[1] === 2000 && t2[2] === 2000, JSON.stringify(t2));
+  // pays
+  r = await parse(card('N:Va;V\nADR:;;;Valencia;;;España') + card('N:Co;C\nADR:;;;Córdoba;;;España') + card('N:Mu;M\nADR:;;;München;;;Deutschland') + card('N:Us;U\nADR:;;;Boston;;;U.S.A.') + card('N:Ch;C\nADR:;;;Genève;;;Suisse'));
+  const cc = Object.fromEntries(r.people.map((x) => [x.lastName, x.country]));
+  check('Valencia, España → ES', cc.Va === 'ES' && Math.abs(r.people[0].lat - 39.47) < 0.05, JSON.stringify(r.people[0]));
+  check('Córdoba, España → ES', cc.Co === 'ES' && Math.abs(r.people[1].lat - 37.89) < 0.05, JSON.stringify(r.people[1]));
+  check('noms de pays dans leur langue et variantes (Deutschland, U.S.A., Suisse)', cc.Mu === 'DE' && cc.Us === 'US' && cc.Ch === 'CH', JSON.stringify(cc));
+  r = await parse(card('N:Fr1;A\nADR:;;;Lyon;;;France') + card('N:Fr2;B\nADR:;;;Lille;;;France') + card('N:Vl;V\nADR:;;;Valence;;;') + card('N:Sd;S\nADR:;;;Saint-Denis;;;') + card('N:At;A\nADR:;;;Paris;;;Atlantide'));
+  const by2 = (ln) => r.people.find((x) => x.lastName === ln);
+  check('Valence sans pays, fichier de fiches françaises → FR (pas Valencia ES)', by2('Vl').country === 'FR' && Math.abs(by2('Vl').lat - 44.93) < 0.05, JSON.stringify(by2('Vl')));
+  check('Saint-Denis sans pays, fichier de fiches françaises → FR', by2('Sd').country === 'FR' && Math.abs(by2('Sd').lat - 48.94) < 0.05, JSON.stringify(by2('Sd')));
+  check('pays illisible (Atlantide) : ville gardée, ni pays ni point', by2('At').city === 'Paris' && by2('At').country === '' && by2('At').lat === null, JSON.stringify(by2('At')));
+  r = await parse(card('N:Sd;S\nADR:;;;Saint-Denis;;;'));
+  check('Saint-Denis sans pays ni autre fiche : le plus peuplé', r.people[0].country === 'RE', JSON.stringify(r.people[0]));
+  r = await parse(card('N:Pr;P\nGEO:10.5;20.5\nADR:;;;Paris;;;Atlantide'));
+  check('pays illisible mais GEO : le point de GEO', r.people[0].lat === 10.5 && r.people[0].country === '', JSON.stringify(r.people[0]));
+  // noms, virgules
+  r = await parse(card('N:;Prince;;;') + card('N:;;;;\nORG:Studio Sud'));
+  check('N avec un prénom seul, sans FN : le prénom devient le nom ; sinon ORG', r.people[0].lastName === 'Prince' && r.people[0].firstName === '' && r.people[1].lastName === 'Studio Sud', JSON.stringify(r.people));
+  r = await parse(card('N:Vir;V\nORG:Studio, Paris\nADR:;;;Saint-Jean-de-Luz, Ciboure;;;France'));
+  check('virgule non échappée dans la ville (3.0) : fait partie du texte', r.people[0].city === 'Saint-Jean-de-Luz, Ciboure' && /^Studio, Paris/.test(r.people[0].notes), JSON.stringify(r.people[0]));
 
   // --- N sans nom de famille : FN donne prénom et nom, sans doublon du prénom ---
   const fnOnly = await ev(() => contactsFromVcards([new TextEncoder().encode('BEGIN:VCARD\nVERSION:3.0\nN:;Kadri;;;\nFN:Kadri Tamm\nEND:VCARD\nBEGIN:VCARD\nVERSION:3.0\nN:;Solo;;;\nFN:Solo\nEND:VCARD\n')]).people.map((x) => [x.firstName, x.lastName]));
@@ -259,11 +335,14 @@ const files = [
   await p.waitForSelector('#lockView:not([hidden])', T);
   await unlockUi();
   check('EN : “Import contacts (.vcf)…”', (await p.textContent('#vcardBtn')).trim() === 'Import contacts (.vcf)…', await p.textContent('#vcardBtn'));
-  await p.setInputFiles('#vcardFile', [files[4]]);
+  const enFile = Buffer.from(card0('N:Neu;Ny\nADR:;;;Qzxville;;;France') + card0('N:Petit;Marc\nEMAIL:marc@ex.org') + card0('N:Rep;Ra') + card0('N:Rep;Ra') + card0('EMAIL:x@ex.org'));
+  await p.setInputFiles('#vcardFile', [{ name: 'en.vcf', mimeType: 'text/vcard', buffer: enFile }]);
   await p.waitForSelector('#vcardDialog[open]', T);
   const en = await p.textContent('#vcSummary');
-  check('EN : preview lines', /to add: 3/.test(en) && /already present: 2/.test(en) && /city not found: 1/.test(en) && /skipped \(no name\): 1/.test(en), en);
-  await p.click('#vcCancel');
+  check('EN : preview lines', /to add: 2/.test(en) && /already present: 2 \(Marc Petit, Ra Rep; 1 repeated in the files\)/.test(en) && /city not found: 1 \(Ny Neu\)/.test(en) && /skipped \(no name\): 1/.test(en), en);
+  await p.click('#vcAdd');
+  await p.waitForSelector('#vcardDialog', { state: 'hidden', ...T });
+  check('EN : “Import finished”', /Import finished: 2 entries added/.test(await p.textContent('#bookMsg')), await p.textContent('#bookMsg'));
 
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close().catch(() => {});

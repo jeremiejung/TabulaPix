@@ -144,7 +144,7 @@ async function applyShare(mode) {
   btns.forEach((b) => { b.disabled = true; });
   msg.textContent = "";
   try { await writeOp(Carnet.applyImport(env, pass, mode)); } catch (err) {
-    if (err && err.message === "locked") { closeShare(); return onLocked(); }
+    if (err && err.message === "locked") { closeShare(); return onLocked(t("carnet.err.locked")); }
     if (lockedByOther(err)) return;
     msg.textContent = shareErr(err, "import"); // la fenêtre reste ouverte : rien n'a été modifié
     return;

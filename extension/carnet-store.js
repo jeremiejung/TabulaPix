@@ -163,22 +163,28 @@ const Carnet = (() => {
   }
 
   // Contacts venus d'ailleurs (vCard) : doublon = même nom (sans tenir compte de la casse) et même email
-  // non vide, ou, sans email des deux côtés, même nom et même téléphone non vide (chiffres seuls comparés).
+  // non vide ; sans email des deux côtés, même nom et même téléphone (chiffres seuls comparés), ou aucun
+  // téléphone des deux côtés.
   const digits = (s) => s.replace(/[^0-9]/g, "");
   function isContactDup(x, p) {
-    if (nameKey(x) !== nameKey(p)) return false;
     if (p.email || x.email) return Boolean(p.email && x.email && p.email.toLowerCase() === x.email.toLowerCase());
-    return Boolean(digits(p.phone) && digits(p.phone) === digits(x.phone));
+    const a = digits(p.phone), b = digits(x.phone);
+    return a === b;
   }
-  // Partage `incoming` (déjà normalisées) entre nouvelles et doublons, contre `base` et les nouvelles
-  // déjà retenues du même import. Rien n'est fusionné : un doublon est laissé de côté.
+  // Partage `incoming` (déjà normalisées) entre nouvelles et doublons, contre `base` et les nouvelles déjà
+  // retenues du même import (index par nom). Rien n'est fusionné : un doublon est laissé de côté.
+  // `inFile` : doublons d'une autre carte des fichiers, pas d'une fiche locale.
   function splitContacts(base, incoming) {
+    const byName = new Map();
+    const index = (p, local) => { const k = nameKey(p), l = byName.get(k); if (l) l.push({ p, local }); else byName.set(k, [{ p, local }]); };
+    for (const p of base) index(p, true);
     const added = [], duplicates = [];
+    let inFile = 0;
     for (const p of incoming) {
-      if (base.some((x) => isContactDup(x, p)) || added.some((x) => isContactDup(x, p))) duplicates.push(p);
-      else added.push(p);
+      const hit = (byName.get(nameKey(p)) || []).find((x) => isContactDup(x.p, p));
+      if (hit) { duplicates.push(p); if (!hit.local) inFile++; } else { added.push(p); index(p, false); }
     }
-    return { added, duplicates };
+    return { added, duplicates, inFile };
   }
   const normalizeContacts = (list) => {
     if (!Array.isArray(list)) throw new Error("bad-person");
@@ -228,8 +234,8 @@ const Carnet = (() => {
       const incoming = normalizeContacts(list);
       return enqueue(async () => {
         requireUnlocked();
-        const { added, duplicates } = splitContacts(people, incoming);
-        return { added: added.map((p) => ({ ...p })), duplicates: duplicates.map((p) => ({ ...p })) };
+        const { added, duplicates, inFile } = splitContacts(people, incoming);
+        return { added: added.map((p) => ({ ...p })), duplicates: duplicates.map((p) => ({ ...p })), inFile };
       });
     },
 
