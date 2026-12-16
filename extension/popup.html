@@ -214,7 +214,7 @@
     <h2 data-i18n="carnet.opt.title">Photographes</h2>
     <label class="check-line"><input type="checkbox" id="carnetOn" aria-describedby="carnetOnHelp carnetPermNote"> <span data-i18n="carnet.opt.on">Carnet de photographes, avec une carte</span> <span id="carnetSaved" class="saved" role="status"></span></label>
     <p id="carnetOnHelp" class="help" data-i18n="carnet.opt.help">La carte charge des fonds de carte depuis un serveur de cartes ; il voit la zone affichée, jamais vos fiches. Les fiches sont chiffrées sur cet ordinateur. Décocher masque le carnet sans l'effacer : il est conservé.</p>
-    <p id="carnetPermNote" class="help" data-i18n="carnet.opt.permNote" hidden>Sans cette autorisation, la carte n'affichera pas de fond.</p>
+    <p id="carnetPermNote" class="help" hidden><span data-i18n="carnet.opt.permNote">Sans cette autorisation, OpenStreetMap refuse les fonds de carte : la carte les affiche comme bloqués.</span> <button type="button" id="carnetPermAsk" class="link inline" data-i18n="carnet.opt.permAsk">Autoriser</button></p>
     <div id="carnetTilesField" class="field" hidden>
       <label for="carnetTiles" class="with-status"><span data-i18n="carnet.opt.tiles">Serveur de fonds de carte</span> <span id="carnetTilesSaved" class="saved" role="status"></span></label>
       <input id="carnetTiles" maxlength="500" autocomplete="off" spellcheck="false" placeholder="https://tile.openstreetmap.org/{z}/{x}/{y}.png" aria-describedby="carnetTilesErr carnetTilesHelp">

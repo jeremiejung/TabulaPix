@@ -548,6 +548,8 @@ carnetOn.addEventListener("change", async () => {
   const on = carnetOn.checked;
   const ask = on && carnetTileUrl(carnetTiles.value.trim()) === CARNET_TILES_DEFAULT;
   const asked = ask ? chrome.permissions.request({ origins: [CARNET_TILES_ORIGIN] }).catch(() => false) : null;
+  // Décoché : l'accès au serveur de tuiles est rendu (redemandé en cochant de nouveau).
+  if (!on) chrome.permissions.remove({ origins: [CARNET_TILES_ORIGIN] }).catch(() => {});
   carnetAsking = Boolean(asked);
   await chrome.storage.local.set({ [CARNET_ON_KEY]: on });
   await renderCarnet();
@@ -556,6 +558,11 @@ carnetOn.addEventListener("change", async () => {
   await asked;
   carnetAsking = false;
   await renderCarnet();
+});
+
+// « Autoriser » dans la phrase sous la case : la même demande, depuis son propre clic.
+document.getElementById("carnetPermAsk").addEventListener("click", () => {
+  chrome.permissions.request({ origins: [CARNET_TILES_ORIGIN] }).catch(() => false).then(() => renderCarnet());
 });
 
 // Fonds de carte : en https, avec {z}, {x} et {y} ; sinon un message et rien n'est enregistré.

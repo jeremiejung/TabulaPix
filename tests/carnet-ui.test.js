@@ -1,8 +1,15 @@
 // Interface du carnet : création, fiches, recherche de lieu, carte, suppression annulable,
 // clavier, point précis, phrase changée, verrou, et la page sans fonds de carte.
 // Les tuiles sont toujours interceptées (le réseau de test bloque OSM).
+// L'autorisation facultative de tile.openstreetmap.org est accordée d'office dans une copie de test
+// de l'extension (une demande ne peut pas être acceptée sans interface) : ce test décrit le carnet
+// avec la carte qui marche ; sans l'autorisation, voir carnet-referer.test.js.
 const { chromium } = require('playwright');
-const [EXT] = process.argv.slice(2);
+const fs = require('fs'), os = require('os'), path = require('path');
+const [SRC, OUT = os.tmpdir()] = process.argv.slice(2);
+const EXT = fs.mkdtempSync(path.join(OUT, 'ext-ui-'));
+fs.cpSync(SRC, EXT, { recursive: true });
+{ const m = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8')); m.host_permissions = ['https://tile.openstreetmap.org/*']; fs.writeFileSync(path.join(EXT, 'manifest.json'), JSON.stringify(m, null, 2)); }
 const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const PASS = 'phrase de test assez longue';

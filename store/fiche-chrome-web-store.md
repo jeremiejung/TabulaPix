@@ -127,14 +127,14 @@ Installs one dynamic rule that sets the header "Referer: https://tabulapix.com/"
 Optional permission, never requested at install. Optional feature, off by default: only when the user turns on "Open tabs in groups, one per folder", the tabs opened by a search are placed in Chrome tab groups named and coloured after the user's agency folders (and optionally collapsed). Nothing is read or transmitted.
 ```
 
-**Justification de l'autorisation d'accès à l'hôte** (930 caractères sur 1000)
+**Justification de l'autorisation d'accès à l'hôte** (899 caractères sur 1000)
 
 ```text
 https://*/* (optional host permissions only; no host permission is requested at install)
 Requested at runtime, for one single site at a time, only for agencies whose search cannot be passed in their URL, so TabulaPix types the keywords into the site's search field and clicks its search button (see "scripting"): when the user ticks such a built-in agency, or adds such a custom agency. Chrome shows its permission prompt for that exact site. Used only on that site, only after the user launches a search. The permission is removed when the user deletes that agency.
 
 https://tile.openstreetmap.org/* (optional host permission)
-Requested only when the user turns on the optional photographer address book. Needed only so the declarativeNetRequest rule can add "Referer: https://tabulapix.com/" to the map tile images the extension's own map page loads from this server. If refused, the address book works without a map background.
+Requested only when the user turns on the optional photographer address book, so the declarativeNetRequest rule can add "Referer: https://tabulapix.com/" to the map tiles the extension's own map page loads from this server. Given back when the address book is turned off.
 ```
 
 ### Code distant (*Remote code*)
