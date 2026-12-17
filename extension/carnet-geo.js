@@ -153,8 +153,14 @@ function searchCountries(query) {
   const out = (cc) => ({ country: cc, ...countryPoint(cc), whole: true });
   return { exact: exact.map(out), prefix: prefix.map(out) };
 }
-// Noms d'un pays pour le filtre de la liste (français, anglais, autres noms).
-const countryWords = (cc) => ['fr', 'en'].map((l) => countryName(cc, l)).concat(COUNTRY_ALIASES[String(cc).toUpperCase()] || []).join(' ');
+// Le filtre de la liste trouve-t-il le pays `cc` ? La requête normalisée (3 caractères au moins) doit commencer un
+// de ses noms (français, anglais, autres noms), ou un mot d'un de ces noms : « let » et « lettonie » trouvent la
+// Lettonie, « etats unis » les États-Unis, mais « ali » ne trouve ni l'Italie ni le Mali.
+function countryMatches(cc, nq) {
+  if (!cc || !nq || nq.length < 3) return false;
+  const names = ['fr', 'en'].map((l) => countryName(cc, l)).concat(COUNTRY_ALIASES[String(cc).toUpperCase()] || []).map(normalizePlace);
+  return names.some((n) => n.startsWith(nq) || n.split(' ').some((w) => w.startsWith(nq)));
+}
 
 function countryName(code, lang) {
   try { return new Intl.DisplayNames([lang], { type: 'region' }).of(String(code).toUpperCase()) || code; } catch { return code; }

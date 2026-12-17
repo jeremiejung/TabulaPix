@@ -481,7 +481,8 @@ function wireVcard() {
   $("vcCancel").addEventListener("click", () => { if (!vcBusy) $("vcardDialog").close(); });
   // Échap pendant l'écriture : ni « cancel » ni la touche elle-même (une seconde pression passerait outre).
   $("vcardDialog").addEventListener("cancel", (e) => { if (vcBusy) e.preventDefault(); });
-  $("vcardDialog").addEventListener("keydown", (e) => { if (vcBusy && e.key === "Escape") e.preventDefault(); });
+  // Au niveau du document (capture) : le focus peut avoir quitté la fenêtre (bouton désactivé pendant l'écriture).
+  document.addEventListener("keydown", (e) => { if (vcBusy && e.key === "Escape" && $("vcardDialog").open) e.preventDefault(); }, true);
   $("vcardDialog").addEventListener("close", () => { // les contacts lus ne restent pas
     vcard = null;
     $("vcSummary").textContent = "";

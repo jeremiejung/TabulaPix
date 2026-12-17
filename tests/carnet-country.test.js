@@ -100,6 +100,17 @@ const T = { timeout: 15000 };
   check('« Lettonie » trouve la fiche « tout le pays » et celle de Riga', f1.includes(saved.id) && f1.includes(city), JSON.stringify(f1));
   await p.fill('#where', 'latvia'); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   check('« latvia » aussi', (await p.$$eval('#people li[data-id]', (l) => l.map((x) => x.dataset.id))).includes(saved.id));
+  const shown = async (q) => { await p.fill('#where', q); await p.keyboard.press('Escape'); await p.waitForTimeout(300); return p.$$eval('#people li[data-id]', (l) => l.map((x) => x.dataset.id)); };
+  const it = await p.evaluate(async () => { const a = await Carnet.save({ lastName: 'Rossi', places: [{ city: 'Roma', country: 'IT', lat: 41.89, lon: 12.48 }] }); const b = await Carnet.save({ lastName: 'Keita', places: [{ city: '', country: 'ML', lat: 12.65, lon: -8, whole: true }] }); const c = await Carnet.save({ lastName: 'Smith', places: [{ city: '', country: 'US', lat: 38.9, lon: -77, whole: true }] }); people = Carnet.list(); render(); return [a.id, b.id, c.id]; });
+  const ali = await shown('Ali');
+  check('« Ali » : ni l’Italie ni le Mali (pays : seulement au début d’un mot)', !ali.includes(it[0]) && !ali.includes(it[1]), JSON.stringify(ali));
+  const let3 = await shown('Let');
+  check('« Let » : les fiches lettones (pays entier et Riga)', let3.includes(saved.id) && let3.includes(city), JSON.stringify(let3));
+  const lett = await shown('Lettonie');
+  check('« Lettonie » : les fiches lettones', lett.includes(saved.id) && lett.includes(city));
+  check('« États » et « Etats-Unis » : la fiche des États-Unis', (await shown('États')).includes(it[2]) && (await shown('Etats-Unis')).includes(it[2]));
+  check('« Ital » : la fiche d’Italie (début du nom)', (await shown('Ital')).includes(it[0]));
+  await p.evaluate(async (ids) => { for (const id of ids) await Carnet.remove(id); people = Carnet.list(); render(); }, it);
   // Comme départ : « Lettonie (tout le pays) » proposé dans le champ Lieu ou nom.
   await p.fill('#where', ''); await p.fill('#where', 'Lettonie');
   await p.waitForSelector('#placeList [role=option]', T);

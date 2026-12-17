@@ -312,7 +312,9 @@ function visiblePeople() {
   const q = $("where").value.trim(), nq = normalizePlace(q);
   let list = people;
   if (nq && $("where").value !== placeText) {
-    list = list.filter((p) => normalizePlace([p.firstName, p.lastName, ...placesOf(p).map((pl) => [pl.city, pl.country ? countryWords(pl.country) : ""].join(" ")), p.notes, ...webOf(p).map(linkWords)].join(" ")).includes(nq));
+    // Nom, villes, notes, liens : n'importe où dans le texte ; pays : seulement au début d'un nom ou d'un mot (countryMatches).
+    list = list.filter((p) => normalizePlace([p.firstName, p.lastName, ...placesOf(p).map((pl) => pl.city), p.notes, ...webOf(p).map(linkWords)].join(" ")).includes(nq)
+      || placesOf(p).some((pl) => countryMatches(pl.country, nq)));
   }
   return origin ? sortByDistance(list, origin) : [...list].sort(byName);
 }
@@ -426,7 +428,7 @@ function row(p) {
     // Départ dans ce pays : « dans le pays ».
     const whole = p.near && p.near.whole, inCountry = whole && origin.country && p.near.country === origin.country;
     km.textContent = p.km === null ? t("carnet.noPoint") : inCountry ? t("carnet.km.inCountry") : whole ? t("carnet.km.approx", { km: kmText(p.km) }) : kmText(p.km);
-    if (whole && !inCountry) km.title = t("carnet.km.approx.title");
+    if (whole && !inCountry) km.title = t(capitalOf(p.near.country) ? "carnet.km.approx.title" : "carnet.km.approx.titleMain");
     who.setAttribute("aria-describedby", km.id);
     head.append(km);
   }
@@ -686,7 +688,8 @@ function wireSlot(slot) {
   });
   // Pays entier : la première frappe remplace tout le libellé « Pays (tout le pays) » (on ne le corrige pas lettre à lettre).
   slot.input.addEventListener("beforeinput", (e) => {
-    if (!slot.whole || !e.inputType) return;
+    // Couper : laissé tel quel (le texte va au presse-papiers ; le lieu cesse d'être un pays entier à l'input qui suit).
+    if (!slot.whole || !e.inputType || e.inputType === "deleteByCut") return;
     slot.input.value = "";
     if (e.inputType.startsWith("delete")) { e.preventDefault(); slot.input.dispatchEvent(new Event("input", { bubbles: true })); }
   });
@@ -807,7 +810,7 @@ function openForm(id) {
   if (editing) clearSlots();
   map.closePopup(); // « Chercher ici » laissé ouvert : refermé
   Object.assign(mainSlot, { country: "", lat: null, lon: null, manual: false, pin: null, whole: false });
-  editing = { id: p ? p.id : "", slots: [mainSlot], active: mainSlot };
+  editing = { id: p ? p.id : "", slots: [mainSlot] };
   const places = p ? placesOf(p) : [];
   const main = places[0] || { city: "", country: "", lat: null, lon: null };
   $("pfTitle").textContent = t(p ? "carnet.f.edit" : "carnet.f.new");

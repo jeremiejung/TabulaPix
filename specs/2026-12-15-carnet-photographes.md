@@ -109,7 +109,7 @@ Jérémie a choisi A : c'est une fonction de TabulaPix, au plus près de l'usage
 ### Placement sur demande (décision de Jérémie)
 
 - Pendant la modification d'une fiche, la carte ne place aucun point par simple clic : les marqueurs des autres fiches sont inertes (ni clic, ni focus) et un clic sur la carte ne fait rien. On évite ainsi de déplacer un lieu par mégarde.
-- Chaque lieu a « Placer sur la carte ». Le bouton arme ce lieu : un repère sur sa ligne, un curseur en croix, la consigne « Cliquez sur la carte pour placer ce lieu — Échap pour annuler ». Le clic suivant place le point, puis tout redevient inerte. Au clavier, Entrée sur la carte place son centre.
+- Chaque lieu a « Placer sur la carte ». Le bouton arme ce lieu : un repère sur sa ligne, un curseur en croix, la consigne « Cliquez sur la carte pour placer ce lieu (au clavier : Entrée sur la carte place son centre) — Échap pour annuler ». Le clic suivant place le point, puis tout redevient inerte. Au clavier, Entrée sur la carte place son centre.
 - Échap, ou le même bouton, annule. Un seul lieu est armé à la fois. Retirer le lieu, fermer la fiche ou verrouiller le carnet désarme.
 - Les points de la fiche ouverte restent déplaçables à la souris. Sans fiche ouverte, rien ne change : un clic sur un marqueur ouvre sa fiche, un clic sur la carte propose « Chercher ici ».
 
