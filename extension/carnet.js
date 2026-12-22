@@ -642,12 +642,13 @@ function row(p) {
     if (focus) tabEls[id].focus();
   };
   tabs.addEventListener("click", (e) => { const tab = e.target.closest('[role="tab"]'); if (tab) select(CARD_TABS.find((x) => tabEls[x] === tab), false); });
-  // Clavier (onglets ARIA) : flèches gauche et droite, Début, Fin ; les onglets vides sont sautés.
+  // Clavier : flèches gauche et droite d'un onglet à l'autre de la fiche (les onglets vides sont sautés) ; haut, bas,
+  // Début et Fin passent d'une fiche à l'autre (wireListKeys).
   tabs.addEventListener("keydown", (e) => {
     const usable = CARD_TABS.filter((x) => panels[x]);
-    const at = usable.indexOf(cardTab.get(p.id) || "places");
-    const to = e.key === "ArrowRight" ? usable[(at + 1) % usable.length] : e.key === "ArrowLeft" ? usable[(at - 1 + usable.length) % usable.length]
-      : e.key === "Home" ? usable[0] : e.key === "End" ? usable[usable.length - 1] : null;
+    const focused = CARD_TABS.find((x) => tabEls[x] === document.activeElement);
+    const at = usable.indexOf(focused || cardTab.get(p.id) || "places");
+    const to = e.key === "ArrowRight" ? usable[(at + 1) % usable.length] : e.key === "ArrowLeft" ? usable[(at - 1 + usable.length) % usable.length] : null;
     if (!to) return;
     e.preventDefault();
     select(to, true);
@@ -707,7 +708,10 @@ function row(p) {
     box.type = "checkbox"; box.className = "pick"; box.checked = selected.has(p.id);
     box.setAttribute("aria-label", t("carnet.select.one", { name: n }));
     box.addEventListener("change", () => { if (box.checked) selected.add(p.id); else selected.delete(p.id); paintSelection(); });
-    head.append(box, tabs, edit);
+    const hit = document.createElement("label"); // cible de 24 px autour de la case, séparée des onglets
+    hit.className = "pick-hit";
+    hit.append(box);
+    head.append(hit, tabs, edit);
   } else {
     // « Partager » : un clic copie le code en clair (comme une agence) ; le chevron, les autres façons de partager.
     const share = document.createElement("button");
@@ -802,6 +806,22 @@ function emptyNone(el) {
 let pinsTimer = null;
 function renderTyping() { render(true); }
 
+// Parcourir la liste au clavier, comme la liste des agences de la fenêtre : ↑ / ↓ d'une fiche à l'autre, Début / Fin à
+// la première et à la dernière, le focus sur l'onglet du nom ; ← / → restent aux onglets de la fiche.
+function wireListKeys() {
+  $("people").addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !e.target.matches?.('[role="tab"]')) return;
+    const cards = [...$("people").querySelectorAll(":scope > li.card")], i = cards.indexOf(e.target.closest("li.card"));
+    const to = { ArrowUp: cards[i - 1], ArrowDown: cards[i + 1], Home: cards[0], End: cards[cards.length - 1] }[e.key];
+    if (!(e.key in { ArrowUp: 1, ArrowDown: 1, Home: 1, End: 1 })) return;
+    e.preventDefault();
+    if (!to) return;
+    const who = to.querySelector('[role="tab"].who');
+    who.focus();
+    who.scrollIntoView({ block: "nearest" });
+  });
+}
+
 function focusRow(id) {
   const li = $("people").querySelector(`li[data-id="${CSS.escape(id)}"]`);
   if (!li) return;
@@ -851,8 +871,11 @@ function drawCrow() {
   if (crow) { crow.remove(); crow = null; } // trait et étiquette ensemble (un groupe), retirés aussitôt
   const to = isOpen && origin && !editing && hotId ? nearOf.get(hotId) : null;
   if (!to) return;
-  const line = L.polyline([[origin.lat, origin.lon], [to.lat, to.lon]], { className: "crow-line", weight: 2, dashArray: "6 6", interactive: false });
-  crow = L.layerGroup([line]).addTo(map);
+  // Un liseré blanc sous le tireté rouge : le trait se lit sur toutes les tuiles (routes, parcs, eau), dans les deux thèmes.
+  const pts = [[origin.lat, origin.lon], [to.lat, to.lon]];
+  const casing = L.polyline(pts, { className: "crow-case", color: "#fff", weight: 4, opacity: 0.9, interactive: false });
+  const line = L.polyline(pts, { className: "crow-line", weight: 2, dashArray: "6 6", interactive: false });
+  crow = L.layerGroup([casing, line]).addTo(map);
   // Étiquette : un divIcon au milieu du trait tel qu'il est dessiné (texte seul, jamais de HTML).
   const tag = document.createElement("span");
   tag.textContent = crowLabel(to);
@@ -1502,6 +1525,7 @@ function wire() {
     $("where").focus();
   });
   $("addBtn").addEventListener("click", () => openForm(null));
+  wireListKeys();
   $("selBtn").addEventListener("click", () => setSelecting(!selecting));
   $("selShare").addEventListener("click", () => shareNow(selectedIds()));
   $("personForm").addEventListener("submit", onSave);

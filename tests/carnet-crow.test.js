@@ -25,7 +25,7 @@ const SHOT = process.env.CARNET_SHOT;
   await p.waitForSelector('body:not(.locked)', T);
   const card = (pid) => `#people li[data-id="${pid}"]`;
   // Les traits présents sur la carte : leurs deux extrémités.
-  const lines = () => p.evaluate(() => { const out = []; map.eachLayer((l) => { if (l instanceof L.Polyline) out.push(l.getLatLngs().map((q) => [q.lat, q.lng])); }); return out; });
+  const lines = () => p.evaluate(() => { const out = []; map.eachLayer((l) => { if (l instanceof L.Polyline && l.options.className === 'crow-line') out.push(l.getLatLngs().map((q) => [q.lat, q.lng])); }); return out; });
   const away = () => p.mouse.move(1270, 790);
   const is = (l, to) => JSON.stringify(l) === JSON.stringify([[[45.19, 5.0], to]]);
 
@@ -51,6 +51,8 @@ const SHOT = process.env.CARNET_SHOT;
   check('étiquette au milieu du trait : la distance de la fiche, coins droits, sans flèche', lab.text === r.km && lab.radius === '0px' && (lab.arrow === 'none' || lab.arrow === 'normal') && Math.abs(lab.cx - lab.px) < 3 && Math.abs(lab.cy - lab.py) < 3, JSON.stringify(lab));
   const look = await p.evaluate(() => { const el = document.querySelector('#map path.crow-line'), s = getComputedStyle(el); const d = document.createElement('i'); d.style.color = 'var(--pix)'; document.body.append(d); const red = getComputedStyle(d).color; d.remove(); return { red, stroke: s.stroke, dash: el.getAttribute('stroke-dasharray'), w: el.getAttribute('stroke-width'), inert: !el.classList.contains('leaflet-interactive') }; });
   check('trait : tirets, rouge des pixels, 2 px, inerte', look.stroke === look.red && look.dash === '6 6' && look.w === '2' && look.inert, JSON.stringify(look));
+  const cas = await p.evaluate(() => { const c = document.querySelector('#map path.crow-case'), l = document.querySelector('#map path.crow-line'); return c && { stroke: getComputedStyle(c).stroke, w: c.getAttribute('stroke-width'), dash: c.getAttribute('stroke-dasharray'), under: !!(c.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING), d: c.getAttribute('d') === l.getAttribute('d'), inert: !c.classList.contains('leaflet-interactive') }; });
+  check('liseré blanc de 4 px sous le tireté, même tracé, inerte', cas && cas.stroke === 'rgb(255, 255, 255)' && cas.w === '4' && !cas.dash && cas.under && cas.d && cas.inert, JSON.stringify(cas));
   if (SHOT) { // capture : cadrage sur le trait, sans les fausses tuiles
     await p.evaluate(() => { map.setView([45.19, 5.36], 10, { animate: false }); document.querySelector('#map .leaflet-tile-pane').hidden = true; });
     await p.screenshot({ path: SHOT });
