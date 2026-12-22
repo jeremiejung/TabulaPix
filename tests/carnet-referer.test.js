@@ -14,11 +14,10 @@
 //   l'autorisation ; accordée, tuiles visibles redemandées une fois hors cache ;
 // - configuration d'usine : l'autorisation est retirée ; releaseUnusedOrigins ne la retire pas.
 const { chromium } = require('playwright');
+const { check, PNG } = require('./helpers');
 const https = require('https'), fs = require('fs'), os = require('os'), path = require('path');
 const { spawnSync } = require('child_process');
 const [EXT, OUT = os.tmpdir()] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const TILES = 'https://tile.openstreetmap.org/*';
 const REF = 'https://tabulapix.com/';
 

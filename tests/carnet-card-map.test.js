@@ -1,17 +1,13 @@
 // Fiche et carte : survol d'une fiche → ses marqueurs au rouge des pixels (et les deux pixels rouges au coin de la fiche),
 // clic sur la fiche → ses lieux sur la carte (un lieu : vue de ville ; plusieurs : cadre ; pays entier : vue de pays),
 // sans jamais ouvrir le formulaire ; nom très long : la rangée d'onglets reste sur une ligne (380 px et 300 px).
-const { chromium } = require('playwright');
+const { check, PNG, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const T = { timeout: 15000 };
 const LONG = 'Anne-Marie de La Tour-Montgomery';
 
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, viewport: { width: 1400, height: 860 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT, { viewport: { width: 1400, height: 860 } });
   await ctx.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done', carnetEnabled: true })));
   const errs = [];

@@ -1,11 +1,10 @@
 // Import de contacts vCard (.vcf) dans le carnet : lecture locale de plusieurs fichiers (2.1, 3.0, 4.0),
 // encodages (quoted-printable, CHARSET, BOM, CRLF), aperçu (à ajouter, déjà présentes, ville introuvable,
 // sans nom), « Ajouter » et « Annuler », lieux et coordonnées, GEO prioritaire, verrou, limites.
-const { chromium } = require('playwright');
+const { PNG, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
 let failed = 0;
 const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '')); };
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const PASS = 'phrase de test assez longue';
 const T = { timeout: 20000 };
 
@@ -118,9 +117,7 @@ const files = [
 ];
 
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, viewport: { width: 1280, height: 800 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT, { viewport: { width: 1280, height: 800 } });
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', carnetEnabled: true, undoSeconds: 15 })));
   await ctx.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({ contentType: 'image/png', body: PNG }));
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));

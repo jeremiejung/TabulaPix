@@ -101,6 +101,7 @@ Les tests chargent l'extension (dossier `extension/`) dans Chromium avec [Playwr
 ```bash
 node tests/run.js              # tous les tests
 node tests/run.js selections   # seulement les fichiers dont le nom contient « selections »
+node tests/run.js --serial     # un fichier après l'autre (par défaut, jusqu'à 4 fichiers en parallèle)
 ```
 
 Il faut Node.js et Playwright avec son Chromium (`npm i -g playwright && npx playwright install chromium`). Un test échoue s'il affiche une ligne « ÉCHEC » ou si la page a des erreurs. Les plus anciens (premier lancement, réouverture, import…) servent surtout de non-régression : ils rejouent un parcours et vérifient qu'aucune erreur n'apparaît. À lancer avant chaque version.

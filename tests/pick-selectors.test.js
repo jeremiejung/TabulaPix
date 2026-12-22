@@ -2,9 +2,9 @@
 // des repères stables, y compris quand le DÉBUT de l'identifiant est généré
 // (« a4.1.6.14.4.2:MainAutoComp », Greenpeace) et change à chaque chargement.
 const { chromium } = require('playwright');
+const { check } = require('./helpers');
 const fs = require('fs'), path = require('path');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 const src = fs.readFileSync(path.join(EXT, 'background.js'), 'utf8');
 const code = src.slice(src.indexOf('  // Valeur « stable »'), src.indexOf('  function render('));
 const page = (prefix) => `<!doctype html><body>

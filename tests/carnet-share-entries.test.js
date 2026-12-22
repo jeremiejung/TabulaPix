@@ -1,18 +1,14 @@
 // Partager des fiches (fichier chiffré ou vCard, une ou plusieurs) ; réglages du carnet dans le fichier de
 // configuration ; fichier de configuration importé depuis le carnet.
-const { chromium } = require('playwright');
+const { check, PNG, launch } = require('./helpers');
 const fs = require('fs');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const PASS = 'phrase de test assez longue', FILEPASS = 'phrase du fichier partagé';
 const T = { timeout: 15000 };
 const SHOTS = process.env.CARNET_SHOTS;
 
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, viewport: { width: 1280, height: 800 }, deviceScaleFactor: SHOTS ? 2 : 1, acceptDownloads: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT, { viewport: { width: 1280, height: 800 }, deviceScaleFactor: SHOTS ? 2 : 1, acceptDownloads: true });
   await ctx.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done', carnetEnabled: true, carnetUnit: 'mi', carnetLockMinutes: 240 })));
   const errs = [];

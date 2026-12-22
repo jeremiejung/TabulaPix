@@ -1,12 +1,11 @@
 // Téléphones au format international (libphonenumber-js, copié dans extension/vendor/libphonenumber/) :
 // pays par défaut (lieu principal, sinon la langue de l'interface), numéro valable mis en forme, numéro douteux
 // gardé tel quel et signalé, tel: en E.164, copie du numéro mis en forme, doublons vCard, imports.
-const { chromium } = require('playwright');
+const { PNG, launch } = require('./helpers');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const [EXT] = process.argv.slice(2);
 let failed = 0;
 const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '')); };
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const PASS = 'phrase de test assez longue';
 const FP = 'phrase du fichier longue';
 const T = { timeout: 15000 };
@@ -22,9 +21,7 @@ const T = { timeout: 15000 };
   console.log('libphonenumber-js', ver, lib.length, 'octets');
   check('bibliothèque : moins de 200 Ko', lib.length < 200000, lib.length);
 
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, viewport: { width: 1280, height: 800 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT, { viewport: { width: 1280, height: 800 } });
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', carnetEnabled: true })));
   await ctx.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({ contentType: 'image/png', body: PNG }));
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));

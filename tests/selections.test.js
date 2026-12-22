@@ -1,10 +1,8 @@
 // 3.8.0 : sélections enregistrées dans la vraie extension.
-const { chromium } = require('playwright');
+const { launch } = require('./helpers');
 const [EXT, OUT] = process.argv.slice(2);
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, deviceScaleFactor: 2, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT, { deviceScaleFactor: 2 });
   const errs = [];
   let ok = 0, ko = 0;
   const check = (l, c, extra) => { c ? ok++ : ko++; console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (extra ?? '')); };

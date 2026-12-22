@@ -2,15 +2,11 @@
 // le nom du pays (français ou anglais), ou par « Tout le pays » une fois le pays connu ; enregistré
 // { city: "", country, lat, lon, whole: true } au point de la capitale ; distance approchée (« ≈ »), pas d'itinéraire,
 // marqueur creux, nom accessible ; le nom du pays filtre la liste ; vCard avec un pays seul ; anciennes fiches inchangées.
-const { chromium } = require('playwright');
+const { check, PNG, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const T = { timeout: 15000 };
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, viewport: { width: 1280, height: 900 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT, { viewport: { width: 1280, height: 900 } });
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', carnetEnabled: true, carnetUnit: 'km' })));
   await ctx.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));

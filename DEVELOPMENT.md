@@ -101,6 +101,7 @@ The tests load the extension (`extension/` folder) in Chromium with [Playwright]
 ```bash
 node tests/run.js              # all tests
 node tests/run.js selections   # only files whose name contains "selections"
+node tests/run.js --serial     # one file at a time (by default, up to 4 files run in parallel)
 ```
 
 You need Node.js and Playwright with its Chromium (`npm i -g playwright && npx playwright install chromium`). A test fails if it prints a "ÉCHEC" (failure) line or if the page has errors. The older ones (first run, reopen, import…) are mostly regression checks: they replay a path and check that no error shows up. Run them before each release.

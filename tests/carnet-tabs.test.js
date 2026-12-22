@@ -2,20 +2,17 @@
 // Une écriture qui n'est pas celle de la page verrouille l'autre onglet ; une écriture préparée
 // sur une version périmée du carnet est refusée (stale), une écriture après effacement aussi (erased).
 // Pour rendre les courses déterministes, le chiffrement d'une page est retenu par une « barrière ».
-const { chromium } = require('playwright');
+const { PNG, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
 let failed = 0;
 const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '')); };
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const PASS = 'phrase de test assez longue';
 const PASS2 = 'autre phrase secrète longue';
 const T = { timeout: 15000 };
 const CHANGED = /modifié dans un autre onglet/;
 
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, viewport: { width: 1280, height: 800 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT, { viewport: { width: 1280, height: 800 } });
   const URL_ = `chrome-extension://${id}/carnet.html`;
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', carnetEnabled: true, undoSeconds: 15 })));
   await ctx.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({ contentType: 'image/png', body: PNG }));

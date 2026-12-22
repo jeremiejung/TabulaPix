@@ -1,17 +1,13 @@
 // Largeur de la liste du carnet : poignée entre la liste et la carte (séparateur vertical au clavier, glisser à la
 // souris, double-clic : largeur d'origine), bornes 300 px et 60 % de la fenêtre, retenue (carnetListWidth), la carte
 // suit (invalidateSize), cachée sous 860 px ; liste plus large : libellés des onglets.
-const { chromium } = require('playwright');
+const { check, PNG, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const T = { timeout: 15000 };
 const SHOTS = process.env.CARNET_SHOTS;
 
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, viewport: { width: 1280, height: 800 }, deviceScaleFactor: SHOTS ? 2 : 1, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT, { viewport: { width: 1280, height: 800 }, deviceScaleFactor: SHOTS ? 2 : 1 });
   await ctx.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done', carnetEnabled: true, carnetLockMinutes: 240 })));
   const errs = [];

@@ -1,9 +1,9 @@
 // Bandeau de repérage : seuls les vrais gestes de l'utilisateur choisissent le champ et le
 // bouton. Un clic simulé par le script de la page (isTrusted faux) ne choisit rien.
 const { chromium } = require('playwright');
+const { check } = require('./helpers');
 const fs = require('fs'), path = require('path');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 const src = fs.readFileSync(path.join(EXT, 'background.js'), 'utf8');
 const start = src.indexOf('function pickerUI(');
 const code = src.slice(start, src.indexOf('\n}\n', start) + 2);

@@ -1,12 +1,9 @@
 // Dossier d'agences de la fenêtre : il s'ouvre et se referme en hauteur progressive (fenêtre et colonne latérale),
 // sauf si l'animation est réduite.
-const { chromium } = require('playwright');
+const { check, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT);
   const errs = [];
   // Hauteurs du dossier, image par image, pendant 320 ms après le clic sur son titre.
   const sample = (p) => p.evaluate(() => new Promise((done) => {

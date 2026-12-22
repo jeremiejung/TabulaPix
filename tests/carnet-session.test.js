@@ -1,17 +1,13 @@
 // Clé de session du carnet : après le déverrouillage, la clé tirée (32 octets, jamais la phrase) et son expiration
 // sont gardées dans chrome.storage.session ; recharger dans le délai rouvre le carnet sans la phrase. Verrouiller,
 // l'expiration, le délai « À la fermeture de l'onglet », l'effacement et la désactivation la retirent.
-const { chromium } = require('playwright');
+const { check, PNG, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const PASS = 'phrase de test assez longue';
 const T = { timeout: 20000 };
 
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, viewport: { width: 1100, height: 800 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT, { viewport: { width: 1100, height: 800 } });
   await ctx.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done', carnetEnabled: true })));
   const errs = [];
@@ -49,7 +45,7 @@ const T = { timeout: 20000 };
   check('clé expirée : la phrase est demandée, la clé effacée', !(await opened()) && (await sess()) === null);
   await c.fill('#pass1', PASS); await c.click('#lockGo'); await c.waitForSelector('body:not(.locked)', T);
   // Verrou d'inactivité (horloge avancée) : clé effacée.
-  await c.evaluate(() => { const real = Date.now; Date.now = () => real() + 61 * 60000; Carnet.checkIdle(); Date.now = real; });
+  await c.evaluate(() => { const real = Date.now; Date.now = () => real() + 61 * 60000; try { Carnet.checkIdle(); } finally { Date.now = real; } });
   await c.waitForTimeout(200);
   check('verrou d’inactivité : clé effacée', (await sess()) === null);
   await c.waitForSelector('#lockView:not([hidden])', T);
@@ -74,7 +70,7 @@ const T = { timeout: 20000 };
   check('nouvelle phrase, rechargement : ouvert sans phrase', await opened());
 
   // Fermer un onglet du carnet quand un autre reste ouvert : la clé reste ; fermer le dernier : la clé part.
-  const waitSess = async (want) => { for (let i = 0; i < 100 && ((await sess()) === null) !== want; i++) await c.waitForTimeout(50); return sess(); };
+  const waitSess = async (want) => { for (let i = 0; i < 100 && ((await sess()) === null) !== want; i++) await new Promise((r) => setTimeout(r, 50)); return sess(); };
   const c2 = await ctx.newPage(); c2.on('pageerror', (e) => errs.push(e.message));
   await c2.goto(url); await c2.waitForSelector('body:not(.locked)', T);
   await c2.close(); await c.waitForTimeout(400);

@@ -2,11 +2,10 @@
 // le plus proche, Itinéraire vers ce lieu, un marqueur par lieu, filtre par une ville secondaire, formulaire
 // (« + Ajouter un lieu », « Retirer », étiquettes distinctes), verrou qui retire tous les marqueurs,
 // export et import (aller-retour, ancien fichier), texte jamais interprété comme du HTML.
-const { chromium } = require('playwright');
+const { PNG, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
 let failed = 0;
 const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '')); };
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const PASS = 'phrase de test assez longue';
 const FP = 'phrase du fichier longue';
 const T = { timeout: 15000 };
@@ -15,9 +14,7 @@ const TARTU = { city: 'Tartu', country: 'EE', lat: 58.3806, lon: 26.7251 };
 const RIGA = { city: 'Riga', country: 'LV', lat: 56.946, lon: 24.1059 };
 
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, viewport: { width: 1280, height: 800 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT, { viewport: { width: 1280, height: 800 } });
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', carnetEnabled: true, carnetUnit: 'km', undoSeconds: 15 })));
   await ctx.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({ contentType: 'image/png', body: PNG }));
   await ctx.route('https://www.openstreetmap.org/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>osm</title>' }));

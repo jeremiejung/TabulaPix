@@ -1,14 +1,11 @@
 // Unité des distances (carnetUnit) : « auto » selon la région du navigateur, réglée dans les Réglages du carnet ou les
 // Options, les fiches suivent aussitôt ; valeur inconnue : « auto ».
-const { chromium } = require('playwright');
+const { check, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 const T = { timeout: 15000 };
 
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, locale: 'fr-FR', viewport: { width: 1280, height: 800 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--lang=fr-FR'] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT, { locale: 'fr-FR', viewport: { width: 1280, height: 800 }, args: ['--lang=fr-FR'] });
   await ctx.route('https://tile.openstreetmap.org/**', (r) => r.abort());
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done', carnetEnabled: true, carnetUnit: 'furlong' })));
   const errs = [];

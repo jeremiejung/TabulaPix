@@ -1,9 +1,9 @@
 // Documents et promesse publique : la réserve sur les fonds de carte est partout où l'on promet « aucune requête
 // réseau », PRIVACY.md dit le chiffrement et l'absence de récupération, la FAQ (texte et JSON-LD) est d'accord
 // avec elle-même, et le site ne nomme aucune agence. Sans navigateur : lit seulement les fichiers.
+const { check } = require('./helpers');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 const FILES = ['PRIVACY.md', 'README.md', 'README.fr.md', 'DESIGN.md', 'PRODUCT.md', 'store/fiche-chrome-web-store.md',

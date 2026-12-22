@@ -1,19 +1,16 @@
 // Site web et liens d'une fiche : adresses acceptées (https, hôte nu) et refusées (javascript:, data:, http:,
 // illisibles, trop longues), noms affichés selon le site, liens en texte avec rel="noopener noreferrer",
 // rien de chargé avant le clic, filtre, vCard (URL, X-SOCIALPROFILE), export et import, aucun balisage interprété.
-const { chromium } = require('playwright');
+const { PNG, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
 let failed = 0;
 const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '')); };
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const PASS = 'phrase de test assez longue';
 const FP = 'phrase du fichier longue';
 const T = { timeout: 15000 };
 
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, viewport: { width: 1280, height: 800 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT, { viewport: { width: 1280, height: 800 } });
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', carnetEnabled: true })));
   await ctx.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({ contentType: 'image/png', body: PNG }));
   const web = []; // toute autre requête du réseau : aucune ne doit partir vers les liens

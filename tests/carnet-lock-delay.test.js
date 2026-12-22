@@ -1,16 +1,12 @@
 // Délai du verrou d'inactivité du carnet (carnetLockMinutes) : 1 h par défaut, réglable dans les Options et à côté
 // de « Verrouiller », pris tout de suite ; 0 = seulement à la fermeture de l'onglet ; vérifié à l'horloge (veille).
-const { chromium } = require('playwright');
+const { check, PNG, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const PASS = 'phrase de test assez longue';
 const T = { timeout: 15000 };
 
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, viewport: { width: 1100, height: 800 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT, { viewport: { width: 1100, height: 800 } });
   await ctx.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done', carnetEnabled: true })));
   const errs = [];
@@ -32,7 +28,7 @@ const T = { timeout: 15000 };
   check('Échap : panneau fermé, focus revenu à « Réglages »', await c.evaluate(() => !document.getElementById('setPanel').open && document.activeElement.id === 'setBtn'));
 
   // Horloge avancée : checkIdle verrouille selon le délai réglé (comme après une mise en veille).
-  const idleAfter = (min) => c.evaluate((m) => { const real = Date.now; Date.now = () => real() + m * 60000; Carnet.checkIdle(); const locked = !Carnet.isUnlocked(); Date.now = real; return locked; }, min);
+  const idleAfter = (min) => c.evaluate((m) => { const real = Date.now; Date.now = () => real() + m * 60000; let locked; try { Carnet.checkIdle(); locked = !Carnet.isUnlocked(); } finally { Date.now = real; } return locked; }, min);
   check('1 h : pas verrouillé après 50 min', !(await idleAfter(50)));
   check('1 h : verrouillé après 61 min', await idleAfter(61));
   await c.waitForSelector('#lockView:not([hidden])', T);

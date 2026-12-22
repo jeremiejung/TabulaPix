@@ -4,21 +4,17 @@
 // L'autorisation facultative de tile.openstreetmap.org est accordée d'office dans une copie de test
 // de l'extension (une demande ne peut pas être acceptée sans interface) : ce test décrit le carnet
 // avec la carte qui marche ; sans l'autorisation, voir carnet-referer.test.js.
-const { chromium } = require('playwright');
+const { check, PNG, launch } = require('./helpers');
 const fs = require('fs'), os = require('os'), path = require('path');
 const [SRC, OUT = os.tmpdir()] = process.argv.slice(2);
 const EXT = fs.mkdtempSync(path.join(OUT, 'ext-ui-'));
 fs.cpSync(SRC, EXT, { recursive: true });
 { const m = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8')); m.host_permissions = ['https://tile.openstreetmap.org/*']; fs.writeFileSync(path.join(EXT, 'manifest.json'), JSON.stringify(m, null, 2)); }
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const PASS = 'phrase de test assez longue';
 const PASS2 = 'autre phrase secrète longue';
 
 async function open(tiles) {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, viewport: { width: 1280, height: 800 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT, { viewport: { width: 1280, height: 800 } });
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', carnetEnabled: true, carnetUnit: 'km', undoSeconds: 15 })));
   await ctx.route('https://tile.openstreetmap.org/**', (route) => (tiles ? route.fulfill({ contentType: 'image/png', body: PNG }) : route.abort()));
   const p = await ctx.newPage();

@@ -1,18 +1,15 @@
 // Chiffrement du carnet (v2 Argon2id, lecture v1 PBKDF2) : évalué dans la page carnet.html (WebCrypto n'est dispo que là, en contexte sécurisé).
-const { chromium } = require('playwright');
+const { PNG, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
 let failed = 0;
 const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '')); };
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 (async () => {
   const lib = fs.readFileSync(path.join(EXT, 'vendor', 'hash-wasm', 'argon2.umd.min.js'));
   const pinned = fs.readFileSync(path.join(__dirname, '..', 'tools', 'argon2', 'argon2.umd.min.sha256'), 'utf8').split(/\s+/)[0];
   check('vendor : hash-wasm (argon2) identique au SHA-256 épinglé dans tools/argon2', crypto.createHash('sha256').update(lib).digest('hex') === pinned);
   check('vendor : LICENSE (MIT) et VERSION', /MIT License/.test(fs.readFileSync(path.join(EXT, 'vendor', 'hash-wasm', 'LICENSE'), 'utf8')) && /^hash-wasm 4\.13\.0/.test(fs.readFileSync(path.join(EXT, 'vendor', 'hash-wasm', 'VERSION'), 'utf8')));
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT);
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', carnetEnabled: true })));
   await ctx.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({ contentType: 'image/png', body: PNG }));
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));

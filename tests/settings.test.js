@@ -1,9 +1,7 @@
-const { chromium } = require('playwright');
+const { launch } = require('./helpers');
 const [EXT, OUT] = process.argv.slice(2);
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, deviceScaleFactor: 2, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2]; const errs = [];
+  const { ctx, sw, id } = await launch(EXT, { deviceScaleFactor: 2 }); const errs = [];
   for (const l of ['fr', 'en']) {
     await sw.evaluate((l) => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: l })), l);
     const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message)); await p.setViewportSize({ width: 400, height: 1400 });
