@@ -109,6 +109,34 @@ const T = { timeout: 15000 };
   // Allure de dossier : une seule couleur de dossier, rangée d'onglets plus teintée, escalier au coin droit.
   const look = await p.evaluate(() => [...document.querySelectorAll('#people li.card')].map((li) => ({ fc: getComputedStyle(li).getPropertyValue('--fc').trim(), head: getComputedStyle(li.querySelector('.card-head')).backgroundImage })));
   check('dossier : même gris neutre pour chaque fiche, escalier dans la rangée d’onglets', look.length === 2 && look.every((x) => x.fc === look[0].fc && /gradient/.test(x.head)), JSON.stringify(look));
+  // Colonne de 360 px avec un lieu de départ : onglets sur une ligne, e-mail entier, « Modifier » en icône,
+  // distance et itinéraire au-dessus du contenu.
+  await p.setViewportSize({ width: 360, height: 800 });
+  const narrow = await p.evaluate((sel) => {
+    origin = { lat: 45.77, lon: 4.84, label: 'Lyon', country: 'FR' }; people = Carnet.list(); render();
+    const li = document.querySelector(sel);
+    li.querySelector('[id$="-t-contacts"]').click();
+    li.getAnimations().forEach((a) => a.finish());
+    const box = (s) => li.querySelector(s).getBoundingClientRect();
+    const mail = li.querySelector('.contact .mail'), edit = li.querySelector('.edit');
+    return {
+      tops: new Set([...li.querySelectorAll('[role="tab"]')].map((t) => Math.round(t.getBoundingClientRect().bottom))).size,
+      mailLines: mail.getClientRects().length, mailH: mail.getBoundingClientRect().height,
+      copySame: Math.abs((box('.copy-email').top + box('.copy-email').bottom) / 2 - (box('.contact .mail').top + box('.contact .mail').bottom) / 2) < 6,
+      icon: getComputedStyle(edit.querySelector('svg')).display !== 'none' && getComputedStyle(edit.querySelector('.edit-label')).display === 'none',
+      aria: edit.getAttribute('aria-label'), title: edit.title,
+      sideAbove: box('.card-side').bottom <= box('.card-body').top + 1, sideRight: Math.round(box('.card-main').right - box('.card-side').right),
+      fits: li.scrollWidth <= li.clientWidth,
+    };
+  }, card(ids.a));
+  check('360 px : onglets sur une ligne, rien ne déborde', narrow.tops === 1 && narrow.fits, JSON.stringify(narrow));
+  check('360 px : e-mail sur une ligne, « copier » à sa suite', narrow.mailH < 30 && narrow.mailLines === 1 && narrow.copySame, JSON.stringify(narrow));
+  check('360 px : « Modifier » en icône, nom accessible et infobulle', narrow.icon && narrow.aria === 'Modifier la fiche de Ana Zylberstein' && narrow.title === 'Modifier', JSON.stringify(narrow));
+  check('360 px : distance et itinéraire au-dessus du contenu, à droite', narrow.sideAbove && narrow.sideRight <= 12, JSON.stringify(narrow));
+  await p.setViewportSize({ width: 800, height: 860 });
+  check('liste large : « Modifier » en toutes lettres', await p.evaluate((s) => getComputedStyle(document.querySelector(s + ' .edit-label')).display !== 'none', card(ids.a)));
+  await p.setViewportSize({ width: 1280, height: 860 });
+
   // EN
   await sw.evaluate(() => chrome.storage.local.set({ lang: 'en' }));
   await p.evaluate(async () => { await loadLang(); applyI18n(); render(); });

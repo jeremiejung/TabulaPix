@@ -262,7 +262,12 @@ function updateGoCount() {
 const goCount = document.getElementById("goCount");
 
 async function setCollapsed(group, collapsed, persist = true) {
-  animateHeight(group, () => group.classList.toggle("collapsed", collapsed)); // le dossier s'ouvre en grandissant
+  group.classList.remove("shutting");
+  const anim = animateHeight(group, () => group.classList.toggle("collapsed", collapsed)); // le dossier s'ouvre en grandissant
+  if (anim && collapsed) { // il se referme sur son contenu, encore montré le temps de l'animation
+    group.classList.add("shutting");
+    anim.onfinish = () => group.classList.remove("shutting");
+  }
   group.querySelector(".toggle").setAttribute("aria-expanded", String(!collapsed));
   if (persist) await updateFolder(group.dataset.folder, { collapsed });
 }

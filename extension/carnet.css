@@ -163,7 +163,7 @@ body.locked #bookView { visibility: hidden; }
 /* Site et liens : comme l'e-mail et le téléphone de « Contacts » (encre, soulignés) ; chacun précédé du pictogramme
    de son réseau (Simple Icons) ou d'une icône de lien. Tous montrés. */
 .links { flex-direction: column; gap: 4px; }
-.links a { position: relative; display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; max-width: 100%; color: var(--ink); text-underline-offset: 2px; overflow-wrap: anywhere; }
+.links a { position: relative; display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; max-width: 100%; color: var(--ink); text-underline-offset: 2px; overflow-wrap: break-word; min-width: 0; } /* coupée seulement faute de place */
 .links a::after { content: ""; position: absolute; inset: -3px -2px; }
 .links svg { flex: none; width: 14px; height: 14px; color: var(--ink-2); }
 .links svg:not(.brand-icon) { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -186,6 +186,16 @@ body.locked #bookView { visibility: hidden; }
 .copy svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
 .contact .doubt { margin-left: 6px; }
 .card-side .mini { height: 26px; }
+.card-head .edit svg { display: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* Liste étroite (colonne latérale, petite fenêtre) : « Modifier » devient l'icône du bouton « Modifier » de la fenêtre, et la
+   distance avec « Itinéraire » passe sur sa propre ligne, au-dessus du contenu : lieu, contacts et liens ont toute la largeur. */
+@container people (max-width: 420px) {
+  .card-head .edit { display: inline-flex; align-items: center; justify-content: center; width: 28px; padding: 0; }
+  .card-head .edit svg { display: block; }
+  .card-head .edit-label { display: none; }
+  .card-main { flex-direction: column; align-items: stretch; gap: 4px; }
+  .card-side { order: -1; }
+}
 .mini { display: inline-flex; align-items: center; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--card); font-size: 12px; font-weight: 600; color: inherit; text-decoration: none; cursor: pointer; }
 .mini:hover { background: color-mix(in srgb, var(--ink) 7%, var(--card)); }
 .empty .link { font-size: inherit; color: var(--ink); }
@@ -267,6 +277,7 @@ dialog::backdrop { background: rgb(20 20 20 / .35); }
 .summary { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
 .summary li { margin: 4px 0; overflow-wrap: anywhere; }
 .summary .note { font-size: 12px; color: var(--muted); }
+#imConfirmText p { margin: 0 0 6px; overflow-wrap: anywhere; }
 #imMsg { color: var(--err); }
 
 /* Sous 860 px : la carte au-dessus de la liste, à hauteur fixe, avec « Masquer la carte » ; dans le formulaire,

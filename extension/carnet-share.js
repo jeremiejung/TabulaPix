@@ -130,9 +130,23 @@ async function onPreview(e) {
   $("imAdd").focus();
 }
 
+// « Remplacer » : ce qui sera perdu, repris ou ajouté, compté ; seules les lignes qui s'appliquent.
+function renderReplace(pv) {
+  const names = (list) => {
+    const shown = list.slice(0, 5).map(fullName).join(", "), more = list.length - 5;
+    return more > 0 ? shown + " " + t(plural("carnet.share.rep.more", more), { n: more }) : shown;
+  };
+  const line = (key, n, extra) => t(plural(key, n), { n, ...extra });
+  const items = [];
+  if (pv.lost.length) items.push(line("carnet.share.rep.lost", pv.lost.length, { names: names(pv.lost) }));
+  if (pv.reverted.length) items.push(line("carnet.share.rep.reverted", pv.reverted.length, { names: names(pv.reverted) }));
+  if (pv.brought) items.push(line("carnet.share.rep.added", pv.brought));
+  const lines = [line("carnet.share.rep.title", pv.total), ...items, t(items.length ? "carnet.share.rep.warn" : "carnet.share.rep.same")];
+  $("imConfirmText").replaceChildren(...lines.map((text) => { const p = document.createElement("p"); p.textContent = text; return p; }));
+}
+
 function askReplace() {
-  const n = share.pv.removed;
-  $("imConfirmText").textContent = n === 0 ? t("carnet.share.confirmNone") : n === 1 ? t("carnet.share.confirmOne") : t("carnet.share.confirmMany", { n });
+  renderReplace(share.pv);
   showStep("confirm");
   $("imBack").focus();
 }

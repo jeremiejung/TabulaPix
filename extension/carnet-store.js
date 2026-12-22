@@ -329,7 +329,10 @@ const Carnet = (() => {
       });
     },
 
-    // Ce qu'un import changerait, sans rien écrire. `removed` : fiches locales que « remplacer » retirerait.
+    // Ce qu'un import changerait, sans rien écrire. Pour « remplacer » (le carnet devient le fichier), les fiches
+    // sont rapprochées comme pour « ajouter » (même id, sinon même e-mail et même nom), l'id d'abord :
+    // `removed` / `lost` : fiches locales absentes du fichier ; `reverted` : rapprochées mais différentes ;
+    // `brought` : nombre de fiches du fichier qui n'existent pas ici ; `total` : fiches du fichier.
     previewImport(env, filePass) {
       requireUnlocked();
       return enqueue(async () => {
@@ -337,8 +340,19 @@ const Carnet = (() => {
         const incoming = await openShared(env, filePass);
         requireUnlocked();
         const { added, updated, unchanged } = mergeAdd(people, incoming);
-        const ids = new Set(incoming.map((p) => p.id));
-        return { added, updated, unchanged, removed: people.filter((p) => !ids.has(p.id)).length };
+        const match = new Map(), rest = []; // rang local → fiche du fichier
+        for (const p of incoming) {
+          const i = people.findIndex((x) => x.id === p.id);
+          if (i >= 0 && !match.has(i)) match.set(i, p); else rest.push(p);
+        }
+        let brought = 0;
+        for (const p of rest) {
+          const i = findDuplicate(people, p);
+          if (i >= 0 && !match.has(i)) match.set(i, p); else brought++;
+        }
+        const lost = people.filter((_, i) => !match.has(i)).map((p) => ({ ...p }));
+        const reverted = people.filter((p, i) => match.has(i) && !sameFields(p, match.get(i))).map((p) => ({ ...p }));
+        return { added, updated, unchanged, removed: lost.length, lost, reverted, brought, total: incoming.length };
       });
     },
 

@@ -428,6 +428,9 @@ const routeUrl = (from, to) => {
     + encodeURIComponent(`${coord(from.lat, d)},${coord(from.lon, d)};${coord(to.lat, 5)},${coord(to.lon, 5)}`);
 };
 
+// L'icône du bouton « Modifier » (Organiser) de la fenêtre (popup.html).
+const ORGANIZE_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M7 4h6.5M7 8h6.5M7 12h6.5"/><g fill="currentColor" stroke="none"><circle cx="3" cy="3" r=".9"/><circle cx="5" cy="3" r=".9"/><circle cx="3" cy="5" r=".9"/><circle cx="5" cy="5" r=".9"/><circle cx="3" cy="11" r=".9"/><circle cx="5" cy="11" r=".9"/><circle cx="3" cy="13" r=".9"/><circle cx="5" cy="13" r=".9"/></g></svg>';
+
 // Fiche en dossier (comme les dossiers d'agences de la fenêtre) : une rangée d'onglets — « Prénom Nom » (les lieux),
 // « Contacts », « Réseaux », « Notes » — puis le contenu de l'onglet choisi ; à droite, la distance, « Itinéraire »
 // et « Modifier », seule entrée vers le formulaire. Onglets sans contenu : grisés et sautés (aria-disabled), à la
@@ -613,7 +616,11 @@ function row(p) {
   // « Modifier » : petit bouton discret au bout de la rangée d'onglets (la place des outils d'un dossier).
   const edit = document.createElement("button");
   edit.type = "button"; edit.className = "edit mini";
-  edit.textContent = t("carnet.edit");
+  const editText = document.createElement("span"); // liste étroite : l'icône seule (carnet.css)
+  editText.className = "edit-label"; editText.textContent = t("carnet.edit");
+  edit.innerHTML = ORGANIZE_SVG; // icône fixe, aucune donnée de la fiche
+  edit.append(editText);
+  edit.title = t("carnet.edit");
   edit.setAttribute("aria-label", t("carnet.edit.aria", { name: n }));
   edit.addEventListener("click", () => openForm(p.id));
   const title = document.createElement("h3");

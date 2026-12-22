@@ -1420,5 +1420,5 @@ function animateHeight(el, change) {
   for (const a of el.getAnimations()) if (a.id === "pix-grow") a.cancel();
   const css = getComputedStyle(document.documentElement);
   const ms = parseFloat(css.getPropertyValue("--pix-grow")) || 180, ease = css.getPropertyValue("--pix-ease").trim() || "ease-out";
-  el.animate([{ height: from + "px", overflow: "hidden" }, { height: to + "px", overflow: "hidden" }], { duration: ms, easing: ease, id: "pix-grow" });
+  return el.animate([{ height: from + "px", overflow: "hidden" }, { height: to + "px", overflow: "hidden" }], { duration: ms, easing: ease, id: "pix-grow" });
 }

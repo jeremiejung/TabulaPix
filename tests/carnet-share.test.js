@@ -253,7 +253,7 @@ const T = { timeout: 15000 };
   await p.click('#imReplace');
   await p.waitForSelector('#imConfirm:not([hidden])', T);
   const cf = await p.textContent('#imConfirm');
-  check('Remplacer : confirmation avec le nombre de fiches locales retirées', /0 fiche/.test(cf) || /aucune/i.test(cf), cf);
+  check('Remplacer : la fiche modifiée et les 7 ajouts comptés, aucune disparition', /\(9 fiches\)/.test(cf) && /1 fiche modifiée ici reviendra à la version du fichier : Martin Durand/.test(cf) && /7 fiches du fichier seront ajoutées/.test(cf) && !/disparaîtr/.test(cf) && /ne peut pas être annulée/.test(cf), cf);
   check('Remplacer : rien n’a changé avant la confirmation', (await stored()) === beforeUi);
   await p.click('#imBack');
   await p.waitForSelector('#imPreview:not([hidden])', T);
@@ -273,11 +273,36 @@ const T = { timeout: 15000 };
   await p.waitForSelector('#imPreview:not([hidden])', T);
   await p.click('#imReplace');
   await p.waitForSelector('#imConfirm:not([hidden])', T);
-  check('Remplacer : « 9 fiches locales seront supprimées »', /9 fiches/.test(await p.textContent('#imConfirm')), await p.textContent('#imConfirm'));
+  check('Remplacer : « 9 fiches… disparaîtront », cinq noms puis « et 4 autres »', /9 fiches de ce carnet, absentes du fichier, disparaîtront : .*et 4 autres/.test(await p.textContent('#imConfirm')), await p.textContent('#imConfirm'));
   await p.click('#imReplaceGo');
   await p.waitForSelector('#importDialog', { state: 'hidden', ...T });
   await p.waitForFunction(() => document.querySelectorAll('#people li[data-id]').length === 1, null, T);
   check('Remplacer : le carnet est exactement le fichier', (await ev(() => Carnet.list()))[0].lastName === 'Unique');
+
+  // Résumé de « Remplacer » : contenu identique, puis 2 fiches absentes du fichier et 1 modifiée.
+  const summary = async () => {
+    await p.setInputFiles('#importFile', share);
+    await p.waitForSelector('#importDialog[open]', T);
+    await p.fill('#imPass', FP); await p.click('#imGo');
+    await p.waitForSelector('#imPreview:not([hidden])', T);
+    await p.click('#imReplace');
+    await p.waitForSelector('#imConfirm:not([hidden])', T);
+    const lines = await p.$$eval('#imConfirmText p', (l) => l.map((x) => x.textContent));
+    await p.click('#imBack'); await p.click('#imCancel');
+    await p.waitForSelector('#importDialog', { state: 'hidden', ...T });
+    return lines;
+  };
+  fs.writeFileSync(share, JSON.stringify(await makeFile(await ev(() => Carnet.list()))));
+  let lines = await summary();
+  check('Remplacer, contenu identique : « mêmes fiches », rien d’autre', lines.join('|') === 'Remplacer le carnet par le contenu du fichier (1 fiche) ?|Le fichier contient les mêmes fiches que ce carnet.', JSON.stringify(lines));
+  await ev(async () => {
+    await Carnet.save({ ...Carnet.list()[0], phone: '1234567' });
+    await Carnet.save({ firstName: 'Ada', lastName: 'Une' });
+    await Carnet.save({ firstName: 'Béa', lastName: 'Deux' });
+    people = Carnet.list(); render();
+  });
+  lines = await summary();
+  check('Remplacer : 2 absentes et 1 modifiée, avec les noms', lines.length === 4 && lines[1].startsWith('– 2 fiches de ce carnet, absentes du fichier, disparaîtront : ') && /Ada Une/.test(lines[1]) && /Béa Deux/.test(lines[1]) && lines[2] === '– 1 fiche modifiée ici reviendra à la version du fichier : Unique', JSON.stringify(lines));
 
   // verrou pendant l'aperçu
   fs.writeFileSync(share, JSON.stringify(await makeFile([P({ id: 'z', lastName: 'Zed', modified: 5 })])));
