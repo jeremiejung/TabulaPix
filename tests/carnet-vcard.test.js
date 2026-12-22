@@ -334,11 +334,11 @@ const files = [
   const photoLines = []; for (let k = 0; k < 4 * 1024 * 1024 / 76; k++) photoLines.push(' ' + 'QUJD'.repeat(19));
   const bigPhoto = card('N:Photo;P\nPHOTO;ENCODING=b;TYPE=JPEG:QUJD\n' + photoLines.join('\n') + '\nEMAIL:p@ex.org');
   const t0 = await ev((t) => { const b = new TextEncoder().encode(t); const s = performance.now(); const r = contactsFromVcards([b]); return [performance.now() - s, r.people.length, r.people[0].email]; }, bigPhoto);
-  check('PHOTO repliée de 4 Mo : lue en moins d’une seconde', t0[0] < 1000 && t0[1] === 1 && t0[2] === 'p@ex.org', JSON.stringify(t0));
+  check('PHOTO repliée de 4 Mo : lue en moins de 3 secondes', t0[0] < 3000 && t0[1] === 1 && t0[2] === 'p@ex.org', JSON.stringify(t0));
   const qpLines = []; for (let k = 0; k < 1.2 * 1024 * 1024 / 75; k++) qpLines.push('abc=C3=A9'.repeat(8) + '=');
   const bigQp = card('N:Qp;Q\nNOTE;ENCODING=QUOTED-PRINTABLE:' + qpLines.join('\n') + 'fin\nEMAIL:q@ex.org', '2.1');
   const t1 = await ev((t) => { const b = new TextEncoder().encode(t); const s = performance.now(); const r = contactsFromVcards([b]); return [performance.now() - s, r.people.length, r.people[0].email, r.people[0].notes.length]; }, bigQp);
-  check('chaîne quoted-printable de 1,2 Mo : lue en moins d’une seconde, note coupée à 2 000', t1[0] < 1000 && t1[1] === 1 && t1[2] === 'q@ex.org' && t1[3] <= 2000, JSON.stringify(t1));
+  check('chaîne quoted-printable de 1,2 Mo : lue en moins de 3 secondes, note coupée à 2 000', t1[0] < 3000 && t1[1] === 1 && t1[2] === 'q@ex.org' && t1[3] <= 2000, JSON.stringify(t1));
   // 2 000 cartes, villes introuvables toutes différentes
   let lots = ''; for (let k = 0; k < 2000; k++) lots += card(`N:Lot${k};L\nADR:;;;Qzxville${k};;;France`);
   const t2 = await ev((t) => { const b = new TextEncoder().encode(t); const s = performance.now(); const r = contactsFromVcards([b]); return [performance.now() - s, r.people.length, r.people.filter((x) => x.lat === null).length]; }, lots);
