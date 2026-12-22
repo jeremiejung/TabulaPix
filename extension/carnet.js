@@ -216,6 +216,7 @@ function onLocked(note) {
   $("people").textContent = "";
   for (const id of ["pfPoint", "empty", "listTitle", "originText"]) $(id).textContent = "";
   pins.clearLayers();
+  hotId = null; nearOf.clear(); drawCrow();
   map.setView([50, 10], 4, { animate: false }); // la vue ne garde pas la dernière fiche
   say("");
   if ($("eraseDialog").open) $("eraseDialog").close();
@@ -464,6 +465,15 @@ function tabIcon(id) {
   }
   return svg;
 }
+// Oiseau en vol, devant une distance à vol d'oiseau.
+function birdIcon() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("focusable", "false");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", "M1.5 7.5C4 4.5 6.5 5 8 9c1.5-4 4-4.5 6.5-1.5");
+  svg.append(path);
+  return svg;
+}
 function placesPanel(p, alsoText) {
   const { main } = shownPlaces(p);
   const box = document.createDocumentFragment();
@@ -600,8 +610,19 @@ function row(p) {
     const whole = p.near && p.near.whole, inCountry = whole && origin.country && p.near.country === origin.country;
     km.textContent = p.km === null ? t("carnet.noPoint") : inCountry ? t("carnet.km.inCountry") : whole ? t("carnet.km.approx", { km: kmText(p.km) }) : kmText(p.km);
     if (whole && !inCountry) km.title = t(capitalOf(p.near.country) ? "carnet.km.approx.title" : "carnet.km.approx.titleMain");
-    tabEls.places.setAttribute("aria-describedby", km.id);
-    side.append(km);
+    // Une distance chiffrée : un oiseau devant, et « à vol d'oiseau » pour les lecteurs d'écran.
+    const dist = document.createElement("span");
+    dist.className = "dist"; dist.id = km.id; km.removeAttribute("id");
+    if (p.km !== null && !inCountry) {
+      const bird = document.createElement("span");
+      bird.className = "bird"; bird.title = t("carnet.km.crow.title");
+      bird.append(birdIcon());
+      const sr = document.createElement("span");
+      sr.className = "sr"; sr.textContent = " " + t("carnet.km.crow");
+      dist.append(bird, km, sr);
+    } else dist.append(km);
+    tabEls.places.setAttribute("aria-describedby", dist.id);
+    side.append(dist);
   }
   if (origin && p.near && !p.near.whole) { // pays entier : pas d'itinéraire vers sa capitale, il tromperait
     // Ouvre openstreetmap.org dans un onglet, au clic seulement : l'adresse ne porte que les deux points.
@@ -716,6 +737,17 @@ function highlight(id, on) {
   }
   const li = $("people").querySelector(`li[data-id="${CSS.escape(id)}"]`);
   if (li) li.classList.toggle("hot", on);
+  drawCrow();
+}
+
+// Fiche mise en avant, avec un départ : un trait droit du départ à son lieu le plus proche, celui de la distance
+// (à vol d'oiseau). Un seul trait à la fois ; aucun pendant une modification.
+let crow = null;
+const nearOf = new Map(); // id de fiche → ce lieu (voir drawPins)
+function drawCrow() {
+  if (crow) { crow.remove(); crow = null; }
+  const to = isOpen && origin && !editing && hotId ? nearOf.get(hotId) : null;
+  if (to) crow = L.polyline([[origin.lat, origin.lon], [to.lat, to.lon]], { className: "crow-line", weight: 2, dashArray: "6 6", interactive: false }).addTo(map);
 }
 
 // Montre les lieux d'une fiche : un lieu → vue de ville (pays entier : vue de pays) ; plusieurs → tous dans le cadre.
@@ -739,8 +771,10 @@ function drawPins(list) {
   clearTimeout(pinsTimer);
   pins.clearLayers();
   pinsOf.clear();
+  nearOf.clear();
   for (const p of list) {
     if (editing && editing.id === p.id) continue;
+    if (p.near && hasCoords(p.near)) nearOf.set(p.id, p.near);
     for (const pl of placesOf(p)) {
       if (!hasCoords(pl)) continue;
       const name = placeName(pl) ? `${fullName(p)}, ${placeName(pl)}` : fullName(p);
@@ -764,6 +798,7 @@ function drawPins(list) {
   }
   if (hotId && pinsOf.has(hotId)) highlight(hotId, true); else hotId = null; // la mise en avant survit au redessin
   if (origin) L.marker([origin.lat, origin.lon], { icon: pinIcon("origin"), keyboard: false, interactive: false, zIndexOffset: -1000 }).addTo(pins);
+  drawCrow(); // départ effacé, fiche ouverte ou filtrée : le trait suit
 }
 
 function onMapClick(e) {
