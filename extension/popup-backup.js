@@ -256,7 +256,7 @@ function renderImportChoice() {
   const carnet = !taken ? null : local === undefined ? "restore" : sameCarnet ? (!add && setDiff ? "replace" : null) : add ? "merge" : "replace";
   const localOff = importCurrent[CARNET_ON_KEY] !== true;
   // Fichier sans aucune autre partie (carnet seul) : pas de parties à choisir ; le mode seulement s'il y a un carnet ici.
-  const carnetOnly = Boolean(fc && pendingImport.contains && !pendingImport.contains.length);
+  const carnetOnly = carnetOnlyFile();
   $id("importCarnet").hidden = !fc;
   $id("importCarnetSame").hidden = !sameCarnet;
   $id("importCarnetSame").textContent = !sameCarnet ? "" : !setDiff ? t("backup.carnet.sameKept")

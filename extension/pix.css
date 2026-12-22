@@ -3,7 +3,7 @@
    transparent, puis deux pixels rouges ; le coin bas-droit est droit (l'autre moitié du pixel).
    Les cases de l'escalier sont peintes de la couleur du fond (--pix-bg) : une page sur un autre fond
    redéfinit --pix-bg sur :root, et une surface d'un autre fond (fenêtre de dialogue) aussi, avec la
-   classe pix-ground (les jetons sont recalculés là où le fond change).
+   classe pix-box (les jetons sont recalculés là où le fond change).
    Le rouge n'est qu'une touche : un seul objet à pixels rouges par écran, sur l'action principale ;
    le champ de saisie principal porte le pixel rouge du logo à la marche. */
 /* Chargé après la feuille de la page : les valeurs par défaut sont sous :where(:root) (spécificité nulle),
@@ -27,7 +27,7 @@
 @media (prefers-color-scheme: dark) {
   :where(:root) { --pix: #c8463f; --pix-btn: #4a4c50; --pix-btn-hover: #64666b; --pix-btn-active: #3f4145; --pix-shadow: 0 2px 1px -1px rgb(0 0 0 / .6); }
 }
-:root, .pix-ground, .pix-box {
+:root, .pix-box {
   --pix-steps: linear-gradient(var(--pix-bg), var(--pix-bg)) right 0 top 0 / 3px 3px no-repeat, linear-gradient(var(--pix-bg), var(--pix-bg)) right 6px top 0 / 3px 3px no-repeat, linear-gradient(var(--pix-bg), var(--pix-bg)) right 3px top 3px / 3px 3px no-repeat, linear-gradient(var(--pix-bg), var(--pix-bg)) right 0 top 6px / 3px 3px no-repeat;
   --pix-reds: linear-gradient(var(--pix), var(--pix)) right 3px top 0 / 3px 3px no-repeat, linear-gradient(var(--pix), var(--pix)) right 0 top 3px / 3px 3px no-repeat;
   --pix-blank: linear-gradient(var(--pix-bg), var(--pix-bg)) right 3px top 0 / 3px 3px no-repeat, linear-gradient(var(--pix-bg), var(--pix-bg)) right 0 top 3px / 3px 3px no-repeat;

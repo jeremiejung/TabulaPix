@@ -78,8 +78,6 @@ const hasCoords = (p) => typeof p.lat === 'number' && typeof p.lon === 'number' 
 
 // Lieux d'une fiche, le principal d'abord. Une fiche sans `places` (forme d'avant) n'a que son lieu à plat.
 const placesOf = (p) => (Array.isArray(p.places) && p.places.length ? p.places : [{ city: p.city || '', country: p.country || '', lat: p.lat, lon: p.lon }]);
-// La fiche a-t-elle au moins un lieu avec un point ?
-const anyCoords = (p) => placesOf(p).some(hasCoords);
 
 // Lieu de la fiche le plus proche de `from` : { place, index, km }, ou null si aucun lieu n'a de point.
 // À égalité, le premier dans l'ordre de la fiche (le principal d'abord).

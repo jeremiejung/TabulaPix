@@ -127,10 +127,10 @@ Les éléments de la fiche (descriptions, justifications des autorisations, inst
 1. Choisissez le numéro (voir « Numéros de version ») et inscrivez-le dans `extension/manifest.json`.
 2. Dans `CHANGELOG.md` et `CHANGELOG.fr.md`, ajoutez le titre de la version (numéro, date, « Chrome Web Store ») sous **[Non publié]**, qui reste en tête, vide.
 3. Mettez à jour la version dans l'exemple de fichier de configuration (« Fichier de configuration » plus haut), le nom du paquet dans `store/fiche-chrome-web-store.md`, et, dans `docs/index.html` et `docs/en/index.html`, la version affichée en pied de page et `softwareVersion` dans les données structurées (`application/ld+json`) à la fin du `<head>`.
-4. Fabriquez le paquet depuis le dossier `extension`, sans les sources SVG (48 fichiers) :
+4. Fabriquez le paquet depuis le dossier `extension`, sans les sources SVG ni les images par défaut de Leaflet (marqueurs, calques), que le carnet n'utilise pas (49 fichiers) :
 
    ```bash
-   cd extension && zip -q -X -D -r ../TabulaPix-X.Y.Z.zip . -x '*.svg'
+   cd extension && zip -q -X -D -r ../TabulaPix-X.Y.Z.zip . -x '*.svg' 'vendor/leaflet/images/*'
    ```
 
    Les fichiers `.zip` sont ignorés par git (`.gitignore`).

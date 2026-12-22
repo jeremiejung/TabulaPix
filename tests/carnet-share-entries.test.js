@@ -93,6 +93,7 @@ const SHOTS = process.env.CARNET_SHOTS;
   await p.waitForFunction(() => /carnet/.test(document.getElementById('setMsg').textContent), null, T);
   check('configuration sans carnet : dit', (await p.textContent('#setMsg')) === 'Ce fichier de configuration ne contient pas de carnet.' && !(await p.evaluate(() => document.getElementById('importDialog').open)), await p.textContent('#setMsg'));
   await importFile('config.json', JSON.stringify(cfg.file));
+  await p.waitForSelector('#importDialog[open]', T); // le fichier est lu sans attendre : la boîte s'ouvre ensuite
   check('configuration avec carnet : phrase du carnet exporté demandée', (await p.textContent('#imPassLabel')) === 'Phrase secrète du carnet exporté');
   await add(PASS);
   check('configuration : fiches ajoutées', (await names()) === 'Autre,Keita,Zylberstein', await names());
