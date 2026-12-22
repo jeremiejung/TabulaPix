@@ -1,5 +1,6 @@
-// Distances à vol d'oiseau : un oiseau devant chaque distance chiffrée ; survol ou focus d'une fiche (ou de son
-// marqueur) → un seul trait en tirets du départ à son lieu le plus proche ; aucun sans départ.
+// Distances à vol d'oiseau : pas d'icône, l'infobulle et le texte accessible ; survol ou focus d'une fiche (ou de son
+// marqueur) → un seul trait en tirets du départ à son lieu le plus proche, la distance en étiquette en son milieu ;
+// aucun sans départ.
 const { chromium } = require('playwright');
 const [EXT] = process.argv.slice(2);
 const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
@@ -32,7 +33,8 @@ const SHOT = process.env.CARNET_SHOT;
   const away = () => p.mouse.move(1270, 790);
   const is = (l, to) => JSON.stringify(l) === JSON.stringify([[[45.19, 5.0], to]]);
 
-  check('sans départ : pas d’oiseau', (await p.$$('#people .bird')).length === 0);
+  const label = () => p.evaluate(() => { const el = document.querySelector('#map .crow-km span'); return el ? el.textContent : null; });
+  check('aucune icône d’oiseau', (await p.$$('#people .bird, #people .dist svg')).length === 0);
   await p.hover(`${card(ids.a)} .card-main`);
   check('sans départ : aucun trait au survol', (await lines()).length === 0);
   await away();
@@ -40,15 +42,17 @@ const SHOT = process.env.CARNET_SHOT;
   await p.evaluate(() => setOrigin({ lat: 45.19, lon: 5.0, label: 'Repère' }));
   const r = await p.evaluate((x) => {
     const li = document.querySelector(`#people li[data-id="${x}"]`), d = document.getElementById(li.querySelector('.who').getAttribute('aria-describedby'));
-    return { title: li.querySelector('.bird').title, svg: !!li.querySelector('.bird svg[aria-hidden="true"]'), text: d.textContent, first: d.firstElementChild.className };
+    return { title: d.title, svg: !!li.querySelector('.dist svg, .bird'), text: d.textContent, km: li.querySelector('.km').textContent };
   }, ids.a);
-  check('avec un départ : oiseau devant la distance, infobulle', r.first === 'bird' && r.svg && r.title === 'Distance à vol d\'oiseau (en ligne droite)', JSON.stringify(r));
+  check('avec un départ : pas d’oiseau, infobulle « Distance à vol d’oiseau (en ligne droite) »', !r.svg && r.title === 'Distance à vol d\'oiseau (en ligne droite)', JSON.stringify(r));
   check('texte accessible de la distance : « à vol d’oiseau »', /km à vol d'oiseau$/.test(r.text), r.text);
-  check('pays entier : oiseau aussi ; sans point : pas d’oiseau', (await p.$$(`${card(ids.c)} .bird`)).length === 1 && (await p.$$(`${card(ids.n)} .bird`)).length === 0);
+  check('toujours aucune icône d’oiseau', (await p.$$('#people .bird')).length === 0);
 
   await p.hover(`${card(ids.a)} .card-main`);
   let l = await lines();
   check('survol d’une fiche : un seul trait, du départ au lieu le plus proche', is(l, [45.19, 5.72]), JSON.stringify(l));
+  const lab = await p.evaluate(() => { const el = document.querySelector('#map .crow-km span'), s = getComputedStyle(el), b = el.getBoundingClientRect(), path = document.querySelector('#map path.crow-line').getBoundingClientRect(); return { text: el.textContent, radius: s.borderRadius, arrow: getComputedStyle(el, '::before').content, cx: b.x + b.width / 2, cy: b.y + b.height / 2, px: path.x + path.width / 2, py: path.y + path.height / 2 }; });
+  check('étiquette au milieu du trait : la distance de la fiche, coins droits, sans flèche', lab.text === r.km && lab.radius === '0px' && (lab.arrow === 'none' || lab.arrow === 'normal') && Math.abs(lab.cx - lab.px) < 3 && Math.abs(lab.cy - lab.py) < 3, JSON.stringify(lab));
   const look = await p.evaluate(() => { const el = document.querySelector('#map path.crow-line'), s = getComputedStyle(el); const d = document.createElement('i'); d.style.color = 'var(--pix)'; document.body.append(d); const red = getComputedStyle(d).color; d.remove(); return { red, stroke: s.stroke, dash: el.getAttribute('stroke-dasharray'), w: el.getAttribute('stroke-width'), inert: !el.classList.contains('leaflet-interactive') }; });
   check('trait : tirets, rouge des pixels, 2 px, inerte', look.stroke === look.red && look.dash === '6 6' && look.w === '2' && look.inert, JSON.stringify(look));
   if (SHOT) { // capture : cadrage sur le trait, sans les fausses tuiles
@@ -59,8 +63,13 @@ const SHOT = process.env.CARNET_SHOT;
   await p.hover(`${card(ids.c)} .card-main`);
   l = await lines();
   check('autre fiche (pays entier) : un seul trait, vers la capitale', is(l, [12.65, -8]), JSON.stringify(l));
+  check('pays entier : étiquette approchée « ≈ … km », une seule', /^≈ [\d\s\u202f]+ km$/.test(await label()) && (await p.$$('#map .crow-km span')).length === 1, await label());
   await away();
-  check('fin du survol : plus de trait', (await lines()).length === 0);
+  check('fin du survol : plus de trait ni d’étiquette', (await lines()).length === 0 && (await label()) === null);
+  await p.evaluate((x) => { applyUnit('mi'); highlight(x, true); }, ids.a);
+  check('étiquette dans l’unité choisie (miles)', / mi$/.test(await label()), await label());
+  await p.evaluate((x) => { highlight(x, false); applyUnit('km'); }, ids.a);
+  check('fin de la mise en avant : étiquette retirée avec le trait', (await label()) === null && (await lines()).length === 0);
   await p.focus(`${card(ids.a)} .who`);
   check('focus dans une fiche : le trait', (await lines()).length === 1);
   await p.focus('#where');

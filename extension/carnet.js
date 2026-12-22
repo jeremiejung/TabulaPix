@@ -478,15 +478,6 @@ function tabIcon(id) {
   }
   return svg;
 }
-// Oiseau en vol, devant une distance à vol d'oiseau.
-function birdIcon() {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("focusable", "false");
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", "M15.5 4.8c-1.2-.4-2.4-.1-3.2.8L9.7 8.2 7.4 3.3 6.6 8.9 3 6.9l1.9 3.4c-1.5.4-3 .3-4.4-.3 1.6 1.5 3.6 2.2 6 2 2.1-.2 3.7-1.2 4.9-2.9l1.5-2.6 2.6-1.7z");
-  svg.append(path);
-  return svg;
-}
 function placesPanel(p, alsoText) {
   const { main } = shownPlaces(p);
   const box = document.createDocumentFragment();
@@ -642,16 +633,15 @@ function row(p) {
     const whole = p.near && p.near.whole, inCountry = whole && origin.country && p.near.country === origin.country;
     km.textContent = p.km === null ? t("carnet.noPoint") : inCountry ? t("carnet.km.inCountry") : whole ? t("carnet.km.approx", { km: kmText(p.km) }) : kmText(p.km);
     if (whole && !inCountry) km.title = t(capitalOf(p.near.country) ? "carnet.km.approx.title" : "carnet.km.approx.titleMain");
-    // Une distance chiffrée : un oiseau devant, et « à vol d'oiseau » pour les lecteurs d'écran.
+    // Une distance chiffrée : l'infobulle et « à vol d'oiseau » pour les lecteurs d'écran (le trait sur la carte,
+    // au survol, la montre en ligne droite, avec la distance en son milieu).
     const dist = document.createElement("span");
     dist.className = "dist"; dist.id = km.id; km.removeAttribute("id");
     if (p.km !== null && !inCountry) {
-      const bird = document.createElement("span");
-      bird.className = "bird"; bird.title = t("carnet.km.crow.title");
-      bird.append(birdIcon());
+      dist.title = t("carnet.km.crow.title");
       const sr = document.createElement("span");
       sr.className = "sr"; sr.textContent = " " + t("carnet.km.crow");
-      dist.append(bird, km, sr);
+      dist.append(km, sr);
     } else dist.append(km);
     tabEls.places.setAttribute("aria-describedby", dist.id);
     side.append(dist);
@@ -788,13 +778,24 @@ function highlight(id, on) {
 }
 
 // Fiche mise en avant, avec un départ : un trait droit du départ à son lieu le plus proche, celui de la distance
-// (à vol d'oiseau). Un seul trait à la fois ; aucun pendant une modification.
+// (à vol d'oiseau), avec cette distance en son milieu (étiquette permanente, retirée avec le trait).
+// Un seul trait à la fois ; aucun pendant une modification.
 let crow = null;
 const nearOf = new Map(); // id de fiche → ce lieu (voir drawPins)
+function crowLabel(to) {
+  const km = distanceKm(origin, to);
+  return to.whole ? t("carnet.km.approx", { km: kmText(km) }) : kmText(km);
+}
 function drawCrow() {
-  if (crow) { crow.remove(); crow = null; }
+  if (crow) { crow.remove(); crow = null; } // trait et étiquette ensemble (un groupe), retirés aussitôt
   const to = isOpen && origin && !editing && hotId ? nearOf.get(hotId) : null;
-  if (to) crow = L.polyline([[origin.lat, origin.lon], [to.lat, to.lon]], { className: "crow-line", weight: 2, dashArray: "6 6", interactive: false }).addTo(map);
+  if (!to) return;
+  const line = L.polyline([[origin.lat, origin.lon], [to.lat, to.lon]], { className: "crow-line", weight: 2, dashArray: "6 6", interactive: false });
+  crow = L.layerGroup([line]).addTo(map);
+  // Étiquette : un divIcon au milieu du trait tel qu'il est dessiné (texte seul, jamais de HTML).
+  const tag = document.createElement("span");
+  tag.textContent = crowLabel(to);
+  crow.addLayer(L.marker(line.getCenter(), { icon: L.divIcon({ className: "crow-km", html: tag, iconSize: null }), interactive: false, keyboard: false }));
 }
 
 // Montre les lieux d'une fiche : un lieu → vue de ville (pays entier : vue de pays) ; plusieurs → tous dans le cadre.
