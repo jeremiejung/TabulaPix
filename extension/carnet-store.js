@@ -143,10 +143,12 @@ const Carnet = (() => {
   }
   const openPeople = async (env, pass) => (await openList(env, pass)).map(migrate);
   // Migration v1 → v2 : seulement si le carnet est toujours ouvert dans la même session et inchangé ailleurs (guard).
-  async function resealV1(myGen) {
+  // Re-scelle le contenu déchiffré tel quel (`raw`), pas la liste mise à la forme du jour : déverrouiller seul ne
+  // change aucune fiche (une fiche illisible ou un champ inconnu restent tels quels).
+  async function resealV1(myGen, raw) {
     if (gen !== myGen || passphrase === null) return;
     const pass = passphrase, expect = known;
-    const env = await sealCarnet({ people: people.map((p) => ({ ...p })) }, pass);
+    const env = await sealCarnet(raw, pass);
     if (gen !== myGen || passphrase === null) return;
     await guard(expect);
     await write(env);
@@ -353,13 +355,15 @@ const Carnet = (() => {
       return enqueue(async () => {
         const env = await readEnvelope();
         if (!env) throw new Error("bad-envelope");
-        const list = await openPeople(env, pass); // fiches mises à la forme du jour en mémoire seulement
+        const raw = await openCarnet(env, pass);
+        if (!raw || !Array.isArray(raw.people)) throw new Error("bad-envelope");
         passphrase = pass;
-        people = list;
+        people = raw.people.map(migrate); // fiches mises à la forme du jour en mémoire seulement
         known = dataOf(env);
         arm();
         // Ancien carnet (v1, PBKDF2) : re-scellé une fois en v2 (Argon2id), par la file, juste après le déverrouillage.
-        if (env.v === 1) enqueue(() => resealV1(gen)).catch(() => {}); // échec : il reste en v1, réessayé au prochain déverrouillage
+        const g = gen; // la session de ce déverrouillage : un verrou entre-temps annule la migration
+        if (env.v === 1) enqueue(() => resealV1(g, raw)).catch(() => {}); // échec : il reste en v1, réessayé au prochain déverrouillage
       });
     },
 

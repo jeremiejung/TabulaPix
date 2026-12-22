@@ -680,6 +680,7 @@ const eraseWordMatches = (v) => String(v || "").trim().toLowerCase() === t("eras
 // Prépare le champ (vide, consigne dans la langue du moment) ; le bouton reste grisé tant que le mot ne correspond pas.
 function armEraseWord(label, input, button) {
   label.textContent = t("erase.word.label", { word: t("erase.word") });
+  label.dataset.eraseWord = "1"; // retraduit par applyI18n (changement de langue), avec le mot attendu
   input.value = "";
   button.disabled = true;
   if (!input.dataset.wired) {

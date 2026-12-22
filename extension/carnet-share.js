@@ -14,7 +14,7 @@ let share = null;      // { env, pass, pv, file } pendant un import
 const plural = (key, n) => key + (n === 1 || (LANG === "fr" && n === 0) ? ".one" : ".many");
 
 function shareErr(err, action) {
-  return err && err.message === "bad-envelope" ? t("carnet.err.notCarnet") : errText(err, action);
+  return err && err.message === "bad-envelope" ? t("carnet.err.notCarnet") : errText(err, action); // kdf-failed : son propre message
 }
 
 // Ferme les fenêtres d'export et d'import, chiffré ou vCard (verrou, fin). Renvoie vrai si l'une était ouverte.

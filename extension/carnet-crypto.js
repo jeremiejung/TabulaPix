@@ -4,7 +4,8 @@
 // Enveloppe v1 (lue seulement, anciens carnets et fichiers) : clé tirée par PBKDF2-SHA-256,
 //   { v: 1, kdf: { name: "PBKDF2", hash, iterations, salt }, cipher: { name, iv }, data }.
 // Forme vérifiée avant tout calcul (carnetEnvelopeParts, shared.js), avec des plafonds pour m, t, p et les itérations.
-// Erreurs : Error("bad-passphrase") si le déchiffrement échoue, Error("bad-envelope") si l'enveloppe est abîmée.
+// Erreurs : Error("bad-passphrase") si le déchiffrement échoue, Error("bad-envelope") si l'enveloppe est abîmée,
+// Error("kdf-failed") si le calcul de la clé n'a pas pu se faire (WebAssembly indisponible, mémoire insuffisante).
 
 // Réglages Argon2id : 64 Mio de mémoire, 3 passes, 1 voie ; sel de 16 octets, clé de 32 octets (AES-256).
 const CARNET_ARGON2 = { m: 65536, t: 3, p: 1 };
@@ -32,8 +33,10 @@ async function carnetDeriveKey(passphrase, salt, iterations, usage) {
 }
 
 // Argon2id : 32 octets tirés de la phrase, importés comme clé AES-256-GCM (non extractible).
+// Échec du calcul lui-même (WebAssembly, mémoire) : Error("kdf-failed"), jamais « abîmé ».
 async function carnetArgon2Key(passphrase, salt, { m, t, p }, usage) {
-  const raw = await hashwasm.argon2id({ password: passphrase, salt, parallelism: p, iterations: t, memorySize: m, hashLength: 32, outputType: "binary" });
+  let raw;
+  try { raw = await hashwasm.argon2id({ password: passphrase, salt, parallelism: p, iterations: t, memorySize: m, hashLength: 32, outputType: "binary" }); } catch (e) { throw new Error("kdf-failed"); }
   try { return await crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, [usage]); } finally { raw.fill(0); }
 }
 
@@ -63,7 +66,7 @@ async function openCarnet(env, passphrase) {
   let key;
   try {
     key = env.v === 1 ? await carnetDeriveKey(passphrase, salt, kdf.iterations, "decrypt") : await carnetArgon2Key(passphrase, salt, kdf, "decrypt");
-  } catch (e) { throw bad(); }
+  } catch (e) { throw e && e.message === "kdf-failed" ? e : bad(); }
   let plain;
   try { plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data); } catch (e) { throw new Error("bad-passphrase"); }
   try { return JSON.parse(new TextDecoder().decode(plain)); } catch (e) { throw bad(); }

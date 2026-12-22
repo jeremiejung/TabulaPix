@@ -243,12 +243,23 @@ function renderImportChoice() {
   $id("importExport").hidden = (add && carnet !== "replace") || Boolean(pendingImport.share); // Remplacer : de quoi garder la configuration actuelle
   if (carnet) changes += 1; // le carnet à écrire compte comme un changement
   // Rien de coché mais un carnet dans le fichier : dire pourquoi il n'est pas pris (déjà le même ici, ou case à cocher).
+  // Fichier du carnet seul : la phrase seule ; sinon, ajoutée au message habituel.
   const carnetWhy = !fc || carnet ? "" : sameCarnet ? t("backup.carnet.same") : t("backup.carnet.tick");
-  const nothing = !parts.length && !carnet ? (carnetWhy || t("backup.nothing")) : !changes ? t(pendingImport.share ? "share.add.nothing" : add ? "backup.add.nothing" : "backup.replace.nothing") : "";
-  $id("importConfirmText").textContent = nothing || t(pendingImport.share ? "share.add.text" : add ? "backup.add.text" : "backup.replace.text");
+  const nothing = !parts.length && !carnet ? (carnetOnly && carnetWhy ? carnetWhy : [t("backup.nothing"), carnetWhy].filter(Boolean).join(" "))
+    : !changes ? t(pendingImport.share ? "share.add.nothing" : add ? "backup.add.nothing" : "backup.replace.nothing") : "";
+  const replacing = carnet === "replace"; // le carnet d'ici sera écrasé : bouton rouge, et dit
   const ok = $id("importOk");
-  ok.textContent = t(add ? "backup.add.ok" : "backup.replace.ok");
-  ok.className = add ? "primary" : "danger";
+  if (carnetOnly) {
+    // Carnet seul : titre, texte et bouton du carnet, quel que soit le mode.
+    $id("importTitleText").textContent = t(replacing ? "backup.carnetOnly.replaceTitle" : "backup.carnetOnly.title");
+    $id("importConfirmText").textContent = nothing || t(replacing ? "backup.carnetOnly.replaceText" : "backup.carnetOnly.restoreText");
+    ok.textContent = t(replacing ? "backup.carnetOnly.replaceOk" : "backup.carnetOnly.restoreOk");
+  } else {
+    $id("importConfirmText").textContent = nothing || (t(pendingImport.share ? "share.add.text" : add ? "backup.add.text" : "backup.replace.text") + (replacing ? " " + t("backup.carnet.willReplace") : ""));
+    ok.textContent = t(add ? "backup.add.ok" : "backup.replace.ok");
+  }
+  ok.className = (add || carnetOnly) && !replacing ? "primary" : "danger";
+  importConfirm.setAttribute("role", ok.className === "danger" ? "alertdialog" : "dialog");
   ok.disabled = Boolean(nothing);
   ok.hidden = false;
   $id("importCancel").textContent = t("backup.replace.cancel");
@@ -288,8 +299,9 @@ async function showImportConfirm(result, { focus = true } = {}) {
   if (pendingImport !== result) return; // un autre fichier choisi entre-temps
   const s = result.summary;
   // Code de partage : toujours « Ajouter » (rien n'est retiré ni modifié chez l'utilisateur).
-  const previous = result.share ? { mode: "add", parts: IMPORT_ADD_DEFAULT, settings: IMPORT_SETTINGS }
-    : importChoice || { mode: "add", parts: IMPORT_ADD_DEFAULT, settings: IMPORT_SETTINGS }; // le mode sans risque d'abord
+  // Nouveau fichier : toujours « Ajouter » d'abord (le mode sans risque) ; un changement de langue garde le choix.
+  const safe = { mode: "add", parts: IMPORT_ADD_DEFAULT, settings: IMPORT_SETTINGS };
+  const previous = result.share || !importChoice || (focus && importChoice.mode !== "add") ? safe : importChoice;
   importConfirm.classList.toggle("share-mode", Boolean(result.share));
   for (const r of importConfirm.querySelectorAll('input[name="importMode"]')) r.checked = r.value === previous.mode;
   const checkbox = (value, checked, onChange) => {
@@ -589,6 +601,13 @@ $id("factoryExport").addEventListener("click", async () => {
   flash(t("backup.exported", { file: await exportConfig() }), $id("factoryMsg"), "ok");
 });
 $id("factoryOk").addEventListener("click", async () => {
+  // Un carnet créé depuis l'ouverture de la boîte (autre onglet) : le mot est demandé avant d'effacer.
+  if ($id("factoryWordLine").hidden && (await chrome.storage.local.get(CARNET_KEY))[CARNET_KEY] !== undefined) {
+    $id("factoryWordLine").hidden = false;
+    armEraseWord($id("factoryWordLabel"), $id("factoryWord"), $id("factoryOk"));
+    $id("factoryWord").focus();
+    return;
+  }
   if (!$id("factoryWordLine").hidden && !eraseWordMatches($id("factoryWord").value)) return;
   for (const origin of await optionalOriginsGranted()) {
     try { await chrome.permissions.remove({ origins: [origin] }); } catch (_) { /* déjà retirée */ }

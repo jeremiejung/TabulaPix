@@ -70,6 +70,8 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
   check('v2 : nom de dérivation inconnu refusé', (await errOf({ ...v2.e, kdf: { ...v2.e.kdf, name: 'PBKDF2' } })) === 'bad-envelope');
   check('v2 : réglages non entiers refusés', (await errOf({ ...v2.e, kdf: { ...v2.e.kdf, m: '65536' } })) === 'bad-envelope');
   check('v2 : copie propre (cleanCarnetEnvelope) garde les réglages', await p.evaluate((e) => { const c = cleanCarnetEnvelope({ ...e, extra: 1, kdf: { ...e.kdf, junk: 2 } }); return c && c.v === 2 && JSON.stringify(Object.keys(c.kdf)) === '["name","m","t","p","salt"]' && !('extra' in c); }, v2.e));
+  const kdfErr = await p.evaluate(async (e) => { const o = hashwasm.argon2id; hashwasm.argon2id = async () => { throw new RangeError('WebAssembly.Memory'); }; try { await openCarnet(e, 'phrase longue'); return 'ok'; } catch (x) { return x.message; } finally { hashwasm.argon2id = o; } }, v2.e);
+  check('v2 : échec du calcul de la clé (mémoire) : kdf-failed, pas « abîmé », message à part', kdfErr === 'kdf-failed' && await p.evaluate(() => errText(new Error('kdf-failed'), 'unlock') === t('carnet.err.kdf') && !/abîm|illisible/.test(t('carnet.err.kdf'))), kdfErr);
   check('vendor : WebAssembly autorisé par la CSP (wasm-unsafe-eval seulement)', await p.evaluate(() => chrome.runtime.getManifest().content_security_policy.extension_pages === "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'none'"));
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();

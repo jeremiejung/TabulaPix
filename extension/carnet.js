@@ -110,7 +110,7 @@ function errText(err, action) {
   return t({
     "bad-passphrase": "carnet.err.badPass", "bad-envelope": "carnet.err.badEnvelope", exists: "carnet.err.exists",
     locked: "carnet.err.locked", "name-required": "carnet.err.name",
-    stale: "carnet.lock.changed", erased: "carnet.err.erased",
+    stale: "carnet.lock.changed", erased: "carnet.err.erased", "kdf-failed": "carnet.err.kdf",
   }[code] || "carnet.err." + action);
 }
 // Ligne d'état sous la liste ; kind "sr" : annoncée aux lecteurs d'écran seulement (déjà visible ailleurs).

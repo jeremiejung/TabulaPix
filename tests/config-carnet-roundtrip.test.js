@@ -95,6 +95,8 @@ const T = { timeout: 15000 };
   const bx = await p.evaluate(() => ({ row: !document.getElementById('importCarnetReplaceRow').hidden, checked: document.getElementById('importCarnetReplace').checked, text: document.getElementById('importConfirmText').textContent, dis: document.getElementById('importOk').disabled }));
   check('(b) carnet ici : « Remplacer le carnet de cet ordinateur » non cochée, et la boîte dit de la cocher', bx.row && !bx.checked && bx.dis && /cochez « Remplacer le carnet/.test(bx.text), JSON.stringify(bx));
   await p.check('#importCarnetReplace'); await p.waitForTimeout(150);
+  const rep = await p.evaluate(() => ({ title: document.getElementById('importTitleText').textContent, text: document.getElementById('importConfirmText').textContent, ok: document.getElementById('importOk').textContent, cls: document.getElementById('importOk').className, role: document.getElementById('importConfirm').getAttribute('role') }));
+  check('(b) carnet seul, « Remplacer » cochée : titre, texte et bouton rouge « Remplacer le carnet »', rep.title === 'Remplacer le carnet de photographes ?' && /sera remplacé par celui du fichier/.test(rep.text) && rep.ok === 'Remplacer le carnet' && rep.cls === 'danger' && rep.role === 'alertdialog', JSON.stringify(rep));
   await p.click('#importOk'); await p.waitForTimeout(800);
   check('(b) case cochée : carnet remplacé par celui du fichier', (await all()).carnet.data === shareFile.data && !('kind' in (await all()).carnet));
   await c.goto(CAR); await c.waitForSelector('#lockView:not([hidden])', T);
@@ -106,6 +108,8 @@ const T = { timeout: 15000 };
   await openSettings();
   await p.setInputFiles('#importFile', { name: 'tabulapix-carnet.json', mimeType: 'application/json', buffer: shareBuf });
   await p.waitForSelector('#importConfirm:not([hidden])', T); await p.waitForTimeout(200);
+  const rest = await p.evaluate(() => ({ title: document.getElementById('importTitleText').textContent, text: document.getElementById('importConfirmText').textContent, ok: document.getElementById('importOk').textContent, cls: document.getElementById('importOk').className, role: document.getElementById('importConfirm').getAttribute('role') }));
+  check('(b) carnet seul, sans carnet ici : « Restaurer le carnet », bouton principal', rest.title === 'Restaurer le carnet de photographes ?' && /ne contient que le carnet/.test(rest.text) && rest.ok === 'Restaurer le carnet' && rest.cls === 'primary', JSON.stringify(rest));
   check('(b) sans carnet ici : restauration annoncée', await p.evaluate(() => !document.getElementById('importCarnetNew').hidden && !document.getElementById('importOk').disabled));
   await p.click('#importOk'); await p.waitForTimeout(800);
   const stB = await all();
@@ -130,6 +134,19 @@ const T = { timeout: 15000 };
   await c.fill('#pass1', 'ancienne phrase longue'); await c.click('#lockGo'); await c.waitForSelector('body:not(.locked)', T);
   await c.waitForTimeout(1500);
   check('ancien fichier v1 : ouvert, puis re-scellé en v2', await c.evaluate(() => Carnet.list()[0].lastName) === 'Ancien' && (await all()).carnet.v === 2);
+
+  // Fichier complet avec un autre carnet, « Remplacer le carnet » cochée en mode Ajouter : bouton rouge, et dit.
+  await importPath(path);
+  await p.check('#importCarnetReplace'); await p.waitForTimeout(150);
+  const full = await p.evaluate(() => ({ title: document.getElementById('importTitleText').textContent, text: document.getElementById('importConfirmText').textContent, ok: document.getElementById('importOk').textContent, cls: document.getElementById('importOk').className, role: document.getElementById('importConfirm').getAttribute('role') }));
+  check('fichier complet, carnet remplacé (mode Ajouter) : bouton rouge et la ligne qui le dit', full.cls === 'danger' && /sera aussi remplacé par celui du fichier/.test(full.text), JSON.stringify(full));
+  // Mode « Remplacer » choisi pour un fichier : le fichier suivant repart en « Ajouter ».
+  await p.click('input[name="importMode"][value="replace"]'); await p.waitForTimeout(100);
+  await p.click('#importCancel');
+  await p.setInputFiles('#importFile', path);
+  await p.waitForSelector('#importConfirm:not([hidden])', T); await p.waitForTimeout(200);
+  check('nouveau fichier : le mode repart en « Ajouter »', await p.evaluate(() => document.querySelector('input[name="importMode"]:checked').value === 'add'));
+  await p.click('#importCancel');
 
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();

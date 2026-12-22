@@ -460,6 +460,14 @@ const I18N = {
     "backup.nothing": "Cochez au moins un élément à importer.",
     "erase.word": "EFFACER",
     "erase.word.label": "Pour confirmer, tapez {word} :",
+    "backup.carnetOnly.title": "Restaurer le carnet de photographes ?",
+    "backup.carnetOnly.replaceTitle": "Remplacer le carnet de photographes ?",
+    "backup.carnetOnly.restoreText": "Ce fichier ne contient que le carnet de photographes (chiffré). Il sera restauré sur cet ordinateur et s'ouvrira avec la phrase secrète utilisée lors de l'export.",
+    "backup.carnetOnly.replaceText": "Le carnet de photographes de cet ordinateur sera remplacé par celui du fichier, sans retour possible (exportez d'abord pour le garder).",
+    "backup.carnetOnly.restoreOk": "Restaurer le carnet",
+    "backup.carnetOnly.replaceOk": "Remplacer le carnet",
+    "backup.carnet.willReplace": "Le carnet de photographes de cet ordinateur sera aussi remplacé par celui du fichier.",
+    "carnet.err.kdf": "Le calcul de la clé n'a pas pu se faire (mémoire insuffisante ?). Rien n'a été modifié : fermez d'autres onglets, puis réessayez.",
     "backup.carnet.same": "Le carnet de photographes de ce fichier est déjà celui de cet ordinateur : rien à importer.",
     "backup.carnet.tick": "Pour importer le carnet de photographes de ce fichier, cochez « Remplacer le carnet de cet ordinateur ».",
     "backup.carnet.fileBad": "Ce fichier de carnet est abîmé ou d'un format inconnu : il ne peut pas être importé.",
@@ -1159,6 +1167,14 @@ const I18N = {
     "backup.nothing": "Tick at least one item to import.",
     "erase.word": "DELETE",
     "erase.word.label": "To confirm, type {word}:",
+    "backup.carnetOnly.title": "Restore the photographer address book?",
+    "backup.carnetOnly.replaceTitle": "Replace the photographer address book?",
+    "backup.carnetOnly.restoreText": "This file only contains the photographer address book (encrypted). It will be restored on this computer and will open with the passphrase used at export.",
+    "backup.carnetOnly.replaceText": "The photographer address book on this computer will be replaced by the one in the file, with no way back (export first to keep it).",
+    "backup.carnetOnly.restoreOk": "Restore the address book",
+    "backup.carnetOnly.replaceOk": "Replace the address book",
+    "backup.carnet.willReplace": "The photographer address book on this computer will also be replaced by the one in the file.",
+    "carnet.err.kdf": "The key could not be computed (not enough memory?). Nothing was changed: close other tabs, then try again.",
     "backup.carnet.same": "The photographer address book in this file is already the one on this computer: nothing to import.",
     "backup.carnet.tick": "To import the photographer address book in this file, tick “Replace the address book on this computer”.",
     "backup.carnet.fileBad": "This address book file is damaged or in an unknown format: it cannot be imported.",
@@ -1441,5 +1457,11 @@ function applyI18n(root = document) {
   root.querySelectorAll("[data-i18n-title]").forEach((el) => {
     el.title = t(el.dataset.i18nTitle);
     if (el.hasAttribute("aria-label")) el.setAttribute("aria-label", el.title);
+  });
+  // Mot à taper avant un effacement : consigne et mot attendu dans la nouvelle langue, bouton recalculé.
+  root.querySelectorAll("[data-erase-word]").forEach((el) => {
+    el.textContent = t("erase.word.label", { word: t("erase.word") });
+    const input = document.getElementById(el.htmlFor);
+    if (input) input.dispatchEvent(new Event("input"));
   });
 }
