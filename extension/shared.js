@@ -665,6 +665,19 @@ function parseCarnetFileImport(file) {
   if (r.error || !r.carnet) return { error: "backup.carnet.fileBad" };
   return { ...r, carnet: { ...r.carnet, tiles: undefined }, carnetFile: true };
 }
+// Effacement définitif (carnet, configuration d'usine avec un carnet) : un mot à taper d'abord, « EFFACER » ou
+// "DELETE" selon la langue de l'interface, sans tenir compte de la casse ni des espaces autour.
+const eraseWordMatches = (v) => String(v || "").trim().toLowerCase() === t("erase.word").toLowerCase();
+// Prépare le champ (vide, consigne dans la langue du moment) ; le bouton reste grisé tant que le mot ne correspond pas.
+function armEraseWord(label, input, button) {
+  label.textContent = t("erase.word.label", { word: t("erase.word") });
+  input.value = "";
+  button.disabled = true;
+  if (!input.dataset.wired) {
+    input.dataset.wired = "1";
+    input.addEventListener("input", () => { button.disabled = !eraseWordMatches(input.value); });
+  }
+}
 const FOLDERS_KEY = "agencyFolders";     // [ { id, name, color?, collapsed?, hidden? } ]
 const FOLDER_OF_KEY = "agencyFolderOf";  // { idAgence: idDossier }
 const STORAGE_KEYS = {

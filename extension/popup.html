@@ -233,6 +233,7 @@
     <div id="carnetEraseConfirm" class="replace-box" role="alertdialog" aria-labelledby="carnetEraseTitle" aria-describedby="carnetEraseText" hidden>
       <p id="carnetEraseTitle" class="replace-title"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.5l6 11H2z"/><path d="M8 6.5v3.2M8 11.6v.1"/></svg><span data-i18n="carnet.erase.title">Effacer le carnet de photographes ?</span></p>
       <p id="carnetEraseText"><span data-i18n="carnet.erase.text">L'effacement est définitif : les fiches ne pourront pas être récupérées, même avec la phrase secrète. Gardez d'abord une copie (fichier chiffré).</span></p>
+      <p class="erase-word"><label for="carnetEraseWord" id="carnetEraseWordLabel"></label> <input id="carnetEraseWord" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters"></p>
       <div class="replace-actions">
         <button type="button" id="carnetEraseOpen" class="secondary" data-i18n="carnet.erase.optHint">Ouvrir le carnet pour exporter</button>
         <button type="button" id="carnetEraseOk" class="danger" data-i18n="carnet.erase.go">Effacer le carnet</button>
@@ -326,6 +327,7 @@
       <p id="factoryConfirmTitle" class="replace-title"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.5l6 11H2z"/><path d="M8 6.5v3.2M8 11.6v.1"/></svg><span data-i18n="factory.confirm.title">Tout effacer et revenir à la configuration d'usine ?</span></p>
       <p id="factoryConfirmLead" data-i18n="factory.confirm.lead">Seront effacés, sans retour possible :</p>
       <ul id="factoryList" class="factory-list"></ul>
+      <p id="factoryWordLine" class="erase-word" hidden><label for="factoryWord" id="factoryWordLabel"></label> <input id="factoryWord" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters"></p>
       <p id="factoryMsg" class="status ok" role="status"></p>
       <div class="replace-actions">
         <button type="button" id="factoryExport" class="secondary" data-i18n="backup.exportFirst">Exporter d'abord</button>

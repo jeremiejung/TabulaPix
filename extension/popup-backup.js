@@ -573,6 +573,11 @@ $id("factoryBtn").addEventListener("click", async () => {
   items.push(t("factory.fx.always"));
   $id("factoryList").replaceChildren(...items.map((text) => { const li = document.createElement("li"); li.textContent = text; return li; }));
   $id("factoryMsg").textContent = "";
+  // Un carnet existe : il part avec le reste, sans retour possible ; le mot à taper d'abord.
+  const withCarnet = st[CARNET_KEY] !== undefined;
+  $id("factoryWordLine").hidden = !withCarnet;
+  if (withCarnet) armEraseWord($id("factoryWordLabel"), $id("factoryWord"), $id("factoryOk"));
+  else $id("factoryOk").disabled = false;
   $id("factoryBtn").hidden = true;
   factoryBox.hidden = false;
   factoryBox.scrollIntoView({ block: "nearest" });
@@ -584,6 +589,7 @@ $id("factoryExport").addEventListener("click", async () => {
   flash(t("backup.exported", { file: await exportConfig() }), $id("factoryMsg"), "ok");
 });
 $id("factoryOk").addEventListener("click", async () => {
+  if (!$id("factoryWordLine").hidden && !eraseWordMatches($id("factoryWord").value)) return;
   for (const origin of await optionalOriginsGranted()) {
     try { await chrome.permissions.remove({ origins: [origin] }); } catch (_) { /* déjà retirée */ }
   }

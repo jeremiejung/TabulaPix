@@ -191,6 +191,7 @@
     <form id="erForm" method="dialog" novalidate>
       <h2 id="erTitle" data-i18n="carnet.erase.title">Effacer le carnet de photographes ?</h2>
       <p id="erText" class="help"><span data-i18n="carnet.erase.text">L'effacement est définitif : les fiches ne pourront pas être récupérées, même avec la phrase secrète. Gardez d'abord une copie (fichier chiffré).</span> <span id="erHint"></span></p>
+      <p class="erase-word"><label for="erWord" id="erWordLabel"></label> <input id="erWord" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters"></p>
       <p id="erMsg" class="status err" role="alert"></p>
       <div class="acts">
         <button id="eraseExport" type="button" class="secondary" data-i18n="backup.exportFirst">Exporter d'abord</button>

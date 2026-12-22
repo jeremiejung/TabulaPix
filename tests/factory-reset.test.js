@@ -39,6 +39,7 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   check('import annulé : les options reviennent', await p.evaluate(() => !settingsView.classList.contains('importing') && getComputedStyle(document.getElementById('backupTitle')).display !== 'none'));
   // Tout effacer
   await p.click('#factoryBtn'); await p.waitForTimeout(200);
+  check('usine sans carnet : pas de mot à taper, « Tout effacer » actif', !(await p.isVisible('#factoryWord')) && !(await p.isDisabled('#factoryOk')));
   await Promise.all([p.waitForEvent('load').catch(() => {}), p.click('#factoryOk')]);
   await p.waitForTimeout(800);
   const after = await sw.evaluate(async () => Object.keys(await chrome.storage.local.get(null)));

@@ -1138,6 +1138,7 @@ function askErase() {
   $("erHint").textContent = open ? "" : t("carnet.erase.lockHint"); // ouvert : « Exporter d'abord » est là
   $("eraseExport").hidden = !open;
   $("erMsg").textContent = "";
+  armEraseWord($("erWordLabel"), $("erWord"), $("eraseGo")); // « EFFACER » à taper : le bouton reste grisé avant
   $("eraseDialog").showModal();
   $("eraseCancel").focus(); // le choix sans risque d'abord
 }
@@ -1145,12 +1146,13 @@ function askErase() {
 async function onErase(e) {
   e.preventDefault();
   const btn = $("eraseGo");
+  if (!eraseWordMatches($("erWord").value)) { $("erWord").focus(); return; } // Entrée dans le champ avant le mot
   btn.disabled = true; erasing = true;
   try { await Carnet.erase(); } catch (err) {
     erasing = false;
     $("erMsg").textContent = errText(err, "erase");
     return;
-  } finally { btn.disabled = false; }
+  } finally { btn.disabled = !eraseWordMatches($("erWord").value); }
   setTimeout(() => { erasing = false; }, 2000); // au cas où l'avis de stockage n'arriverait pas
   $("eraseDialog").close();
   if (isOpen) onLocked(t("carnet.erase.done"));

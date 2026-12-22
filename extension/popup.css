@@ -695,3 +695,6 @@ html.sel-editing #go { display: none; }
 .import-carnet > .help { margin: 0; font-size: 12.5px; color: CanvasText; }
 .replace-box.share-mode .import-carnet { display: none; }
 .export-carnet-help { margin: 0 0 4px 22px; }
+/* Mot à taper avant un effacement définitif (« EFFACER ») */
+.erase-word { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 8px; }
+.erase-word input { width: 100%; box-sizing: border-box; letter-spacing: .04em; }

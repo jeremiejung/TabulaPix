@@ -619,6 +619,7 @@ function closeCarnetErase(focus = true) {
 }
 carnetErase.addEventListener("click", () => {
   carnetErase.hidden = true;
+  armEraseWord(document.getElementById("carnetEraseWordLabel"), document.getElementById("carnetEraseWord"), document.getElementById("carnetEraseOk"));
   carnetEraseBox.hidden = false;
   carnetEraseBox.scrollIntoView({ block: "nearest" });
   document.getElementById("carnetEraseCancel").focus(); // le choix sans risque d'abord
@@ -627,6 +628,7 @@ document.getElementById("carnetEraseCancel").addEventListener("click", () => clo
 document.getElementById("carnetEraseOpen").addEventListener("click", () => openCarnetPage()); // l'export se fait dans le carnet ouvert
 carnetEraseBox.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); closeCarnetErase(); } });
 document.getElementById("carnetEraseOk").addEventListener("click", async () => {
+  if (!eraseWordMatches(document.getElementById("carnetEraseWord").value)) return;
   await chrome.storage.local.remove(CARNET_KEY); // le carnet seul : réglages et agences ne changent pas
   carnetEraseBox.hidden = true;
   await renderCarnet();

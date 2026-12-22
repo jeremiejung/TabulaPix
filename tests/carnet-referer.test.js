@@ -261,6 +261,7 @@ const waitRule = (sw) => sw.evaluate(async () => { for (let i = 0; i < 50; i++) 
     await f.click('#factoryBtn'); await f.waitForTimeout(300);
     const items = await f.evaluate(() => [...document.querySelectorAll('#factoryList li')].map((l) => l.textContent));
     check('usine : annoncé avec le carnet (accès à tile.openstreetmap.org nommé), pas compté avec les sites', items.some((x) => /carnet de photographes.*l'accès à tile\.openstreetmap\.org/.test(x)) && !items.some((x) => /autorisations de sites/.test(x)), JSON.stringify(items));
+    if (await f.isVisible('#factoryWord')) await f.fill('#factoryWord', 'EFFACER');
     await Promise.all([f.waitForEvent('load').catch(() => {}), f.click('#factoryOk')]);
     await f.waitForTimeout(300);
     check('usine : l’autorisation du serveur de tuiles est retirée', removed.some((x) => (x.origins || []).includes(TILES)), JSON.stringify(removed));
