@@ -11,7 +11,17 @@
 <body class="locked">
   <header class="mast">
     <h1 class="brand"><picture><source media="(prefers-color-scheme: dark)" srcset="icons/icon-16-dark.png 1x, icons/icon-32-dark.png 2x"><img src="icons/icon-16.png" srcset="icons/icon-16.png 1x, icons/icon-32.png 2x" width="16" height="16" alt=""></picture><span>TabulaPix</span><span class="mast-sep" aria-hidden="true">·</span><span data-i18n="carnet.title">Photographes</span></h1>
-    <button id="lockNow" type="button" class="secondary mast-btn" data-i18n="carnet.lockNow">Verrouiller</button>
+    <!-- Outils du carnet : en haut, pour ne pas se perdre sous une longue liste ; l'effacement au bout, en rouge éteint -->
+    <nav class="mast-tools" data-i18n-aria="carnet.tools" aria-label="Outils du carnet">
+      <button id="exportBtn" type="button" class="link inline" data-i18n="carnet.share.export">Exporter…</button><span class="dot" aria-hidden="true">·</span><button id="importBtn" type="button" class="link inline" data-i18n="carnet.share.import">Importer…</button><span class="dot" aria-hidden="true">·</span><button id="vcardBtn" type="button" class="link inline" data-i18n="carnet.vcard.import">Contacts (.vcf)…</button><span class="dot" aria-hidden="true">·</span><button id="changePass" type="button" class="link inline" data-i18n="carnet.changePass.short">Phrase secrète…</button><span class="dot" aria-hidden="true">·</span><button id="eraseBtn" type="button" class="link inline erase" data-i18n="carnet.erase">Effacer le carnet</button>
+      <input id="importFile" type="file" accept=".json,application/json" hidden>
+      <input id="vcardFile" type="file" accept=".vcf,text/vcard,text/x-vcard" multiple hidden>
+    </nav>
+    <div class="mast-lock">
+      <label class="lock-delay"><span data-i18n="carnet.lockDelay">Verrouillage auto</span>
+        <select id="lockDelay"><option value="15" data-i18n="carnet.lockDelay.15">15 min</option><option value="60" data-i18n="carnet.lockDelay.60">1 h</option><option value="240" data-i18n="carnet.lockDelay.240">4 h</option><option value="0" data-i18n="carnet.lockDelay.0">Fermeture de l'onglet</option></select></label>
+      <button id="lockNow" type="button" class="secondary mast-btn" data-i18n="carnet.lockNow">Verrouiller</button>
+    </div>
   </header>
 
   <div class="stage">
@@ -60,15 +70,6 @@
         <ul id="people" data-i18n-aria="carnet.list" aria-label="Fiches"></ul>
         <p id="empty" class="empty" hidden></p>
         <p id="bookMsg" class="status" role="status"></p>
-        <div class="tools">
-          <p class="tools-share"><span class="tools-lbl" data-i18n="carnet.share.label">Partager :</span>
-            <button id="exportBtn" type="button" class="link inline" data-i18n="carnet.share.export">Exporter…</button><span class="dot" aria-hidden="true">·</span><button id="importBtn" type="button" class="link inline" data-i18n="carnet.share.import">Importer…</button><span class="dot" aria-hidden="true">·</span><button id="vcardBtn" type="button" class="link inline" data-i18n="carnet.vcard.import">Contacts (.vcf)…</button>
-            <input id="importFile" type="file" accept=".json,application/json" hidden>
-            <input id="vcardFile" type="file" accept=".vcf,text/vcard,text/x-vcard" multiple hidden>
-          </p>
-          <button id="changePass" type="button" class="link inline" data-i18n="carnet.changePass.short">Phrase secrète…</button>
-          <button id="eraseBtn" type="button" class="link inline erase" data-i18n="carnet.erase">Effacer le carnet</button>
-        </div>
       </div>
 
       <form id="personForm" class="person" novalidate hidden aria-labelledby="pfTitle">
@@ -205,6 +206,7 @@
   <script src="i18n.js"></script>
   <script src="shared.js"></script>
   <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="vendor/hash-wasm/argon2.umd.min.js"></script>
   <script src="carnet-crypto.js"></script>
   <script src="vendor/libphonenumber/libphonenumber-min.js"></script>
   <script src="carnet-fields.js"></script>

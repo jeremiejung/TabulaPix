@@ -691,3 +691,4 @@ html.sel-editing #go { display: none; }
 /* Mot à taper avant un effacement définitif (« EFFACER ») */
 .erase-word { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 8px; }
 .erase-word input { width: 100%; box-sizing: border-box; letter-spacing: .04em; }
+#carnetLockField select { display: block; width: 100%; margin-top: 3px; }

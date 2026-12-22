@@ -112,7 +112,7 @@ const Carnet = (() => {
   function arm() {
     lastActivity = Date.now();
     clearTimeout(timer);
-    timer = setTimeout(() => api.lock(), api.LOCK_MS);
+    timer = api.LOCK_MS > 0 ? setTimeout(() => api.lock(), api.LOCK_MS) : null; // 0 : seulement à la fermeture de l'onglet
   }
   function requireUnlocked() {
     if (passphrase === null) throw new Error("locked");
@@ -142,6 +142,15 @@ const Carnet = (() => {
     return data.people;
   }
   const openPeople = async (env, pass) => (await openList(env, pass)).map(migrate);
+  // Migration v1 → v2 : seulement si le carnet est toujours ouvert dans la même session et inchangé ailleurs (guard).
+  async function resealV1(myGen) {
+    if (gen !== myGen || passphrase === null) return;
+    const pass = passphrase, expect = known;
+    const env = await sealCarnet({ people: people.map((p) => ({ ...p })) }, pass);
+    if (gen !== myGen || passphrase === null) return;
+    await guard(expect);
+    await write(env);
+  }
 
   // Modification validée : exécutée dans la file, à partir de la liste à jour.
   // `fn(base)` renvoie { next, result }. L'écriture a lieu même si le verrou d'inactivité est
@@ -252,7 +261,15 @@ const Carnet = (() => {
   };
 
   const api = {
-    LOCK_MS: 15 * 60 * 1000,
+    LOCK_MS: CARNET_LOCK_DEFAULT * 60 * 1000, // réglable (carnetLockMinutes) : setLockMinutes ; 0 = jamais par inactivité
+
+    // Nouveau délai (Options ou bandeau du carnet) : pris tout de suite, compté depuis la dernière action.
+    setLockMinutes(min) {
+      api.LOCK_MS = carnetLockMinutes(min) * 60 * 1000;
+      if (passphrase === null) return;
+      clearTimeout(timer);
+      timer = api.LOCK_MS > 0 ? setTimeout(() => api.lock(), Math.max(0, lastActivity + api.LOCK_MS - Date.now())) : null;
+    },
     MAX_PLACES,
     normalize, // pour les tests et l'aperçu : la fiche telle qu'elle serait enregistrée
 
@@ -336,11 +353,13 @@ const Carnet = (() => {
       return enqueue(async () => {
         const env = await readEnvelope();
         if (!env) throw new Error("bad-envelope");
-        const list = await openPeople(env, pass); // migration en mémoire : rien n'est écrit au déverrouillage
+        const list = await openPeople(env, pass); // fiches mises à la forme du jour en mémoire seulement
         passphrase = pass;
         people = list;
         known = dataOf(env);
         arm();
+        // Ancien carnet (v1, PBKDF2) : re-scellé une fois en v2 (Argon2id), par la file, juste après le déverrouillage.
+        if (env.v === 1) enqueue(() => resealV1(gen)).catch(() => {}); // échec : il reste en v1, réessayé au prochain déverrouillage
       });
     },
 
@@ -419,7 +438,7 @@ const Carnet = (() => {
 
     // Verrou d'inactivité vérifié à l'horloge (appelé chaque seconde par la page) : un minuteur
     // suspendu pendant la mise en veille ne retarde pas le verrou.
-    checkIdle() { if (passphrase !== null && Date.now() - lastActivity >= api.LOCK_MS) api.lock(); },
+    checkIdle() { if (passphrase !== null && api.LOCK_MS > 0 && Date.now() - lastActivity >= api.LOCK_MS) api.lock(); },
 
     // L'enveloppe `newValue` d'un avis de stockage vient-elle de cette page (écrite, ou déjà lue) ?
     isOwnWrite(env) { const d = dataOf(env); return d !== null && (d === known || written.includes(d)); },

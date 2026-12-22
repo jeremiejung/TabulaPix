@@ -58,7 +58,7 @@ async function addPerson(p, f) {
   const help = await p.textContent('#lockView');
   check('premier usage : créer une phrase', /Créer/.test(help) && (await p.isVisible('#pass2')), help);
   check('aucune récupération possible, dit clairement', /aucune récupération/i.test(help), help);
-  check('création : un exemple de phrase, et quand elle sera redemandée', /par exemple/.test(help) && /après 15 minutes sans activité et quand l'onglet est fermé/.test(help), help);
+  check('création : un exemple de phrase, et quand elle sera redemandée', /par exemple/.test(help) && /après 1 heure sans activité et quand l'onglet est fermé/.test(help), help);
   check('le carnet est caché', !(await p.isVisible('#bookView')));
   await p.fill('#pass1', ''); await p.fill('#pass2', '');
   await p.click('#lockGo');
@@ -168,7 +168,7 @@ async function addPerson(p, f) {
   // --- clavier ---
   await p.evaluate(() => document.activeElement && document.activeElement.blur());
   let reachedWhere = false;
-  for (let i = 0; i < 8 && !reachedWhere; i++) { await p.keyboard.press('Tab'); reachedWhere = await p.evaluate(() => document.activeElement?.id === 'where'); }
+  for (let i = 0; i < 16 && !reachedWhere; i++) { await p.keyboard.press('Tab'); reachedWhere = await p.evaluate(() => document.activeElement?.id === 'where'); }
   check('Tab atteint #where', reachedWhere);
   let inList = false;
   for (let i = 0; i < 4 && !inList; i++) { await p.keyboard.press('Tab'); inList = await p.evaluate(() => !!document.activeElement?.closest('#people li[data-id]')); }

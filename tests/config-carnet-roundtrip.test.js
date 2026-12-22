@@ -117,6 +117,20 @@ const T = { timeout: 15000 };
   await p.waitForTimeout(400);
   check('(b) fichier de carnet abîmé : refusé, dit', /fichier de carnet est abîmé/.test(await p.textContent('#backupMsg')), await p.textContent('#backupMsg'));
 
+  // Ancien fichier de configuration (enveloppe v1, PBKDF2) : toujours importé, et ouvert avec sa phrase.
+  const v1env = await c.evaluate(() => sealCarnet({ people: [{ id: 'p-old', lastName: 'Ancien', firstName: '', created: 1, modified: 1 }] }, 'ancienne phrase longue', 1000));
+  const v1file = { ...fileA, carnet: { envelope: v1env, enabled: true } };
+  await sw.evaluate(() => chrome.storage.local.remove('carnet'));
+  await openSettings();
+  await p.setInputFiles('#importFile', { name: 'v1.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(v1file)) });
+  await p.waitForSelector('#importConfirm:not([hidden])', T); await p.waitForTimeout(200);
+  await p.click('#importOk'); await p.waitForTimeout(800);
+  check('ancien fichier v1 : restauré tel quel', (await all()).carnet && (await all()).carnet.v === 1 && (await all()).carnet.data === v1env.data);
+  await c.goto(CAR); await c.waitForSelector('#lockView:not([hidden])', T);
+  await c.fill('#pass1', 'ancienne phrase longue'); await c.click('#lockGo'); await c.waitForSelector('body:not(.locked)', T);
+  await c.waitForTimeout(1500);
+  check('ancien fichier v1 : ouvert, puis re-scellé en v2', await c.evaluate(() => Carnet.list()[0].lastName) === 'Ancien' && (await all()).carnet.v === 2);
+
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
 })();

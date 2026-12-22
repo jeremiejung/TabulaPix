@@ -217,6 +217,10 @@
     <p id="carnetOnHelp" class="help" data-i18n="carnet.opt.help">Un carnet privé pour retrouver les photographes près d'un lieu.</p>
     <p id="carnetKeep" class="help small" data-i18n="carnet.opt.keep" hidden>Décocher masque le carnet sans l'effacer.</p>
     <p id="carnetWhere" class="help carnet-where" role="status"></p>
+    <div id="carnetLockField" class="field" hidden>
+      <label for="carnetLock" data-i18n="carnet.opt.lock">Verrouillage automatique du carnet</label> <span id="carnetLockSaved" class="saved" role="status"></span>
+      <select id="carnetLock"><option value="15" data-i18n="carnet.opt.lock.15">Après 15 minutes d'inactivité</option><option value="60" data-i18n="carnet.opt.lock.60">Après 1 heure d'inactivité (par défaut)</option><option value="240" data-i18n="carnet.opt.lock.240">Après 4 heures d'inactivité</option><option value="0" data-i18n="carnet.opt.lock.0">Seulement à la fermeture de l'onglet</option></select>
+    </div>
     <p id="carnetOpenLine" hidden><button type="button" id="carnetOpen" class="secondary" data-i18n="carnet.opt.open">Ouvrir le carnet</button></p>
     <div id="carnetPermNote" class="perm-note" hidden><p id="carnetPermText" class="help" data-i18n="carnet.opt.permNote">La carte vient d'OpenStreetMap : Chrome vous demandera de l'autoriser.</p> <button type="button" id="carnetPermAsk" class="secondary" aria-describedby="carnetPermText" data-i18n="carnet.opt.permAsk">Autoriser la carte</button></div>
     <p id="carnetPrivacy" class="help small" data-i18n="carnet.opt.privacy" hidden>OpenStreetMap voit la région affichée, jamais vos fiches.</p>

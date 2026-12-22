@@ -382,7 +382,7 @@ const files = [
   await p.reload();
   await p.waitForSelector('#lockView:not([hidden])', T);
   await unlockUi();
-  check('EN : “Contacts (.vcf)…” under “Share:”', (await p.textContent('#vcardBtn')).trim() === 'Contacts (.vcf)…' && /Share:/.test(await p.textContent('.tools-share')), await p.textContent('#vcardBtn'));
+  check('EN : “Contacts (.vcf)…” in the masthead tools', (await p.textContent('#vcardBtn')).trim() === 'Contacts (.vcf)…' && await p.evaluate(() => document.getElementById('vcardBtn').closest('nav.mast-tools').getAttribute('aria-label') === 'Address book tools'), await p.textContent('#vcardBtn'));
   const enFile = Buffer.from(card0('N:Neu;Ny\nADR:;;;Qzxville;;;France') + card0('N:Petit;Marc\nEMAIL:marc@ex.org') + card0('N:Rep;Ra') + card0('N:Rep;Ra') + card0('EMAIL:x@ex.org'));
   await p.setInputFiles('#vcardFile', [{ name: 'en.vcf', mimeType: 'text/vcard', buffer: enFile }]);
   await p.waitForSelector('#vcardDialog[open]', T);

@@ -158,12 +158,21 @@ async function showLock(note = "") {
   // Création : un exemple de phrase, et quand elle sera redemandée (inactivité, fermeture de l'onglet).
   $("lockExample").hidden = !create;
   if (create) $("pass1").setAttribute("aria-describedby", "lockExample lockWhen"); else $("pass1").removeAttribute("aria-describedby");
-  $("lockWhen").textContent = create ? t("carnet.lock.when", { n: Math.round(Carnet.LOCK_MS / 60000) }) : "";
+  $("lockWhen").textContent = create ? lockWhenText() : "";
   $("strength").textContent = "";
   $("lockView").hidden = false;
   document.body.classList.add("locked");
   $("bookView").inert = true;
   $("pass1").focus();
+}
+
+// Délai du verrou d'inactivité (carnetLockMinutes) : réglé dans les Options ou à côté de « Verrouiller ».
+const lockMinutes = () => Math.round(Carnet.LOCK_MS / 60000);
+const lockWhenText = () => (lockMinutes() ? t("carnet.lock.when", { delay: t("carnet.delay." + lockMinutes()) }) : t("carnet.lock.whenTab"));
+function applyLockMinutes(v) {
+  Carnet.setLockMinutes(carnetLockMinutes(v));
+  $("lockDelay").value = String(lockMinutes());
+  if (lockMode === "create" && !$("lockWhen").hidden && $("lockWhen").textContent) $("lockWhen").textContent = lockWhenText();
 }
 
 // Le carnet vient de se verrouiller : tout ce qui vient des fiches quitte la page.
@@ -828,6 +837,7 @@ function openForm(id) {
   $("formMsg").textContent = "";
   $("pfDelete").hidden = !p;
   $("listPane").hidden = true;
+  document.querySelector(".mast-tools").inert = true; // pas d'import ni d'export pendant la modification d'une fiche
   $("personForm").hidden = false;
   placeMap(); // petit écran : la carte vient près des lieux
   if (places[0]) fillSlot(mainSlot, main); // point déplacé à la main : il le reste
@@ -865,6 +875,7 @@ function closeForm(refocus = true) {
   $("pfSave").disabled = false;
   $("personForm").hidden = true;
   $("listPane").hidden = false;
+  document.querySelector(".mast-tools").inert = false;
   placeMap();
   render();
   if (!refocus) return;
@@ -1187,6 +1198,7 @@ function showOff() {
 let started = false;
 const early = {};
 function onSettingsChanged(c) {
+  if (c[CARNET_LOCK_KEY]) applyLockMinutes(c[CARNET_LOCK_KEY].newValue); // autre onglet, Options : pris tout de suite
   if (!started) {
     for (const k of [CARNET_ON_KEY, CARNET_TILES_KEY]) if (c[k]) early[k] = c[k].newValue;
     return;
@@ -1224,7 +1236,9 @@ function onChangedElsewhere() {
   await loadLang();
   applyI18n();
   document.title = t("carnet.title");
-  const st = { ...(await chrome.storage.local.get([CARNET_ON_KEY, CARNET_TILES_KEY])), ...early };
+  const st = { ...(await chrome.storage.local.get([CARNET_ON_KEY, CARNET_TILES_KEY, CARNET_LOCK_KEY])), ...early };
+  applyLockMinutes(st[CARNET_LOCK_KEY]); // absent : 1 h
+  $("lockDelay").addEventListener("change", () => chrome.storage.local.set({ [CARNET_LOCK_KEY]: Number($("lockDelay").value) }));
   started = true;
   if (st[CARNET_ON_KEY] !== true) return showOff(); // désactivé : ni carte, ni tuile, ni verrou
   map = initMap($("map"), carnetTileUrl(st[CARNET_TILES_KEY]));

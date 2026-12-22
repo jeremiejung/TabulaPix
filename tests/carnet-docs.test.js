@@ -29,10 +29,10 @@ for (const f of FILES) {
 // 2. PRIVACY.md : chiffrement et absence de récupération, en français et en anglais.
 const privacy = read('PRIVACY.md');
 const [fr, en] = privacy.split(/\n---\n/);
-check('PRIVACY fr : AES-256-GCM', /AES-256-GCM/.test(fr));
+check('PRIVACY fr : AES-256-GCM, clé tirée par Argon2id', /AES-256-GCM/.test(fr) && /Argon2id/.test(fr) && !/600 000 itérations, sel/.test(fr));
 check('PRIVACY fr : pas de récupération sans la phrase secrète', /phrase secrète/.test(fr) && /(aucune|pas de) récupération/i.test(fr), '');
 check('PRIVACY fr : carnet absent de l’export et des codes de partage', /export[^\n]*(code|partage)|codes? de partage/i.test(fr));
-check('PRIVACY en : AES-256-GCM', /AES-256-GCM/.test(en));
+check('PRIVACY en : AES-256-GCM, key derived by Argon2id', /AES-256-GCM/.test(en) && /Argon2id/.test(en));
 check('PRIVACY en : no recovery without the passphrase', /passphrase/.test(en) && /no (way to )?recover|cannot be recovered|no recovery/i.test(en));
 check('PRIVACY : serveur de cartes, zone affichée, jamais les fiches', /tile\.openstreetmap\.org/.test(fr) && /tile\.openstreetmap\.org/.test(en));
 
@@ -48,7 +48,7 @@ for (const [f, qCarnet, qDonnees] of [['docs/faq/index.html', /fiches de mes pho
   const page = [...html.matchAll(/<h3 id="[^"]+">([\s\S]*?)<\/h3>\s*<p>([\s\S]*?)<\/p>/g)].map((m) => [unesc(m[1]), unesc(m[2])]);
   check(`FAQ : mêmes questions et mêmes réponses (${qs.length}) : ${f}`, qs.length === page.length && qs.every(([n, t], i) => n === page[i][0] && t === page[i][1]),
     JSON.stringify(qs.map((q, i) => q[0] === (page[i] || [])[0] && q[1] === (page[i] || [])[1] ? null : q[0]).filter(Boolean)));
-  check(`FAQ : question sur la garde des fiches : ${f}`, qs.some(([n, t]) => qCarnet.test(n) && /AES-256/.test(t) && /(phrase|passphrase)/.test(t)));
+  check(`FAQ : question sur la garde des fiches : ${f}`, qs.some(([n, t]) => qCarnet.test(n) && /AES-256/.test(t) && /Argon2id/.test(t) && /(phrase|passphrase)/.test(t)));
   const d = qs.find(([n]) => qDonnees.test(n));
   check(`FAQ : « ce qui quitte l’ordinateur » porte la réserve sur la carte : ${f}`, d && RESERVE.test(d[1]) && /OpenStreetMap|tile/i.test(d[1]), d && d[1]);
   check(`FAQ : plus de « Rien. » ni « Nothing. » absolu : ${f}`, d && !/^(Rien|Nothing)\. /.test(d[1]));

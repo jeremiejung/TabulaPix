@@ -8,6 +8,11 @@ const OPTIONS_KEY = "options";
 const CARNET_KEY = "carnet"; // enveloppe chiffrée du carnet de photographes
 const CARNET_ON_KEY = "carnetEnabled";
 const CARNET_TILES_KEY = "carnetTiles"; // adresse des fonds de carte choisie dans les Options (absente : la valeur par défaut)
+// Délai du verrou d'inactivité du carnet, en minutes (0 : seulement à la fermeture de l'onglet). Absent ou inconnu : 60.
+const CARNET_LOCK_KEY = "carnetLockMinutes";
+const CARNET_LOCK_CHOICES = [15, 60, 240, 0];
+const CARNET_LOCK_DEFAULT = 60;
+const carnetLockMinutes = (v) => (CARNET_LOCK_CHOICES.includes(v) ? v : CARNET_LOCK_DEFAULT);
 const CARNET_TILES_DEFAULT = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 // Adresse de fonds de carte acceptée : en https, avec {z}, {x} et {y}, et seulement les repères
 // connus de Leaflet entre accolades. Renvoie le code d'erreur ("https", "invalid", "placeholder",
@@ -622,7 +627,8 @@ const CARNET_ENVELOPE_MAX_B64 = 8 * 1024 * 1024; // données chiffrées d'un car
 const CONFIG_FORMAT_VERSION_BASE = 8; // format écrit sans carnet : lisible tel quel par les versions publiées
 
 // Enveloppe du carnet : vérifie sa forme seulement, sans la déchiffrer (version, dérivation, chiffrement,
-// longueurs du sel et du vecteur, plafond d'itérations). Renvoie { salt, iv, data } en octets, ou lève
+// longueurs du sel et du vecteur, plafonds de la dérivation). v1 : PBKDF2-SHA-256, 10 000 000 itérations au plus ;
+// v2 : Argon2id, mémoire m (Kio) de 8·p à 262 144, passes t de 1 à 10, voies p de 1 à 4. Renvoie { salt, iv, data } en octets, ou lève
 // Error("bad-envelope"). Sert à la page du carnet (avant de déchiffrer) et à l'import de configuration.
 function carnetEnvelopeParts(env) {
   const bad = () => new Error("bad-envelope");
@@ -634,11 +640,12 @@ function carnetEnvelopeParts(env) {
     for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return out;
   };
-  if (!env || typeof env !== "object" || env.v !== 1) throw bad();
+  if (!env || typeof env !== "object" || (env.v !== 1 && env.v !== 2)) throw bad();
   const { kdf, cipher } = env;
-  if (!kdf || !cipher || typeof kdf !== "object" || typeof cipher !== "object") throw bad();
-  if (kdf.name !== "PBKDF2" || kdf.hash !== "SHA-256" || cipher.name !== "AES-GCM") throw bad();
-  if (!Number.isInteger(kdf.iterations) || kdf.iterations < 1 || kdf.iterations > 10000000) throw bad();
+  if (!kdf || !cipher || typeof kdf !== "object" || typeof cipher !== "object" || cipher.name !== "AES-GCM") throw bad();
+  const int = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
+  if (env.v === 1 && (kdf.name !== "PBKDF2" || kdf.hash !== "SHA-256" || !int(kdf.iterations, 1, 10000000))) throw bad();
+  if (env.v === 2 && (kdf.name !== "Argon2id" || !int(kdf.p, 1, 4) || !int(kdf.t, 1, 10) || !int(kdf.m, 8 * kdf.p, 262144))) throw bad();
   if (typeof env.data !== "string" || env.data.length > CARNET_ENVELOPE_MAX_B64) throw bad(); // avant atob : trop gros pour le stockage
   const salt = bytes(kdf.salt), iv = bytes(cipher.iv), data = bytes(env.data);
   if (salt.length !== 16 || iv.length !== 12 || data.length < 16) throw bad();
@@ -652,7 +659,9 @@ function carnetTilesHost(url) {
 // Copie propre d'une enveloppe valable (seulement ses champs connus), ou null.
 function cleanCarnetEnvelope(env) {
   try { carnetEnvelopeParts(env); } catch (_) { return null; }
-  return { v: 1, kdf: { name: "PBKDF2", hash: "SHA-256", iterations: env.kdf.iterations, salt: env.kdf.salt }, cipher: { name: "AES-GCM", iv: env.cipher.iv }, data: env.data };
+  const kdf = env.v === 1 ? { name: "PBKDF2", hash: "SHA-256", iterations: env.kdf.iterations, salt: env.kdf.salt }
+    : { name: "Argon2id", m: env.kdf.m, t: env.kdf.t, p: env.kdf.p, salt: env.kdf.salt };
+  return { v: env.v, kdf, cipher: { name: "AES-GCM", iv: env.cipher.iv }, data: env.data };
 }
 // Fichier exporté depuis la page du carnet (kind "tabulapix-carnet") : importable aussi par les Options, comme un
 // fichier de configuration qui ne contiendrait que le carnet. L'enveloppe est gardée telle quelle : elle s'ouvre avec

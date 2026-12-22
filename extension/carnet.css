@@ -26,12 +26,24 @@ button, input, textarea { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 /* Bandeau, comme celui de la fenêtre et du site : filet épais, logo 16 px, nom, filet fin ; « Verrouiller » à droite. */
 .mast { display: flex; align-items: center; gap: 12px; margin: 10px 16px 0; padding: 7px 0; border-top: 4px solid var(--ink); border-bottom: 1px solid var(--ink); }
-.brand { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; margin: 0; font-size: 16px; font-weight: 750; letter-spacing: -.01em; }
+.brand { flex: none; min-width: 0; display: flex; align-items: center; gap: 7px; margin: 0; font-size: 16px; font-weight: 750; letter-spacing: -.01em; }
 .brand picture { display: flex; flex: none; }
 .brand img { width: 16px; height: 16px; }
 .mast-sep { color: var(--muted); font-weight: 400; }
 .mast-btn { min-height: 28px; padding: 0 10px; font-size: 12px; }
-body.locked #lockNow { visibility: hidden; } /* rien à verrouiller (verrou, carnet désactivé) ; sa place reste : le bandeau ne bouge pas */
+body.locked #lockNow, body.locked .mast-tools, body.locked .lock-delay { visibility: hidden; } /* rien à verrouiller (verrou, carnet désactivé) ; sa place reste : le bandeau ne bouge pas */
+/* Outils dans le bandeau, après le nom : liens séparés de points ; « Effacer le carnet » au bout, en rouge éteint.
+   Étroit : ils passent sur une seconde ligne, sous le nom, et s'y replient. */
+.mast { flex-wrap: wrap; row-gap: 2px; }
+.mast-tools { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; padding-left: 6px; border-left: 1px solid var(--hair); font-size: 12px; }
+.mast-tools .dot { color: var(--muted); }
+.mast-tools .erase { color: var(--err-muted); }
+.mast-lock { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.lock-delay { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
+.lock-delay select { min-height: 28px; padding: 0 4px; border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: var(--r-control); background: var(--card); color: var(--ink); font: inherit; font-size: 12px; }
+@media (max-width: 760px) {
+  .mast-tools { order: 3; flex-basis: 100%; padding-left: 0; border-left: 0; }
+}
 h2 { margin: 0; font-size: 16px; font-weight: 750; }
 
 /* Champs et boutons, comme dans la fenêtre de TabulaPix. Tailles de texte : celles de la fenêtre (11, 12, 13, 14, 16 px),
@@ -136,12 +148,6 @@ body.locked #bookView { visibility: hidden; }
 .mini:hover { background: color-mix(in srgb, var(--ink) 7%, var(--card)); }
 .empty .link { font-size: inherit; color: var(--ink); }
 .empty { margin: 12px 0 0; padding: 10px; font-size: 13px; color: var(--muted); border: 1px dashed color-mix(in srgb, var(--ink) 28%, transparent); border-radius: var(--r-control); }
-/* Outils sous la liste : partage groupé, phrase secrète à côté, l'effacement seul au bout, en rouge éteint */
-.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; margin: 16px 0 0; padding-top: 8px; border-top: 1px solid var(--hair); font-size: 12px; }
-.tools-share { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; margin: 0; }
-.tools-lbl { color: var(--muted); }
-.tools .dot { color: var(--muted); }
-.tools .erase { margin-left: auto; color: var(--err-muted); }
 
 /* Suppression annulable : la ligne laisse place à « supprimée — Annuler » */
 .undo-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 4px 4px 4px 10px; font-size: 12px; color: var(--muted); border: 1px dashed color-mix(in srgb, var(--ink) 30%, transparent); border-radius: var(--r-control); }
@@ -235,3 +241,4 @@ dialog::backdrop { background: rgb(20 20 20 / .35); }
 /* Mot à taper avant d'effacer le carnet (« EFFACER ») */
 .erase-word { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 0; }
 .erase-word input { width: 100%; box-sizing: border-box; letter-spacing: .04em; }
+.mast-tools[inert] { opacity: .45; } /* fiche en cours de modification : outils en attente */

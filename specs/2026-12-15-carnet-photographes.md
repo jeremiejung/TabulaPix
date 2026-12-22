@@ -84,11 +84,12 @@ Jérémie a choisi A : c'est une fonction de TabulaPix, au plus près de l'usage
 
 ### Chiffrement
 
-- Le chiffrement utilise WebCrypto, intégré à Chrome : AES-256-GCM, avec une clé dérivée de la phrase secrète par PBKDF2-SHA-256 (au moins 600 000 itérations) et un sel aléatoire. Un IV neuf est tiré à chaque enregistrement.
+- Le chiffrement utilise WebCrypto, intégré à Chrome : AES-256-GCM, avec une clé de 32 octets tirée de la phrase secrète par Argon2id (hash-wasm 4.13.0, MIT, copié dans `extension/vendor/hash-wasm/`, SHA-256 épinglé dans `tools/argon2/`) : m = 65 536 Kio, t = 3, p = 1, sel aléatoire de 16 octets. Un IV neuf est tiré à chaque enregistrement. Enveloppe `v: 2`, `kdf: { name: "Argon2id", m, t, p, salt }` ; bornes à la lecture : m ≤ 262 144, t ≤ 10, p ≤ 4. WebAssembly demande `'wasm-unsafe-eval'` dans le `script-src` des pages de l'extension, et rien d'autre.
+  - Enveloppe `v: 1` (PBKDF2-SHA-256, 600 000 itérations) : lue seulement ; un carnet v1 est re-scellé en v2 une fois, au premier déverrouillage réussi, par la file d'écriture. Les fichiers v1 (export du carnet, configuration) s'importent toujours. Les versions antérieures de cette branche ne lisent pas la v2.
   - C'est du chiffrement symétrique : face à un ordinateur quantique, AES-256 garde l'équivalent de 128 bits de sécurité, ce qui est considéré comme sûr.
 - **Phrase secrète** : elle est choisie à la première utilisation et n'est jamais enregistrée. Une phrase longue est recommandée, avec une indication de solidité. Il n'existe aucune récupération possible, et c'est dit clairement.
 - **Stockage** : `chrome.storage.local` ne contient que l'enveloppe chiffrée. Format versionné, par exemple `{ v: 1, kdf: { name, hash, iterations, salt }, cipher: { name, iv }, data }`, en base64.
-- **Déverrouillage** : le carnet se déverrouille une fois par ouverture de la page. Il se reverrouille au bout de 15 minutes d'inactivité et à la fermeture de l'onglet. Les données en clair ne vivent qu'en mémoire, dans la page carnet.
+- **Déverrouillage** : le carnet se déverrouille une fois par ouverture de la page. Il se reverrouille après un délai d'inactivité réglable (`carnetLockMinutes` : 15 min, 1 h par défaut, 4 h, ou 0 = seulement à la fermeture de l'onglet ; absent = 60), réglé dans les Options et à côté de « Verrouiller », vérifié à l'horloge (mise en veille comprise), et à la fermeture de l'onglet. Les données en clair ne vivent qu'en mémoire, dans la page carnet.
 - **Changer la phrase secrète** : possible depuis le carnet. Il faut l'ancienne phrase.
 
 ### Partage et sauvegarde
@@ -148,7 +149,7 @@ Un carnet commun du service : un fichier chiffré posé sur un dossier partagé 
 - Le détail de la mise en page, des états vides, des messages et des icônes, dans l'identité de TabulaPix (`DESIGN.md`).
 - La réduction exacte de la liste de villes, et son format compact pour un chargement rapide.
 - Le regroupement des points proches sur la carte, si nécessaire. Sans nouvelle bibliothèque de préférence.
-- Le nombre d'itérations PBKDF2 au-delà du minimum, selon le temps de déverrouillage mesuré (cible : moins d'une seconde).
+- Réglages Argon2id selon le temps de déverrouillage mesuré (cible : moins de 1,5 s ; mesuré à environ 0,27 s en Chromium sans affichage, 4 cœurs).
 - Le découpage du code (par exemple `carnet.html`, `carnet.js`, `carnet-crypto.js`, `carnet-geo.js`) et les tests, à ajouter dans `tests/`.
 
 ## Évolutions
