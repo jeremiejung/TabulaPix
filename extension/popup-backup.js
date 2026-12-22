@@ -17,7 +17,7 @@ document.getElementById("restoreRemoved").addEventListener("click", async () => 
   await chrome.storage.local.set({ [REMOVED_KEY]: removed.filter((id) => !restorable.has(id)) });
   await renderRemoved();
   const done = document.getElementById("restoreMsg");
-  flash(t(n === 1 ? "opt.removed.restored.one" : "opt.removed.restored.many", { n }), done, "ok");
+  flash(tn("opt.removed.restored", n, { n }), done, "ok");
   flashEl(done);
 
 });
@@ -125,7 +125,7 @@ let importChoice = null;  // { mode, parts } choisis dans la boîte (gardés si 
 const importMode = () => importConfirm.querySelector('input[name="importMode"]:checked').value;
 // Effets de l'import, calculés d'après la configuration actuelle (importCurrent).
 let importCurrent = {};
-const fxNames = (list) => (list.length ? " (" + list.slice(0, 3).join(", ") + (list.length > 3 ? ", …" : "") + ")" : "");
+const fxNames = (list) => (list.length ? " (" + shortList(list, 3, () => ", …") + ")" : "");
 const fxJoin = (items) => items.filter(Boolean).join(" · ") || t("backup.fx.none");
 // Bilan d'un ajout (fichier ou code), en phrases avec les noms ; rien à zéro.
 function addedLines(r) {
@@ -311,7 +311,7 @@ function renderShareView(fx, nothing) {
   const info = pendingImport.shareInfo || { folder: null, agencies: [] };
   const n = info.agencies.length;
   $id("importTitleText").textContent = t("share.view.title");
-  const has = info.folder ? t(n === 1 ? "share.has.folder.one" : "share.has.folder.many", { name: info.folder, n })
+  const has = info.folder ? tn("share.has.folder", n, { name: info.folder, n })
     : n === 1 ? t("share.has.one", { name: info.agencies[0] }) : t("share.has.many", { n });
   // Tous les noms (un code en contient peu) ; au-delà de 12, la fin est résumée.
   const names = info.agencies.length > 12 ? info.agencies.slice(0, 12).concat("…") : info.agencies;

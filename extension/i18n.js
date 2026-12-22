@@ -1590,6 +1590,11 @@ const resolveLang = (choice) => (LANGS.includes(choice) ? choice : browserLang()
 let LANG = browserLang();
 
 // Texte traduit ; {nom} est remplacé par vars.nom ({{nom}} donne {valeur}).
+// Texte au singulier (« clé.one ») ou au pluriel (« clé.many ») selon n. zeroOne : en français, 0 prend le singulier
+// (règle du carnet : « 0 fiche ») ; sans lui, 0 prend le pluriel (règle de la fenêtre).
+function tn(key, n, vars, { zeroOne = false } = {}) {
+  return t(key + (n === 1 || (zeroOne && LANG === "fr" && n === 0) ? ".one" : ".many"), vars);
+}
 function t(key, vars) {
   let s = (I18N[LANG] && I18N[LANG][key]) ?? I18N.fr[key] ?? key;
   // Une seule passe : une valeur insérée (un nom choisi par l'utilisateur, ex. « {name} »)

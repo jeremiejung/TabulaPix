@@ -642,6 +642,9 @@ async function readJsonFile(file) {
   if (file.size > CONFIG_FILE_MAX_BYTES) return { error: "size" };
   try { return { data: JSON.parse(await file.text()) }; } catch (_) { return { error: "json" }; }
 }
+// Liste de noms raccourcie : les `max` premiers, séparés par des virgules, puis tail(nombre restant) s'il en reste
+// (chaque liste garde sa façon de dire la suite).
+const shortList = (names, max, tail) => names.slice(0, max).join(", ") + (names.length > max ? tail(names.length - max) : "");
 // Nom daté d'un fichier exporté : « tabulapix-config-AAAA-MM-JJ.json », « tabulapix-carnet-… ».
 const datedName = (kind) => `tabulapix-${kind}-${new Date().toISOString().slice(0, 10)}.json`;
 // Téléchargement d'un texte (aucun envoi nulle part).
@@ -1340,6 +1343,12 @@ const CARNET_PENDING_MS = 10 * 60 * 1000;
 // jusqu'à ce que le carnet ouvert ait ajouté ses fiches (ou que l'aperçu soit annulé).
 const CARNET_PENDING_ENV_KEY = "carnetPendingEnvelope";
 
+// Réglage lu une fois puis suivi (autre fenêtre, import, configuration d'usine) : apply(valeur) à chaque fois.
+function watchSetting(key, apply) {
+  chrome.storage.local.get(key).then((d) => apply(d[key]));
+  chrome.storage.local.onChanged.addListener((c) => { if (c[key]) apply(c[key].newValue); });
+}
+
 /* ---------- Messages qui se déroulent (fenêtre et carnet) ----------
    Un message arrive en se déroulant et part en se repliant (sans effet si le système réduit les animations). */
 const MSG_MS = 15000;
@@ -1360,6 +1369,14 @@ function fold(el, done) {
   el._foldEnd = (e) => { if (e.animationName === "fold") { el.removeEventListener("animationend", el._foldEnd); finish(); } };
   el.addEventListener("animationend", el._foldEnd);
 }
+// Ligne d'état (fenêtre et carnet) : texte et sorte (kind "err", "ok", "info" ou "" : gris ; "sr" : pour les lecteurs
+// d'écran seulement ; absent : la classe ne change pas), puis il se déroule et se replie (dismissLater).
+function showStatus(el, text, kind) {
+  clearTimeout(el._msgTimer);
+  if (kind !== undefined) el.className = "status" + (kind && kind !== "info" ? " " + kind : "");
+  el.textContent = text;
+  if (text && kind !== "sr") dismissLater(el, () => { el.textContent = ""; });
+}
 // Message bref : il se déroule, reste 15 s (un long bilan un peu plus, le temps d'être lu), puis se replie ; `done`
 // le retire alors. Remplacé entre-temps, il ne fait rien.
 function dismissLater(el, done) {
@@ -1367,6 +1384,41 @@ function dismissLater(el, done) {
   unfold(el);
   const text = el.textContent;
   el._msgTimer = setTimeout(() => { if (el.textContent === text) fold(el, () => { if (el.textContent === text) done(); }); }, Math.max(MSG_MS, text.length * 70));
+}
+/* ---------- Compte à rebours des annulations (fenêtre et carnet) ----------
+   Montré dans le bouton (data-cd="clé") : chiffre .cd-n et jauge --cd-p qui se vide. L'état vit ici, hors de la page
+   (la ligne ou le bouton peut être redessiné : paintCountdowns le repeint). En pause tant que la souris est sur la zone
+   (.cd-zone, sinon le bouton) ou qu'elle a le focus clavier. Chaque page construit son propre bouton. */
+const countdowns = new Map(); // clé → { left, total (ms), onEnd }
+function startCountdown(key, onEnd, ms) {
+  countdowns.set(key, { left: ms, total: ms, onEnd });
+  paintCountdowns();
+  if (!cdTimer) { cdLast = performance.now(); cdTimer = setInterval(tickCountdowns, 200); }
+}
+function stopCountdown(key) { countdowns.delete(key); }
+const countdownActive = (key) => countdowns.has(key);
+let cdTimer = null, cdLast = 0;
+function tickCountdowns() {
+  const now = performance.now(), dt = now - cdLast;
+  cdLast = now;
+  for (const [key, c] of [...countdowns]) {
+    const zone = document.querySelector(`[data-cd="${key}"]`)?.closest(".cd-zone, [data-cd]");
+    if (zone && zone.matches(":hover, :focus-visible, :has(:focus-visible)")) continue; // souris dessus ou focus clavier : on attend
+    c.left -= dt;
+    if (c.left <= 0) { countdowns.delete(key); c.onEnd(); }
+  }
+  paintCountdowns();
+  if (!countdowns.size) { clearInterval(cdTimer); cdTimer = null; }
+}
+// Chiffre (secondes restantes) et couleur (du gris foncé du bouton de recherche à l'aspect normal).
+function paintCountdowns() {
+  for (const el of document.querySelectorAll("[data-cd]")) {
+    const c = countdowns.get(el.dataset.cd);
+    if (!c) continue;
+    el.style.setProperty("--cd-p", String(Math.max(0, Math.min(1, c.left / c.total)))); // jauge
+    const n = el.querySelector(".cd-n");
+    if (n) n.textContent = String(Math.max(1, Math.ceil(c.left / 1000)));
+  }
 }
 const CARNET_CODE_MAX = 30000; // caractères d'un code créé : au-delà, le fichier (une messagerie coupe un message plus long)
 // Agence qui vaut la peine d'être partagée : ajoutée, ou fournie modifiée

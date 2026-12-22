@@ -80,8 +80,7 @@ let people = [];            // copie de Carnet.list() (carnet ouvert seulement)
 let origin = null;          // lieu de recherche { lat, lon, label } ; label null : point de la carte
 let placeText = null;       // texte du champ qui a servi à choisir le lieu : il ne filtre pas
 let editing = null;         // fiche du formulaire { id, slots, active } : un emplacement par lieu, le principal d'abord
-let undo = null;            // { person, index, left, total }
-let undoTimer = null;
+let undo = null;            // { person, index, shown } ; son décompte : clé "undo" (startCountdown, shared.js)
 let undoMs = UNDO_DEFAULT * 1000;
 let lockMode = "unlock";    // "create" (premier usage) ou "unlock"
 
@@ -125,13 +124,9 @@ function errText(err, action) {
 // Ligne d'état sous la liste ; kind "sr" : annoncée aux lecteurs d'écran seulement (déjà visible ailleurs).
 // Panneau « Réglages » ouvert : le message s'affiche en haut du panneau (là où l'on regarde).
 function say(text, kind = "") {
-  const el = $("setPanel").open ? $("setMsg") : $("bookMsg");
-  clearTimeout(el._msgTimer);
-  el.textContent = text;
-  el.className = "status" + (kind ? " " + kind : "");
   // Comme sous la recherche de la fenêtre : il se déroule, puis se replie au bout de 15 s (erreurs comprises :
   // aucune ne se corrige ici). Une annonce réservée aux lecteurs d'écran ne se voit pas : rien à animer.
-  if (text && kind !== "sr") dismissLater(el, () => { el.textContent = ""; });
+  showStatus($("setPanel").open ? $("setMsg") : $("bookMsg"), text, kind);
 }
 
 // Écritures en cours (enregistrement, suppression, import…) : un verrou qui tombe pendant ce
@@ -164,20 +159,26 @@ async function showLock(note = "") {
   if (carnetOff) return; // désactivé pendant la lecture : le message reste seul
   const create = lockMode === "create";
   $("lockErase").hidden = create; // phrase oubliée : repartir de zéro
-  $("lockTitle").textContent = t(create ? "carnet.lock.createTitle" : "carnet.lock.unlockTitle");
-  $("lockHelp").textContent = t(create ? "carnet.lock.createHelp" : "carnet.lock.unlockHelp");
-  $("lockGo").textContent = t(create ? "carnet.lock.create" : "carnet.lock.unlock");
+  lockTexts();
   $("pass1").setAttribute("autocomplete", create ? "new-password" : "current-password");
   $("pass2Row").hidden = !create;
   // Création : un exemple de phrase, et quand elle sera redemandée (inactivité, fermeture de l'onglet).
   $("lockExample").hidden = !create;
   if (create) $("pass1").setAttribute("aria-describedby", "lockExample lockWhen"); else $("pass1").removeAttribute("aria-describedby");
-  $("lockWhen").textContent = create ? lockWhenText() : "";
   $("strength").textContent = "";
   $("lockView").hidden = false;
   document.body.classList.add("locked");
   $("bookView").inert = true;
   $("pass1").focus();
+}
+
+// Textes de l'écran du verrou selon le mode (créer ou déverrouiller), dans la langue du moment.
+function lockTexts() {
+  const create = lockMode === "create";
+  $("lockTitle").textContent = t(create ? "carnet.lock.createTitle" : "carnet.lock.unlockTitle");
+  $("lockHelp").textContent = t(create ? "carnet.lock.createHelp" : "carnet.lock.unlockHelp");
+  $("lockGo").textContent = t(create ? "carnet.lock.create" : "carnet.lock.unlock");
+  $("lockWhen").textContent = create ? lockWhenText() : "";
 }
 
 // Délai du verrou d'inactivité (carnetLockMinutes) : réglé dans les Options ou dans les Réglages du carnet.
@@ -214,6 +215,14 @@ function wireSettings() {
 
 // Le carnet vient de se verrouiller : tout ce qui vient des fiches quitte la page.
 // note : message de l'écran de verrou, à la place de celui qui dit ce qui a été perdu.
+// Fenêtre occupée par une écriture (import, contacts) : Échap ne la ferme pas, ni par « cancel » ni par la touche
+// (une seconde pression passerait outre) ; écouté au niveau du document, le focus pouvant avoir quitté la fenêtre.
+function busyDialog(dlg, on) { dlg.toggleAttribute("data-busy", on); }
+document.addEventListener("cancel", (e) => { if (e.target instanceof HTMLDialogElement && e.target.hasAttribute("data-busy")) e.preventDefault(); }, true);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.querySelector("dialog[open][data-busy]")) e.preventDefault(); }, true);
+// Verrou tombé pendant un partage, un export ou un import : fenêtres fermées (rien n'est écrit), écran du verrou.
+const lockedOut = () => { closeShare(); return onLocked(t("carnet.err.locked")); };
+const isLockedErr = (err) => Boolean(err && err.message === "locked");
 function onLocked(note) {
   if (!isOpen) return;
   isOpen = false;
@@ -1286,36 +1295,25 @@ async function onDelete() {
 
 function startUndo(person, index) {
   stopUndo();
-  undo = { person, index, left: undoMs, total: undoMs };
-  let last = performance.now();
-  undoTimer = setInterval(() => {
-    const now = performance.now(), dt = now - last;
-    last = now;
-    const zone = $("people").querySelector(".undo-row");
-    if (zone && zone.matches(":hover, :has(:focus-visible)")) return; // souris dessus ou focus clavier : on attend
-    undo.left -= dt;
-    if (undo.left > 0) return paintUndo();
+  undo = { person, index };
+  // En pause tant que la souris est sur la ligne ou qu'elle a le focus clavier (.cd-zone).
+  startCountdown("undo", () => {
     // Offre expirée : le focus qui était sur la ligne va à la fiche suivante, sinon à « Ajouter ».
+    const zone = $("people").querySelector(".undo-row");
     const hadFocus = !!zone && zone.contains(document.activeElement), idx = undo.index;
     stopUndo(); render();
     if (hadFocus) ($("people").children[idx]?.querySelector(".who") || $("addBtn")).focus();
-  }, 200);
+  }, undoMs);
   say(`${t("carnet.deleted", { name: fullName(person) })} ${t("undo.hint", { n: undoMs / 1000 })}`, "sr");
 }
-function stopUndo() { clearInterval(undoTimer); undoTimer = null; undo = null; }
-function paintUndo() {
-  const btn = $("people").querySelector(".undo-row button");
-  if (!btn || !undo) return;
-  btn.style.setProperty("--cd-p", String(Math.max(0, undo.left / undo.total)));
-  btn.querySelector(".cd-n").textContent = String(Math.max(1, Math.ceil(undo.left / 1000)));
-}
+function stopUndo() { stopCountdown("undo"); undo = null; }
 function undoRow() {
   const li = document.createElement("li");
-  li.className = "undo-row";
+  li.className = "undo-row cd-zone";
   const text = document.createElement("span");
   text.textContent = t("carnet.deleted", { name: fullName(undo.person) });
   const btn = document.createElement("button");
-  btn.type = "button"; btn.className = "cd";
+  btn.type = "button"; btn.className = "cd"; btn.dataset.cd = "undo";
   btn.setAttribute("aria-label", t("undo.action"));
   const n = document.createElement("span");
   n.className = "cd-n"; n.setAttribute("aria-hidden", "true");
@@ -1327,7 +1325,7 @@ function undoRow() {
   undo.shown ??= performance.now();
   const age = performance.now() - undo.shown;
   if (age < 1600) { li.classList.add("flash-del"); li.style.animationDelay = `-${Math.round(age)}ms`; }
-  queueMicrotask(paintUndo);
+  queueMicrotask(paintCountdowns);
   return li;
 }
 async function doUndo() {
@@ -1522,8 +1520,7 @@ function wire() {
   setInterval(() => { if (idle()) onLocked(); }, 1000); // verrou d'inactivité, à l'horloge
   addEventListener("pagehide", () => { Carnet.lock(true); onLocked(); }); // la clé de session reste : un rechargement rouvre le carnet
 
-  chrome.storage.local.get(UNDO_DELAY_KEY).then((d) => { undoMs = undoDelay(d[UNDO_DELAY_KEY]) * 1000; });
-  chrome.storage.local.onChanged.addListener((c) => { if (c[UNDO_DELAY_KEY]) undoMs = undoDelay(c[UNDO_DELAY_KEY].newValue) * 1000; });
+  watchSetting(UNDO_DELAY_KEY, (v) => { undoMs = undoDelay(v) * 1000; });
 }
 
 /* ---------- Effacer le carnet ---------- */
@@ -1583,8 +1580,18 @@ function showOff() {
 // Avant la fin de la lecture de départ, les nouvelles valeurs sont seulement retenues (early).
 let started = false;
 const early = {};
+// Langue changée dans les Options : la page suit sans se recharger (textes fixes, écran du verrou, liste).
+async function followLanguage() {
+  await loadLang();
+  applyI18n();
+  document.title = t("carnet.title");
+  if (carnetOff) return;
+  if (!$("lockView").hidden) lockTexts();
+  if (isOpen) render();
+}
 function onSettingsChanged(c) {
   if (c[CARNET_LOCK_KEY]) applyLockMinutes(c[CARNET_LOCK_KEY].newValue); // autre onglet, Options : pris tout de suite
+  if (c[LANG_KEY] && started) followLanguage();
   if (c[CARNET_UNIT_KEY]) applyUnit(c[CARNET_UNIT_KEY].newValue);
   if (!started) {
     for (const k of [CARNET_ON_KEY, CARNET_TILES_KEY]) if (c[k]) early[k] = c[k].newValue;

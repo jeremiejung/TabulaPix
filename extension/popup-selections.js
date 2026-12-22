@@ -23,7 +23,7 @@ const selNameInput = document.getElementById("selNameInput");
 const selNameErr = document.getElementById("selNameErr");
 const selBlock = document.getElementById("selBlock");
 
-const selCount = (n) => t(n === 1 ? "sel.count.one" : "sel.count.many", { n });
+const selCount = (n) => tn("sel.count", n, { n });
 // Agences de la sélection qu'une recherche ouvrirait ici (affichées, actives).
 function selApplicable(s) { return selApplicableOf(s.agencies); }
 function selApplicableOf(ids) {
@@ -94,7 +94,7 @@ function bulkClick(which) {
   const before = bulkUndo && countdownActive("bulk") ? bulkUndo.before : checkedIds(); // les cases d'origine
   setAll(which === "all");
   bulkUndo = { which, before };
-  startCountdown("bulk", () => { bulkUndo = null; drawSelBar(); });
+  startCountdown("bulk", () => { bulkUndo = null; drawSelBar(); }, undoMs);
   drawSelBar();
   selPills.querySelector(`[data-sel="${which}"]`)?.focus({ preventScroll: true });
   announce(`${t(which === "all" ? "sel.allDone" : "sel.noneDone")} ${t("bulk.hint", { n: undoMs / 1000 })}`);
@@ -503,7 +503,7 @@ function applySelRestore() {
 let selUndo = null; // { id, label, removed (la sélection supprimée), index, timer }
 function offerSelUndo(s, label, index) {
   selUndo = { id: s.id, label, removed: JSON.parse(JSON.stringify(s)), index };
-  startCountdown("sel-undo", () => { selUndo = null; renderSelBlock(); });
+  startCountdown("sel-undo", () => { selUndo = null; renderSelBlock(); }, undoMs);
   announce(`${label} ${t("undo.hint", { n: undoMs / 1000 })}`); // délai réglé dans les options
 }
 const sameSet = (a, b) => a.length === b.length && a.every((id) => b.includes(id));

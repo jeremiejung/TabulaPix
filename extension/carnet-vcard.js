@@ -494,22 +494,22 @@ async function onVcardFiles() {
 async function applyVcard() {
   if (!vcard || vcBusy) return;
   const btns = ["vcAdd", "vcCancel"].map($), msg = $("vcMsg");
-  vcBusy = true;
+  vcBusy = true; busyDialog($("vcardDialog"), true);
   btns.forEach((b) => { b.disabled = true; });
   msg.textContent = "";
   let res;
   try { res = await writeOp(Carnet.addMany(vcard.people)); } catch (err) {
-    if (err && err.message === "locked") { vcBusy = false; closeShare(); return onLocked(t("carnet.err.locked")); }
+    if (isLockedErr(err)) { vcBusy = false; busyDialog($("vcardDialog"), false); return lockedOut(); }
     if (lockedByOther(err)) return;
     msg.textContent = errText(err, "import"); // la fenêtre reste ouverte : rien n'a été modifié
     return;
-  } finally { vcBusy = false; btns.forEach((b) => { b.disabled = false; }); }
+  } finally { vcBusy = false; busyDialog($("vcardDialog"), false); btns.forEach((b) => { b.disabled = false; }); }
   if (!Carnet.isUnlocked()) return lockedAfterWrite(t("carnet.lock.importedLocked")); // onLocked ferme la fenêtre
   people = Carnet.list();
   $("vcardDialog").close();
   render();
   $("vcardBtn").focus();
-  say(t(plural("carnet.vcard.done", res.added.length), { n: res.added.length }), "ok");
+  say(tnFr0("carnet.vcard.done", res.added.length, { n: res.added.length }), "ok");
 }
 
 function wireVcard() {
@@ -517,10 +517,7 @@ function wireVcard() {
   $("vcardFile").addEventListener("change", onVcardFiles);
   $("vcAdd").addEventListener("click", applyVcard);
   $("vcCancel").addEventListener("click", () => { if (!vcBusy) $("vcardDialog").close(); });
-  // Échap pendant l'écriture : ni « cancel » ni la touche elle-même (une seconde pression passerait outre).
-  $("vcardDialog").addEventListener("cancel", (e) => { if (vcBusy) e.preventDefault(); });
-  // Au niveau du document (capture) : le focus peut avoir quitté la fenêtre (bouton désactivé pendant l'écriture).
-  document.addEventListener("keydown", (e) => { if (vcBusy && e.key === "Escape" && $("vcardDialog").open) e.preventDefault(); }, true);
+  // Échap pendant l'écriture : sans effet (busyDialog, carnet.js).
   $("vcardDialog").addEventListener("close", () => { // les contacts lus ne restent pas
     vcard = null;
     $("vcSummary").textContent = "";

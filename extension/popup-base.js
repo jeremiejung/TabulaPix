@@ -125,10 +125,8 @@ const addMsg = document.getElementById("addMsg");
    de champ reste jusqu'à la correction, un bilan d'import jusqu'à l'action suivante. */
 function flash(text, el, kind) {
   if (el === msg) return showMsg(text, kind || "err"); // sous le bouton de recherche : par défaut, une erreur
-  if (kind && !el.classList.contains("field-err")) el.className = "status" + (kind === "info" ? "" : " " + kind);
-  el.textContent = text;
-  if (el.classList.contains("field-err")) return; // reste jusqu'à la correction
-  dismissLater(el, () => { el.textContent = ""; });
+  if (el.classList.contains("field-err")) { el.textContent = text; return; } // reste jusqu'à la correction
+  showStatus(el, text, kind || undefined);
 }
 
 // Supprime une agence (mode Organiser). Une agence fournie est seulement
@@ -164,45 +162,10 @@ async function deleteAgency(a) {
 let undoMs = UNDO_DEFAULT * 1000; // le temps de remarquer une suppression par mégarde (réglable dans les options)
 const undoSelect = document.getElementById("undoSelect");
 function applyUndoDelay(v) { undoMs = undoDelay(v) * 1000; undoSelect.value = String(undoDelay(v)); }
-chrome.storage.local.get(UNDO_DELAY_KEY).then((d) => applyUndoDelay(d[UNDO_DELAY_KEY]));
-chrome.storage.local.onChanged.addListener((c) => { if (c[UNDO_DELAY_KEY]) applyUndoDelay(c[UNDO_DELAY_KEY].newValue); }); // autre fenêtre, import, configuration d'usine
+watchSetting(UNDO_DELAY_KEY, applyUndoDelay); // autre fenêtre, import, configuration d'usine
 undoSelect.addEventListener("change", () => chrome.storage.local.set({ [UNDO_DELAY_KEY]: Number(undoSelect.value) }));
 
-/* Compte à rebours des annulations (10 s par défaut), montré dans le bouton : « ↶ 10 » sur une
-   jauge qui se vide (la flèche seule si le bouton est réduit à une icône). L'état vit ici, hors de
-   la page (la ligne ou le bouton peut être redessiné). En pause tant que la souris est dessus ou
-   qu'il a le focus clavier. */
-const countdowns = new Map(); // clé → { left, total (ms), onEnd }
-function startCountdown(key, onEnd, ms = undoMs) {
-  countdowns.set(key, { left: ms, total: ms, onEnd });
-  paintCountdowns();
-  if (!cdTimer) { cdLast = performance.now(); cdTimer = setInterval(tickCountdowns, 200); }
-}
-function stopCountdown(key) { countdowns.delete(key); }
-const countdownActive = (key) => countdowns.has(key);
-let cdTimer = null, cdLast = 0;
-function tickCountdowns() {
-  const now = performance.now(), dt = now - cdLast;
-  cdLast = now;
-  for (const [key, c] of [...countdowns]) {
-    const zone = document.querySelector(`[data-cd="${key}"]`)?.closest(".cd-zone, [data-cd]");
-    if (zone && zone.matches(":hover, :focus-visible, :has(:focus-visible)")) continue; // souris dessus ou focus clavier : on attend
-    c.left -= dt;
-    if (c.left <= 0) { countdowns.delete(key); c.onEnd(); }
-  }
-  paintCountdowns();
-  if (!countdowns.size) { clearInterval(cdTimer); cdTimer = null; }
-}
-// Chiffre (secondes restantes) et couleur (du gris foncé du bouton de recherche à l'aspect normal).
-function paintCountdowns() {
-  for (const el of document.querySelectorAll("[data-cd]")) {
-    const c = countdowns.get(el.dataset.cd);
-    if (!c) continue;
-    el.style.setProperty("--cd-p", String(Math.max(0, Math.min(1, c.left / c.total)))); // jauge
-    const n = el.querySelector(".cd-n");
-    if (n) n.textContent = String(Math.max(1, Math.ceil(c.left / 1000)));
-  }
-}
+/* Compte à rebours des annulations : startCountdown, stopCountdown, countdownActive, paintCountdowns (shared.js). */
 // Contenu d'un bouton en compte à rebours : « ↶ 10 » ou « ↶ Annuler · 10 ».
 function countdownContent(el, key, label) {
   el.textContent = "";
@@ -224,7 +187,7 @@ let undo = null; // { label, snapshot, place, restored, timer }
 function offerUndo(label, snapshot, place, restored) {
   if (undo) finishUndo();
   undo = { label, snapshot, place, restored };
-  startCountdown("undo", finishUndo);
+  startCountdown("undo", finishUndo, undoMs);
   applyUndo();
   announce(`${label} ${t("undo.hint", { n: undoMs / 1000 })}`); // délai réglé dans les options
 }

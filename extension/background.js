@@ -11,8 +11,7 @@
 importScripts("config.js", "i18n.js", "shared.js"); // AGENCIES/OPTIONS : seule source des sites et des champs
 
 // Langue des messages : celle choisie dans les réglages (ou du navigateur).
-loadLang();
-chrome.storage.onChanged.addListener((changes, area) => { if (area === "local" && changes[LANG_KEY]) loadLang(); });
+loadLang(); // relue quand elle change : voir l'écoute unique du stockage, plus bas
 
 const PENDING = "pendingFills";
 const AGENCY_BY_ID = new Map(AGENCIES.map((a) => [a.id, a]));
@@ -137,7 +136,6 @@ async function syncActionWithPanel() {
   await chrome.action.setPopup({ popup: panel ? "" : "popup.html" });
   try { await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: panel }); } catch (_) { /* sans colonne */ }
 }
-chrome.storage.onChanged.addListener((changes, area) => { if (area === "local" && MODE_KEY in changes) syncActionWithPanel(); });
 // Quand revérifier : ouverture signalée par la colonne, ouverture et
 // fermeture de la colonne (Chrome récent), changement d'onglet ou de fenêtre
 // (Chrome plus ancien : la fermeture se remarque au plus tard là), démarrage.
@@ -177,17 +175,24 @@ function syncCarnetMenu() {
 }
 chrome.runtime.onInstalled.addListener(() => syncCarnetMenu());
 chrome.runtime.onStartup.addListener(() => syncCarnetMenu());
-chrome.storage.onChanged.addListener((changes, area) => { if (area === "local" && (CARNET_ON_KEY in changes || LANG_KEY in changes)) syncCarnetMenu(); });
 // Clé de session du carnet (carnet-store.js, mémoire de session de Chrome) : effacée quand le carnet est désactivé,
 // effacé ou remplacé (Options, configuration importée, configuration d'usine), ou quand le délai passe à « onglet ».
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== "local") return;
+function clearCarnetSession(changes) {
   const off = CARNET_ON_KEY in changes && changes[CARNET_ON_KEY].newValue !== true;
   const gone = CARNET_KEY in changes && !changes[CARNET_KEY].newValue;
   const tabOnly = CARNET_LOCK_KEY in changes && carnetLockMinutes(changes[CARNET_LOCK_KEY].newValue) === 0;
   if (off || gone || tabOnly) chrome.storage.session.remove("carnetSessionKey").catch(() => {});
   // Code ou enveloppe en attente d'aperçu : plus rien à ouvrir quand le carnet est désactivé ou effacé.
   if (off || gone) chrome.storage.session.remove([CARNET_PENDING_KEY, CARNET_PENDING_ENV_KEY]).catch(() => {});
+}
+// Une seule écoute du stockage local : langue des messages, mode de l'icône (fenêtre ou colonne), menu du carnet,
+// clé de session du carnet.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local") return;
+  if (LANG_KEY in changes) loadLang();
+  if (MODE_KEY in changes) syncActionWithPanel();
+  if (CARNET_ON_KEY in changes || LANG_KEY in changes) syncCarnetMenu();
+  clearCarnetSession(changes);
 });
 // Fermer le dernier onglet du carnet le verrouille : la clé de session part. Un rechargement ne ferme pas
 // l'onglet (pas de onRemoved) : il rouvre le carnet sans la phrase, dans le délai.

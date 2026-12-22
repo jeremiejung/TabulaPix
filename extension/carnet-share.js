@@ -11,7 +11,7 @@ const CARNET_CODE_PEOPLE_MAX = 2000; // fiches lues dans un code
 const SHARE_NAMES = 5; // noms cités par groupe dans l'aperçu
 let share = null;      // { env, pass, pv, file } pendant un import
 
-const plural = (key, n) => key + (n === 1 || (LANG === "fr" && n === 0) ? ".one" : ".many");
+const tnFr0 = (key, n, vars) => tn(key, n, vars, { zeroOne: true }); // carnet : « 0 fiche » en français
 
 function shareErr(err, action) {
   if (err && err.message === "bad-envelope") return t(share && share.code ? "carnet.code.broken" : "carnet.err.notCarnet");
@@ -32,16 +32,16 @@ async function onExport(e) {
   const pass = $("exPass").value, msg = $("exMsg");
   if (pass.length < MIN_PASS) { msg.textContent = t("carnet.err.short"); $("exPass").focus(); return; }
   if (pass !== $("exPass2").value) { msg.textContent = t("carnet.err.mismatch"); $("exPass2").focus(); return; }
-  if (!Carnet.isUnlocked()) { closeShare(); return onLocked(t("carnet.err.locked")); }
+  if (!Carnet.isUnlocked()) return lockedOut();
   const btn = $("exGo");
   btn.disabled = true; msg.textContent = "";
   let file;
   try { file = await Carnet.exportSealed(pass, exportIds); } catch (err) {
-    if (err && err.message === "locked") { closeShare(); return onLocked(t("carnet.err.locked")); }
+    if (isLockedErr(err)) return lockedOut();
     msg.textContent = errText(err, "export");
     return;
   } finally { btn.disabled = false; }
-  if (!Carnet.isUnlocked()) { closeShare(); return onLocked(t("carnet.err.locked")); } // verrou tombé pendant le chiffrement : pas de fichier
+  if (!Carnet.isUnlocked()) return lockedOut(); // verrou tombé pendant le chiffrement : pas de fichier
   const name = datedName("carnet");
   downloadFile(name, JSON.stringify(file, null, 2) + "\n", "application/json");
   const shared = exportIds, opener = shareOpener;
@@ -77,7 +77,7 @@ function openExport(ids) {
 }
 
 function downloadShared() {
-  if (!Carnet.isUnlocked()) { closeShare(); return onLocked(t("carnet.err.locked")); }
+  if (!Carnet.isUnlocked()) return lockedOut();
   const list = people.filter((p) => shareIds.includes(p.id));
   if (!list.length) return $("shareDialog").close();
   const name = vcardFileName(list);
@@ -145,20 +145,20 @@ async function onMakeCode(e) {
   const sealed = $("shCodeSeal").checked, pass = $("shCodePass").value, msg = $("shCodeMsg");
   if (sealed && pass.length < MIN_PASS) { msg.textContent = t("carnet.err.short"); $("shCodePass").focus(); return; }
   if (sealed && pass !== $("shCodePass2").value) { msg.textContent = t("carnet.err.mismatch"); $("shCodePass2").focus(); return; }
-  if (!Carnet.isUnlocked()) { closeShare(); return onLocked(t("carnet.err.locked")); }
+  if (!Carnet.isUnlocked()) return lockedOut();
   const btn = $("shCodeGo"), text = btn.textContent, ids = shareIds;
   // Fenêtre fermée (Échap, Retour, verrou) pendant le chiffrement : rien n'est copié.
   const gone = () => !$("shareDialog").open || $("shCodeBox").hidden || shareIds !== ids;
   btn.disabled = true; btn.textContent = t("carnet.code.working"); msg.textContent = "";
   try {
     const r = await buildCarnetCode(ids, sealed ? pass : null);
-    if (!Carnet.isUnlocked()) { closeShare(); return onLocked(t("carnet.err.locked")); }
+    if (!Carnet.isUnlocked()) return lockedOut();
     if (gone()) return;
     if (r.error) { msg.textContent = t(r.error); return; }
     // Presse-papiers sans réponse (fenêtre sans focus…) : au bout d'une seconde, comme un refus.
     if (!(await copyText(r.code, { timeout: 1000 }))) { msg.textContent = t("carnet.code.copyFail"); return; }
   } catch (err) {
-    if (err && err.message === "locked") { closeShare(); return onLocked(t("carnet.err.locked")); }
+    if (isLockedErr(err)) return lockedOut();
     msg.textContent = errText(err, "export");
     return;
   } finally { btn.disabled = false; btn.textContent = text; }
@@ -188,7 +188,7 @@ async function importCode(text) {
   }
   try { share.pv = await Carnet.previewImport(share.env, null); } catch (err) {
     share = null;
-    if (err && err.message === "locked") { onLocked(t("carnet.err.locked")); return true; }
+    if (isLockedErr(err)) { onLocked(t("carnet.err.locked")); return true; }
     say(t("carnet.code.broken"), "err");
     return true;
   }
@@ -218,12 +218,7 @@ function importPending(env) {
 // Ajouté, ou aperçu annulé par la personne : le fichier n'est plus proposé.
 const dropPending = () => { if (share && share.pending) chrome.storage.session.remove(CARNET_PENDING_ENV_KEY); };
 
-function namesText(list) {
-  const shown = list.slice(0, SHARE_NAMES).map(fullName);
-  const rest = list.length - shown.length;
-  if (rest > 0) shown.push(t(rest === 1 ? "carnet.share.more.one" : "carnet.share.more.many", { n: rest }));
-  return shown.join(", ");
-}
+const namesText = (list) => shortList(list.map(fullName), SHARE_NAMES, (rest) => ", " + tn("carnet.share.more", rest, { n: rest }));
 
 function renderPreview(pv) {
   const fromCode = Boolean(share && share.code);
@@ -291,7 +286,7 @@ async function onPreview(e) {
     const pv = await Carnet.previewImport(share.env, pass);
     share.pass = pass; share.pv = pv;
   } catch (err) {
-    if (err && err.message === "locked") { closeShare(); return onLocked(t("carnet.err.locked")); }
+    if (isLockedErr(err)) return lockedOut();
     msg.textContent = shareErr(err, "import");
     $("imPass").select();
     return;
@@ -303,11 +298,8 @@ async function onPreview(e) {
 
 // « Remplacer » : ce qui sera perdu, repris ou ajouté, compté ; seules les lignes qui s'appliquent.
 function renderReplace(pv) {
-  const names = (list) => {
-    const shown = list.slice(0, 5).map(fullName).join(", "), more = list.length - 5;
-    return more > 0 ? shown + " " + t(plural("carnet.share.rep.more", more), { n: more }) : shown;
-  };
-  const line = (key, n, extra) => t(plural(key, n), { n, ...extra });
+  const names = (list) => shortList(list.map(fullName), 5, (more) => " " + tnFr0("carnet.share.rep.more", more, { n: more }));
+  const line = (key, n, extra) => tnFr0(key, n, { n, ...extra });
   const items = [];
   if (pv.lost.length) items.push(line("carnet.share.rep.lost", pv.lost.length, { names: names(pv.lost) }));
   if (pv.reverted.length) items.push(line("carnet.share.rep.reverted", pv.reverted.length, { names: names(pv.reverted) }));
@@ -327,21 +319,22 @@ async function applyShare(mode) {
   const { env, pass, pv, config } = share, fromCode = Boolean(share.code), msg = $("imMsg");
   const btns = ["imAdd", "imReplace", "imReplaceGo"].map($);
   btns.forEach((b) => { b.disabled = true; });
+  busyDialog($("importDialog"), true); // Échap n'abandonne pas une écriture en cours
   msg.textContent = "";
   try { await writeOp(Carnet.applyImport(env, pass, mode)); } catch (err) {
-    if (err && err.message === "locked") { closeShare(); return onLocked(t("carnet.err.locked")); }
+    if (isLockedErr(err)) { busyDialog($("importDialog"), false); return lockedOut(); }
     if (lockedByOther(err)) return;
     msg.textContent = shareErr(err, "import"); // la fenêtre reste ouverte : rien n'a été modifié
     return;
-  } finally { btns.forEach((b) => { b.disabled = false; }); }
+  } finally { busyDialog($("importDialog"), false); btns.forEach((b) => { b.disabled = false; }); }
   dropPending();
   if (!Carnet.isUnlocked()) return lockedAfterWrite(t("carnet.lock.importedLocked")); // onLocked ferme la fenêtre
   people = Carnet.list();
   $("importDialog").close();
   render();
   if (!fromCode) $("importBtn").focus();
-  const done = mode === "replace" ? t(plural("carnet.share.done.replace", people.length), { n: people.length })
-    : t("carnet.share.done.add", { added: t(plural("carnet.share.done.added", pv.added.length), { n: pv.added.length }), upd: t(plural("carnet.share.done.upd", pv.updated.length), { n: pv.updated.length }) });
+  const done = mode === "replace" ? tnFr0("carnet.share.done.replace", people.length, { n: people.length })
+    : t("carnet.share.done.add", { added: tnFr0("carnet.share.done.added", pv.added.length, { n: pv.added.length }), upd: tnFr0("carnet.share.done.upd", pv.updated.length, { n: pv.updated.length }) });
   say(config ? done + " " + t("carnet.share.configIgnored") : done, "ok");
   if (fromCode) $("where").focus();
 }
