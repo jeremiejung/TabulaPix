@@ -186,6 +186,17 @@ chrome.storage.onChanged.addListener((changes, area) => {
   const gone = CARNET_KEY in changes && !changes[CARNET_KEY].newValue;
   const tabOnly = CARNET_LOCK_KEY in changes && carnetLockMinutes(changes[CARNET_LOCK_KEY].newValue) === 0;
   if (off || gone || tabOnly) chrome.storage.session.remove("carnetSessionKey").catch(() => {});
+  // Code ou enveloppe en attente d'aperçu : plus rien à ouvrir quand le carnet est désactivé ou effacé.
+  if (off || gone) chrome.storage.session.remove([CARNET_PENDING_KEY, CARNET_PENDING_ENV_KEY]).catch(() => {});
+});
+// Fermer le dernier onglet du carnet le verrouille : la clé de session part. Un rechargement ne ferme pas
+// l'onglet (pas de onRemoved) : il rouvre le carnet sans la phrase, dans le délai.
+chrome.tabs.onRemoved.addListener(async (closedId) => {
+  const url = chrome.runtime.getURL("carnet.html");
+  const tabs = await chrome.tabs.query({}).catch(() => null);
+  if (!tabs) return;
+  const open = tabs.some((tab) => tab.id !== closedId && [tab.url, tab.pendingUrl].some((u) => typeof u === "string" && u.startsWith(url)));
+  if (!open) chrome.storage.session.remove("carnetSessionKey").catch(() => {});
 });
 if (chrome.contextMenus) chrome.contextMenus.onClicked.addListener((info) => {
   if (info.menuItemId === CARNET_MENU_ID) carnetEnabled().then((on) => (on ? openCarnetTab() : syncCarnetMenu())).catch(() => {});

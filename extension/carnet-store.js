@@ -85,21 +85,25 @@ const Carnet = (() => {
   // Téléphone, `phones` : "entry" (formulaire, import vCard ou d'un fichier : la fiche entre) lit un numéro
   // national avec un pays par défaut ; "keep" (lecture du carnet, annulation d'une suppression) ne met en forme
   // qu'un numéro déjà international (+ ou 00) et garde tout autre numéro tel qu'enregistré, sans deviner de pays.
+  // Fiche qui entre (formulaire, fichier, code) : longueurs plafonnées comme à l'import vCard, pour qu'aucune
+  // entrée n'apporte un texte démesuré. Une fiche déjà enregistrée ("keep") n'est jamais rognée.
+  const FIELD_MAX = { name: 200, email: 200, phone: 50, notes: 10000 };
   function normalize(src, phones = "entry") {
     const s = src || {};
-    const lastName = str(s.lastName);
+    const cap = phones === "entry" ? (v, n) => v.slice(0, FIELD_MAX[n]) : (v) => v;
+    const lastName = cap(str(s.lastName), "name");
     if (!lastName) throw new Error("name-required");
     const places = normPlaces(s);
     const main = places[0] || { city: "", country: "", lat: null, lon: null };
     const { website, links } = cleanLinks(s.website, s.links); // https seulement ; le reste est écarté
     return {
       id: str(s.id),
-      firstName: str(s.firstName),
+      firstName: cap(str(s.firstName), "name"),
       lastName,
-      email: str(s.email),
+      email: cap(str(s.email), "email"),
       // Numéro valable : format international ; sinon tel que tapé. Pays par défaut (entrée seulement) :
       // `phoneRegion` (indice d'un import, non gardé), sinon le lieu principal, sinon la langue de l'interface.
-      phone: phones === "entry" ? phoneInfo(str(s.phone), str(s.phoneRegion) || main.country).text : phoneIntl(str(s.phone)),
+      phone: phones === "entry" ? phoneInfo(cap(str(s.phone), "phone"), str(s.phoneRegion) || main.country).text : phoneIntl(str(s.phone)),
       city: main.city,
       country: main.country,
       lat: main.lat,
@@ -107,7 +111,7 @@ const Carnet = (() => {
       places: places.map((pl) => ({ ...pl })),
       website,
       links,
-      notes: typeof s.notes === "string" ? s.notes.trim() : "",
+      notes: typeof s.notes === "string" ? cap(s.notes.trim(), "notes") : "",
     };
   }
   // Fiche lue dans le carnet enregistré : mise à la forme du jour en mémoire seulement (la prochaine

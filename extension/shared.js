@@ -637,8 +637,9 @@ const CARNET_ENVELOPE_MAX_B64 = 8 * 1024 * 1024; // données chiffrées d'un car
 const CONFIG_FORMAT_VERSION_BASE = 8; // format écrit sans carnet : lisible tel quel par les versions publiées
 
 // Enveloppe du carnet : vérifie sa forme seulement, sans la déchiffrer (version, dérivation, chiffrement,
-// longueurs du sel et du vecteur, plafonds de la dérivation). v1 : PBKDF2-SHA-256, 10 000 000 itérations au plus ;
-// v2 : Argon2id, mémoire m (Kio) de 8·p à 262 144, passes t de 1 à 10, voies p de 1 à 4. Renvoie { salt, iv, data } en octets, ou lève
+// longueurs du sel et du vecteur, plafonds de la dérivation). v1 : PBKDF2-SHA-256, 2 000 000 itérations au plus ;
+// v2 : Argon2id, mémoire m (Kio) de 8 à 131 072, passes t de 1 à 4, une seule voie (p = 1). Plafonds proches de ce
+// qu'écrit TabulaPix (65 536 / 3 / 1) : un fichier ou un code reçu ne peut pas imposer un calcul démesuré. Renvoie { salt, iv, data } en octets, ou lève
 // Error("bad-envelope"). Sert à la page du carnet (avant de déchiffrer) et à l'import de configuration.
 function carnetEnvelopeParts(env) {
   const bad = () => new Error("bad-envelope");
@@ -654,8 +655,8 @@ function carnetEnvelopeParts(env) {
   const { kdf, cipher } = env;
   if (!kdf || !cipher || typeof kdf !== "object" || typeof cipher !== "object" || cipher.name !== "AES-GCM") throw bad();
   const int = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
-  if (env.v === 1 && (kdf.name !== "PBKDF2" || kdf.hash !== "SHA-256" || !int(kdf.iterations, 1, 10000000))) throw bad();
-  if (env.v === 2 && (kdf.name !== "Argon2id" || !int(kdf.p, 1, 4) || !int(kdf.t, 1, 10) || !int(kdf.m, 8 * kdf.p, 262144))) throw bad();
+  if (env.v === 1 && (kdf.name !== "PBKDF2" || kdf.hash !== "SHA-256" || !int(kdf.iterations, 1, 2000000))) throw bad();
+  if (env.v === 2 && (kdf.name !== "Argon2id" || !int(kdf.p, 1, 1) || !int(kdf.t, 1, 4) || !int(kdf.m, 8 * kdf.p, 131072))) throw bad();
   if (typeof env.data !== "string" || env.data.length > CARNET_ENVELOPE_MAX_B64) throw bad(); // avant atob : trop gros pour le stockage
   const salt = bytes(kdf.salt), iv = bytes(cipher.iv), data = bytes(env.data);
   if (salt.length !== 16 || iv.length !== 12 || data.length < 16) throw bad();
@@ -1307,6 +1308,8 @@ const SHARE_RE = /TabulaPix:(\d+):([A-Za-z0-9_-]{8,})/;
 const CARNET_CODE_PREFIX = "TabulaPix-carnet";
 const CARNET_CODE_RE = /TabulaPix-carnet:(\d+):([A-Za-z0-9_-]{8,})/;
 const CARNET_PENDING_KEY = "carnetPendingCode"; // code collé dans les Options, en session, jusqu'à son aperçu dans le carnet
+// { code, at } : un code de fiches en clair n'attend pas plus que le temps d'ouvrir le carnet ; plus vieux, il est oublié.
+const CARNET_PENDING_MS = 10 * 60 * 1000;
 // Carnet d'un fichier importé en mode « Ajouter » quand il y en a un ici : son enveloppe chiffrée, en session,
 // jusqu'à ce que le carnet ouvert ait ajouté ses fiches (ou que l'aperçu soit annulé).
 const CARNET_PENDING_ENV_KEY = "carnetPendingEnvelope";

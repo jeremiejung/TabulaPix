@@ -276,6 +276,7 @@ async function onImportFile() {
   const input = $("importFile"), f = input.files && input.files[0];
   input.value = "";
   if (!f) return;
+  if (f.size > CONFIG_FILE_MAX_BYTES) { say(t("backup.err.size"), "err"); return; } // avant de le lire : rien ne peut figer l'onglet
   let env;
   try { env = JSON.parse(await f.text()); } catch { env = null; }
   // Fichier de configuration de TabulaPix : seul son carnet est lu (le reste se prend par les Options).

@@ -36,6 +36,14 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   });
   check('coordonnées hors limites : lat et lon écartées ensemble', oob === 'null,null null,null null,null null,null 90,180 -90,-180', oob);
   check('nom obligatoire', (await errOf(() => Carnet.save({ lastName: '   ' }))) === 'name-required');
+  // Fiche qui entre : longueurs plafonnées (noms et adresse 200, téléphone 50, notes 10 000) ; fiche relue : intacte.
+  const caps = await ev(() => {
+    const big = (n) => 'x'.repeat(n);
+    const f = Carnet.normalize({ lastName: big(300), firstName: big(300), email: big(300), phone: '1'.repeat(80), notes: big(20000) });
+    const k = Carnet.normalize({ lastName: big(300), notes: big(20000) }, 'keep');
+    return [f.lastName.length, f.firstName.length, f.email.length, f.phone.length <= 50, f.notes.length, k.lastName.length, k.notes.length].join();
+  });
+  check('longueurs plafonnées à l’entrée, jamais à la relecture', caps === '200,200,200,true,10000,300,20000', caps);
   const s2 = await ev((id) => Carnet.save({ id, lastName: 'Dupont', notes: 'n' }), s1.id);
   check('modified augmente', s2.modified > s1.modified && s2.created === s1.created, JSON.stringify([s1, s2]));
 

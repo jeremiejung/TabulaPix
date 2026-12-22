@@ -267,10 +267,12 @@ async function takePendingCode() {
     if (env) return importPending(env);
     await chrome.storage.session.remove(CARNET_PENDING_ENV_KEY);
   }
-  const code = pending[CARNET_PENDING_KEY];
-  if (typeof code !== "string" || !isOpen || !Carnet.isUnlocked()) return;
+  const item = pending[CARNET_PENDING_KEY];
+  if (item === undefined || !isOpen || !Carnet.isUnlocked()) return;
   await chrome.storage.session.remove(CARNET_PENDING_KEY);
-  if (!(await importCode(code))) say(t("carnet.code.broken"), "err");
+  const fresh = item && typeof item.code === "string" && Number.isFinite(item.at) && Date.now() - item.at < CARNET_PENDING_MS;
+  if (!fresh) return; // trop vieux (ou d'une autre forme) : oublié sans rien ouvrir
+  if (!(await importCode(item.code))) say(t("carnet.code.broken"), "err");
 }
 
 function strength() {

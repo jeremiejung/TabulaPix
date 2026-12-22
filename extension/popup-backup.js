@@ -460,7 +460,7 @@ async function passCarnetCode(field) {
   if (!found) return refuse("carnet.code.broken");
   if ((await chrome.storage.local.get(CARNET_ON_KEY))[CARNET_ON_KEY] !== true) return refuse("carnet.code.optOff");
   backupMsg.textContent = "";
-  await chrome.storage.session.set({ [CARNET_PENDING_KEY]: found[0] });
+  await chrome.storage.session.set({ [CARNET_PENDING_KEY]: { code: found[0], at: Date.now() } });
   await openCarnetPage();
 }
 ed.detUrl.addEventListener("input", () => checkShareCode(ed.detUrl, "editor"));

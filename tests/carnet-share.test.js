@@ -215,6 +215,11 @@ const T = { timeout: 15000 };
   await p.setInputFiles('#importFile', junk);
   await p.waitForFunction(() => /pas un carnet|illisible|ne contient pas de carnet/i.test(document.querySelector('#setMsg').textContent), null, T);
   check('import d’un texte quelconque : refus net', (await stored()) === beforeUi);
+  // Fichier de plus de 10 Mo : refusé avant d'être lu.
+  await p.evaluate(() => { document.getElementById('setMsg').textContent = ''; });
+  await p.setInputFiles('#importFile', { name: 'gros.json', mimeType: 'application/json', buffer: Buffer.alloc(10 * 1024 * 1024 + 1, 32) });
+  await p.waitForFunction(() => /trop gros/i.test(document.querySelector('#setMsg').textContent), null, T);
+  check('import d’un fichier de plus de 10 Mo : refusé avant lecture', !(await p.isVisible('#importDialog')) && (await stored()) === beforeUi, await p.textContent('#setMsg'));
 
   // import : un fichier avec 8 nouvelles fiches, une mise à jour, une identique
   const people = [];

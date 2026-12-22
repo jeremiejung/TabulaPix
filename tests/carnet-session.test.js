@@ -16,7 +16,7 @@ const T = { timeout: 20000 };
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done', carnetEnabled: true })));
   const errs = [];
   const sess = () => sw.evaluate(() => chrome.storage.session.get('carnetSessionKey').then((d) => d.carnetSessionKey || null));
-  const c = await ctx.newPage(); c.on('pageerror', (e) => errs.push(e.message));
+  let c = await ctx.newPage(); c.on('pageerror', (e) => errs.push(e.message));
   const url = `chrome-extension://${id}/carnet.html`;
   const opened = async () => { await c.waitForFunction(() => !document.body.classList.contains('locked') || !document.getElementById('lockView').hidden, null, T); return c.evaluate(() => !document.body.classList.contains('locked') && Carnet.isUnlocked()); };
   await c.goto(url); await c.waitForSelector('#lockView:not([hidden])', T);
@@ -73,9 +73,38 @@ const T = { timeout: 20000 };
   await c.reload();
   check('nouvelle phrase, rechargement : ouvert sans phrase', await opened());
 
+  // Fermer un onglet du carnet quand un autre reste ouvert : la clé reste ; fermer le dernier : la clé part.
+  const waitSess = async (want) => { for (let i = 0; i < 100 && ((await sess()) === null) !== want; i++) await c.waitForTimeout(50); return sess(); };
+  const c2 = await ctx.newPage(); c2.on('pageerror', (e) => errs.push(e.message));
+  await c2.goto(url); await c2.waitForSelector('body:not(.locked)', T);
+  await c2.close(); await c.waitForTimeout(400);
+  check('fermer un onglet du carnet quand un autre reste ouvert : clé gardée', (await sess()) !== null);
+  const keep = await ctx.newPage(); // garde le navigateur ouvert
+  await c.close();
+  check('fermer le dernier onglet du carnet : clé effacée (carnet verrouillé)', (await waitSess(true)) === null);
+  c = keep; c.on('pageerror', (e) => errs.push(e.message));
+  await c.goto(url);
+  check('rouvert après la fermeture : la phrase est demandée', !(await opened()));
+  await c.fill('#pass1', 'une autre phrase assez longue'); await c.click('#lockGo'); await c.waitForSelector('body:not(.locked)', T);
+  await c.reload();
+  check('puis rechargement : toujours ouvert sans la phrase', await opened());
+
+  // Code de fiches en attente (collé dans les Options) : plus vieux que 10 minutes, il est oublié sans rien ouvrir.
+  await c.evaluate(() => chrome.storage.session.set({ carnetPendingCode: { code: 'TabulaPix-carnet:1:AAAAAAAAAAAA', at: Date.now() - 11 * 60000 } }));
+  await c.waitForFunction(() => chrome.storage.session.get('carnetPendingCode').then((d) => d.carnetPendingCode === undefined), null, T);
+  await c.waitForTimeout(200);
+  check('code en attente trop vieux : retiré, aucun aperçu ni message', await c.evaluate(() => !document.getElementById('importDialog').open && !document.getElementById('bookMsg').textContent));
+  await c.evaluate(() => chrome.storage.session.set({ carnetPendingCode: { code: 'TabulaPix-carnet:1:AAAAAAAAAAAA', at: Date.now() } }));
+  await c.waitForFunction(() => document.getElementById('bookMsg').textContent, null, T);
+  check('code en attente récent : lu (ici illisible, donc refusé avec un message)', await c.evaluate(() => /illisible|incomplet|abîmé/i.test(document.getElementById('bookMsg').textContent)), await c.textContent('#bookMsg'));
+
   // Désactivé dans les Options : clé effacée.
   await sw.evaluate(() => chrome.storage.local.set({ carnetEnabled: false })); await c.waitForTimeout(300);
   check('carnet désactivé : clé effacée', (await sess()) === null);
+  await sw.evaluate(() => chrome.storage.session.set({ carnetPendingCode: { code: 'TabulaPix-carnet:1:AAAAAAAAAAAA', at: Date.now() }, carnetPendingEnvelope: { v: 2 } }));
+  await sw.evaluate(() => chrome.storage.local.set({ carnetEnabled: true })); await c.waitForTimeout(300);
+  await sw.evaluate(() => chrome.storage.local.set({ carnetEnabled: false })); await c.waitForTimeout(300);
+  check('carnet désactivé : code et enveloppe en attente retirés', await sw.evaluate(() => chrome.storage.session.get(['carnetPendingCode', 'carnetPendingEnvelope']).then((d) => Object.keys(d).length === 0)));
   await sw.evaluate(() => chrome.storage.local.set({ carnetEnabled: true })); await c.waitForTimeout(500);
   await c.waitForSelector('#lockView:not([hidden])', T);
   check('réactivé : la phrase est demandée', !(await opened()));
