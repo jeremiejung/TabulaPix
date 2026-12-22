@@ -26,6 +26,14 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   const look = await p.evaluate(() => ({ tiles: getComputedStyle(document.querySelector('.leaflet-tile-pane')).filter, markers: getComputedStyle(document.querySelector('.leaflet-marker-pane')).filter, zoom: getComputedStyle(document.querySelector('#map .leaflet-bar')).borderRadius, flag: !!document.querySelector('.leaflet-control-attribution svg') }));
   check('fonds en couleurs (aucun filtre), marqueurs non filtrés, zoom carré, drapeau Leaflet gardé', look.tiles === 'none' && look.markers === 'none' && look.zoom === '0px' && look.flag, JSON.stringify(look));
 
+  // Boîte du verrou : les marches du coin dans la couleur du bord, en clair et en sombre.
+  const edge = async () => p.evaluate(() => { const f = document.getElementById('lockForm'), i = document.createElement('i'); i.style.color = 'var(--pix-edge-c)'; f.append(i); const r = { edge: getComputedStyle(i).color, border: getComputedStyle(f).borderTopColor }; i.remove(); return r; });
+  for (const scheme of ['light', 'dark']) {
+    await p.emulateMedia({ colorScheme: scheme });
+    const e = await edge();
+    check(`verrou (${scheme}) : escalier du coin de la couleur du bord`, e.edge === e.border, JSON.stringify(e));
+  }
+  await p.emulateMedia({ colorScheme: 'light' });
   // Création : une phrase trop courte, l'erreur dite une fois (pas d'indication grise qui la répète).
   await p.waitForSelector('#lockView:not([hidden])');
   await p.fill('#pass1', 'court'); await p.fill('#pass2', 'court'); await p.click('#lockGo');

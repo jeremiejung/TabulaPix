@@ -63,7 +63,7 @@ textarea { resize: vertical; }
 .stage { position: relative; flex: 1; min-height: 0; display: flex; }
 body.locked #bookView { visibility: hidden; }
 .lock { position: absolute; inset: 0; z-index: 1100; overflow: auto; background: var(--paper); padding: 40px 16px; }
-.lock-box { max-width: 420px; margin: 0 auto; padding: 22px 24px 20px; border: 1px solid var(--hair); --pix-edge-c: var(--ink-2); } /* l'escalier du coin se voit : un cran plus foncé que le bord */
+.lock-box { max-width: 420px; margin: 0 auto; padding: 22px 24px 20px; border: 1px solid var(--hair); --pix-edge-c: var(--hair); } /* marches du coin dans la couleur du bord, dans les deux thèmes */
 .lock-box h2 { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
 #lockHelp, #offView .help { padding-bottom: 12px; border-bottom: 1px solid var(--hair); }
 .lock-erase { margin: 18px 0 0; font-size: 12px; } /* phrase oubliée : discret, sous le bouton */
