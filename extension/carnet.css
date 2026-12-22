@@ -28,7 +28,8 @@ button, input, textarea { font: inherit; color: inherit; }
 .brand picture { display: flex; flex: none; }
 .brand img { width: 16px; height: 16px; }
 .mast-sep { color: var(--muted); font-weight: 400; }
-.mast-btn { min-height: 28px; padding: 0 10px; font-size: 12px; }
+.mast-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 28px; min-height: 28px; padding: 0 10px 0 8px; font-size: 12px; }
+.mast-btn svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 body.locked .mast-lock { visibility: hidden; } /* rien à verrouiller (verrou, carnet désactivé) ; sa place reste : le bandeau ne bouge pas */
 .mast-lock { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 /* « Réglages » : bouton à icône comme celui de la fenêtre (#settings, .icon-btn de popup.css), le mot à côté */
@@ -37,7 +38,10 @@ body.locked .mast-lock { visibility: hidden; } /* rien à verrouiller (verrou, c
 .icon-btn:disabled { opacity: .45; cursor: default; }
 .icon-btn svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .icon-btn.bare { border-color: transparent; background: none; min-width: 28px; padding: 0; }
-@media (max-width: 420px) { #setBtn .btn-lbl { display: none; } #setBtn { padding: 0 6px; } }
+/* Bandeau étroit : « Réglages » et « Verrouiller » en icônes (le mot reste dans l'infobulle et le nom accessible) ;
+   plus étroit encore, le nom de la page seul après l'icône de TabulaPix. Aucune largeur ne fait déborder la page. */
+@media (max-width: 499px) { .mast .btn-lbl { display: none; } #setBtn, #lockNow { padding: 0 6px; } }
+@media (max-width: 349px) { .brand .brand-name, .mast-sep { display: none; } }
 /* Panneau « Réglages » : fenêtre modale collée à droite, sous un voile ; les réglages des Options, puis les actions du
    carnet ouvert, en blocs séparés de filets fins, titrés comme les sections des Options */
 dialog.drawer { margin: 0 0 0 auto; width: min(360px, 100vw); max-width: none; height: 100%; max-height: none; padding: 14px 18px 20px; border: 0; border-left: 1px solid var(--hair); background: var(--paper); overflow: auto; }
