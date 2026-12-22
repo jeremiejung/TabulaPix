@@ -1,5 +1,5 @@
 // Page du carnet de photographes : carte Leaflet, tuiles servies localement (le réseau de test
-// bloque OSM), attribution visible, aucune requête vers un autre hôte ; fonds en niveaux de gris (marqueurs non
+// bloque OSM), attribution visible, aucune requête vers un autre hôte ; fonds en couleurs, sans filtre (marqueurs non
 // filtrés), zoom carré ; état vide avec ses deux actions ; erreur de création dite une fois ; la carte du
 // formulaire cadre tous les lieux ; « Retirer » et les liens de contact ont une cible de 24 px.
 const { chromium } = require('playwright');
@@ -24,7 +24,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   check('centrée sur l’Europe, zoom 4', view.z === 4 && view.c.lat > 40 && view.c.lat < 60 && view.c.lng > 0 && view.c.lng < 25, JSON.stringify(view));
   check('seul tile.openstreetmap.org est contacté', [...hosts].every((h) => h === 'tile.openstreetmap.org') && hosts.size > 0, [...hosts].join());
   const look = await p.evaluate(() => ({ tiles: getComputedStyle(document.querySelector('.leaflet-tile-pane')).filter, markers: getComputedStyle(document.querySelector('.leaflet-marker-pane')).filter, zoom: getComputedStyle(document.querySelector('#map .leaflet-bar')).borderRadius, flag: !!document.querySelector('.leaflet-control-attribution svg') }));
-  check('fonds en niveaux de gris, marqueurs non filtrés, zoom carré, drapeau Leaflet gardé', /grayscale\(1\)/.test(look.tiles) && look.markers === 'none' && look.zoom === '0px' && look.flag, JSON.stringify(look));
+  check('fonds en couleurs (aucun filtre), marqueurs non filtrés, zoom carré, drapeau Leaflet gardé', look.tiles === 'none' && look.markers === 'none' && look.zoom === '0px' && look.flag, JSON.stringify(look));
 
   // Création : une phrase trop courte, l'erreur dite une fois (pas d'indication grise qui la répète).
   await p.waitForSelector('#lockView:not([hidden])');

@@ -192,11 +192,9 @@ body.locked #bookView { visibility: hidden; }
 .pin.origin i { position: absolute; z-index: 1; left: 50%; top: 50%; width: 10px; height: 10px; box-sizing: border-box; transform: translate(-50%, -50%); background: var(--pin-halo); border: 2px solid var(--pin-ink); box-shadow: 0 0 0 1.5px var(--pin-halo); }
 .leaflet-popup-content { margin: 10px 12px; }
 .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--card); color: var(--ink); }
-/* Fonds de carte en niveaux de gris : la couleur reste aux marqueurs (encre et halo) et à la page. En sombre, le même gris
-   assombri plutôt qu'inversé : les marqueurs gardent leur encre et leur halo blanc (mêmes pixels dans les deux thèmes), et
-   la carte ne fait plus un rectangle clair dans la page. Marqueurs, croix et bulles ne sont pas filtrés (autres calques). */
-.leaflet-tile-pane { filter: grayscale(1) contrast(.95); }
-@media (prefers-color-scheme: dark) { .leaflet-tile-pane { filter: grayscale(1) brightness(.6) contrast(.9); } }
+/* Fonds de carte en couleurs, sans filtre (lisibles tels que le serveur les dessine, dans les deux thèmes). Les marqueurs
+   gardent leur encre, leur halo blanc et une ombre courte qui les détache des routes et des parcs colorés. */
+.leaflet-marker-icon.pin::before { filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .45)); }
 /* Zoom + / − : deux cases carrées, bord d'encre, filet fin entre elles (comme les boîtes du carnet) */
 #map .leaflet-bar { border: 1px solid var(--ink); border-radius: 0; box-shadow: none; background: var(--card); }
 #map .leaflet-bar a { width: 28px; height: 28px; line-height: 27px; border-radius: 0; border-bottom: 1px solid var(--hair); background: var(--card); color: var(--ink); font: 500 18px/27px system-ui, sans-serif; }
