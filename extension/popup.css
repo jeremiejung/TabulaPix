@@ -397,13 +397,6 @@ code { font-size: 12px; }
 /* Lignes serrées, mais une zone cliquable de 24 px gardée (marges négatives). */
 .credit p { line-height: 15px; }
 .credit p + p { margin-top: 2px; }
-/* Lien vers le carnet de photographes (activé) : discret, juste au-dessus de la signature, sous la liste.
-   Dans la colonne, il reste collé en bas de la fenêtre (sur un filet), la liste défilant au-dessus. */
-.carnet-foot { margin: 14px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
-.carnet-foot .link { min-height: 24px; color: inherit; }
-.carnet-foot:not([hidden]) + .credit { margin-top: 6px; }
-html.panel .carnet-foot { position: sticky; bottom: 0; z-index: 5; margin: auto -12px 0; padding: 4px 12px; border-top: 1px solid var(--line); background: Canvas; }
-html.panel .carnet-foot:not([hidden]) + .credit { margin-top: 0; }
 #carnetOpenLine { margin: 4px 0 8px; }
 #carnetKeep { margin-top: -2px; }
 .carnet-where { color: CanvasText; }
