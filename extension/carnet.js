@@ -100,9 +100,18 @@ function shownPlaces(p) {
 }
 const byName = (a, b) => a.lastName.localeCompare(b.lastName, LANG) || a.firstName.localeCompare(b.firstName, LANG);
 const fmt = (n, d = 0) => n.toLocaleString(LANG, { maximumFractionDigits: d, minimumFractionDigits: d });
+// Distance calculée en kilomètres, montrée dans l'unité choisie (le tri ne change pas).
+const UNITS = { km: { km: 1, sign: "km" }, mi: { km: 1.609344, sign: "mi" }, nm: { km: 1.852, sign: "NM" } };
+let unit = "km";
 function kmText(km) {
-  if (km < 1) return t("carnet.km.less");
-  return `${fmt(km, km < 10 ? 1 : 0)} km`;
+  const u = UNITS[unit], v = km / u.km;
+  if (v < 1) return t("carnet.km.less", { unit: u.sign });
+  return `${fmt(v, v < 10 ? 1 : 0)} ${u.sign}`;
+}
+function applyUnit(v) {
+  unit = carnetUnitFor(v, navigator.language);
+  for (const r of document.querySelectorAll('input[name="distUnit"]')) r.checked = r.value === carnetUnit(v);
+  render();
 }
 // Message d'un échec ; `action` (unlock, create, save, remove, restore, changePass) donne le texte générique.
 function errText(err, action) {
@@ -193,6 +202,9 @@ function wireSettings() {
   $("setPanel").addEventListener("click", (e) => { if (e.target === $("setPanel")) closeSettings(); }); // clic sur le voile
   for (const r of document.querySelectorAll('input[name="lockDelay"]')) {
     r.addEventListener("change", () => { const v = Number(r.value); applyLockMinutes(v); chrome.storage.local.set({ [CARNET_LOCK_KEY]: v }); });
+  }
+  for (const r of document.querySelectorAll('input[name="distUnit"]')) {
+    r.addEventListener("change", () => { applyUnit(r.value); chrome.storage.local.set({ [CARNET_UNIT_KEY]: r.value }); });
   }
 }
 
@@ -1421,6 +1433,7 @@ let started = false;
 const early = {};
 function onSettingsChanged(c) {
   if (c[CARNET_LOCK_KEY]) applyLockMinutes(c[CARNET_LOCK_KEY].newValue); // autre onglet, Options : pris tout de suite
+  if (c[CARNET_UNIT_KEY]) applyUnit(c[CARNET_UNIT_KEY].newValue);
   if (!started) {
     for (const k of [CARNET_ON_KEY, CARNET_TILES_KEY]) if (c[k]) early[k] = c[k].newValue;
     return;
@@ -1458,8 +1471,9 @@ function onChangedElsewhere() {
   await loadLang();
   applyI18n();
   document.title = t("carnet.title");
-  const st = { ...(await chrome.storage.local.get([CARNET_ON_KEY, CARNET_TILES_KEY, CARNET_LOCK_KEY])), ...early };
+  const st = { ...(await chrome.storage.local.get([CARNET_ON_KEY, CARNET_TILES_KEY, CARNET_LOCK_KEY, CARNET_UNIT_KEY])), ...early };
   applyLockMinutes(st[CARNET_LOCK_KEY]); // absent : 1 h
+  applyUnit(st[CARNET_UNIT_KEY]);
   wireSettings();
   started = true;
   if (st[CARNET_ON_KEY] !== true) return showOff(); // désactivé : ni carte, ni tuile, ni verrou

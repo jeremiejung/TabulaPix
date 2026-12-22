@@ -13,6 +13,15 @@ const CARNET_LOCK_KEY = "carnetLockMinutes";
 const CARNET_LOCK_CHOICES = [15, 60, 240, 0];
 const CARNET_LOCK_DEFAULT = 60;
 const carnetLockMinutes = (v) => (CARNET_LOCK_CHOICES.includes(v) ? v : CARNET_LOCK_DEFAULT);
+// Unité des distances du carnet. Absente ou inconnue : « auto », les miles pour un navigateur réglé sur une région
+// qui les emploie (États-Unis, Royaume-Uni, Liberia, Birmanie), les kilomètres sinon.
+const CARNET_UNIT_KEY = "carnetUnit";
+const CARNET_UNIT_CHOICES = ["auto", "km", "mi", "nm"];
+const carnetUnit = (v) => (CARNET_UNIT_CHOICES.includes(v) ? v : "auto");
+function carnetUnitFor(v, lang) { // unité à afficher : "km", "mi" ou "nm"
+  if (carnetUnit(v) !== "auto") return v;
+  try { return ["US", "GB", "LR", "MM"].includes(new Intl.Locale(lang).maximize().region) ? "mi" : "km"; } catch (_) { return "km"; }
+}
 const CARNET_TILES_DEFAULT = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 // Adresse de fonds de carte acceptée : en https, avec {z}, {x} et {y}, et seulement les repères
 // connus de Leaflet entre accolades. Renvoie le code d'erreur ("https", "invalid", "placeholder",

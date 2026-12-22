@@ -529,17 +529,19 @@ function titleCarnetBtn(key) { carnetBtn.title = key ? t("carnet.btn.key", { key
 // Réglé ailleurs (autre fenêtre, colonne, configuration d'usine) : bouton et options suivent.
 chrome.storage.local.onChanged.addListener((c) => {
   if (c[CARNET_ON_KEY]) showCarnetEntry(c[CARNET_ON_KEY].newValue === true);
-  if ((c[CARNET_ON_KEY] || c[CARNET_KEY] || c[CARNET_TILES_KEY] || c[CARNET_LOCK_KEY]) && !settingsView.hidden) renderCarnet();
+  if ((c[CARNET_ON_KEY] || c[CARNET_KEY] || c[CARNET_TILES_KEY] || c[CARNET_LOCK_KEY] || c[CARNET_UNIT_KEY]) && !settingsView.hidden) renderCarnet();
   if (c[CARNET_ON_KEY] && !settingsView.hidden) renderShortcut();
 });
 
 // fill : remet aussi le champ des fonds de carte (en arrivant dans les options, pas pendant la saisie).
 async function renderCarnet(fill = false) {
-  const d = await chrome.storage.local.get([CARNET_ON_KEY, CARNET_TILES_KEY, CARNET_KEY, CARNET_LOCK_KEY]);
+  const d = await chrome.storage.local.get([CARNET_ON_KEY, CARNET_TILES_KEY, CARNET_KEY, CARNET_LOCK_KEY, CARNET_UNIT_KEY]);
   carnetOn.checked = d[CARNET_ON_KEY] === true;
   // Délai du verrou d'inactivité (absent : 1 h) ; 0 : seulement à la fermeture de l'onglet.
   document.getElementById("carnetLockField").hidden = !carnetOn.checked;
   document.getElementById("carnetLock").value = String(carnetLockMinutes(d[CARNET_LOCK_KEY]));
+  document.getElementById("carnetUnitField").hidden = !carnetOn.checked;
+  document.getElementById("carnetUnit").value = carnetUnit(d[CARNET_UNIT_KEY]);
   // Serveur de cartes : un réglage avancé, replié ; ouvert d'office si une autre adresse est enregistrée.
   const adv = document.getElementById("carnetAdvanced");
   adv.hidden = !carnetOn.checked;
@@ -620,6 +622,10 @@ carnetTiles.addEventListener("change", saveCarnetTiles);
 document.getElementById("carnetLock").addEventListener("change", async (e) => {
   await chrome.storage.local.set({ [CARNET_LOCK_KEY]: Number(e.target.value) });
   showSaved(document.getElementById("carnetLockSaved"), t("opt.saved"));
+});
+document.getElementById("carnetUnit").addEventListener("change", async (e) => {
+  await chrome.storage.local.set({ [CARNET_UNIT_KEY]: e.target.value });
+  showSaved(document.getElementById("carnetUnitSaved"), t("opt.saved"));
 });
 carnetTiles.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); carnetTiles.blur(); } });
 carnetTiles.addEventListener("input", () => { carnetTilesErr.textContent = ""; carnetTiles.removeAttribute("aria-invalid"); });

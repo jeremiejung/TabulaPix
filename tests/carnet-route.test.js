@@ -14,7 +14,7 @@ const OSM = 'https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&ro
   const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, viewport: { width: 1280, height: 800 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const id = sw.url().split('/')[2];
-  await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', carnetEnabled: true })));
+  await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', carnetEnabled: true, carnetUnit: 'km' })));
   await ctx.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({ contentType: 'image/png', body: PNG }));
   const osmHits = [];
   await ctx.route('https://www.openstreetmap.org/**', (route) => { osmHits.push({ url: route.request().url(), referer: route.request().headers().referer || '' }); route.fulfill({ contentType: 'text/html', body: '<title>osm</title>' }); });

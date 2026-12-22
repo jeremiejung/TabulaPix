@@ -221,6 +221,10 @@
       <label for="carnetLock" data-i18n="carnet.opt.lock">Verrouillage automatique du carnet</label> <span id="carnetLockSaved" class="saved" role="status"></span>
       <select id="carnetLock"><option value="15" data-i18n="carnet.opt.lock.15">15 min</option><option value="60" data-i18n="carnet.opt.lock.60">1 h (par défaut)</option><option value="240" data-i18n="carnet.opt.lock.240">4 h</option><option value="0" data-i18n="carnet.opt.lock.0">À la fermeture de l'onglet</option></select>
     </div>
+    <div id="carnetUnitField" class="field" hidden>
+      <label for="carnetUnit" data-i18n="carnet.unit">Unité de distance</label> <span id="carnetUnitSaved" class="saved" role="status"></span>
+      <select id="carnetUnit"><option value="auto" data-i18n="carnet.unit.auto">Automatique (selon le navigateur)</option><option value="km" data-i18n="carnet.unit.km">Kilomètres (km)</option><option value="mi" data-i18n="carnet.unit.mi">Miles (mi)</option><option value="nm" data-i18n="carnet.unit.nm">Milles marins (NM)</option></select>
+    </div>
     <p id="carnetOpenLine" hidden><button type="button" id="carnetOpen" class="secondary" data-i18n="carnet.opt.open">Ouvrir le carnet</button></p>
     <div id="carnetPermNote" class="perm-note" hidden><p id="carnetPermText" class="help" data-i18n="carnet.opt.permNote">La carte vient d'OpenStreetMap : Chrome vous demandera de l'autoriser.</p> <button type="button" id="carnetPermAsk" class="secondary" aria-describedby="carnetPermText" data-i18n="carnet.opt.permAsk">Autoriser la carte</button></div>
     <p id="carnetPrivacy" class="help small" data-i18n="carnet.opt.privacy" hidden>OpenStreetMap voit la région affichée, jamais vos fiches.</p>

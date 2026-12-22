@@ -48,10 +48,11 @@ dialog.drawer { margin: 0 0 0 auto; width: min(360px, 100vw); max-width: none; h
 .set-block h3 { margin: 0 0 8px; font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
 .set-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .set-block .help.small { margin-top: 8px; }
-.lock-radios { margin: 12px 0 0; padding: 0; border: 0; }
-.lock-radios legend { padding: 0; margin-bottom: 4px; font-size: 12px; font-weight: 650; color: var(--ink-2); }
-.lock-radios label { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; cursor: pointer; }
-.lock-radios input[type=radio] { width: auto; margin: 0; padding: 0; accent-color: var(--ink); }
+.lock-radios, .unit-radios { margin: 12px 0 0; padding: 0; border: 0; }
+.unit-radios { margin-top: 0; }
+:is(.lock-radios, .unit-radios) legend { padding: 0; margin-bottom: 4px; font-size: 12px; font-weight: 650; color: var(--ink-2); }
+:is(.lock-radios, .unit-radios) label { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; cursor: pointer; }
+:is(.lock-radios, .unit-radios) input[type=radio] { width: auto; margin: 0; padding: 0; accent-color: var(--ink); }
 #setMsg:not(:empty) { margin: 10px 0 0; }
 h2 { margin: 0; font-size: 16px; font-weight: 750; }
 
