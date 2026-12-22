@@ -165,23 +165,7 @@ function applyUndoDelay(v) { undoMs = undoDelay(v) * 1000; undoSelect.value = St
 watchSetting(UNDO_DELAY_KEY, applyUndoDelay); // autre fenêtre, import, configuration d'usine
 undoSelect.addEventListener("change", () => chrome.storage.local.set({ [UNDO_DELAY_KEY]: Number(undoSelect.value) }));
 
-/* Compte à rebours des annulations : startCountdown, stopCountdown, countdownActive, paintCountdowns (shared.js). */
-// Contenu d'un bouton en compte à rebours : « ↶ 10 » ou « ↶ Annuler · 10 ».
-function countdownContent(el, key, label) {
-  el.textContent = "";
-  el.dataset.cd = key;
-  el.classList.add("cd");
-  const arrow = icon("undo"); // flèche dessinée (le caractère ↶ change d'un système à l'autre)
-  arrow.classList.add("cd-arrow");
-  const n = document.createElement("span");
-  n.className = "cd-n";
-  n.setAttribute("aria-hidden", "true");
-  el.append(arrow);
-  if (el.classList.contains("icon")) return paintCountdowns(); // bouton réduit à une icône : la flèche seule, la jauge dit le temps
-  if (label) { const l = document.createElement("span"); l.textContent = label; el.append(l, Object.assign(document.createElement("span"), { className: "cd-sep", textContent: "·", ariaHidden: "true" })); }
-  el.append(n);
-  paintCountdowns();
-}
+/* Compte à rebours des annulations : startCountdown, countdownContent, paintCountdowns… (shared.js). */
 const UNDO_KEYS = ["customAgencies", "checkedAgencies", "agencyOrder", "hiddenAgencies", "agencyFolderOf", "agencyFolders", "removedAgencies", "agencyOverrides"];
 let undo = null; // { label, snapshot, place, restored, timer }
 function offerUndo(label, snapshot, place, restored) {

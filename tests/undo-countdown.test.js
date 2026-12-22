@@ -50,8 +50,11 @@ const [EXT] = process.argv.slice(2);
   check('souris partie : il reprend et finit', !(await p.evaluate(() => countdowns.has('bulk'))));
   // Ligne « supprimée » en mode Modifier.
   await p.click('#organize'); await p.waitForTimeout(300);
+  // Le chiffre est là dès que la ligne paraît (pas de « Annuler · » vide jusqu'au tic suivant).
+  await p.evaluate(() => { window.firstN = null; new MutationObserver((ms, o) => { const n = document.querySelector('.undo-row .cd-n'); if (n) { window.firstN = n.textContent; o.disconnect(); } }).observe(document.body, { childList: true, subtree: true }); });
   await p.evaluate(async () => { const a = (await loadAgencies()).all.find((x) => x.id === 'ap'); await deleteAgency(a); });
   await p.waitForTimeout(400);
+  check('ligne supprimée : le chiffre dès la première image', (await p.evaluate(() => window.firstN)) === '10', await p.evaluate(() => window.firstN));
   const row = await p.evaluate(() => { const b = document.querySelector('.undo-row .cd-btn'); return b && { text: b.textContent, arrow: !!b.querySelector('svg.cd-arrow'), cd: b.dataset.cd, label: b.getAttribute('aria-label') }; });
   check('annonce vocale : le délai réglé (10 s par défaut)', (await p.evaluate(() => document.getElementById('live').textContent)).includes('pendant 10 secondes'), await p.evaluate(() => document.getElementById('live').textContent));
   check('ligne supprimée : « ↶ Annuler · 10 »', row && row.text === 'Annuler·10' && row.arrow && row.cd === 'undo' && row.label === 'Annuler', JSON.stringify(row));

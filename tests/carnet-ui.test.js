@@ -148,6 +148,8 @@ async function addPerson(p, f) {
   const flash = () => p.evaluate(() => { const li = document.querySelector('#people .undo-row'), s = getComputedStyle(li); return { on: li.classList.contains('flash-del'), name: s.animationName, n: s.animationIterationCount }; });
   const f1 = await flash();
   check('trace de la fiche supprimée : un seul flash rouge qui s’estompe', f1.on && f1.name === 'flash-del' && f1.n === '1', JSON.stringify(f1));
+  const ub = await p.evaluate(() => { const b = document.querySelector('#people .undo-row .cd-btn'), s = getComputedStyle(b); return { h: b.getBoundingClientRect().height, r: parseFloat(s.borderTopLeftRadius), arrow: !!b.querySelector('svg.cd-arrow'), text: b.textContent, w: s.fontWeight, pad: s.paddingLeft }; });
+  check('bouton d’annulation : celui de la fenêtre (pastille de 24 px, ↶, « Annuler·10 », 600, 9 px)', ub.h === 24 && ub.r >= 12 && ub.arrow && /^Annuler·\d+$/.test(ub.text) && ub.w === '600' && ub.pad === '9px', JSON.stringify(ub));
   check('ligne supprimée', !(await ids(p)).includes(martin.id) && (await listed(p)).length === 1);
   check('délai réglé (15 s) affiché', /15/.test(await p.textContent('#people .undo-row')), await p.textContent('#people .undo-row'));
   await p.click('#people .undo-row button');

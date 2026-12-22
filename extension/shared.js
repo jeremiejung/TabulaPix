@@ -1447,15 +1447,36 @@ function tickCountdowns() {
   paintCountdowns();
   if (!countdowns.size) { clearInterval(cdTimer); cdTimer = null; }
 }
-// Chiffre (secondes restantes) et couleur (du gris foncé du bouton de recherche à l'aspect normal).
-function paintCountdowns() {
-  for (const el of document.querySelectorAll("[data-cd]")) {
-    const c = countdowns.get(el.dataset.cd);
-    if (!c) continue;
-    el.style.setProperty("--cd-p", String(Math.max(0, Math.min(1, c.left / c.total)))); // jauge
-    const n = el.querySelector(".cd-n");
-    if (n) n.textContent = String(Math.max(1, Math.ceil(c.left / 1000)));
+// Chiffre (secondes restantes) et jauge d'un bouton, ou de tous ceux de la page.
+function paintCountdown(el) {
+  const c = countdowns.get(el.dataset.cd);
+  if (!c) return;
+  el.style.setProperty("--cd-p", String(Math.max(0, Math.min(1, c.left / c.total)))); // jauge
+  const n = el.querySelector(".cd-n");
+  if (n) n.textContent = String(Math.max(1, Math.ceil(c.left / 1000)));
+}
+function paintCountdowns() { for (const el of document.querySelectorAll("[data-cd]")) paintCountdown(el); }
+// Contenu d'un bouton en compte à rebours (fenêtre et carnet) : « ↶ 10 » ou « ↶ Annuler · 10 ». Le chiffre est posé tout
+// de suite, avant que le bouton n'entre dans la page (sinon « Annuler · » resterait sans chiffre jusqu'au tic suivant).
+function countdownContent(el, key, label) {
+  el.textContent = "";
+  el.dataset.cd = key;
+  el.classList.add("cd");
+  const arrow = icon("undo"); // flèche dessinée (le caractère ↶ change d'un système à l'autre)
+  arrow.classList.add("cd-arrow");
+  el.append(arrow);
+  if (!el.classList.contains("icon")) { // bouton réduit à une icône : la flèche seule, la jauge dit le temps
+    if (label) {
+      const l = document.createElement("span"); l.textContent = label;
+      const sep = document.createElement("span"); sep.className = "cd-sep"; sep.textContent = "·"; sep.setAttribute("aria-hidden", "true");
+      el.append(l, sep);
+    }
+    const n = document.createElement("span");
+    n.className = "cd-n";
+    n.setAttribute("aria-hidden", "true");
+    el.append(n);
   }
+  paintCountdown(el);
 }
 const CARNET_CODE_MAX = 30000; // caractères d'un code créé : au-delà, le fichier (une messagerie coupe un message plus long)
 // Agence qui vaut la peine d'être partagée : ajoutée, ou fournie modifiée

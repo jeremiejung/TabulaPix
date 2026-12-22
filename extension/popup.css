@@ -346,7 +346,6 @@ code { font-size: 12px; }
 #tryBtn { cursor: pointer; }
 
 /* Surbrillance temporaire de ce qui vient d'être détecté, ajouté ou rangé */
-@keyframes flash-ok { from { background-color: color-mix(in srgb, var(--ok) 32%, transparent); } to { background-color: transparent; } }
 .flash { animation: flash-ok 1.6s ease-out; }
 @keyframes flash-head { from { box-shadow: inset 0 0 0 2px var(--fc); } to { box-shadow: inset 0 0 0 2px transparent; } }
 .group-head.flash { animation: flash-head 1.2s ease-out; }
@@ -668,11 +667,6 @@ html.sel-editing #go { display: none; }
 .sel-pill.cd { display: inline-flex; justify-content: center; align-items: baseline; gap: 3px; padding: 0 6px; }
 .sel-pill.icon.cd { align-items: center; } /* Tout / Aucune en icônes : la flèche seule, la jauge dit le temps */
 .sel-pill.icon.cd .cd-arrow { top: 0; width: 14px; height: 14px; stroke-width: 1.6; }
-.cd .cd-arrow { flex: none; width: 12px; height: 12px; stroke-width: 2; position: relative; top: .1em; } /* posée sur la ligne de base : le bas de la boucle sur la base des chiffres, la pointe à hauteur des capitales, quelle que soit la police */
-.cd .cd-n { display: inline-block; min-width: 2ch; text-align: left; }
-.cd .cd-sep { opacity: .7; }
-.cd-btn { flex: none; white-space: nowrap; display: inline-flex; align-items: baseline; gap: 4px; height: 24px; padding: 0 9px; border: 1px solid; border-radius: var(--r-pill); font: 600 12px/22px system-ui, sans-serif; cursor: pointer; }
-.cd-btn .cd-n { min-width: 1.6ch; }
 @media (forced-colors: active) { .cd { background: ButtonFace !important; color: ButtonText !important; border-color: ButtonText !important; } .cd::before { inset: auto auto 0 0; height: 3px; background: Highlight; forced-color-adjust: none; } }
 
 /* Import : le carnet de photographes du fichier (chiffré), à part des autres parties */

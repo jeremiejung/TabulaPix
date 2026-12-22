@@ -1339,12 +1339,10 @@ function undoRow() {
   li.className = "undo-row cd-zone";
   const text = document.createElement("span");
   text.textContent = t("carnet.deleted", { name: fullName(undo.person) });
-  const btn = document.createElement("button");
-  btn.type = "button"; btn.className = "cd"; btn.dataset.cd = "undo";
+  const btn = document.createElement("button"); // le bouton de la fenêtre : « ↶ Annuler · 10 », en pastille (shared.js)
+  btn.type = "button"; btn.className = "cd-btn";
+  countdownContent(btn, "undo", t("undo.action"));
   btn.setAttribute("aria-label", t("undo.action"));
-  const n = document.createElement("span");
-  n.className = "cd-n"; n.setAttribute("aria-hidden", "true");
-  btn.append(t("undo.action"), " · ", n);
   btn.addEventListener("click", doUndo);
   li.append(text, btn);
   // Un seul flash rouge à l'apparition de la trace (comme le vert d'un ajout) ; une liste refaite entre-temps le
@@ -1352,7 +1350,6 @@ function undoRow() {
   undo.shown ??= performance.now();
   const age = performance.now() - undo.shown;
   if (age < 1600) { li.classList.add("flash-del"); li.style.animationDelay = `-${Math.round(age)}ms`; }
-  queueMicrotask(paintCountdowns);
   return li;
 }
 async function doUndo() {
