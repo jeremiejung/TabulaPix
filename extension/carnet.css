@@ -31,7 +31,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .brand img { width: 16px; height: 16px; }
 .mast-sep { color: var(--muted); font-weight: 400; }
 .mast-btn { min-height: 28px; padding: 0 10px; font-size: 12px; }
-body.locked #lockNow, body.locked .mast-tools, body.locked .lock-delay { visibility: hidden; } /* rien à verrouiller (verrou, carnet désactivé) ; sa place reste : le bandeau ne bouge pas */
+body.locked #lockSplit, body.locked .mast-tools { visibility: hidden; } /* rien à verrouiller (verrou, carnet désactivé) ; sa place reste : le bandeau ne bouge pas */
 /* Outils dans le bandeau, après le nom : liens séparés de points ; « Effacer le carnet » au bout, en rouge éteint.
    Étroit : ils passent sur une seconde ligne, sous le nom, et s'y replient. */
 .mast { flex-wrap: wrap; row-gap: 2px; }
@@ -39,8 +39,21 @@ body.locked #lockNow, body.locked .mast-tools, body.locked .lock-delay { visibil
 .mast-tools .dot { color: var(--muted); }
 .mast-tools .erase { color: var(--err-muted); }
 .mast-lock { display: flex; align-items: center; gap: 10px; margin-left: auto; }
-.lock-delay { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
-.lock-delay select { min-height: 28px; padding: 0 4px; border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: var(--r-control); background: var(--card); color: var(--ink); font: inherit; font-size: 12px; }
+/* « Verrouiller ▾ » : bouton partagé ; le chevron ouvre le délai du verrouillage automatique (menu de boutons radio) */
+.split { position: relative; display: flex; }
+.split > .split-main { border-radius: var(--r-control) 0 0 var(--r-control); }
+.split > .split-caret { display: inline-grid; place-items: center; width: 24px; padding: 0; margin-left: -1px; border-radius: 0 var(--r-control) var(--r-control) 0; }
+.split-caret svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.split-caret[aria-expanded="true"] { background: color-mix(in srgb, var(--ink) 9%, var(--card)); }
+.split > button:focus-visible { position: relative; z-index: 1; }
+.lock-menu { position: absolute; z-index: 1300; top: calc(100% + 4px); right: 0; min-width: 210px; padding: 4px 0; background: var(--card); border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); box-shadow: 0 6px 18px rgb(0 0 0 / .14); }
+.lock-menu .menu-cap { margin: 0; padding: 5px 12px 4px; font-size: 11px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.lock-menu [role="menuitemradio"] { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 0 12px; border: 0; background: none; font-size: 13px; text-align: left; cursor: pointer; }
+.lock-menu [role="menuitemradio"]::before { content: ""; flex: none; width: 6px; height: 6px; background: currentColor; visibility: hidden; } /* pixel : le délai en cours */
+.lock-menu [role="menuitemradio"][aria-checked="true"] { font-weight: 650; }
+.lock-menu [role="menuitemradio"][aria-checked="true"]::before { visibility: visible; }
+.lock-menu [role="menuitemradio"]:hover, .lock-menu [role="menuitemradio"]:focus-visible { background: color-mix(in srgb, var(--ink) 8%, var(--card)); }
+.lock-menu [role="menuitemradio"]:focus-visible { outline-offset: -2px; }
 @media (max-width: 760px) {
   .mast-tools { order: 3; flex-basis: 100%; padding-left: 0; border-left: 0; }
 }
@@ -86,7 +99,7 @@ body.locked #bookView { visibility: hidden; }
 
 /* Carnet : liste à gauche, carte à droite ; la liste passe au-dessus sous 860 px. */
 #bookView { flex: 1; min-height: 0; display: flex; }
-.side { width: clamp(380px, 36vw, 460px); flex: none; display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 12px 16px 16px; border-right: 1px solid var(--hair); scroll-padding: 56px 0 72px; } /* un champ qui prend le focus n'est pas caché sous le titre ou les boutons collants */
+.side { width: clamp(300px, 28vw, 380px); flex: none; display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 12px 16px 16px; border-right: 1px solid var(--hair); scroll-padding: 56px 0 72px; } /* un champ qui prend le focus n'est pas caché sous le titre ou les boutons collants */
 .mapcol { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 12px 16px 0; }
 #map { isolation: isolate; flex: 1; min-height: 360px; border: 1px solid var(--hair); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
 .leaflet-container { font: inherit; }
@@ -110,15 +123,18 @@ body.locked #bookView { visibility: hidden; }
 
 .list-head { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
 .count-title { flex: 1; font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
-#people { list-style: none; margin: 0; padding: 0; }
+#people { list-style: none; margin: 0; padding: 0; container: people / inline-size; } /* les onglets suivent la largeur de la liste */
 /* Fiche en dossier : les dossiers d'agences de la fenêtre (pix-folder / pix-folder-head de pix.css : même gris neutre,
    mêmes teintes 7 % / 20 %, même escalier au coin haut-droit, sans rouge). Rangée d'onglets dans l'en-tête ; l'onglet
    ouvert prend la teinte du corps, comme rattaché. « Modifier » au bout de la rangée, à la place des outils d'un dossier. */
 #people > li.card { margin: 10px 0 0; }
-#people > li.card.hot { background: var(--fold-corner), color-mix(in srgb, var(--fc) 13%, var(--pix-bg)); } /* fiche dont le marqueur est survolé */
+#people > li.card { cursor: pointer; } /* un clic montre ses lieux sur la carte */
+/* Survol ou focus d'une fiche, ou survol de son marqueur : les deux pixels rouges s'allument au coin de l'en-tête,
+   comme au survol d'un dossier d'agences dans la fenêtre (#list .group:hover > .group-head de popup.css). */
+#people > li.card:is(:hover, :focus-within, .hot) > .card-head { background: var(--fold-corner-hot), color-mix(in srgb, var(--fc) 20%, var(--pix-bg)); }
 .card-head { display: flex; align-items: flex-end; gap: 4px; min-height: 34px; padding: 4px 12px 0 4px; }
-.card-tabs { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px; }
-.card-head .edit { flex: none; align-self: center; height: 24px; margin: 0 0 1px; padding: 0 6px; border-color: transparent; background: none; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.card-tabs { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 2px; } /* une seule ligne : le nom cède la place */
+.card-head .edit { flex: none; white-space: nowrap; align-self: center; height: 24px; margin: 0 0 1px; padding: 0 6px; border-color: transparent; background: none; font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .card-head .edit:hover { color: var(--ink); background: color-mix(in srgb, var(--fc) 14%, var(--pix-bg)); border-color: var(--line); }
 .card-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; } /* titre pour la navigation par titres ; le nom visible est dans l'onglet */
 .tab { min-height: 28px; padding: 3px 8px; border: 0; border-radius: 6px 6px 0 0; background: none; font-size: 12px; font-weight: 600; color: color-mix(in srgb, var(--fc) 45%, var(--ink)); cursor: pointer; }
@@ -127,8 +143,14 @@ body.locked #bookView { visibility: hidden; }
 .tab[aria-disabled="true"] { opacity: .45; cursor: default; }
 .tab:focus-visible { outline-offset: -2px; }
 /* Onglet du nom : le nom reste à l'encre, en gras, ouvert ou non (comme le nom d'un dossier) ; un repère de lieu le suit */
-.tab.who { display: inline-flex; align-items: center; gap: 4px; margin-right: 2px; color: var(--ink); }
-.tab.who .name { font-size: 14px; font-weight: 750; color: var(--ink); }
+.tab { flex: none; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.tab.who { flex: 0 1 auto; min-width: 0; margin-right: 2px; color: var(--ink); }
+.tab.who .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 750; color: var(--ink); }
+/* Contacts, Réseaux, Notes : une icône (le mot dans l'infobulle et le nom accessible) ; liste assez large : le mot revient */
+.tab:not(.who) { min-width: 28px; justify-content: center; padding: 3px 7px; }
+.tab:not(.who) svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@container people (min-width: 470px) { .tab-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; } }
 .tab.who svg { flex: none; width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.6; color: var(--muted); }
 .tab.who[aria-selected="true"] svg { color: var(--ink-2); }
 .card-main { display: flex; align-items: flex-start; gap: 10px; padding: 7px 10px 9px 13px; }
@@ -200,7 +222,12 @@ body.locked #bookView { visibility: hidden; }
    clairs dans les deux thèmes. La boîte du marqueur (24 px, transparente) reste la cible du clic. */
 .pin { background: none; border: 0; }
 .pin::before { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; box-sizing: border-box; transform: translate(-50%, -50%); background: var(--pin-ink); box-shadow: 0 0 0 2px var(--pin-halo); }
-.pin.hot::before { width: 14px; height: 14px; box-shadow: 0 0 0 2px var(--pin-halo), 0 0 0 4px var(--pin-ink); } /* fiche survolée ou sous le focus */
+/* Fiche survolée ou sous le focus (ou montrée d'un clic) : le marqueur passe au rouge des pixels, toujours carré */
+.pin:is(.hot, .pulse)::before { width: 14px; height: 14px; background: var(--pix); box-shadow: 0 0 0 2px var(--pin-halo); }
+.pin.country:is(.hot, .pulse)::before { background: var(--pin-halo); border-color: var(--pix); }
+@keyframes pin-pulse { 0%, 100% { box-shadow: 0 0 0 2px var(--pin-halo); } 50% { box-shadow: 0 0 0 2px var(--pin-halo), 0 0 0 7px color-mix(in srgb, var(--pix) 35%, transparent); } }
+.pin.pulse::before { animation: pin-pulse .8s ease-in-out 2; }
+@media (prefers-reduced-motion: reduce) { .pin.pulse::before { animation: none; } }
 .pin.editing { cursor: move; }
 .pin.country::before { width: 12px; height: 12px; background: var(--pin-halo); border: 2px dashed var(--pin-ink); } /* pays entier : carré creux en tirets, point indicatif (distinct des points en cours de modification) */
 .pin.inert { pointer-events: none; } /* fiche ouverte : les marqueurs des autres ne réagissent plus */
