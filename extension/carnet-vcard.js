@@ -227,7 +227,7 @@ function placeResolver() {
   if (!placesIndex && placesReady()) placesIndex = buildPlacesIndex();
   const exact = new Map(), main = new Map(), byCountry = new Map(), sorted = new Map(), cache = new Map();
   const add = (m, k, v) => { const l = m.get(k); if (l) l.push(v); else m.set(k, [v]); };
-  for (const e of placesIndex || []) { // ordre de l'index : population décroissante, quartiers à la fin
+  for (const e of placeEntries()) { // ordre de l'index : population décroissante, quartiers à la fin
     for (const n of new Set(e.names)) add(exact, n, e.place);
     add(main, e.names[0], e.place);
     add(byCountry, e.place.country, e);

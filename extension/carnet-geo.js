@@ -25,20 +25,34 @@ function normalizePlace(s) {
     .replace(/[-'’‘`]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-// Construit l'index au premier appel. Les lignes de PLACES sont déjà triées par population décroissante, les quartiers
-// (GeoNames PPLX) en bloc final : la recherche, qui s'arrête à `limit`, propose donc les quartiers après les autres lieux
+// Index compact : pour chaque lieu, ses noms normalisés réunis en un seul texte (séparés par un saut de ligne, que
+// normalizePlace ne laisse jamais dans un nom) et sa ligne de PLACES ; le lieu n'est lu de sa ligne que s'il est
+// proposé. Les lignes de PLACES sont déjà triées par population décroissante, les quartiers (GeoNames PPLX) en bloc
+// final : la recherche, qui s'arrête à `limit`, propose donc les quartiers après les autres lieux
 // (lat/lon en millièmes de degré, population approchée : 3*ln(pop) en base 36).
+const NAME_SEP = '\n';
+const newPlacesIndex = () => ({ keys: [], lines: [], get length() { return this.keys.length; } });
 function addPlaceLine(line, index) {
   const f = line.split('|');
   if (f.length < 6) return;
-  const names = [normalizePlace(f[0])];
-  if (f[1]) for (const a of f[1].split(';')) names.push(normalizePlace(a));
-  index.push({ names, place: { name: f[0], country: f[2], lat: Number(f[3]) / 1000, lon: Number(f[4]) / 1000, population: Math.round(Math.exp(parseInt(f[5], 36) / 3)) } });
+  let key = normalizePlace(f[0]);
+  if (f[1]) for (const a of f[1].split(';')) key += NAME_SEP + normalizePlace(a);
+  index.keys.push(key);
+  index.lines.push(line);
+}
+function placeOfLine(line) {
+  const f = line.split('|');
+  return { name: f[0], country: f[2], lat: Number(f[3]) / 1000, lon: Number(f[4]) / 1000, population: Math.round(Math.exp(parseInt(f[5], 36) / 3)) };
+}
+// Chaque lieu de l'index, en entier : { names, place } (import de contacts, qui les parcourt tous une fois).
+function* placeEntries() {
+  if (!placesIndex) return;
+  for (let i = 0; i < placesIndex.keys.length; i++) yield { names: placesIndex.keys[i].split(NAME_SEP), place: placeOfLine(placesIndex.lines[i]) };
 }
 
 function buildPlacesIndex() {
   const lines = PLACES.split('\n');
-  const index = [];
+  const index = newPlacesIndex();
   for (let i = 0; i < lines.length; i++) addPlaceLine(lines[i], index);
   return index;
 }
@@ -51,7 +65,7 @@ function warmPlacesIndex(stop = () => false) {
   if (placesIndex || placesWarming || !placesReady() || typeof requestIdleCallback !== 'function') return;
   placesWarming = true;
   let lines = null, i = 0;
-  const index = [];
+  const index = newPlacesIndex();
   const step = (deadline) => {
     if (placesIndex || stop()) { placesWarming = false; return; }
     if (!lines) lines = PLACES.split('\n');
@@ -66,23 +80,21 @@ function warmPlacesIndex(stop = () => false) {
 
 // Noms exacts (forme normalisée) d'abord, puis noms qui commencent par la requête ; chaque groupe dans l'ordre
 // du fichier (population décroissante, quartiers à la fin). « paris » donne Paris FR, puis les Paris d'ailleurs,
-// avant les arrondissements « Paris 15 Vaugirard »…
+// avant les arrondissements « Paris 15 Vaugirard »… Un nom commence le texte des noms ou suit un séparateur.
 function searchPlaces(query, limit = 8) {
   const q = normalizePlace(query || '');
   if (!q || !placesReady()) return [];
   if (!placesIndex) placesIndex = buildPlacesIndex();
+  const { keys, lines } = placesIndex;
+  const sq = NAME_SEP + q, qs = q + NAME_SEP, sqs = sq + NAME_SEP;
   const exact = [], prefix = [];
-  for (let i = 0; i < placesIndex.length && exact.length < limit; i++) {
-    const names = placesIndex[i].names;
-    let starts = false;
-    for (let j = 0; j < names.length; j++) {
-      const n = names[j];
-      if (n === q) { exact.push(placesIndex[i]); starts = false; break; }
-      if (!starts && n.startsWith(q)) starts = true;
-    }
-    if (starts && prefix.length < limit) prefix.push(placesIndex[i]);
+  for (let i = 0; i < keys.length && exact.length < limit; i++) {
+    const k = keys[i];
+    if (!k.startsWith(q) && !k.includes(sq)) continue; // aucun nom ne commence par la requête
+    if (k === q || k.startsWith(qs) || k.endsWith(sq) || k.includes(sqs)) exact.push(i);
+    else if (prefix.length < limit) prefix.push(i);
   }
-  return exact.concat(prefix).slice(0, limit).map((e) => ({ ...e.place }));
+  return exact.concat(prefix).slice(0, limit).map((i) => placeOfLine(lines[i]));
 }
 
 function distanceKm(a, b) {
