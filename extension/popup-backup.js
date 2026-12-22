@@ -169,11 +169,25 @@ function withTilesHost(text, tiles) {
 }
 // Réglages du carnet que le fichier reprendra (rien pour un fichier du carnet seul, qui n'en porte pas).
 function carnetSettingsText(fc) {
+  const list = carnetSettingsList(fc);
+  return list ? t("backup.carnet.settings", { list }) : "";
+}
+function carnetSettingsList(fc) {
   const list = [];
   if (fc.tiles !== undefined) list.push(t("backup.carnet.set.map", { host: carnetTilesHost(fc.tiles) || "OpenStreetMap" }));
   if (fc.lockMinutes != null) list.push(t("backup.carnet.set.lock", { delay: t("carnet.lockDelay." + fc.lockMinutes) }));
   if (fc.unit) list.push(t("backup.carnet.set.unit", { unit: t("carnet.unit." + fc.unit) }));
-  return list.length ? t("backup.carnet.settings", { list: list.join(", ") }) : "";
+  return list.join(", ");
+}
+// Fichier dont le carnet est le seul contenu : la boîte du carnet est alors tout le dialogue.
+const carnetOnlyFile = () => Boolean(pendingImport && pendingImport.carnet && pendingImport.contains && !pendingImport.contains.length);
+// Réglages du carnet du fichier qui diffèrent de ceux d'ici (carte, verrouillage, unité), pour le même carnet.
+function carnetSettingsDiff(fc, cur) {
+  const d = {};
+  if (fc.tiles !== undefined && (fc.tiles || null) !== (typeof cur[CARNET_TILES_KEY] === "string" && cur[CARNET_TILES_KEY] && cur[CARNET_TILES_KEY] !== CARNET_TILES_DEFAULT ? cur[CARNET_TILES_KEY] : null)) d.tiles = fc.tiles;
+  if (fc.lockMinutes != null && fc.lockMinutes !== carnetLockMinutes(cur[CARNET_LOCK_KEY])) d.lockMinutes = fc.lockMinutes;
+  if (fc.unit && fc.unit !== carnetUnit(cur[CARNET_UNIT_KEY])) d.unit = fc.unit;
+  return Object.keys(d).length ? d : null;
 }
 // Titre, texte, bouton, cases et effets selon le mode et les parties cochées.
 function renderImportChoice() {
@@ -234,8 +248,14 @@ function renderImportChoice() {
   // Carnet de photographes du fichier : restauré s'il n'y en a pas ici ; sinon, remplacé seulement si la case est cochée.
   const fc = pendingImport.carnet, local = importCurrent[CARNET_KEY];
   const sameCarnet = Boolean(fc && local && local.data === fc.envelope.data);
+  // Même carnet ici : il n'est pas réécrit, mais ses réglages du fichier (s'ils diffèrent) sont proposés, cochés.
+  const setDiff = sameCarnet ? carnetSettingsDiff(fc, importCurrent) : null;
   const carnetBox = $id("importCarnet");
-  carnetBox.hidden = !fc || sameCarnet;
+  carnetBox.hidden = !fc || (sameCarnet && carnetOnlyFile(fc) && !setDiff);
+  $id("importCarnetSame").hidden = !sameCarnet;
+  $id("importCarnetSame").textContent = sameCarnet ? t(setDiff ? "backup.carnet.sameSettings" : "backup.carnet.sameKept") : "";
+  $id("importCarnetSetRow").hidden = !setDiff;
+  $id("importCarnetSetHelp").textContent = setDiff ? carnetSettingsList(setDiff) : "";
   $id("importCarnetNew").hidden = !fc || local !== undefined;
   $id("importCarnetSettings").hidden = !fc || sameCarnet || !carnetSettingsText(fc);
   $id("importCarnetSettings").textContent = fc ? carnetSettingsText(fc) : "";
@@ -248,22 +268,24 @@ function renderImportChoice() {
     $id("importCarnetNew").textContent = withTilesHost(t("backup.carnet.new"), fc.tiles);
     $id("importCarnetReplaceRow").querySelector(".help").textContent = withTilesHost(t("backup.carnet.replace.help"), fc.tiles);
   }
-  const carnet = !fc || sameCarnet ? null : local === undefined ? "restore" : $id("importCarnetReplace").checked ? "replace" : null;
+  const carnet = !fc ? null : sameCarnet ? (setDiff && $id("importCarnetSet").checked ? "settings" : null)
+    : local === undefined ? "restore" : $id("importCarnetReplace").checked ? "replace" : null;
   importChoice = { mode, parts, settings: pick, carnet };
   $id("importExport").hidden = (add && carnet !== "replace") || Boolean(pendingImport.share); // Remplacer : de quoi garder la configuration actuelle
   if (carnet) changes += 1; // le carnet à écrire compte comme un changement
   // Rien de coché mais un carnet dans le fichier : dire pourquoi il n'est pas pris (déjà le même ici, ou case à cocher).
   // Fichier du carnet seul : la phrase seule ; sinon, ajoutée au message habituel.
-  const carnetWhy = !fc || carnet ? "" : sameCarnet ? t("backup.carnet.same") : t("backup.carnet.tick");
+  const carnetWhy = !fc || carnet ? "" : sameCarnet ? t(setDiff ? "backup.carnet.sameUntick" : "backup.carnet.same") : t("backup.carnet.tick");
   const nothing = !parts.length && !carnet ? (carnetOnly && carnetWhy ? carnetWhy : [t("backup.nothing"), carnetWhy].filter(Boolean).join(" "))
     : !changes ? t(pendingImport.share ? "share.add.nothing" : add ? "backup.add.nothing" : "backup.replace.nothing") : "";
   const replacing = carnet === "replace"; // le carnet d'ici sera écrasé : bouton rouge, et dit
   const ok = $id("importOk");
   if (carnetOnly) {
     // Carnet seul : titre, texte et bouton du carnet, quel que soit le mode.
-    $id("importTitleText").textContent = t(replacing ? "backup.carnetOnly.replaceTitle" : "backup.carnetOnly.title");
-    $id("importConfirmText").textContent = nothing || t(replacing ? "backup.carnetOnly.replaceText" : "backup.carnetOnly.restoreText");
-    ok.textContent = t(replacing ? "backup.carnetOnly.replaceOk" : "backup.carnetOnly.restoreOk");
+    const only = carnet === "settings" ? "settings" : replacing ? "replace" : "restore";
+    $id("importTitleText").textContent = t({ settings: "backup.carnetOnly.settingsTitle", replace: "backup.carnetOnly.replaceTitle", restore: "backup.carnetOnly.title" }[only]);
+    $id("importConfirmText").textContent = nothing || t({ settings: "backup.carnetOnly.settingsText", replace: "backup.carnetOnly.replaceText", restore: "backup.carnetOnly.restoreText" }[only]);
+    ok.textContent = t({ settings: "backup.carnetOnly.settingsOk", replace: "backup.carnetOnly.replaceOk", restore: "backup.carnetOnly.restoreOk" }[only]);
   } else {
     $id("importConfirmText").textContent = nothing || (t(pendingImport.share ? "share.add.text" : add ? "backup.add.text" : "backup.replace.text") + (replacing ? " " + t("backup.carnet.willReplace") : ""));
     ok.textContent = t(add ? "backup.add.ok" : "backup.replace.ok");
@@ -352,7 +374,7 @@ async function showImportConfirm(result, { focus = true } = {}) {
   $id("importParts").querySelector('.import-part input[value="settings"]').closest(".import-part").after(subs);
   subs.replaceChildren(...IMPORT_SETTINGS.map((id) =>
     row("import-sub", checkbox(id, previous.settings.includes(id), renderImportChoice), settingLabel(id))));
-  if (focus) $id("importCarnetReplace").checked = false; // jamais coché d'office : le carnet d'ici est gardé
+  if (focus) { $id("importCarnetReplace").checked = false; $id("importCarnetSet").checked = true; } // jamais coché d'office : le carnet d'ici est gardé ; ses réglages du fichier, si c'est le même, repris
   renderImportChoice();
   const notes = [s.carnetBig ? t("backup.carnet.big") : "", s.carnetBad ? t("backup.carnet.bad") : "", s.skipped ? t("backup.skipped", { n: s.skipped }) : "", s.unknown ? t("backup.unknown", { n: s.unknown }) : "", s.newer ? t("backup.newer") : ""].filter(Boolean).join(" ");
   $id("importNotes").textContent = notes;
@@ -369,6 +391,7 @@ async function showImportConfirm(result, { focus = true } = {}) {
 }
 for (const r of importConfirm.querySelectorAll('input[name="importMode"]')) r.addEventListener("change", renderImportChoice);
 $id("importCarnetReplace").addEventListener("change", renderImportChoice);
+$id("importCarnetSet").addEventListener("change", renderImportChoice);
 $id("importExport").addEventListener("click", async () => {
   flash(t("backup.exported", { file: await exportConfig() }), $id("importExportMsg"), "ok");
 });
@@ -500,7 +523,8 @@ $id("importOk").addEventListener("click", async () => {
   // Ce n'est pas tout à fait sans course : chrome.storage n'a pas de « comparer puis écrire » ; un carnet créé entre
   // cette lecture et l'écriture plus bas (quelques millisecondes) serait remplacé. L'onglet du carnet, lui, le verrait
   // et se verrouillerait (enveloppe changée sous lui).
-  const carnetMode = choice.carnet === "restore" && importCurrent0 !== undefined ? null : choice.carnet;
+  const carnetMode = choice.carnet === "restore" && importCurrent0 !== undefined ? null
+    : choice.carnet === "settings" && !sameEnv ? null : choice.carnet; // même carnet attendu : changé entre-temps, rien
   const merged = mergeConfigImport(current, result, choice);
   // Sites des agences importées qui remplissent un champ : pas de fenêtre de Chrome
   // d'emblée. Elles arrivent cochées, avec la pastille et le bandeau « Autoriser »,
@@ -509,12 +533,17 @@ $id("importOk").addEventListener("click", async () => {
 
   // Carnet chiffré du fichier (forme vérifiée à la lecture) : écrit tel quel, avec son activation et son serveur
   // de cartes. Un onglet du carnet ouvert voit l'enveloppe changer et se verrouille (carnet.js, onChangedElsewhere).
+  // Même carnet : seulement ses réglages du fichier qui diffèrent d'ici (la case « Reprendre les réglages »).
+  const setDiff = carnetMode === "settings" ? carnetSettingsDiff(result.carnet, current) || {} : null;
+  const fcSet = setDiff || result.carnet || {};
   if (carnetMode && result.carnet) {
-    merged.storage[CARNET_KEY] = result.carnet.envelope;
-    merged.storage[CARNET_ON_KEY] = result.carnet.enabled;
-    if (result.carnet.tiles) merged.storage[CARNET_TILES_KEY] = result.carnet.tiles;
-    if (result.carnet.lockMinutes != null) merged.storage[CARNET_LOCK_KEY] = result.carnet.lockMinutes;
-    if (result.carnet.unit) merged.storage[CARNET_UNIT_KEY] = result.carnet.unit;
+    if (carnetMode !== "settings") {
+      merged.storage[CARNET_KEY] = result.carnet.envelope;
+      merged.storage[CARNET_ON_KEY] = result.carnet.enabled;
+    }
+    if (fcSet.tiles) merged.storage[CARNET_TILES_KEY] = fcSet.tiles;
+    if (fcSet.lockMinutes != null) merged.storage[CARNET_LOCK_KEY] = fcSet.lockMinutes;
+    if (fcSet.unit) merged.storage[CARNET_UNIT_KEY] = fcSet.unit;
   }
   // Écriture refusée (stockage de Chrome plein, 10 Mo) : dit, plutôt qu'un import qui n'arrive jamais.
   try {
@@ -529,7 +558,7 @@ $id("importOk").addEventListener("click", async () => {
   // Groupes d'onglets activés par le fichier : demandés seulement une fois l'écriture faite (toujours dans le geste du clic).
   const wantGroups = Boolean(merged.storage[TAB_GROUPS_KEY] && merged.storage[TAB_GROUPS_KEY].enabled);
   const asked = wantGroups ? chrome.permissions.request({ permissions: ["tabGroups"] }).catch(() => false) : Promise.resolve(true);
-  if (carnetMode && result.carnet && result.carnet.tiles === null) await chrome.storage.local.remove(CARNET_TILES_KEY);
+  if (carnetMode && result.carnet && fcSet.tiles === null) await chrome.storage.local.remove(CARNET_TILES_KEY);
   await chrome.storage.session.remove([AGENCY_DRAFT_KEY, PICK_RESULT_KEY, "fillDraft", "pickSession"]);
   await applyNewAgencyDefaults();
 
@@ -551,7 +580,8 @@ $id("importOk").addEventListener("click", async () => {
       ? addedLines(r)
       : [t("backup.replaced", { parts: r.parts.map((p) => t("backup.part." + p).toLowerCase()).join(", ") }),
         r.refused.length ? t("backup.added.refused", { names: r.refused.join(", ") }) : ""];
-    if (carnetMode) {
+    if (carnetMode === "settings") lines.push(t("backup.carnet.settingsDone", { list: carnetSettingsList(setDiff) }));
+    else if (carnetMode) {
       lines.push(withTilesHost(t(carnetMode === "restore" ? "backup.carnet.restored" : "backup.carnet.replaced"), result.carnet.tiles));
       if (!result.carnet.enabled) lines.push(t("backup.carnet.off")); // désactivé dans le fichier : où le rallumer
     } else if (result.carnet && importCurrent0 !== undefined && !sameEnv) lines.push(t("backup.carnet.kept"));
