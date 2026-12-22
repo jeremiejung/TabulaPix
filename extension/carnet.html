@@ -48,7 +48,7 @@
   </section>
 
   <main id="bookView">
-    <section class="side" aria-labelledby="listTitle">
+    <section class="side" id="listCol" aria-labelledby="listTitle">
       <div class="where-box">
         <label for="where" class="lbl" data-i18n="carnet.where.label">Lieu ou nom</label>
         <input id="where" class="pix-field" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="placeList" data-i18n-placeholder="carnet.where.ph" placeholder="Une ville, un nom, un mot des notes…">
@@ -98,6 +98,8 @@
         <p class="del-line"><button id="pfDelete" type="button" class="danger" data-i18n="carnet.f.delete">Supprimer la fiche</button></p>
       </form>
     </section>
+
+    <div id="colResize" class="col-resize" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="listCol" aria-valuemin="300" aria-valuemax="600" aria-valuenow="380" data-i18n-aria="carnet.resize" aria-label="Largeur de la liste"></div>
 
     <section class="mapcol" id="mapCol">
       <p class="map-bar"><button id="mapToggle" type="button" class="link inline" aria-controls="map" aria-expanded="true" data-i18n="carnet.map.hide">Masquer la carte</button></p>

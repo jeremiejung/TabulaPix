@@ -1346,6 +1346,55 @@ function wireMapPlace() {
   placeMap();
 }
 
+/* ---------- Largeur de la liste ---------- */
+
+// Poignée entre la liste et la carte : la souris la glisse, les flèches la déplacent de 20 px, Début / Fin vont aux
+// bornes (300 px, 60 % de la fenêtre), double-clic : largeur d'origine. Retenue dans chrome.storage.local.
+const LIST_WIDTH_KEY = "carnetListWidth";
+const LIST_MIN = 300, LIST_STEP = 20;
+let listWidth = null; // null : largeur d'origine (feuille de style)
+const listMax = () => Math.max(LIST_MIN, Math.round(window.innerWidth * 0.6));
+function applyListWidth(w, save) {
+  const side = $("listCol"), handle = $("colResize");
+  listWidth = w === null ? null : Math.min(listMax(), Math.max(LIST_MIN, Math.round(w)));
+  side.style.width = listWidth === null ? "" : listWidth + "px";
+  handle.title = t("carnet.resize.title");
+  handle.setAttribute("aria-valuemin", String(LIST_MIN));
+  handle.setAttribute("aria-valuemax", String(listMax()));
+  handle.setAttribute("aria-valuenow", String(Math.round(side.getBoundingClientRect().width) || listWidth || LIST_MIN));
+  if (map) requestAnimationFrame(() => map.invalidateSize({ animate: false }));
+  if (save) (listWidth === null ? chrome.storage.local.remove(LIST_WIDTH_KEY) : chrome.storage.local.set({ [LIST_WIDTH_KEY]: listWidth })).catch(() => {});
+}
+function wireResize() {
+  const handle = $("colResize"), side = $("listCol");
+  const now = () => side.getBoundingClientRect().width;
+  handle.addEventListener("keydown", (e) => {
+    const to = { ArrowLeft: now() - LIST_STEP, ArrowRight: now() + LIST_STEP, Home: LIST_MIN, End: listMax() }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    applyListWidth(to, true);
+  });
+  handle.addEventListener("dblclick", () => applyListWidth(null, true));
+  handle.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    const x0 = e.clientX, w0 = now();
+    handle.classList.add("dragging"); document.body.classList.add("col-dragging");
+    const move = (ev) => applyListWidth(w0 + ev.clientX - x0, false);
+    const up = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.classList.remove("dragging"); document.body.classList.remove("col-dragging");
+      applyListWidth(now(), true);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up, { once: true });
+    handle.addEventListener("pointercancel", up, { once: true });
+  });
+  window.addEventListener("resize", () => applyListWidth(listWidth, false)); // fenêtre rétrécie : 60 % au plus
+  chrome.storage.local.get(LIST_WIDTH_KEY).then((d) => applyListWidth(typeof d[LIST_WIDTH_KEY] === "number" ? d[LIST_WIDTH_KEY] : null, false)).catch(() => applyListWidth(null, false));
+}
+
 /* ---------- Mise en route ---------- */
 
 function wire() {
@@ -1532,6 +1581,7 @@ function onChangedElsewhere() {
   wireTilesAllow();
   checkTilesPermission(); // sans attendre une erreur de tuile : le 403 d'OSM arrive comme une image
   wire();
+  wireResize();
   wireErase();
   wireMapPlace();
   // Rechargement dans le délai : la clé de session gardée rouvre le carnet sans redemander la phrase.
