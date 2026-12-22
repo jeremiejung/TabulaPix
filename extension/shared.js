@@ -645,6 +645,9 @@ async function readJsonFile(file) {
 // Liste de noms raccourcie : les `max` premiers, séparés par des virgules, puis tail(nombre restant) s'il en reste
 // (chaque liste garde sa façon de dire la suite).
 const shortList = (names, max, tail) => names.slice(0, max).join(", ") + (names.length > max ? tail(names.length - max) : "");
+// Noms cités dans un aperçu ou un bilan (fenêtre et carnet) : une seule règle, trois noms puis « et n autres ».
+const NAMES_SHOWN = 3;
+const nameList = (names) => shortList(names, NAMES_SHOWN, (rest) => " " + tn("names.more", rest, { n: rest }));
 // Nom daté d'un fichier exporté : « tabulapix-config-AAAA-MM-JJ.json », « tabulapix-carnet-… ».
 const datedName = (kind) => `tabulapix-${kind}-${new Date().toISOString().slice(0, 10)}.json`;
 // Téléchargement d'un texte (aucun envoi nulle part).

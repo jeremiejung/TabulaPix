@@ -568,7 +568,7 @@ function paintSelection() {
   $("selBar").hidden = !selecting;
   const n = selectedIds().length;
   $("selShare").textContent = t("carnet.select.share", { n });
-  $("selShare").disabled = !n;
+  $("selShare").disabled = $("selShareMore").disabled = !n;
 }
 function setSelecting(on) {
   selecting = on;
@@ -709,13 +709,24 @@ function row(p) {
     box.addEventListener("change", () => { if (box.checked) selected.add(p.id); else selected.delete(p.id); paintSelection(); });
     head.append(box, tabs, edit);
   } else {
+    // « Partager » : un clic copie le code en clair (comme une agence) ; le chevron, les autres façons de partager.
     const share = document.createElement("button");
     share.type = "button"; share.className = "share mini";
     share.append(icon("share"));
     share.title = t("carnet.share.button");
     share.setAttribute("aria-label", t("carnet.share.button.aria", { name: n }));
-    share.addEventListener("click", () => openShare([p.id], share));
-    head.append(tabs, share, edit);
+    share.addEventListener("click", () => shareNow([p.id]));
+    const more = document.createElement("button");
+    more.type = "button"; more.className = "share-more mini";
+    more.append(icon("chevron"));
+    more.title = t("carnet.share.more");
+    more.setAttribute("aria-label", t("carnet.share.more.aria", { name: n }));
+    more.setAttribute("aria-haspopup", "menu"); more.setAttribute("aria-expanded", "false"); more.setAttribute("aria-controls", "shareMenu");
+    more.addEventListener("click", () => openShareMenu([p.id], more));
+    const split = document.createElement("span");
+    split.className = "share-split";
+    split.append(share, more);
+    head.append(tabs, split, edit);
   }
   const wrap = document.createElement("div");
   wrap.className = "card-main";
@@ -849,20 +860,21 @@ function drawCrow() {
 }
 
 // Montre les lieux d'une fiche : un lieu → vue de ville (pays entier : vue de pays) ; plusieurs → tous dans le cadre.
-// Les marqueurs restent rouges un instant. Sous 860 px, la carte (au-dessus de la liste) revient dans la vue.
+// Les marqueurs restent rouges un instant. Sous 860 px, la carte (sous la liste) se déplie et revient dans la vue.
 let pulseTimer = 0;
 function showOnMap(id) {
   const p = people.find((x) => x.id === id);
   if (!p || editing || !map) return;
   const pls = placesOf(p).filter(hasCoords);
   if (!pls.length) return;
+  if (mapHidden()) { mapOff = false; placeMap(); } // petit écran, carte repliée : elle se déplie pour montrer la fiche
   if (pls.length === 1) map.setView([pls[0].lat, pls[0].lon], pls[0].whole ? 5 : 10);
   else map.fitBounds(L.latLngBounds(pls.map((pl) => [pl.lat, pl.lon])), { paddingTopLeft: [48, 48], paddingBottomRight: [48, 64], maxZoom: pls.every((pl) => pl.whole) ? 5 : 10 });
   clearTimeout(pulseTimer);
   for (const el of document.querySelectorAll("#map .pin.pulse")) el.classList.remove("pulse");
   for (const m of pinsOf.get(id) || []) { const el = m.getElement(); if (el) { void el.offsetWidth; el.classList.add("pulse"); } }
   pulseTimer = setTimeout(() => { for (const el of document.querySelectorAll("#map .pin.pulse")) el.classList.remove("pulse"); }, 1600);
-  if (narrowMq.matches && !mapOff) $("map").scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  if (narrowMq.matches) $("map").scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
 // Marqueurs gardés d'un dessin à l'autre : clé « fiche|lat|lon|classes|nom » → marqueur. Seuls ceux qui changent sont
@@ -1379,16 +1391,19 @@ async function onChangePass(e) {
 
 /* ---------- Carte sur petit écran ---------- */
 
-// Sous 860 px, la carte passe au-dessus de la liste (40 % de la hauteur), avec « Masquer la carte » ;
-// dans le formulaire, elle vient sous les lieux et reste affichée (un clic y place le point).
-const narrowMq = matchMedia("(max-width: 859px)");
-let mapOff = false; // carte masquée par la personne (petit écran, liste)
+// Sous 860 px, la liste d'abord (recherche, nombre de fiches et actions, fiches), puis la carte (40 % de la hauteur),
+// repliable par « Masquer la carte » ; à la largeur d'une colonne latérale (moins de 600 px), elle commence repliée.
+// Un clic sur une fiche la déplie et la ramène dans la vue. Dans le formulaire, elle vient sous les lieux et reste
+// affichée (un clic y place le point).
+const narrowMq = matchMedia("(max-width: 859px)"), panelMq = matchMedia("(max-width: 599px)");
+let mapChosen = false; // la personne a replié ou déplié la carte : son choix l'emporte
+let mapOff = panelMq.matches; // carte repliée (petit écran, liste)
 const mapHidden = () => narrowMq.matches && mapOff && !editing;
 function placeMap() {
   const col = $("mapCol"), inForm = narrowMq.matches && !!editing;
-  // Étroit, hors formulaire : la carte vient sous la recherche (et le départ), au-dessus de la liste.
+  // Étroit, hors formulaire : la carte vient sous la liste.
   if (inForm) { if (col.parentElement !== $("pfMapSlot")) $("pfMapSlot").append(col); }
-  else if (narrowMq.matches) { if (col.nextElementSibling !== $("listPane")) $("listPane").before(col); }
+  else if (narrowMq.matches) { if (col.previousElementSibling !== $("listPane")) $("listPane").after(col); }
   else if (col.parentElement !== $("bookView")) $("bookView").append(col);
   // Sous 860 px, la mention « Lieux : GeoNames » va en bas de la colonne : la carte touche la recherche.
   const credits = document.querySelector(".credits"), creditsHome = narrowMq.matches ? document.querySelector(".side") : col;
@@ -1405,8 +1420,9 @@ function placeMap() {
   }
 }
 function wireMapPlace() {
-  $("mapToggle").addEventListener("click", () => { mapOff = !mapOff; placeMap(); });
+  $("mapToggle").addEventListener("click", () => { mapOff = !mapOff; mapChosen = true; placeMap(); });
   narrowMq.addEventListener("change", () => { fitLater = !!origin; placeMap(); }); // la carte change de taille : cadrer de nouveau
+  panelMq.addEventListener("change", () => { if (!mapChosen) { mapOff = panelMq.matches; placeMap(); } });
   placeMap();
 }
 
@@ -1490,7 +1506,7 @@ function wire() {
   });
   $("addBtn").addEventListener("click", () => openForm(null));
   $("selBtn").addEventListener("click", () => setSelecting(!selecting));
-  $("selShare").addEventListener("click", () => openShare(selectedIds(), $("selShare")));
+  $("selShare").addEventListener("click", () => shareNow(selectedIds()));
   $("personForm").addEventListener("submit", onSave);
   $("pfCancel").addEventListener("click", () => closeForm());
   $("pfDelete").addEventListener("click", onDelete);

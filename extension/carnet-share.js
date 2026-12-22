@@ -8,7 +8,6 @@
  */
 
 const CARNET_CODE_PEOPLE_MAX = 2000; // fiches lues dans un code
-const SHARE_NAMES = 5; // noms cités par groupe dans l'aperçu
 let share = null;      // { env, pass, pv, file } pendant un import
 
 const tnFr0 = (key, n, vars) => tn(key, n, vars, { zeroOne: true }); // carnet : « 0 fiche » en français
@@ -20,6 +19,7 @@ function shareErr(err, action) {
 
 // Ferme les fenêtres d'export et d'import, chiffré ou vCard (verrou, fin). Renvoie vrai si l'une était ouverte.
 function closeShare() {
+  closeShareMenu(false);
   const ids = ["shareDialog", "exportDialog", "importDialog", "vcardDialog"].filter((id) => $(id) && $(id).open);
   for (const id of ids) $(id).close();
   return ids.length > 0;
@@ -51,20 +51,78 @@ async function onExport(e) {
 }
 
 /* ---------- Partager des fiches ---------- */
+/*
+ * Comme le partage d'une agence : un clic sur « Partager » copie aussitôt un code en clair (« TabulaPix-carnet:1: »)
+ * et le dit sous la liste, avec l'avertissement « non chiffré ». Le chevron à côté ouvre les autres façons :
+ * code chiffré (phrase demandée, puis copié), fichier chiffré, fiche contact (.vcf).
+ */
 
 let shareIds = null;    // fiches de la fenêtre « Partager »
 let exportIds = null;   // fiches de l'export chiffré ; null : tout le carnet
 let shareOpener = null; // bouton qui a ouvert la fenêtre
 
-function openShare(ids, opener) {
+// Un clic : le code en clair des fiches `ids`, dans le presse-papiers (jamais affiché).
+let sharing = false;
+async function shareNow(ids) {
+  if (!Carnet.isUnlocked() || !ids.length || sharing) return;
+  sharing = true;
+  try {
+    const r = await buildCarnetCode(ids, null);
+    if (!Carnet.isUnlocked()) return lockedOut();
+    if (r.error) return say(t(r.error), "err");
+    // Presse-papiers sans réponse (fenêtre sans focus…) : au bout d'une seconde, comme un refus.
+    if (!(await copyText(r.code, { timeout: 1000 }))) return say(t("carnet.code.copyFailOne"), "err");
+    const list = people.filter((p) => ids.includes(p.id));
+    say(list.length === 1 ? t("carnet.code.copiedPlain.one", { name: fullName(list[0]) }) : t("carnet.code.copiedPlain.many", { n: list.length }), "ok");
+  } catch (err) {
+    if (isLockedErr(err)) return lockedOut();
+    say(errText(err, "export"), "err");
+  } finally { sharing = false; }
+}
+
+// Menu du chevron : un seul pour toute la page, placé sous le chevron qui l'ouvre. Flèches haut et bas, Début, Fin ;
+// Échap ou Tab le ferment (Échap rend le focus au chevron) ; un clic ailleurs aussi.
+let menuIds = null, menuCaret = null;
+function openShareMenu(ids, caret) {
+  if (!Carnet.isUnlocked() || !ids.length) return;
+  if (menuCaret === caret) return closeShareMenu(true);
+  closeShareMenu(false);
+  menuIds = ids; menuCaret = caret;
+  const menu = $("shareMenu");
+  menu.hidden = false;
+  caret.setAttribute("aria-expanded", "true");
+  const r = caret.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+  menu.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + "px";
+  menu.style.top = (r.bottom + 4 + h > innerHeight - 8 ? Math.max(8, r.top - 4 - h) : r.bottom + 4) + "px";
+  menu.querySelector('[role="menuitem"]').focus();
+}
+function closeShareMenu(focus) {
+  const caret = menuCaret;
+  $("shareMenu").hidden = true;
+  menuIds = null; menuCaret = null;
+  if (!caret) return;
+  caret.setAttribute("aria-expanded", "false");
+  if (focus && caret.isConnected) caret.focus();
+}
+function pickShareMenu(what) {
+  const ids = menuIds, caret = menuCaret;
+  closeShareMenu(true); // le focus revient au chevron, puis la fenêtre s'ouvre (et l'y rendra en se fermant)
+  if (!ids) return;
+  if (what === "file") { shareOpener = caret; openExport(ids); } else openShare(ids, caret, what);
+}
+
+// Fenêtre « Partager » : code chiffré (step "code") ou fiche contact (step "vcf").
+function openShare(ids, opener, step) {
   if (!Carnet.isUnlocked() || !ids.length) return;
   shareIds = ids; shareOpener = opener;
+  $("shTitle").textContent = t(step === "code" ? "carnet.share.shTitle.code" : "carnet.share.shTitle.vcf");
   $("shWho").textContent = namesText(people.filter((p) => ids.includes(p.id)));
-  $("shChoose").hidden = false;
-  $("shVcf").hidden = true;
-  $("shCodeBox").hidden = true;
+  $("shCodeBox").hidden = step !== "code";
+  $("shVcf").hidden = step !== "vcf";
+  $("shCodeBox").reset();
+  $("shCodeMsg").textContent = "";
   $("shareDialog").showModal();
-  $("shSealed").focus();
+  $(step === "code" ? "shCodePass" : "shGet").focus();
 }
 
 function openExport(ids) {
@@ -124,34 +182,20 @@ async function parseCarnetCode(text) {
   return env ? { env: { kind: CARNET_FILE_KIND, ...env }, sealed: true } : { error: "carnet.code.broken" };
 }
 
-function showCodeBox() {
-  $("shChoose").hidden = true;
-  $("shCodeBox").hidden = false;
-  $("shCodeBox").reset();
-  $("shCodeMsg").textContent = "";
-  renderCodeBox();
-  $("shCodeSeal").focus();
-}
-function renderCodeBox() {
-  const sealed = $("shCodeSeal").checked;
-  $("shCodePassRow").hidden = !sealed;
-  $("shCodeWarn").hidden = sealed;
-}
-
-// « Copier le code » : le code est créé, mis dans le presse-papiers (jamais affiché) et la fenêtre se ferme.
-// Une erreur (phrase, taille, presse-papiers refusé) reste dans la fenêtre.
+// « Copier le code » (code chiffré) : le code est créé, mis dans le presse-papiers (jamais affiché) et la fenêtre se
+// ferme. Une erreur (phrase, taille, presse-papiers refusé) reste dans la fenêtre.
 async function onMakeCode(e) {
   e.preventDefault();
-  const sealed = $("shCodeSeal").checked, pass = $("shCodePass").value, msg = $("shCodeMsg");
-  if (sealed && pass.length < MIN_PASS) { msg.textContent = t("carnet.err.short"); $("shCodePass").focus(); return; }
-  if (sealed && pass !== $("shCodePass2").value) { msg.textContent = t("carnet.err.mismatch"); $("shCodePass2").focus(); return; }
+  const pass = $("shCodePass").value, msg = $("shCodeMsg");
+  if (pass.length < MIN_PASS) { msg.textContent = t("carnet.err.short"); $("shCodePass").focus(); return; }
+  if (pass !== $("shCodePass2").value) { msg.textContent = t("carnet.err.mismatch"); $("shCodePass2").focus(); return; }
   if (!Carnet.isUnlocked()) return lockedOut();
   const btn = $("shCodeGo"), text = btn.textContent, ids = shareIds;
   // Fenêtre fermée (Échap, Retour, verrou) pendant le chiffrement : rien n'est copié.
   const gone = () => !$("shareDialog").open || $("shCodeBox").hidden || shareIds !== ids;
   btn.disabled = true; btn.textContent = t("carnet.code.working"); msg.textContent = "";
   try {
-    const r = await buildCarnetCode(ids, sealed ? pass : null);
+    const r = await buildCarnetCode(ids, pass);
     if (!Carnet.isUnlocked()) return lockedOut();
     if (gone()) return;
     if (r.error) { msg.textContent = t(r.error); return; }
@@ -164,7 +208,7 @@ async function onMakeCode(e) {
   } finally { btn.disabled = false; btn.textContent = text; }
   $("shCodeBox").reset(); // la phrase ne reste pas dans la page
   $("shareDialog").close();
-  say(t(sealed ? "carnet.code.copiedSealed" : "carnet.code.copied"), "ok");
+  say(t("carnet.code.copiedSealed"), "ok");
 }
 
 // Code collé (dans « Lieu ou nom » ou dans les Options) : aperçu de l'import, comme un fichier (phrase demandée s'il est
@@ -218,7 +262,7 @@ function importPending(env) {
 // Ajouté, ou aperçu annulé par la personne : le fichier n'est plus proposé.
 const dropPending = () => { if (share && share.pending) chrome.storage.session.remove(CARNET_PENDING_ENV_KEY); };
 
-const namesText = (list) => shortList(list.map(fullName), SHARE_NAMES, (rest) => ", " + tn("carnet.share.more", rest, { n: rest }));
+const namesText = (list) => nameList(list.map(fullName));
 
 function renderPreview(pv) {
   const fromCode = Boolean(share && share.code);
@@ -298,7 +342,7 @@ async function onPreview(e) {
 
 // « Remplacer » : ce qui sera perdu, repris ou ajouté, compté ; seules les lignes qui s'appliquent.
 function renderReplace(pv) {
-  const names = (list) => shortList(list.map(fullName), 5, (more) => " " + tnFr0("carnet.share.rep.more", more, { n: more }));
+  const names = (list) => nameList(list.map(fullName));
   const line = (key, n, extra) => tnFr0(key, n, { n, ...extra });
   const items = [];
   if (pv.lost.length) items.push(line("carnet.share.rep.lost", pv.lost.length, { names: names(pv.lost) }));
@@ -341,15 +385,22 @@ async function applyShare(mode) {
 
 function wireShare() {
   $("exportBtn").addEventListener("click", () => openExport(null));
-  $("shSealed").addEventListener("click", () => { const ids = shareIds; $("shareDialog").close(); openExport(ids); });
-  $("shPlain").addEventListener("click", () => { $("shChoose").hidden = true; $("shVcf").hidden = false; $("shGet").focus(); });
+  $("smCode").addEventListener("click", () => pickShareMenu("code"));
+  $("smFile").addEventListener("click", () => pickShareMenu("file"));
+  $("smVcf").addEventListener("click", () => pickShareMenu("vcf"));
+  $("shareMenu").addEventListener("keydown", (e) => {
+    const items = [...$("shareMenu").querySelectorAll('[role="menuitem"]')], i = items.indexOf(document.activeElement);
+    const to = { ArrowDown: items[(i + 1) % items.length], ArrowUp: items[(i - 1 + items.length) % items.length], Home: items[0], End: items[items.length - 1] }[e.key];
+    if (to) { e.preventDefault(); to.focus(); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeShareMenu(true); } else if (e.key === "Tab") closeShareMenu(false);
+  });
+  document.addEventListener("pointerdown", (e) => { if (menuCaret && !$("shareMenu").contains(e.target) && !menuCaret.contains(e.target)) closeShareMenu(false); }, true);
+  addEventListener("resize", () => closeShareMenu(false));
+  $("listCol").addEventListener("scroll", () => closeShareMenu(false), { passive: true });
+  $("selShareMore").addEventListener("click", () => openShareMenu(selectedIds(), $("selShareMore")));
   $("shGet").addEventListener("click", downloadShared);
-  $("shCode").addEventListener("click", showCodeBox);
   $("shCodeBox").addEventListener("submit", onMakeCode);
-  $("shCodeSeal").addEventListener("change", () => { $("shCodeMsg").textContent = ""; renderCodeBox(); });
-  $("shCodeBack").addEventListener("click", () => { $("shCodeBox").hidden = true; $("shChoose").hidden = false; $("shCode").focus(); });
-  $("shBack").addEventListener("click", () => { $("shVcf").hidden = true; $("shChoose").hidden = false; $("shPlain").focus(); });
-  $("shCancel").addEventListener("click", () => $("shareDialog").close());
+  $("shCodeCancel").addEventListener("click", () => $("shareDialog").close());
+  $("shVcfCancel").addEventListener("click", () => $("shareDialog").close());
   $("shareDialog").addEventListener("close", () => { // aucun nom, aucun code ni phrase ne reste dans la page
     $("shWho").textContent = "";
     $("shCodeBox").reset(); $("shCodeMsg").textContent = "";

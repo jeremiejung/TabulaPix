@@ -135,15 +135,28 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 .card-head .share { flex: none; justify-content: center; align-self: center; width: 28px; height: 24px; margin: 0 0 1px; padding: 0; border-color: transparent; background: none; color: var(--ink-2); }
 .card-head .share:hover { color: var(--ink); background: color-mix(in srgb, var(--fc) 14%, var(--pix-bg)); border-color: var(--line); }
 .card-head .share svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+/* « Partager » d'un clic (code en clair, comme une agence), et à côté le chevron des autres façons de partager */
+.share-split { flex: none; display: inline-flex; align-items: center; }
+.card-head .share-split { align-self: center; margin: 0 0 1px; }
+.card-head .share-split .share { margin: 0; border-radius: var(--r-control) 0 0 var(--r-control); }
+.card-head .share-more { flex: none; justify-content: center; width: 18px; height: 24px; padding: 0; border-color: transparent; border-radius: 0 var(--r-control) var(--r-control) 0; background: none; color: var(--ink-2); }
+.card-head .share-more:hover, .card-head .share-more[aria-expanded="true"] { color: var(--ink); background: color-mix(in srgb, var(--fc) 14%, var(--pix-bg)); border-color: var(--line); }
+.share-more svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sel-bar .share-split #selShare { border-radius: var(--r-control) 0 0 var(--r-control); }
+.sel-bar .share-more { display: inline-flex; align-items: center; justify-content: center; width: 30px; padding: 0; border-left: 0; border-radius: 0 var(--r-control) var(--r-control) 0; }
+.sel-bar .share-more:disabled, #selShare:disabled { color: var(--muted); cursor: default; }
+/* Menu du chevron : celui des sélections de la fenêtre (.sel-menu de popup.css) */
+.share-menu { position: fixed; z-index: 1300; display: flex; flex-direction: column; min-width: 190px; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-block); box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--ink) 45%, transparent); }
+.share-menu[hidden] { display: none; }
+.share-menu button { min-height: 28px; padding: 4px 8px; border: 0; border-radius: var(--r-control); background: none; font-size: 13px; text-align: start; cursor: pointer; }
+.share-menu button:hover { background: color-mix(in srgb, var(--ink) 8%, var(--card)); }
+.share-menu button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; background: color-mix(in srgb, var(--ink) 8%, var(--card)); }
 .card-head .pick { flex: none; align-self: center; width: 16px; height: 16px; margin: 0 2px 0 6px; padding: 0; accent-color: var(--ink); }
 #selBtn { margin-left: auto; margin-right: 4px; }
 #selBtn[aria-pressed="true"] { font-weight: 750; color: var(--ink); }
 .sel-bar { display: flex; margin-top: 8px; }
 .sel-bar[hidden] { display: none; }
-.sh-choice { display: block; width: 100%; margin-top: 10px; }
 .sh-warn { font-weight: 650; }
-.check { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; font-weight: 600; }
-#shCodeBox [hidden] { display: none; }
 .card-head .edit { flex: none; white-space: nowrap; align-self: center; height: 24px; margin: 0 0 1px; padding: 0 6px; border-color: transparent; background: none; font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .card-head .edit:hover { color: var(--ink); background: color-mix(in srgb, var(--fc) 14%, var(--pix-bg)); border-color: var(--line); }
 .card-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; } /* titre pour la navigation par titres ; le nom visible est dans l'onglet */
@@ -298,13 +311,13 @@ dialog::backdrop { background: rgb(20 20 20 / .35); }
 #imConfirmText p { margin: 0 0 6px; overflow-wrap: anywhere; }
 #imMsg { color: var(--err); }
 
-/* Sous 860 px : la carte au-dessus de la liste, à hauteur fixe, avec « Masquer la carte » ; dans le formulaire,
-   elle vient sous les lieux (#pfMapSlot) et reste affichée. La page défile d'un bloc. */
+/* Sous 860 px : la liste d'abord, puis la carte, à hauteur fixe, repliable (« Masquer la carte » ; repliée d'office sous
+   600 px) ; dans le formulaire, elle vient sous les lieux (#pfMapSlot) et reste affichée. La page défile d'un bloc. */
 @media (max-width: 859px) {
   html, body { height: auto; }
   .stage { display: block; }
   #bookView { display: flex; flex-direction: column; }
-  .mapcol { order: -1; padding: 10px 16px 0; }
+  .mapcol { padding: 10px 16px 0; }
   .side { width: auto !important; overflow: visible; border-right: 0; } /* la largeur choisie ne vaut que côte à côte */
   .col-resize { display: none; }
   html:has(#personForm:not([hidden])) { scroll-padding: 56px 0 72px; }
@@ -312,9 +325,9 @@ dialog::backdrop { background: rgb(20 20 20 / .35); }
   .map-bar { display: block; }
   body.map-off #map, body.map-off .map-status, body.map-off .credits { display: none; }
   .map-slot .mapcol, .side > .mapcol { order: 0; padding: 0; }
-  .side > .mapcol { margin: 10px 0 0; }
   .map-slot #map { height: 40vh; }
-  .side > .credits { padding: 10px 0 0; } /* « Lieux : GeoNames » en bas de la page (voir placeMap), pas entre la carte et la recherche */
+  .side > .mapcol { margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--hair); } /* sous la liste, séparée d'un filet */
+  .side > .credits { padding: 10px 0 0; } /* « Lieux : GeoNames » en bas de la page (voir placeMap), sous la carte */
 }
 /* Lieu du formulaire : un mot d'état en pastille, puis un lien au plus (« Tout le pays » ou « Revenir à… ») */
 .place-row .help.small:empty, #pfPoint:empty { display: none; }

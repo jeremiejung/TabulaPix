@@ -38,41 +38,61 @@ async function openCarnet(ctx, id, errs, setup) {
   const pick = (list, name) => JSON.stringify(FIELDS.map((k) => (list.find((x) => x.lastName === name) || {})[k]));
   const card = (name) => a.locator('#people li.card', { hasText: name });
 
-  // Une fiche, code en clair.
-  await card('Zylberstein').locator('.share').click();
-  check('« Partager » : troisième choix « Code à coller »', (await a.textContent('#shCode')) === 'Code à coller' && await a.isVisible('#shCode'));
-  await a.click('#shCode');
-  const box = await a.evaluate(() => ({ seal: document.getElementById('shCodeSeal').checked, pass: !document.getElementById('shCodePassRow').hidden, warn: document.getElementById('shCodeWarn').hidden, focus: document.activeElement.id }));
-  check('« Chiffrer avec une phrase » cochée d’office, phrase et confirmation, pas d’avertissement', box.seal && box.pass && box.warn && box.focus === 'shCodeSeal', JSON.stringify(box));
-  await a.uncheck('#shCodeSeal');
-  check('décochée : avertissement clair, plus de phrase', await a.isVisible('#shCodeWarn') && /Ce code n'est pas chiffré : toute personne qui le voit peut lire ces fiches\./.test(await a.textContent('#shCodeWarn')) && !(await a.isVisible('#shCodePass')));
-  // Presse-papiers relevé (rien n'est affiché : le code ne se lit que là).
+  // Une fiche, code en clair, d'un clic (comme le partage d'une agence) ; presse-papiers relevé (rien n'est affiché).
   await a.evaluate(() => { navigator.clipboard.writeText = async (v) => { window.clip = v; }; });
+  const oneClick = async (loc) => {
+    await a.evaluate(() => { window.clip = ''; document.getElementById('bookMsg').textContent = ''; });
+    await loc.click();
+    await a.waitForFunction(() => document.getElementById('bookMsg').textContent.length > 0, null, T);
+    return a.evaluate(() => ({ code: window.clip, msg: document.getElementById('bookMsg').textContent, ok: document.getElementById('bookMsg').classList.contains('ok'), dialog: [...document.querySelectorAll('dialog')].some((d) => d.open), shown: document.body.textContent.includes(window.clip) }));
+  };
+  const c1 = await oneClick(card('Zylberstein').locator('.share'));
+  const plain = c1.code;
+  check('un clic sur « Partager » : « TabulaPix-carnet:1: » dans le presse-papiers, aucune fenêtre, code jamais affiché', /^TabulaPix-carnet:1:[A-Za-z0-9_-]+$/.test(plain) && plain.length < 1200 && !c1.dialog && !c1.shown, plain.slice(0, 40));
+  check('message (vert, sous la liste) : « Code copié (non chiffré) : la fiche de Ana Zylberstein. »', c1.ok && c1.msg === 'Code copié (non chiffré) : la fiche de Ana Zylberstein. Votre destinataire le colle dans « Lieu ou nom » de son carnet.', c1.msg);
+  check('infobulle de « Partager » : copie un code non chiffré', /non chiffré/.test(await card('Zylberstein').locator('.share').getAttribute('title')));
+  // Presse-papiers refusé : dit, rien d'autre.
+  await a.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error('non'); }; });
+  const cf = await oneClick(card('Zylberstein').locator('.share'));
+  check('copie refusée : dit en rouge (« cliquez de nouveau sur « Partager » »)', !cf.ok && /Copie refusée par le navigateur : cliquez de nouveau sur « Partager »/.test(cf.msg) && !cf.dialog, cf.msg);
+  // Presse-papiers qui ne répond jamais : au bout d'une seconde, comme un refus.
+  await a.evaluate(() => { navigator.clipboard.writeText = () => new Promise(() => {}); });
+  const t0 = Date.now(); const ch = await oneClick(card('Zylberstein').locator('.share'));
+  check('presse-papiers muet : refus dit après environ 1 s', /Copie refusée/.test(ch.msg) && Date.now() - t0 < 4000, ch.msg);
+  await a.evaluate(() => { navigator.clipboard.writeText = async (v) => { window.clip = v; }; });
+
+  // Le chevron : menu « Code chiffré… », « Fichier chiffré… », « Fiche contact (.vcf)… » ; flèches, Échap.
+  const more = card('Zylberstein').locator('.share-more');
+  await more.click();
+  const menu = await a.evaluate(() => { const m = document.getElementById('shareMenu'); return { shown: !m.hidden, items: [...m.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent).join('|'), focus: document.activeElement.id, exp: document.querySelector('#people .share-more[aria-expanded="true"]') !== null }; });
+  check('chevron : menu de trois choix, focus sur le premier, aria-expanded', menu.shown && menu.items === 'Code chiffré…|Fichier chiffré…|Fiche contact (.vcf)…' && menu.focus === 'smCode' && menu.exp, JSON.stringify(menu));
+  await a.keyboard.press('ArrowDown'); await a.keyboard.press('ArrowDown');
+  check('flèche bas : choix suivant', await a.evaluate(() => document.activeElement.id === 'smVcf'));
+  await a.keyboard.press('ArrowDown');
+  check('flèche bas au bout : retour au premier', await a.evaluate(() => document.activeElement.id === 'smCode'));
+  await a.keyboard.press('Escape');
+  check('Échap : menu fermé, focus au chevron', await a.evaluate(() => document.getElementById('shareMenu').hidden && document.activeElement.classList.contains('share-more') && document.activeElement.getAttribute('aria-expanded') === 'false'));
+  // « Code chiffré… » : phrase demandée, puis copié, fenêtre fermée.
   const copy = async () => {
     await a.evaluate(() => { window.clip = ''; });
     await a.click('#shCodeGo');
     await a.waitForFunction(() => !document.getElementById('shareDialog').open, null, T);
     return a.evaluate(() => ({ code: window.clip, msg: document.getElementById('bookMsg').textContent, shown: document.body.textContent.includes(window.clip), areas: document.querySelectorAll('#shareDialog textarea').length }));
   };
-  check('un seul bouton, « Copier le code »', (await a.textContent('#shCodeGo')) === 'Copier le code' && !(await a.$('#shCodeCopy')) && !(await a.$('#shCodeText')));
-  const c1 = await copy();
-  const plain = c1.code;
-  check('en clair : « TabulaPix-carnet:1: » dans le presse-papiers, fenêtre fermée, code jamais affiché', /^TabulaPix-carnet:1:[A-Za-z0-9_-]+$/.test(plain) && plain.length < 1200 && !c1.shown && !c1.areas, plain.slice(0, 40));
-  check('en clair : « Code copié dans le presse-papiers »', c1.msg === 'Code copié dans le presse-papiers', c1.msg);
-  // Presse-papiers refusé : dit, la fenêtre reste ouverte.
-  await card('Zylberstein').locator('.share').click(); await a.click('#shCode'); await a.uncheck('#shCodeSeal');
-  await a.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error('non'); }; });
-  await a.click('#shCodeGo');
-  await a.waitForFunction(() => document.getElementById('shCodeMsg').textContent.length > 0, null, T);
-  check('copie refusée : dit dans la fenêtre, qui reste ouverte', /Copie refusée/.test(await a.textContent('#shCodeMsg')) && await a.evaluate(() => document.getElementById('shareDialog').open));
-  await a.evaluate(() => { navigator.clipboard.writeText = async (v) => { window.clip = v; }; });
+  await more.click(); await a.click('#smCode');
+  const box = await a.evaluate(() => ({ title: document.getElementById('shTitle').textContent, who: document.getElementById('shWho').textContent, focus: document.activeElement.id, menu: document.getElementById('shareMenu').hidden }));
+  check('« Code chiffré… » : fenêtre « Partager : code chiffré », la fiche, focus sur la phrase, menu fermé', box.title === 'Partager : code chiffré' && /Ana Zylberstein/.test(box.who) && box.focus === 'shCodePass' && box.menu, JSON.stringify(box));
+  check('un seul bouton, « Copier le code », puis Annuler', (await a.textContent('#shCodeGo')) === 'Copier le code' && (await a.textContent('#shCodeCancel')) === 'Annuler' && !(await a.$('#shCodeSeal')));
   await a.keyboard.press('Escape');
+  check('Échap : fenêtre fermée, focus au chevron', await a.evaluate(() => !document.getElementById('shareDialog').open && document.activeElement.classList.contains('share-more')));
 
-  // Deux fiches (« Sélectionner »), code chiffré.
+  // Deux fiches (« Sélectionner ») : « Partager (2) » d'un clic, puis le chevron pour le code chiffré.
   await a.click('#selBtn');
   await a.check('#people input[aria-label="Sélectionner Ana Zylberstein"]');
   await a.check('#people input[aria-label="Sélectionner Keita"]');
-  await a.click('#selShare'); await a.click('#shCode');
+  const c3 = await oneClick(a.locator('#selShare'));
+  check('« Partager (2) » d’un clic : code en clair de deux fiches, « Code copié (non chiffré) : 2 fiches. »', /^TabulaPix-carnet:1:/.test(c3.code) && /^Code copié \(non chiffré\) : 2 fiches\./.test(c3.msg) && !c3.dialog, c3.msg);
+  await a.click('#selShareMore'); await a.click('#smCode');
   await a.fill('#shCodePass', 'court'); await a.click('#shCodeGo');
   check('phrase trop courte : dit', /12/.test(await a.textContent('#shCodeMsg')), await a.textContent('#shCodeMsg'));
   await a.fill('#shCodePass', CODEPASS); await a.fill('#shCodePass2', CODEPASS + 'x'); await a.click('#shCodeGo');
@@ -143,12 +163,11 @@ async function openCarnet(ctx, id, errs, setup) {
     const rnd = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (x) => 'abcdefghijklmnopqrstuvwxyz0123456789'[x % 36]).join('');
     for (let i = 0; i < 40; i++) await Carnet.save({ lastName: 'Gros' + i, notes: rnd(1500) });
     people = Carnet.list(); render();
-    openShare(people.map((x) => x.id), document.getElementById('selBtn'));
+    document.getElementById('bookMsg').textContent = '';
+    shareNow(people.map((x) => x.id));
   });
-  await b.click('#shCode'); await b.uncheck('#shCodeSeal'); await b.click('#shCodeGo');
-  await b.waitForFunction(() => document.getElementById('shCodeMsg').textContent.length > 0, null, T);
-  check('trop de fiches : « Trop de fiches pour un code : utilisez le fichier chiffré. », fenêtre ouverte', /Trop de fiches pour un code : utilisez le fichier/.test(await b.textContent('#shCodeMsg')) && await b.evaluate(() => document.getElementById('shareDialog').open), await b.textContent('#shCodeMsg'));
-  await b.keyboard.press('Escape');
+  await b.waitForFunction(() => document.getElementById('bookMsg').textContent.length > 0, null, T);
+  check('trop de fiches : « Trop de fiches pour un code : utilisez le fichier chiffré. »', /Trop de fiches pour un code : utilisez le fichier/.test(await b.textContent('#bookMsg')), await b.textContent('#bookMsg'));
 
   // Recherche de la fenêtre (profil B) : code de fiches reconnu, pas de recherche, renvoi au carnet.
   const w = await B.ctx.newPage(); w.on('pageerror', (e) => errs.push(e.message));

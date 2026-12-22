@@ -138,7 +138,7 @@ async function addPerson(p, f) {
   check('bouton copier l’e-mail : nom accessible', (await copyMail.getAttribute('aria-label')) === "Copier l'e-mail de Martin Durand", await copyMail.getAttribute('aria-label'));
   await copyMail.click(); await p.waitForTimeout(200);
   check('email copié', (await p.evaluate(() => window.__copied)).pop() === 'martin@example.org', JSON.stringify(await p.evaluate(() => window.__copied)));
-  check('ligne calme : plus de pastilles Écrire / Appeler / Copier', (await p.$$(`#people li[data-id="${martin.id}"] .mini:not(.route):not(.edit):not(.share)`)).length === 0);
+  check('ligne calme : plus de pastilles Écrire / Appeler / Copier', (await p.$$(`#people li[data-id="${martin.id}"] .mini:not(.route):not(.edit):not(.share):not(.share-more)`)).length === 0);
 
   // --- supprimer et annuler ---
   await p.click(`#people li[data-id="${martin.id}"] .edit`);
@@ -182,10 +182,10 @@ async function addPerson(p, f) {
   await p.waitForFunction((id) => document.querySelector('#people li[data-id]')?.dataset.id === id, martin.id, T);
   check('lieu choisi au clavier', /Strasbourg/.test(await p.textContent('#origin')));
 
-  // --- petit écran : carte au-dessus, « Masquer la carte », carte près des lieux dans le formulaire ---
+  // --- petit écran : la liste d'abord, puis la carte (repliable), carte près des lieux dans le formulaire ---
   await p.setViewportSize({ width: 600, height: 900 }); await p.waitForTimeout(300);
-  const nar = await p.evaluate(() => ({ mapTop: document.getElementById('map').getBoundingClientRect().top, listTop: document.getElementById('people').getBoundingClientRect().top, h: document.getElementById('map').offsetHeight, btn: document.getElementById('mapToggle').offsetParent !== null }));
-  check('600 px : la carte au-dessus de la liste, à hauteur fixe, avec son bouton', nar.mapTop < nar.listTop && nar.h >= 220 && nar.h <= 420 && nar.btn, JSON.stringify(nar));
+  const nar = await p.evaluate(() => ({ mapTop: document.getElementById('map').getBoundingClientRect().top, listBottom: document.getElementById('people').getBoundingClientRect().bottom, headTop: document.querySelector('.list-head').getBoundingClientRect().top, whereTop: document.getElementById('where').getBoundingClientRect().top, h: document.getElementById('map').offsetHeight, btn: document.getElementById('mapToggle').offsetParent !== null, handle: getComputedStyle(document.getElementById('colResize')).display }));
+  check('600 px : recherche, nombre et actions, la liste, puis la carte (hauteur fixe, son bouton), sans poignée', nar.whereTop < nar.headTop && nar.listBottom <= nar.mapTop && nar.h >= 220 && nar.h <= 420 && nar.btn && nar.handle === 'none', JSON.stringify(nar));
   await p.click('#mapToggle');
   check('« Masquer la carte » : carte masquée, bouton « Afficher la carte »', !(await p.isVisible('#map')) && (await p.textContent('#mapToggle')) === 'Afficher la carte' && (await p.getAttribute('#mapToggle', 'aria-expanded')) === 'false');
   await p.click(`#people li[data-id="${claire.id}"] .edit`);
@@ -193,8 +193,15 @@ async function addPerson(p, f) {
   check('600 px, formulaire : la carte sous les lieux, visible', await p.evaluate(() => document.getElementById('pfMapSlot').contains(document.getElementById('map'))) && await p.isVisible('#map'));
   await p.click('#pfCancel'); await p.waitForSelector('#personForm', { state: 'hidden', ...T });
   check('600 px, retour à la liste : la carte revient, toujours masquée', await p.evaluate(() => document.getElementById('bookView').contains(document.getElementById('mapCol')) && !document.getElementById('pfMapSlot').contains(document.getElementById('map'))) && !(await p.isVisible('#map')));
-  await p.click('#mapToggle');
-  check('« Afficher la carte » : carte de retour', await p.isVisible('#map'));
+  // Carte repliée : un clic sur une fiche la déplie, la ramène dans la vue et montre la fiche.
+  await p.click(`#people li[data-id="${claire.id}"] .panel-places`);
+  await p.waitForTimeout(700);
+  const shown = await p.evaluate(() => { const r = document.getElementById('map').getBoundingClientRect(); return { vis: r.height > 0, inView: r.top < innerHeight && r.bottom > 0, btn: document.getElementById('mapToggle').textContent, c: map.getCenter() }; });
+  check('carte repliée, clic sur une fiche : la carte se déplie, dans la vue, sur Lyon', shown.vis && shown.inView && shown.btn === 'Masquer la carte' && Math.abs(shown.c.lat - 45.76) < 0.5, JSON.stringify(shown));
+  // Largeur d'une colonne latérale : la carte commence repliée.
+  await p.setViewportSize({ width: 360, height: 800 }); await p.reload(); await p.waitForSelector('body:not(.locked)', T);
+  const side = await p.evaluate(() => ({ off: !document.getElementById('map').getClientRects().length, btn: document.getElementById('mapToggle').textContent, after: document.getElementById('listPane').compareDocumentPosition(document.getElementById('mapCol')) & Node.DOCUMENT_POSITION_FOLLOWING }));
+  check('360 px (colonne latérale) : carte repliée d’office, sous la liste', side.off && side.btn === 'Afficher la carte' && side.after, JSON.stringify(side));
   await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(300);
 
   // --- point précis ---

@@ -125,7 +125,7 @@ let importChoice = null;  // { mode, parts } choisis dans la boîte (gardés si 
 const importMode = () => importConfirm.querySelector('input[name="importMode"]:checked').value;
 // Effets de l'import, calculés d'après la configuration actuelle (importCurrent).
 let importCurrent = {};
-const fxNames = (list) => (list.length ? " (" + shortList(list, 3, () => ", …") + ")" : "");
+const fxNames = (list) => (list.length ? " (" + nameList(list) + ")" : ""); // trois noms puis « et n autres » (shared.js)
 const fxJoin = (items) => items.filter(Boolean).join(" · ") || t("backup.fx.none");
 // Bilan d'un ajout (fichier ou code), en phrases avec les noms ; rien à zéro.
 function addedLines(r) {
@@ -137,7 +137,7 @@ function addedLines(r) {
     r.taken.length ? t("backup.added.taken", { n: r.taken.length }) + fxNames(r.taken) + "." : "",
     r.present ? t("backup.added.dupes", { n: r.present }) : "",
     r.full ? t("backup.added.full", { n: r.full, max: MAX_CUSTOM }) : "",
-    r.refused && r.refused.length ? t("backup.added.refused", { names: r.refused.join(", ") }) : "",
+    r.refused && r.refused.length ? t("backup.added.refused", { names: nameList(r.refused) }) : "",
   ].filter(Boolean);
   return lines.length ? lines : [t("backup.done.nothing")];
 }
@@ -153,7 +153,7 @@ const settingLabel = (id) => (id === "language" ? t("backup.set.language") : id 
 // Texte de chaque partie et nombre de changements qu'elle apporte.
 function importPartFx(part, e, add, pick) {
   // Agences fournies que le fichier envoie sur un autre site : non reprises, et dit.
-  const refused = e.refused && e.refused.length ? t("backup.fx.refused", { n: e.refused.length }) + " (" + e.refused.slice(0, 3).join(", ") + (e.refused.length > 3 ? ", …" : "") + ")" : "";
+  const refused = e.refused && e.refused.length ? t("backup.fx.refused", { n: e.refused.length }) + fxNames(e.refused) : "";
   if (add && part === "agencies") return { n: e.added.length + e.taken.length, text: fxJoin([e.added.length || !e.taken.length ? t("backup.fx.toAdd", { n: e.added.length }) + fxNames(e.added) : "", e.taken.length ? t("backup.fx.taken", { n: e.taken.length }) + fxNames(e.taken) : "", e.present ? t("backup.fx.present", { n: e.present }) : "", e.full ? t("backup.fx.full", { n: e.full }) : "", refused]) };
   if (add && part === "selections") return { n: e.added.length, text: fxJoin([t("backup.fx.toAdd", { n: e.added.length }) + fxNames(e.added), e.present ? t("backup.fx.selPresent", { n: e.present }) : "", e.skipped.length ? t("backup.fx.selSkipped", { n: e.skipped.length }) + fxNames(e.skipped) : ""]) };
   if (add) return { n: e.added + e.filed, text: fxJoin([t("backup.fx.toAdd", { n: e.added }), e.present ? t("backup.fx.presentF", { n: e.present }) : "", e.filed ? t("backup.fx.filed", { n: e.filed }) : ""]) };
@@ -313,13 +313,11 @@ function renderShareView(fx, nothing) {
   $id("importTitleText").textContent = t("share.view.title");
   const has = info.folder ? tn("share.has.folder", n, { name: info.folder, n })
     : n === 1 ? t("share.has.one", { name: info.agencies[0] }) : t("share.has.many", { n });
-  // Tous les noms (un code en contient peu) ; au-delà de 12, la fin est résumée.
-  const names = info.agencies.length > 12 ? info.agencies.slice(0, 12).concat("…") : info.agencies;
   const sites = (info.sites || []).map((h) => h.replace(/^www\./, ""));
-  $id("importConfirmText").textContent = has + (info.folder || n > 1 ? t("share.list", { names: names.join(", ") }) : "") + "."
+  $id("importConfirmText").textContent = has + (info.folder || n > 1 ? t("share.list", { names: nameList(info.agencies) }) : "") + "."
     + (sites.length ? " " + t(sites.length === 1 ? "share.site.one" : "share.sites", { sites: sites.join(", ") }) : "");
   const a = fx.agencies || { added: [], taken: [], refused: [], present: 0, full: 0 };
-  const refused = a.refused && a.refused.length ? t("share.refused", { names: a.refused.join(", ") }) : "";
+  const refused = a.refused && a.refused.length ? t("share.refused", { names: nameList(a.refused) }) : "";
   const f = fx.folders || { added: 0, present: 0, filed: 0 };
   const will = nothing ? [t("share.add.nothing"), refused] : [refused,
     a.added.length ? t("share.will.add", { n: a.added.length }) + fxNames(a.added) + "." : "",
@@ -628,7 +626,7 @@ $id("importOk").addEventListener("click", async () => {
     const lines = !r.parts.length ? [] : r.mode === "add"
       ? addedLines(r)
       : [t("backup.replaced", { parts: r.parts.map((p) => t("backup.part." + p).toLowerCase()).join(", ") }),
-        r.refused.length ? t("backup.added.refused", { names: r.refused.join(", ") }) : ""];
+        r.refused.length ? t("backup.added.refused", { names: nameList(r.refused) }) : ""];
     if (setDiff) lines.push(t("backup.carnet.settingsDone", { list: carnetSettingsList(setDiff) }));
     else if (carnetMode === "merge") lines.push(t(pendingFailed ? "backup.carnet.pendingFail" : current[CARNET_ON_KEY] === true ? "backup.carnet.merge" : "backup.carnet.mergeOff"));
     else if (installed) {

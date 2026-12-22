@@ -216,14 +216,15 @@ async function renameAgency(a, input) {
   if (plain) await markOverrideSeen(a.id, false); else if (fresh) await markOverrideSeen(a.id);
 }
 
-// Partage : le code est copié, à coller dans la messagerie de la rédaction.
+// Partage : le code est copié, à coller dans la messagerie de la rédaction. Presse-papiers sans réponse (fenêtre
+// sans focus…) : au bout d'une seconde, comme un refus, plutôt qu'un bouton qui ne répond jamais.
 async function copyShareCode(what, msgEl) {
   let share = null;
   try { share = await buildShareCode(what); } catch (_) { /* rien */ }
   let text, err = false;
   if (!share) text = t("share.nothing");
   else {
-    if (await copyText(share.code)) text = t(what.folderId ? "share.copied.folder" : "share.copied", { name: share.name, agencies: selCount(share.agencies) });
+    if (await copyText(share.code, { timeout: 1000 })) text = t(what.folderId ? "share.copied.folder" : "share.copied", { name: share.name, agencies: selCount(share.agencies) });
     else { text = t("share.copyFailed"); err = true; }
   }
   if (msgEl === msg) return showMsg(text, err ? "err" : share ? "ok" : "info"); // sous le bouton de recherche : 15 s, puis replié

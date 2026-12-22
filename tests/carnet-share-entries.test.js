@@ -33,13 +33,14 @@ const SHOTS = process.env.CARNET_SHOTS;
   const seal = async () => { await p.fill('#exPass', FILEPASS); await p.fill('#exPass2', FILEPASS); return dl('#exGo'); };
 
   // Une fiche : fenêtre, avertissement, vCard.
-  await card('Zylberstein').locator('.share').click();
+  const menuPick = async (loc, item) => { await loc.click(); await p.click(item); };
+  await menuPick(card('Zylberstein').locator('.share-more'), '#smVcf');
   const dlg = await p.evaluate(() => { const d = document.getElementById('shareDialog'); return { open: d.matches(':modal'), label: document.getElementById(d.getAttribute('aria-labelledby')).textContent, who: document.getElementById('shWho').textContent, focus: document.activeElement.id }; });
-  check('« Partager » : fenêtre nommée, la fiche, focus dedans', dlg.open && dlg.label === 'Partager' && /Ana Zylberstein/.test(dlg.who) && dlg.focus === 'shSealed', JSON.stringify(dlg));
+  check('« Fiche contact (.vcf)… » : fenêtre nommée, la fiche, focus sur Télécharger', dlg.open && dlg.label === 'Partager : fiche contact (.vcf)' && /Ana Zylberstein/.test(dlg.who) && dlg.focus === 'shGet', JSON.stringify(dlg));
   if (SHOTS) await p.screenshot({ path: SHOTS + '/v10-share.png' });
   await p.keyboard.press('Escape');
-  check('Échap ferme, le focus revient à l’icône', await p.evaluate(() => !document.getElementById('shareDialog').open && document.activeElement.classList.contains('share')));
-  await card('Zylberstein').locator('.share').click(); await p.click('#shPlain');
+  check('Échap ferme, le focus revient au chevron', await p.evaluate(() => !document.getElementById('shareDialog').open && document.activeElement.classList.contains('share-more')));
+  await menuPick(card('Zylberstein').locator('.share-more'), '#smVcf');
   check('vCard : avertissement « pas chiffré » avant le téléchargement', await p.isVisible('#shWarn') && /n'est pas chiffré : toute personne qui le reçoit peut le lire/.test(await p.textContent('#shWarn')));
   const vcf = await dl('#shGet');
   const flat = vcf.text.replace(/\r\n /g, '');
@@ -53,17 +54,17 @@ const SHOTS = process.env.CARNET_SHOTS;
   await p.check('#people input[aria-label="Sélectionner Keita"]');
   check('sélection : cases nommées, « Partager (2) »', (await p.textContent('#selShare')) === 'Partager (2)' && (await p.$$('#people .pick')).length === 3);
   if (SHOTS) await p.screenshot({ path: SHOTS + '/v10-select.png' });
-  await p.click('#selShare'); await p.click('#shSealed');
+  await menuPick(p.locator('#selShareMore'), '#smFile');
   const sealed = await seal();
-  await p.click('#selShare'); await p.click('#shPlain');
+  await menuPick(p.locator('#selShareMore'), '#smVcf');
   const many = await dl('#shGet');
   check('deux fiches en vCard : un fichier daté, deux cartes', /^photographes-\d{4}-\d\d-\d\d\.vcf$/.test(many.name) && many.text.split('BEGIN:VCARD').length === 3, many.name);
   await p.click('#selBtn'); await p.click('#selBtn');
-  check('quitter le mode vide la sélection', (await p.textContent('#selShare')) === 'Partager (0)' && await p.isDisabled('#selShare'));
+  check('quitter le mode vide la sélection', (await p.textContent('#selShare')) === 'Partager (0)' && await p.isDisabled('#selShare') && await p.isDisabled('#selShareMore'));
 
   // Une seule fiche, chiffrée.
   await p.check('#people input[aria-label="Sélectionner Keita"]');
-  await p.click('#selShare'); await p.click('#shSealed');
+  await menuPick(p.locator('#selShareMore'), '#smFile');
   const one = await seal();
 
   // Fichiers de configuration : avec les réglages du carnet ; valeurs inconnues écartées.

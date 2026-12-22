@@ -62,7 +62,7 @@
           <button id="selBtn" type="button" class="link inline" aria-pressed="false" data-i18n="carnet.select">Sélectionner</button>
           <button id="addBtn" type="button" class="secondary" data-i18n="carnet.add">+ Ajouter une fiche</button>
         </div>
-        <div id="selBar" class="sel-bar" hidden><button id="selShare" type="button" class="secondary"></button></div>
+        <div id="selBar" class="sel-bar" hidden><span class="share-split"><button id="selShare" type="button" class="secondary"></button><button id="selShareMore" type="button" class="secondary share-more" aria-haspopup="menu" aria-expanded="false" aria-controls="shareMenu" data-i18n-aria="carnet.share.more" aria-label="Autres façons de partager"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg></button></span></div>
         <p id="bookMsg" class="status" role="status"></p>
         <ul id="people" data-i18n-aria="carnet.list" aria-label="Fiches"></ul>
         <p id="empty" class="empty" hidden></p>
@@ -156,36 +156,31 @@
     </form>
   </dialog>
 
+  <!-- « Partager » copie un code en clair d'un clic ; le chevron à côté ouvre les autres façons de partager -->
+  <div id="shareMenu" class="share-menu" role="menu" data-i18n-aria="carnet.share.more" aria-label="Autres façons de partager" hidden>
+    <button id="smCode" type="button" role="menuitem" tabindex="-1" data-i18n="carnet.share.menu.code">Code chiffré…</button>
+    <button id="smFile" type="button" role="menuitem" tabindex="-1" data-i18n="carnet.share.menu.file">Fichier chiffré…</button>
+    <button id="smVcf" type="button" role="menuitem" tabindex="-1" data-i18n="carnet.share.menu.vcf">Fiche contact (.vcf)…</button>
+  </div>
+
   <dialog id="shareDialog" class="pix-box" aria-labelledby="shTitle">
     <h2 id="shTitle" data-i18n="carnet.share.shTitle">Partager</h2>
     <p id="shWho" class="help"></p>
-    <div id="shChoose">
-      <button id="shSealed" type="button" class="secondary sh-choice" aria-describedby="shSealedHelp" data-i18n="carnet.share.sealed">Fichier chiffré TabulaPix</button>
-      <p id="shSealedHelp" class="help small" data-i18n="carnet.share.sealedHelp"></p>
-      <button id="shPlain" type="button" class="secondary sh-choice" aria-describedby="shPlainHelp" data-i18n="carnet.share.vcf">Fiche contact (.vcf)</button>
-      <p id="shPlainHelp" class="help small" data-i18n="carnet.share.vcfHelp"></p>
-      <button id="shCode" type="button" class="secondary sh-choice" aria-describedby="shCodeHelp" data-i18n="carnet.code.choice">Code à coller</button>
-      <p id="shCodeHelp" class="help small" data-i18n="carnet.code.choiceHelp"></p>
-      <div class="acts"><button id="shCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button></div>
-    </div>
     <form id="shCodeBox" novalidate hidden>
-      <label class="check"><input id="shCodeSeal" type="checkbox" checked> <span data-i18n="carnet.code.seal">Chiffrer avec une phrase</span></label>
-      <div id="shCodePassRow">
-        <label for="shCodePass" class="lbl" data-i18n="carnet.code.pass">Phrase secrète du code (12 caractères au moins)</label><input id="shCodePass" type="password" autocomplete="off" spellcheck="false">
-        <label for="shCodePass2" class="lbl" data-i18n="carnet.lock.confirm">Confirmer la phrase secrète</label><input id="shCodePass2" type="password" autocomplete="off" spellcheck="false">
-      </div>
-      <p id="shCodeWarn" class="sh-warn" data-i18n="carnet.code.plainWarn" hidden>Ce code n'est pas chiffré : toute personne qui le voit peut lire ces fiches.</p>
+      <p class="help small" data-i18n="carnet.code.sealedHelp"></p>
+      <label for="shCodePass" class="lbl" data-i18n="carnet.code.pass">Phrase secrète du code (12 caractères au moins)</label><input id="shCodePass" type="password" autocomplete="off" spellcheck="false">
+      <label for="shCodePass2" class="lbl" data-i18n="carnet.lock.confirm">Confirmer la phrase secrète</label><input id="shCodePass2" type="password" autocomplete="off" spellcheck="false">
       <p id="shCodeMsg" class="status err" role="alert"></p>
       <div class="acts">
         <button id="shCodeGo" type="submit" class="primary pix-go" data-i18n="carnet.code.make">Copier le code</button>
-        <button id="shCodeBack" type="button" class="secondary" data-i18n="carnet.share.back">Retour</button>
+        <button id="shCodeCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
       </div>
     </form>
     <div id="shVcf" hidden>
       <p id="shWarn" class="sh-warn" data-i18n="carnet.share.vcfWarn">Ce fichier n'est pas chiffré : toute personne qui le reçoit peut le lire.</p>
       <div class="acts">
         <button id="shGet" type="button" class="primary pix-go" aria-describedby="shWarn" data-i18n="carnet.share.vcfGet">Télécharger</button>
-        <button id="shBack" type="button" class="secondary" data-i18n="carnet.share.back">Retour</button>
+        <button id="shVcfCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
       </div>
     </div>
   </dialog>
