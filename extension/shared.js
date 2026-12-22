@@ -1307,6 +1307,38 @@ const SHARE_RE = /TabulaPix:(\d+):([A-Za-z0-9_-]{8,})/;
 const CARNET_CODE_PREFIX = "TabulaPix-carnet";
 const CARNET_CODE_RE = /TabulaPix-carnet:(\d+):([A-Za-z0-9_-]{8,})/;
 const CARNET_PENDING_KEY = "carnetPendingCode"; // code collé dans les Options, en session, jusqu'à son aperçu dans le carnet
+// Carnet d'un fichier importé en mode « Ajouter » quand il y en a un ici : son enveloppe chiffrée, en session,
+// jusqu'à ce que le carnet ouvert ait ajouté ses fiches (ou que l'aperçu soit annulé).
+const CARNET_PENDING_ENV_KEY = "carnetPendingEnvelope";
+
+/* ---------- Messages qui se déroulent (fenêtre et carnet) ----------
+   Un message arrive en se déroulant et part en se repliant (sans effet si le système réduit les animations). */
+const MSG_MS = 15000;
+function unfold(el) {
+  // Un repli encore en cours est annulé : sa fin ne doit pas cacher la ligne qui revient.
+  if (el._foldEnd) { el.removeEventListener("animationend", el._foldEnd); el._foldEnd = null; }
+  el.classList.remove("folding", "unfold");
+  void el.offsetWidth; // relance l'animation
+  el.classList.add("unfold");
+}
+function fold(el, done) {
+  if (el._foldEnd) { el.removeEventListener("animationend", el._foldEnd); el._foldEnd = null; }
+  const finish = () => { el._foldEnd = null; el.classList.remove("folding", "unfold"); done(); };
+  // Pas d'animation possible (élément vide, masqué, ou dans une vue cachée) : fini tout de suite.
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || el.hidden || !el.textContent || !el.getClientRects().length) return finish();
+  el.classList.remove("unfold");
+  el.classList.add("folding");
+  el._foldEnd = (e) => { if (e.animationName === "fold") { el.removeEventListener("animationend", el._foldEnd); finish(); } };
+  el.addEventListener("animationend", el._foldEnd);
+}
+// Message bref : il se déroule, reste 15 s (un long bilan un peu plus, le temps d'être lu), puis se replie ; `done`
+// le retire alors. Remplacé entre-temps, il ne fait rien.
+function dismissLater(el, done) {
+  clearTimeout(el._msgTimer);
+  unfold(el);
+  const text = el.textContent;
+  el._msgTimer = setTimeout(() => { if (el.textContent === text) fold(el, () => { if (el.textContent === text) done(); }); }, Math.max(MSG_MS, text.length * 70));
+}
 const CARNET_CODE_MAX = 30000; // caractères d'un code créé : au-delà, le fichier (une messagerie coupe un message plus long)
 // Agence qui vaut la peine d'être partagée : ajoutée, ou fournie modifiée
 // (une agence fournie telle quelle, le collègue l'a déjà).

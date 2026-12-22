@@ -126,8 +126,12 @@ function errText(err, action) {
 // Panneau « Réglages » ouvert : le message s'affiche en haut du panneau (là où l'on regarde).
 function say(text, kind = "") {
   const el = $("setPanel").open ? $("setMsg") : $("bookMsg");
+  clearTimeout(el._msgTimer);
   el.textContent = text;
   el.className = "status" + (kind ? " " + kind : "");
+  // Comme sous la recherche de la fenêtre : il se déroule, puis se replie au bout de 15 s (erreurs comprises :
+  // aucune ne se corrige ici). Une annonce réservée aux lecteurs d'écran ne se voit pas : rien à animer.
+  if (text && kind !== "sr") dismissLater(el, () => { el.textContent = ""; });
 }
 
 // Écritures en cours (enregistrement, suppression, import…) : un verrou qui tombe pendant ce
@@ -251,11 +255,19 @@ function openBook() {
   takePendingCode();
 }
 
+// Carnet d'un fichier importé par les Options en « Ajouter » (enveloppe en session) : une fois le carnet ouvert et au
+// premier plan, son aperçu s'ouvre ; la clé n'est retirée qu'après l'ajout ou l'annulation (un verrouillage la garde).
 // Code de fiches collé dans les Options (gardé en mémoire de session) : une fois le carnet ouvert, et dans l'onglet
 // au premier plan, son aperçu d'import s'ouvre ; la clé est retirée avant.
 async function takePendingCode() {
   if (!isOpen || !Carnet.isUnlocked() || document.visibilityState !== "visible") return;
-  const code = (await chrome.storage.session.get(CARNET_PENDING_KEY))[CARNET_PENDING_KEY];
+  const pending = await chrome.storage.session.get([CARNET_PENDING_KEY, CARNET_PENDING_ENV_KEY]);
+  if (pending[CARNET_PENDING_ENV_KEY] !== undefined && isOpen && Carnet.isUnlocked() && !$("importDialog").open) {
+    const env = cleanCarnetEnvelope(pending[CARNET_PENDING_ENV_KEY]);
+    if (env) return importPending(env);
+    await chrome.storage.session.remove(CARNET_PENDING_ENV_KEY);
+  }
+  const code = pending[CARNET_PENDING_KEY];
   if (typeof code !== "string" || !isOpen || !Carnet.isUnlocked()) return;
   await chrome.storage.session.remove(CARNET_PENDING_KEY);
   if (!(await importCode(code))) say(t("carnet.code.broken"), "err");
@@ -1475,7 +1487,7 @@ function wire() {
   $("cpCancel").addEventListener("click", () => $("passDialog").close());
   $("lockNow").addEventListener("click", () => { Carnet.lock(); onLocked(); });
   map.on("click", onMapClick);
-  chrome.storage.session.onChanged.addListener((c) => { if (c[CARNET_PENDING_KEY] && c[CARNET_PENDING_KEY].newValue) takePendingCode(); });
+  chrome.storage.session.onChanged.addListener((c) => { if ([CARNET_PENDING_KEY, CARNET_PENDING_ENV_KEY].some((k) => c[k] && c[k].newValue)) takePendingCode(); });
   document.addEventListener("visibilitychange", takePendingCode);
 
   // Chaque saisie ou clic repousse le verrou ; un verrou tombé entre-temps (ou dû, au retour de

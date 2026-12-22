@@ -221,6 +221,22 @@ async function importCode(text) {
 
 /* ---------- Import ---------- */
 
+// Carnet d'un fichier de configuration passé par les Options (« Ajouter ») : phrase du carnet exporté, puis
+// « Ajouter » seulement.
+function importPending(env) {
+  closeShare();
+  share = { env: { kind: SHARE_KIND, ...env }, pv: null, config: false, code: true, pending: true };
+  $("imForm").reset();
+  $("imFileName").textContent = "";
+  $("imHelp").textContent = t("carnet.share.imHelp.config");
+  $("imPassLabel").textContent = t("carnet.share.imPass.config");
+  showStep("ask");
+  $("importDialog").showModal();
+  $("imPass").focus();
+}
+// Ajouté, ou aperçu annulé par la personne : le fichier n'est plus proposé.
+const dropPending = () => { if (share && share.pending) chrome.storage.session.remove(CARNET_PENDING_ENV_KEY); };
+
 function namesText(list) {
   const shown = list.slice(0, SHARE_NAMES).map(fullName);
   const rest = list.length - shown.length;
@@ -336,6 +352,7 @@ async function applyShare(mode) {
     msg.textContent = shareErr(err, "import"); // la fenêtre reste ouverte : rien n'a été modifié
     return;
   } finally { btns.forEach((b) => { b.disabled = false; }); }
+  dropPending();
   if (!Carnet.isUnlocked()) return lockedAfterWrite(t("carnet.lock.importedLocked")); // onLocked ferme la fenêtre
   people = Carnet.list();
   $("importDialog").close();
@@ -369,8 +386,9 @@ function wireShare() {
   $("importBtn").addEventListener("click", () => $("importFile").click());
   $("importFile").addEventListener("change", onImportFile);
   $("imForm").addEventListener("submit", onPreview);
-  $("imAskCancel").addEventListener("click", () => $("importDialog").close());
-  $("imCancel").addEventListener("click", () => $("importDialog").close());
+  $("imAskCancel").addEventListener("click", () => { dropPending(); $("importDialog").close(); });
+  $("imCancel").addEventListener("click", () => { dropPending(); $("importDialog").close(); });
+  $("importDialog").addEventListener("cancel", dropPending); // Échap
   $("imAdd").addEventListener("click", () => applyShare("add"));
   $("imReplace").addEventListener("click", askReplace);
   $("imBack").addEventListener("click", () => { showStep("preview"); $("imAdd").focus(); });

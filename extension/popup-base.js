@@ -123,17 +123,12 @@ const addMsg = document.getElementById("addMsg");
    erreur (rouge, .err), action réussie (vert, .ok), information (gris).
    Un message bref se déroule en arrivant et se replie après 15 s ; une erreur
    de champ reste jusqu'à la correction, un bilan d'import jusqu'à l'action suivante. */
-const MSG_MS = 15000;
 function flash(text, el, kind) {
   if (el === msg) return showMsg(text, kind || "err"); // sous le bouton de recherche : par défaut, une erreur
   if (kind && !el.classList.contains("field-err")) el.className = "status" + (kind === "info" ? "" : " " + kind);
   el.textContent = text;
   if (el.classList.contains("field-err")) return; // reste jusqu'à la correction
-  clearTimeout(el._msgTimer);
-  unfold(el);
-  // Replié seulement s'il n'a pas été remplacé entre-temps (un bilan écrit après ne disparaît pas).
-  // Un long bilan (ex. import) reste un peu plus, le temps d'être lu.
-  el._msgTimer = setTimeout(() => { if (el.textContent === text) fold(el, () => { if (el.textContent === text) el.textContent = ""; }); }, Math.max(MSG_MS, text.length * 70));
+  dismissLater(el, () => { el.textContent = ""; });
 }
 
 // Supprime une agence (mode Organiser). Une agence fournie est seulement
