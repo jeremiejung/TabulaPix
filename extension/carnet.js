@@ -241,6 +241,7 @@ function onLocked(note) {
   origin = null; placeText = null;
   $("where").value = "";
   $("people").textContent = "";
+  rowCache = new Map();
   for (const id of ["pfPoint", "empty", "listTitle", "originText"]) $(id).textContent = "";
   clearPins();
   hotId = null; nearOf.clear(); drawCrow();
@@ -742,11 +743,29 @@ function row(p) {
   return li;
 }
 
+// Lignes gardées d'un rendu à l'autre : id → { li, sig }. Une ligne n'est refaite que si ce qu'elle montre change
+// (la fiche, sa distance, le départ, la sélection, la langue, l'unité) ; sinon elle est remise à sa place, sans les
+// marques passagères qu'une ligne neuve n'aurait pas (survol, flash). L'onglet ouvert n'y entre pas : seul un clic
+// dans la ligne le change (cardTab), et la ligne est alors déjà à jour.
+let rowCache = new Map();
+const rowSig = (p) => JSON.stringify(p) + "|" + [origin ? [origin.lat, origin.lon, origin.label, origin.country].join() : "",
+  selecting, selected.has(p.id), LANG, unit].join("|");
 function render(pinsLater = false) {
   if (!isOpen) return;
   const ul = $("people"), list = visiblePeople();
-  ul.textContent = "";
-  for (const p of list) ul.append(row(p));
+  ul.querySelector(":scope > .undo-row")?.remove(); // reposée plus bas, neuve
+  const next = new Map();
+  list.forEach((p, i) => {
+    const sig = rowSig(p);
+    let c = rowCache.get(p.id);
+    if (!c || c.sig !== sig) c = { li: row(p), sig };
+    else c.li.classList.remove("hot", "flash");
+    next.set(p.id, c);
+    if (ul.children[i] !== c.li) ul.insertBefore(c.li, ul.children[i] || null);
+  });
+  while (ul.children.length > list.length) ul.lastElementChild.remove(); // fiches filtrées ou supprimées
+  for (const q of people) if (!next.has(q.id) && rowCache.has(q.id)) next.set(q.id, rowCache.get(q.id)); // filtrée : gardée pour plus tard
+  rowCache = next;
   paintSelection();
   if (undo) ul.insertBefore(undoRow(), ul.children[Math.min(undo.index, ul.children.length)] || null);
   const total = people.length, n = list.length;
