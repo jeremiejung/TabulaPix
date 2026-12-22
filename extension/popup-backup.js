@@ -107,7 +107,8 @@ importFile.addEventListener("change", async () => {
   if (file.size > CONFIG_FILE_MAX_BYTES) return flash(t("backup.err.size"), backupMsg, "err");
   let parsed;
   try { parsed = JSON.parse(await file.text()); } catch (_) { return flash(t("backup.err.json"), backupMsg, "err"); }
-  const result = parseConfigImport(parsed);
+  // Fichier du carnet seul (exporté depuis la page du carnet) : lu comme une configuration qui ne contient que lui.
+  const result = parsed && parsed.kind === CARNET_FILE_KIND ? parseCarnetFileImport(parsed) : parseConfigImport(parsed);
   if (result.error) return flash(t(result.error), backupMsg, "err");
   backupMsg.textContent = "";
   showImportConfirm(result);
@@ -228,6 +229,10 @@ function renderImportChoice() {
   const carnetBox = $id("importCarnet");
   carnetBox.hidden = !fc || sameCarnet;
   $id("importCarnetNew").hidden = !fc || local !== undefined;
+  // Fichier sans aucune autre partie (carnet seul) : ni mode ni parties à choisir, seulement le carnet.
+  const carnetOnly = Boolean(fc && pendingImport.contains && !pendingImport.contains.length);
+  importConfirm.querySelector(".import-mode").hidden = carnetOnly;
+  importConfirm.querySelector(".import-parts").hidden = carnetOnly;
   $id("importCarnetReplaceRow").hidden = !fc || local === undefined || sameCarnet;
   if (fc) {
     $id("importCarnetNew").textContent = withTilesHost(t("backup.carnet.new"), fc.tiles);
@@ -237,7 +242,9 @@ function renderImportChoice() {
   importChoice = { mode, parts, settings: pick, carnet };
   $id("importExport").hidden = (add && carnet !== "replace") || Boolean(pendingImport.share); // Remplacer : de quoi garder la configuration actuelle
   if (carnet) changes += 1; // le carnet à écrire compte comme un changement
-  const nothing = !parts.length && !carnet ? t("backup.nothing") : !changes ? t(pendingImport.share ? "share.add.nothing" : add ? "backup.add.nothing" : "backup.replace.nothing") : "";
+  // Rien de coché mais un carnet dans le fichier : dire pourquoi il n'est pas pris (déjà le même ici, ou case à cocher).
+  const carnetWhy = !fc || carnet ? "" : sameCarnet ? t("backup.carnet.same") : t("backup.carnet.tick");
+  const nothing = !parts.length && !carnet ? (carnetWhy || t("backup.nothing")) : !changes ? t(pendingImport.share ? "share.add.nothing" : add ? "backup.add.nothing" : "backup.replace.nothing") : "";
   $id("importConfirmText").textContent = nothing || t(pendingImport.share ? "share.add.text" : add ? "backup.add.text" : "backup.replace.text");
   const ok = $id("importOk");
   ok.textContent = t(add ? "backup.add.ok" : "backup.replace.ok");
@@ -498,7 +505,7 @@ $id("importOk").addEventListener("click", async () => {
   // Groupes d'onglets activés par le fichier : demandés seulement une fois l'écriture faite (toujours dans le geste du clic).
   const wantGroups = Boolean(merged.storage[TAB_GROUPS_KEY] && merged.storage[TAB_GROUPS_KEY].enabled);
   const asked = wantGroups ? chrome.permissions.request({ permissions: ["tabGroups"] }).catch(() => false) : Promise.resolve(true);
-  if (carnetMode && result.carnet && !result.carnet.tiles) await chrome.storage.local.remove(CARNET_TILES_KEY);
+  if (carnetMode && result.carnet && result.carnet.tiles === null) await chrome.storage.local.remove(CARNET_TILES_KEY);
   await chrome.storage.session.remove([AGENCY_DRAFT_KEY, PICK_RESULT_KEY, "fillDraft", "pickSession"]);
   await applyNewAgencyDefaults();
 

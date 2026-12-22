@@ -654,6 +654,17 @@ function cleanCarnetEnvelope(env) {
   try { carnetEnvelopeParts(env); } catch (_) { return null; }
   return { v: 1, kdf: { name: "PBKDF2", hash: "SHA-256", iterations: env.kdf.iterations, salt: env.kdf.salt }, cipher: { name: "AES-GCM", iv: env.cipher.iv }, data: env.data };
 }
+// Fichier exporté depuis la page du carnet (kind "tabulapix-carnet") : importable aussi par les Options, comme un
+// fichier de configuration qui ne contiendrait que le carnet. L'enveloppe est gardée telle quelle : elle s'ouvre avec
+// la phrase de ce fichier. Le serveur de cartes d'ici ne change pas (tiles: undefined), le carnet est activé.
+const CARNET_FILE_KIND = "tabulapix-carnet";
+function parseCarnetFileImport(file) {
+  const envelope = cleanCarnetEnvelope(file);
+  if (!envelope) return { error: "backup.carnet.fileBad" };
+  const r = parseConfigImport({ format: CONFIG_FORMAT, formatVersion: CONFIG_FORMAT_VERSION, minReaderVersion: 2, contains: [CARNET_PART], agencies: [], folders: [], carnet: { envelope, enabled: true } });
+  if (r.error || !r.carnet) return { error: "backup.carnet.fileBad" };
+  return { ...r, carnet: { ...r.carnet, tiles: undefined }, carnetFile: true };
+}
 const FOLDERS_KEY = "agencyFolders";     // [ { id, name, color?, collapsed?, hidden? } ]
 const FOLDER_OF_KEY = "agencyFolderOf";  // { idAgence: idDossier }
 const STORAGE_KEYS = {
