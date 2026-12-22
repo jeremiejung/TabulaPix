@@ -59,7 +59,8 @@ textarea { resize: vertical; }
 .secondary { background: var(--card); border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); }
 .secondary:hover { background: color-mix(in srgb, var(--ink) 7%, var(--card)); }
 .danger { color: var(--err); background: none; border: 1px solid var(--err); }
-.danger:hover { color: var(--paper); background: var(--err); }
+.danger:not(:disabled):hover { color: var(--paper); background: var(--err); }
+.danger:disabled { color: var(--muted); background: none; border-color: var(--hair); cursor: default; }
 .link { padding: 0; border: 0; background: none; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; opacity: .85; }
 .link.inline { display: inline-flex; align-items: center; min-height: 24px; }
 .link:hover { opacity: 1; }
@@ -85,7 +86,7 @@ body.locked #bookView { visibility: hidden; }
 
 /* Carnet : liste à gauche, carte à droite ; la liste passe au-dessus sous 860 px. */
 #bookView { flex: 1; min-height: 0; display: flex; }
-.side { width: 400px; flex: none; display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 12px 16px 16px; border-right: 1px solid var(--hair); scroll-padding: 56px 0 72px; } /* un champ qui prend le focus n'est pas caché sous le titre ou les boutons collants */
+.side { width: clamp(380px, 36vw, 460px); flex: none; display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 12px 16px 16px; border-right: 1px solid var(--hair); scroll-padding: 56px 0 72px; } /* un champ qui prend le focus n'est pas caché sous le titre ou les boutons collants */
 .mapcol { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 12px 16px 0; }
 #map { isolation: isolate; flex: 1; min-height: 360px; border: 1px solid var(--hair); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
 .leaflet-container { font: inherit; }
@@ -110,22 +111,29 @@ body.locked #bookView { visibility: hidden; }
 .list-head { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
 .count-title { flex: 1; font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
 #people { list-style: none; margin: 0; padding: 0; }
-/* Fiche en dossier, comme les dossiers d'agences de la fenêtre (popup.css) : une seule couleur de dossier, le gris
-   neutre (--fc), pour toutes les fiches ; rangée d'onglets teintée à 20 %, corps à 7 %, coin droit en escalier
-   (sans rouge : le rouge reste à l'action principale). L'onglet ouvert prend la teinte du corps, comme rattaché. */
-#people > li.card { --fc: #7b8089; margin: 10px 0 0; border-radius: var(--r-block) 0 0 var(--r-block); background: color-mix(in srgb, var(--fc) 7%, var(--paper)); }
-#people > li.card.hot { background: color-mix(in srgb, var(--fc) 15%, var(--paper)); } /* fiche dont le marqueur est survolé */
-.card-tabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px; min-height: 34px; padding: 4px 14px 0 4px; border-radius: var(--r-block) 0 0 0; background: var(--fold-corner), color-mix(in srgb, var(--fc) 20%, var(--paper)); }
-.tab { min-height: 28px; padding: 3px 9px; border: 0; border-radius: 6px 6px 0 0; background: none; font-size: 12px; font-weight: 600; color: color-mix(in srgb, var(--fc) 45%, var(--ink)); cursor: pointer; }
-.tab:hover:not([aria-disabled="true"]) { color: var(--ink); background: color-mix(in srgb, var(--fc) 12%, var(--paper)); }
-.tab[aria-selected="true"] { color: var(--ink); background: color-mix(in srgb, var(--fc) 7%, var(--paper)); }
+/* Fiche en dossier : les dossiers d'agences de la fenêtre (pix-folder / pix-folder-head de pix.css : même gris neutre,
+   mêmes teintes 7 % / 20 %, même escalier au coin haut-droit, sans rouge). Rangée d'onglets dans l'en-tête ; l'onglet
+   ouvert prend la teinte du corps, comme rattaché. « Modifier » au bout de la rangée, à la place des outils d'un dossier. */
+#people > li.card { margin: 10px 0 0; }
+#people > li.card.hot { background: var(--fold-corner), color-mix(in srgb, var(--fc) 13%, var(--pix-bg)); } /* fiche dont le marqueur est survolé */
+.card-head { display: flex; align-items: flex-end; gap: 4px; min-height: 34px; padding: 4px 12px 0 4px; }
+.card-tabs { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px; }
+.card-head .edit { flex: none; align-self: center; height: 24px; margin: 0 0 1px; padding: 0 6px; border-color: transparent; background: none; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.card-head .edit:hover { color: var(--ink); background: color-mix(in srgb, var(--fc) 14%, var(--pix-bg)); border-color: var(--line); }
+.card-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; } /* titre pour la navigation par titres ; le nom visible est dans l'onglet */
+.tab { min-height: 28px; padding: 3px 8px; border: 0; border-radius: 6px 6px 0 0; background: none; font-size: 12px; font-weight: 600; color: color-mix(in srgb, var(--fc) 45%, var(--ink)); cursor: pointer; }
+.tab:hover:not([aria-disabled="true"]) { color: var(--ink); background: color-mix(in srgb, var(--fc) 12%, var(--pix-bg)); }
+.tab[aria-selected="true"] { color: var(--ink); background: color-mix(in srgb, var(--fc) 7%, var(--pix-bg)); }
 .tab[aria-disabled="true"] { opacity: .45; cursor: default; }
 .tab:focus-visible { outline-offset: -2px; }
-.tab.who { margin-right: 4px; }
-.tab.who .name { font-size: 14px; font-weight: 750; }
+/* Onglet du nom : le nom reste à l'encre, en gras, ouvert ou non (comme le nom d'un dossier) ; un repère de lieu le suit */
+.tab.who { display: inline-flex; align-items: center; gap: 4px; margin-right: 2px; color: var(--ink); }
+.tab.who .name { font-size: 14px; font-weight: 750; color: var(--ink); }
+.tab.who svg { flex: none; width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.6; color: var(--muted); }
+.tab.who[aria-selected="true"] svg { color: var(--ink-2); }
 .card-main { display: flex; align-items: flex-start; gap: 10px; padding: 7px 10px 9px 13px; }
 .card-body { flex: 1; min-width: 0; }
-.card-side { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; max-width: 55%; }
+.card-side { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .panel-places .place, .panel-places .also { display: block; }
 .panel-places .place { font-size: 13px; color: var(--ink-2); }
 .panel-places .place.none { color: var(--muted); font-style: italic; }
@@ -148,8 +156,8 @@ body.locked #bookView { visibility: hidden; }
 .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 /* Ligne d'une fiche : email et téléphone en liens texte, chacun suivi d'un bouton « copier » (icône, cible de 24 px) */
 .contact { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; } /* sur deux lignes : les cibles de 24 px ne se chevauchent pas */
-.contact-item { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
-.contact a { position: relative; color: var(--ink); text-underline-offset: 2px; overflow-wrap: anywhere; }
+.contact-item { display: inline-flex; align-items: center; gap: 2px; min-width: 0; max-width: 100%; }
+.contact a { position: relative; color: var(--ink); text-underline-offset: 2px; overflow-wrap: break-word; min-width: 0; } /* coupée seulement faute de place */
 .contact a::after { content: ""; position: absolute; inset: -3px -2px; } /* 18 px de texte, 24 px au clic */
 .contact .tel { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .copy { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r-control); background: none; color: var(--muted); cursor: pointer; }
@@ -226,6 +234,7 @@ body.locked #bookView { visibility: hidden; }
 
 dialog { max-width: 420px; width: calc(100% - 32px); padding: 18px 20px; border: 1px solid var(--hair); color: var(--ink); } /* coins et fond : pix-box */
 dialog::backdrop { background: rgb(20 20 20 / .35); }
+@media (prefers-color-scheme: dark) { dialog::backdrop { background: rgb(0 0 0 / .62); } } /* en sombre, le voile se voit */
 
 /* Export et import */
 #exForm .acts, #imForm .acts, #erForm .acts { gap: 8px; margin-top: 12px; }
@@ -246,11 +255,17 @@ dialog::backdrop { background: rgb(20 20 20 / .35); }
   #map { height: 40vh; min-height: 220px; flex: none; }
   .map-bar { display: block; }
   body.map-off #map, body.map-off .map-status, body.map-off .credits { display: none; }
-  .map-slot .mapcol { padding: 0; }
+  .map-slot .mapcol, .side > .mapcol { order: 0; padding: 0; }
+  .side > .mapcol { margin: 10px 0 0; }
   .map-slot #map { height: 40vh; }
   .side > .credits { padding: 10px 0 0; } /* « Lieux : GeoNames » en bas de la page (voir placeMap), pas entre la carte et la recherche */
 }
-.help .sep { margin: 0 2px; color: var(--muted); } /* « Tout le pays · Revenir à la ville » */
+/* Lieu du formulaire : un mot d'état en pastille, puis un lien au plus (« Tout le pays » ou « Revenir à… ») */
+.place-row .help.small:empty, #pfPoint:empty { display: none; }
+#pfPoint, .place-row .help.small, .arm-line { display: inline-block; margin: 6px 12px 0 0; vertical-align: baseline; } /* état, lien éventuel et « Placer sur la carte » sur une ligne */
+.place-state { margin-right: 4px; }
+.place-state { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-radius: 999px; font-size: 11px; font-weight: 650; line-height: 17px; color: var(--ink-2); background: var(--card); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Mot à taper avant d'effacer le carnet (« EFFACER ») */
 .erase-word { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 0; }
 .erase-word input { width: 100%; box-sizing: border-box; letter-spacing: .04em; }

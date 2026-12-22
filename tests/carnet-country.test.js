@@ -47,7 +47,7 @@ const T = { timeout: 15000 };
   check('nom anglais « Latvia » : la même proposition', (await p.textContent('#pfCityList [role=option]')) === 'Lettonie (tout le pays)');
   await p.click('#pfCityList [role=option]');
   const slot = await p.evaluate(() => ({ v: document.getElementById('pfCity').value, whole: mainSlot.whole, c: mainSlot.country, note: document.getElementById('pfPoint').textContent }));
-  check('choisi : libellé, pays, point indicatif', slot.v === 'Lettonie (tout le pays)' && slot.whole === true && slot.c === 'LV' && /capitale/.test(slot.note), JSON.stringify(slot));
+  check('choisi : libellé, pays, point indicatif', slot.v === 'Lettonie (tout le pays)' && slot.whole === true && slot.c === 'LV' && slot.note === 'Point : Pays', JSON.stringify(slot));
   // Corriger le champ : la première frappe remplace tout le libellé.
   await p.focus('#pfCity'); await p.keyboard.press('End'); await p.keyboard.type('R');
   check('première frappe dans un pays entier : le libellé est remplacé', (await p.inputValue('#pfCity')) === 'R' && await p.evaluate(() => mainSlot.whole === false), await p.inputValue('#pfCity'));
@@ -84,7 +84,7 @@ const T = { timeout: 15000 };
   await p.evaluate(() => setOrigin({ lat: 48.853, lon: 2.349, label: 'Paris (France)' }));
   const r = await p.evaluate(({ a, b }) => {
     const row = (id) => document.querySelector(`#people li[data-id="${id}"]`);
-    return { km: row(a).querySelector('.km').textContent, route: !!row(a).querySelector('.route'), aria: row(a).querySelector('.who').getAttribute('aria-label'), km2: row(b).querySelector('.km').textContent, route2: !!row(b).querySelector('.route'),
+    return { km: row(a).querySelector('.km').textContent, route: !!row(a).querySelector('.route'), aria: row(a).querySelector('h3.card-name').textContent, km2: row(b).querySelector('.km').textContent, route2: !!row(b).querySelector('.route'),
       pin: [...document.querySelectorAll('#map .pin')].find((m) => m.dataset.id === a)?.className || '', pinLabel: [...document.querySelectorAll('#map .pin')].find((m) => m.dataset.id === a)?.getAttribute('aria-label') || '' };
   }, { a: saved.id, b: city });
   check('pays entier : distance « ≈ 1 7xx km »', /^≈ 1\s?7\d\d km$/.test(r.km.replace(/\u202f|\u00a0/g, ' ')), r.km);

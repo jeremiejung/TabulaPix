@@ -41,7 +41,12 @@ const T = { timeout: 15000 };
   check('chaque onglet commande son panneau (aria-controls / aria-labelledby)', await p.evaluate((sel) => [...document.querySelectorAll(sel + ' [role="tab"]')].every((t) => { const pn = document.getElementById(t.getAttribute('aria-controls')); return pn && pn.getAttribute('role') === 'tabpanel' && pn.getAttribute('aria-labelledby') === t.id; }), card(ids.a)));
   const places = await p.textContent(`${card(ids.a)} .panel-places`);
   check('lieux : lieu principal et « aussi : Grenoble »', /Lyon · France/.test(places) && /aussi : Grenoble/.test(places), places);
-  check('nom accessible de l’onglet du nom : nom, lieu ; aussi', (await p.getAttribute(tab(ids.a, 'places'), 'aria-label')) === 'Ana Zylberstein, Lyon ; aussi : Grenoble', await p.getAttribute(tab(ids.a, 'places'), 'aria-label'));
+  check('onglet du nom : nom accessible « Lieux », nom et repère visibles', (await p.getAttribute(tab(ids.a, 'places'), 'aria-label')) === 'Lieux' && await p.evaluate((s) => { const b = document.querySelector(s); return b.querySelector('.name').textContent === 'Ana Zylberstein' && !!b.querySelector('svg[aria-hidden="true"]'); }, tab(ids.a, 'places')), await p.getAttribute(tab(ids.a, 'places'), 'aria-label'));
+  check('titre h3 de la fiche : nom, lieu ; aussi', (await p.textContent(`${card(ids.a)} h3.card-name`)) === 'Ana Zylberstein, Lyon ; aussi : Grenoble', await p.textContent(`${card(ids.a)} h3.card-name`));
+  const nameInk = await p.evaluate((s) => { const n = document.querySelector(s + ' .name'); const before = getComputedStyle(n); const r = [before.color, before.fontWeight]; return r; }, tab(ids.a, 'places'));
+  check('nom à l’encre et en gras', Number(nameInk[1]) >= 700, JSON.stringify(nameInk));
+  check('panneaux de texte seul (lieux, notes) atteignables au clavier', await p.evaluate((s) => document.querySelector(s + ' .panel-places').tabIndex === 0 && document.querySelector(s + ' .panel-contacts').tabIndex === -1, card(ids.a)));
+  check('« Modifier » au bout de la rangée d’onglets, hors tablist', await p.evaluate((s) => { const e = document.querySelector(s + ' .edit'); return e.parentElement.classList.contains('card-head') && !e.closest('[role="tablist"]'); }, card(ids.a)));
 
   await p.click(tab(ids.a, 'contacts'));
   const s1 = await state(ids.a);
@@ -99,7 +104,7 @@ const T = { timeout: 15000 };
   check('clic sur un marqueur : pas de formulaire, la fiche sous le focus et en avant', await p.evaluate((pid) => document.getElementById('personForm').hidden && document.activeElement.closest('li').dataset.id === pid && document.querySelector(`#people li[data-id="${pid}"]`).classList.contains('hot'), ids.b));
 
   // Allure de dossier : une seule couleur de dossier, rangée d'onglets plus teintée, escalier au coin droit.
-  const look = await p.evaluate(() => [...document.querySelectorAll('#people li.card')].map((li) => ({ fc: getComputedStyle(li).getPropertyValue('--fc').trim(), head: getComputedStyle(li.querySelector('.card-tabs')).backgroundImage })));
+  const look = await p.evaluate(() => [...document.querySelectorAll('#people li.card')].map((li) => ({ fc: getComputedStyle(li).getPropertyValue('--fc').trim(), head: getComputedStyle(li.querySelector('.card-head')).backgroundImage })));
   check('dossier : même gris neutre pour chaque fiche, escalier dans la rangée d’onglets', look.length === 2 && look.every((x) => x.fc === look[0].fc && /gradient/.test(x.head)), JSON.stringify(look));
   // EN
   await sw.evaluate(() => chrome.storage.local.set({ lang: 'en' }));

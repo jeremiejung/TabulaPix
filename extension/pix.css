@@ -20,6 +20,7 @@
   --pix-r: 7px;                /* arrondi des coins gauches ; les coins droits sont en pixels */
   --pix-line: color-mix(in srgb, CanvasText 28%, Canvas); /* bord du champ principal */
   --pix-focus: CanvasText;     /* focus : le bord passe à l'encre (un contour serait coupé par l'escalier) */
+  --pix-fc: #7b8089;           /* gris neutre des dossiers (--c-gray de la fenêtre) */
 }
 @media (prefers-color-scheme: dark) {
   :where(:root) { --pix: #c8463f; --pix-btn: #4a4c50; --pix-btn-hover: #64666b; --pix-btn-active: #3f4145; --pix-shadow: 0 2px 1px -1px rgb(0 0 0 / .6); }
@@ -48,6 +49,12 @@
 /* Champ principal : bord de 3 px, coin haut-droit en escalier avec le pixel rouge à la marche, coin bas-droit droit. */
 input.pix-field { border: 3px solid var(--pix-line); border-radius: var(--pix-r) 0 0 var(--pix-r); background: var(--q-pix), Canvas; clip-path: var(--q-clip); } /* une page sur un autre fond le redonne : var(--q-pix), son fond */
 input.pix-field:focus, input.pix-field:focus-visible { outline: none; border-color: var(--pix-focus); }
+
+/* Dossier (les dossiers d'agences de la fenêtre, les fiches du carnet) : bloc teinté à 7 % de sa couleur (--fc),
+   en-tête à 20 %, coins gauches arrondis, coin haut-droit en escalier de 3 px découpé dans le fond (--pix-bg), sans rouge.
+   Mêmes formules que #list .group / .group-head de popup.css (où --pix-bg vaut Canvas). */
+.pix-folder { --fc: var(--pix-fc); border-radius: 9px 0 0 9px; background: var(--fold-corner), color-mix(in srgb, var(--fc) 7%, var(--pix-bg)); }
+.pix-folder-head { border-radius: 9px 0 0 4px; background: var(--fold-corner), color-mix(in srgb, var(--fc) 20%, var(--pix-bg)); }
 
 /* Boîte (fenêtre de dialogue, écran de verrou) : coins droits, le coin haut-droit découpé en escalier,
    sans rouge ; ses marches sont redessinées dans la couleur du bord (--pix-edge-c, bord de 1 px).

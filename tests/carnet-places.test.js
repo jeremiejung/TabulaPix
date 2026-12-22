@@ -90,7 +90,7 @@ const RIGA = { city: 'Riga', country: 'LV', lat: 56.946, lon: 24.1059 };
   await p.waitForFunction(() => /km/.test(document.querySelector('#people').textContent), null, T);
   const order = await p.$$eval('#people li[data-id]', (ls) => ls.map((l) => l.dataset.id));
   check('origine Tartu : Kask (Tartu) avant Ozola (Riga)', order[0] === kask.id && order[1] === ozols.id, order.join());
-  const head = await p.$eval(`#people li[data-id="${kask.id}"]`, (li) => ({ place: li.querySelector('.place').textContent, also: (li.querySelector('.also') || {}).textContent, km: li.querySelector('.km').textContent, aria: li.querySelector('.who').getAttribute('aria-label') }));
+  const head = await p.$eval(`#people li[data-id="${kask.id}"]`, (li) => ({ place: li.querySelector('.place').textContent, also: (li.querySelector('.also') || {}).textContent, km: li.querySelector('.km').textContent, aria: li.querySelector('h3.card-name').textContent }));
   check('ligne : le lieu le plus proche et sa distance', head.place === 'Tartu · Estonie' && /km/.test(head.km), JSON.stringify(head));
   check('ligne : « aussi : Tallinn »', head.also === 'aussi : Tallinn', JSON.stringify(head));
   check('nom accessible : personne, lieu montré, autres lieux', head.aria === 'Mari Kask, Tartu ; aussi : Tallinn', head.aria);
@@ -201,7 +201,7 @@ const RIGA = { city: 'Riga', country: 'LV', lat: 56.946, lon: 24.1059 };
   // lieu 3 : « Placer sur la carte », puis clic sur la carte : son point est placé à la main
   await p.locator('#pfPlaces .place-row:nth-child(2) .place-arm').click();
   await p.evaluate(() => map.fire('click', { latlng: L.latLng(47.3, -1.6) }));
-  check('placer sur la carte : le point du lieu 3 est placé', /à la main/.test(await p.textContent('#pfPlaces .place-row:nth-child(2) .help')), await p.textContent('#pfPlaces .place-row:nth-child(2) .help'));
+  check('placer sur la carte : le point du lieu 3 est placé', /À la main/.test(await p.textContent('#pfPlaces .place-row:nth-child(2) .help')), await p.textContent('#pfPlaces .place-row:nth-child(2) .help'));
   await p.click('#pfSave');
   await p.waitForSelector('#personForm', { state: 'hidden', ...T });
   const trois = (await ev(() => Carnet.list())).find((x) => x.lastName === 'Trois');

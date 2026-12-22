@@ -174,8 +174,8 @@ async function addPerson(p, f) {
   let inList = false;
   for (let i = 0; i < 4 && !inList; i++) { await p.keyboard.press('Tab'); inList = await p.evaluate(() => !!document.activeElement?.closest('#people li[data-id]')); }
   check('puis la liste', inList);
-  const names = await p.$$eval('#people li[data-id] .who', (bs) => bs.map((b) => b.getAttribute('aria-label') || b.textContent));
-  check('noms accessibles « Prénom Nom, Ville »', names.includes('Martin Durand, Colmar') && names.includes('Claire Petit, Lyon'), JSON.stringify(names));
+  const names = await p.$$eval('#people li[data-id] h3.card-name', (bs) => bs.map((b) => b.textContent));
+  check('titres h3 « Prénom Nom, Ville »', names.includes('Martin Durand, Colmar') && names.includes('Claire Petit, Lyon'), JSON.stringify(names));
   await p.focus('#where');
   await p.fill('#where', 'Strasb');
   await p.waitForSelector('#placeList [role=option]', T);
@@ -209,18 +209,18 @@ async function addPerson(p, f) {
   await p.mouse.down();
   for (let i = 1; i <= 10; i++) await p.mouse.move(pb.x + pb.width / 2 + i * 8, pb.y + pb.height / 2 + i * 5);
   await p.mouse.up();
-  await p.waitForFunction(() => /à la main/.test(document.querySelector('#pfPoint').textContent), null, T);
-  check('point déplacé annoncé', /à la main/.test(await p.textContent('#pfPoint')), await p.textContent('#pfPoint'));
+  await p.waitForFunction(() => /À la main/.test(document.querySelector('#pfPoint').textContent), null, T);
+  check('point déplacé annoncé', /À la main/.test(await p.textContent('#pfPoint')), await p.textContent('#pfPoint'));
   await p.click('#pfSave');
   await p.waitForSelector('#personForm', { state: 'hidden', ...T });
   const after = (await listed(p)).find((x) => x.id === martin.id);
   check('point déplacé : lat et lon changent, la ville reste', after.lat !== before.lat && after.lon !== before.lon && after.city === 'Colmar', JSON.stringify([before, after]));
   await p.click(`#people li[data-id="${martin.id}"] .edit`);
   await p.waitForSelector('#personForm:not([hidden])', T);
-  check('point à la main gardé à la réouverture, sans coordonnées', /à la main/.test(await p.textContent('#pfPoint')) && !/\d,\d{4}/.test(await p.textContent('#pfPoint')), await p.textContent('#pfPoint'));
+  check('point à la main gardé à la réouverture, sans coordonnées', /À la main/.test(await p.textContent('#pfPoint')) && !/\d,\d{4}/.test(await p.textContent('#pfPoint')), await p.textContent('#pfPoint'));
   await p.click('#pfPoint .reset-point');
   const reset = await p.evaluate(() => ({ note: document.getElementById('pfPoint').textContent, lat: mainSlot.lat, manual: mainSlot.manual }));
-  check('« Revenir à la ville » : le point revient sur Colmar', /sur la ville/.test(reset.note) && !reset.manual && Math.abs(reset.lat - 48.08) < 0.05, JSON.stringify(reset));
+  check('« Revenir à la ville » : le point revient sur Colmar', /Ville/.test(reset.note) && !/Revenir/.test(reset.note) && !reset.manual && Math.abs(reset.lat - 48.08) < 0.05, JSON.stringify(reset));
   await p.click('#pfCancel');
   await p.waitForSelector('#personForm', { state: 'hidden', ...T });
   const fmtC = (v) => v.toLocaleString('fr', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
@@ -298,7 +298,7 @@ async function addPerson(p, f) {
   check('mailto : adresse encodée', !!(await B.p.$('#people a[href="mailto:a@b.c%3Fcc%3Dx@y.z"]')));
   await pick(B.p, '#where', '#placeList', 'Strasbourg', 'France');
   await B.p.waitForFunction(() => /km/.test(document.querySelector('#people').textContent), null, T);
-  const o2 = await B.p.$$eval('#people li[data-id] .who', (bs) => bs.map((b) => b.getAttribute('aria-label')));
+  const o2 = await B.p.$$eval('#people li[data-id] h3.card-name', (bs) => bs.map((b) => b.textContent));
   check('sans tuiles : le tri par distance marche', o2[0] === 'Martin Durand, Colmar', JSON.stringify(o2));
   console.log('erreurs', JSON.stringify(B.errs));
   await B.ctx.close();

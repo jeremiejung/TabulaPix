@@ -412,6 +412,17 @@ const routeUrl = (from, to) => {
 // même place sur chaque fiche. Onglet choisi gardé par fiche (cardTab) d'un rendu à l'autre, oublié au verrou.
 const CARD_TABS = ["places", "contacts", "social", "notes"];
 const cardTab = new Map(); // id de fiche → onglet ouvert (absent : les lieux)
+// Repère de lieu (épingle) après le nom, dans l'onglet des lieux.
+function pinGlyph() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 12 12"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("focusable", "false");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", "M6 11s-3.6-3.5-3.6-6.1a3.6 3.6 0 0 1 7.2 0C9.6 7.5 6 11 6 11z");
+  const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  dot.setAttribute("cx", "6"); dot.setAttribute("cy", "4.9"); dot.setAttribute("r", "1.2");
+  svg.append(path, dot);
+  return svg;
+}
 function placesPanel(p, alsoText) {
   const { main } = shownPlaces(p);
   const box = document.createDocumentFragment();
@@ -461,7 +472,7 @@ function notesPanel(p) {
 function row(p) {
   const li = document.createElement("li");
   li.dataset.id = p.id;
-  li.className = "card";
+  li.className = "card pix-folder";
   const n = fullName(p), key = "c-" + p.id.replace(/[^\w-]/g, "_");
   const { main, others } = shownPlaces(p);
   const alsoText = others.length ? t("carnet.also", { places: others.join(", ") }) : "";
@@ -483,10 +494,12 @@ function row(p) {
     tab.setAttribute("role", "tab");
     tab.setAttribute("aria-controls", `${key}-p-${id}`);
     if (id === "places") {
+      // Le nom, suivi d'un repère de lieu : l'onglet ouvre les lieux (son nom accessible : « Lieux » ; le nom est le titre h3).
       const name = document.createElement("span");
       name.className = "name"; name.textContent = n;
-      tab.append(name);
-      tab.setAttribute("aria-label", [main && placeName(main) ? `${n}, ${placeName(main)}` : n, alsoText].filter(Boolean).join(" ; "));
+      tab.append(name, pinGlyph());
+      tab.setAttribute("aria-label", t("carnet.tab.places"));
+      tab.title = t("carnet.tab.places");
     } else tab.textContent = t("carnet.tab." + id);
     if (!panels[id]) { tab.setAttribute("aria-disabled", "true"); tab.title = t("carnet.tab.none"); }
     tabEls[id] = tab;
@@ -495,6 +508,7 @@ function row(p) {
     panel.className = "panel panel-" + id; panel.id = `${key}-p-${id}`;
     panel.setAttribute("role", "tabpanel");
     panel.setAttribute("aria-labelledby", tab.id);
+    if (id === "places" || id === "notes") panel.tabIndex = 0; // panneau de texte seul (rien à y atteindre) : atteignable au clavier
     if (panels[id]) panel.append(panels[id]);
     body.append(panel);
   }
@@ -547,16 +561,22 @@ function row(p) {
     a.target = "_blank"; a.rel = "noopener noreferrer";
     side.append(a);
   }
+  // « Modifier » : petit bouton discret au bout de la rangée d'onglets (la place des outils d'un dossier).
   const edit = document.createElement("button");
   edit.type = "button"; edit.className = "edit mini";
   edit.textContent = t("carnet.edit");
   edit.setAttribute("aria-label", t("carnet.edit.aria", { name: n }));
   edit.addEventListener("click", () => openForm(p.id));
-  side.append(edit);
+  const title = document.createElement("h3");
+  title.className = "card-name"; title.textContent = [main && placeName(main) ? `${n}, ${placeName(main)}` : n, alsoText].filter(Boolean).join(" ; ");
+  const head = document.createElement("div");
+  head.className = "card-head pix-folder-head";
+  head.append(tabs, edit);
   const wrap = document.createElement("div");
   wrap.className = "card-main";
-  wrap.append(body, side);
-  li.append(tabs, wrap);
+  wrap.append(body);
+  if (side.children.length) wrap.append(side);
+  li.append(title, head, wrap);
   // Survol ou focus d'une fiche : ses marqueurs sont mis en avant sur la carte.
   li.addEventListener("mouseenter", () => highlight(p.id, true));
   li.addEventListener("mouseleave", () => highlight(p.id, false));
@@ -698,10 +718,19 @@ function onMapClick(e) {
 // Emplacements de lieu du formulaire : le principal (#pfCity, toujours là) et jusqu'à quatre autres,
 // chacun avec son champ de ville en combobox, son point déplaçable et sa ligne d'aide.
 function slotNote(slot) {
-  slot.note.textContent = !hasCoords(slot) ? t("carnet.f.point.none")
-    : slot.manual ? t("carnet.f.point.moved") : slot.whole ? t(capitalOf(slot.country) ? "carnet.f.point.country" : "carnet.f.point.countryMain") : t("carnet.f.point.city");
-  // Pays connu, lieu qui n'est pas encore un pays entier : « Tout le pays » l'en fait un (point : la capitale).
-  if (!slot.whole && slot.country && countryPoint(slot.country)) {
+  // Un mot d'état (« Ville », « Pays », « À la main ») ; sans point, rien. Puis, selon l'état, un lien au plus.
+  slot.note.textContent = "";
+  if (hasCoords(slot)) {
+    const sr = document.createElement("span");
+    sr.className = "sr"; sr.textContent = t("carnet.f.state.sr");
+    const badge = document.createElement("span");
+    badge.className = "place-state";
+    badge.textContent = t(slot.manual ? "carnet.f.state.manual" : slot.whole ? "carnet.f.state.country" : "carnet.f.state.city");
+    if (slot.whole && !slot.manual) badge.title = t(capitalOf(slot.country) ? "carnet.f.point.country" : "carnet.f.point.countryMain");
+    slot.note.append(sr, badge);
+  }
+  // Ville d'un pays connu : « Tout le pays » en fait le pays entier (point : la capitale).
+  if (hasCoords(slot) && !slot.whole && !slot.manual && slot.country && countryPoint(slot.country)) {
     const w = document.createElement("button");
     w.type = "button"; w.className = "link inline whole-country"; w.textContent = t("carnet.f.wholeCountry");
     w.setAttribute("aria-label", t("carnet.f.wholeCountry.aria", { country: countryName(slot.country, LANG) }));
@@ -718,11 +747,6 @@ function slotNote(slot) {
     map.setView([city.lat, city.lon], Math.max(map.getZoom(), 9), { animate: false });
     slot.input.focus();
   });
-  if (slot.note.querySelector(".whole-country")) { // deux liens côte à côte : un point médian les sépare
-    const sep = document.createElement("span");
-    sep.className = "sep"; sep.setAttribute("aria-hidden", "true"); sep.textContent = "·";
-    slot.note.append(" ", sep);
-  }
   slot.note.append(" ", b);
 }
 // Le point d'un pays est-il sa capitale (et non sa ville principale, faute de capitale connue) ?
@@ -1135,8 +1159,10 @@ let mapOff = false; // carte masquée par la personne (petit écran, liste)
 const mapHidden = () => narrowMq.matches && mapOff && !editing;
 function placeMap() {
   const col = $("mapCol"), inForm = narrowMq.matches && !!editing;
-  const home = inForm ? $("pfMapSlot") : $("bookView");
-  if (col.parentElement !== home) home.append(col);
+  // Étroit, hors formulaire : la carte vient sous la recherche (et le départ), au-dessus de la liste.
+  if (inForm) { if (col.parentElement !== $("pfMapSlot")) $("pfMapSlot").append(col); }
+  else if (narrowMq.matches) { if (col.nextElementSibling !== $("listPane")) $("listPane").before(col); }
+  else if (col.parentElement !== $("bookView")) $("bookView").append(col);
   // Sous 860 px, la mention « Lieux : GeoNames » va en bas de la colonne : la carte touche la recherche.
   const credits = document.querySelector(".credits"), creditsHome = narrowMq.matches ? document.querySelector(".side") : col;
   if (credits.parentElement !== creditsHome) creditsHome.append(credits);

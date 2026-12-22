@@ -423,6 +423,7 @@ async function renderShortcut() {
   const line = document.getElementById("carnetKeyText");
   line.hidden = !on;
   line.textContent = on ? t("access.carnet", { key: keyOf("open-carnet") || t("access.unset") }) : "";
+  titleCarnetBtn(keyOf("open-carnet"));
   document.getElementById("shortcutBtn").textContent = t(on ? "access.changeMany" : "access.change");
 }
 document.getElementById("shortcutBtn").addEventListener("click", () => {
@@ -520,6 +521,11 @@ const carnetErase = document.getElementById("carnetErase"), carnetEraseBox = doc
 let carnetAsking = false; // demande d'autorisation du serveur de tuiles en cours
 const showCarnetEntry = (on) => { carnetBtn.hidden = !on; };
 chrome.storage.local.get(CARNET_ON_KEY).then((d) => showCarnetEntry(d[CARNET_ON_KEY] === true));
+// Infobulle du bouton « Photographes » de l'en-tête : avec son raccourci quand il est défini dans Chrome.
+function titleCarnetBtn(key) { carnetBtn.title = key ? t("carnet.btn.key", { key }) : t("carnet.btn"); }
+(async () => {
+  try { await langReady; const c = (await chrome.commands.getAll()).find((x) => x.name === "open-carnet"); if (c && c.shortcut) titleCarnetBtn(c.shortcut); } catch (_) { /* rien */ }
+})();
 // Réglé ailleurs (autre fenêtre, colonne, configuration d'usine) : bouton et options suivent.
 chrome.storage.local.onChanged.addListener((c) => {
   if (c[CARNET_ON_KEY]) showCarnetEntry(c[CARNET_ON_KEY].newValue === true);
