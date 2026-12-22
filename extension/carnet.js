@@ -483,7 +483,7 @@ function birdIcon() {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("focusable", "false");
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", "M1.5 7.5C4 4.5 6.5 5 8 9c1.5-4 4-4.5 6.5-1.5");
+  path.setAttribute("d", "M15.5 4.8c-1.2-.4-2.4-.1-3.2.8L9.7 8.2 7.4 3.3 6.6 8.9 3 6.9l1.9 3.4c-1.5.4-3 .3-4.4-.3 1.6 1.5 3.6 2.2 6 2 2.1-.2 3.7-1.2 4.9-2.9l1.5-2.6 2.6-1.7z");
   svg.append(path);
   return svg;
 }
