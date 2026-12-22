@@ -88,7 +88,7 @@ async function addPerson(p, f) {
   check('deux marqueurs', (await p.$$('#map .leaflet-marker-pane .pin')).length === 2);
 
   // Enregistrement refusé : message, formulaire gardé ouvert
-  await p.click(`#people li[data-id="${claire.id}"] .who`);
+  await p.click(`#people li[data-id="${claire.id}"] .edit`);
   await p.waitForSelector('#personForm:not([hidden])', T);
   await p.evaluate(() => { const o = Carnet.save; Carnet.save = () => { Carnet.save = o; return Promise.reject(new Error('bad-passphrase')); }; });
   await p.fill('#pfNotes', 'reportage');
@@ -130,6 +130,7 @@ async function addPerson(p, f) {
 
   // --- copier ---
   await p.evaluate(() => { window.__copied = []; navigator.clipboard.writeText = async (s) => { window.__copied.push(s); }; });
+  await p.click(`#people li[data-id="${martin.id}"] [role="tab"][id$="-t-contacts"]`); // onglet « Contacts » de la fiche
   const copyBtn = p.locator(`#people li[data-id="${martin.id}"] .copy-phone`);
   check('bouton « Copier le téléphone »', /Copier le téléphone/.test(await copyBtn.textContent()) || /Copier le téléphone/.test(await copyBtn.getAttribute('aria-label')));
   await copyBtn.click();
@@ -141,10 +142,10 @@ async function addPerson(p, f) {
   check('bouton copier l’e-mail : nom accessible', (await copyMail.getAttribute('aria-label')) === "Copier l'e-mail de Martin Durand", await copyMail.getAttribute('aria-label'));
   await copyMail.click(); await p.waitForTimeout(200);
   check('email copié', (await p.evaluate(() => window.__copied)).pop() === 'martin@example.org', JSON.stringify(await p.evaluate(() => window.__copied)));
-  check('ligne calme : plus de pastilles Écrire / Appeler / Copier', (await p.$$(`#people li[data-id="${martin.id}"] .mini:not(.route)`)).length === 0);
+  check('ligne calme : plus de pastilles Écrire / Appeler / Copier', (await p.$$(`#people li[data-id="${martin.id}"] .mini:not(.route):not(.edit)`)).length === 0);
 
   // --- supprimer et annuler ---
-  await p.click(`#people li[data-id="${martin.id}"] .who`);
+  await p.click(`#people li[data-id="${martin.id}"] .edit`);
   await p.waitForSelector('#personForm:not([hidden])', T);
   await p.click('#pfDelete');
   await p.waitForSelector('#people .undo-row', T);
@@ -188,7 +189,7 @@ async function addPerson(p, f) {
   check('600 px : la carte au-dessus de la liste, à hauteur fixe, avec son bouton', nar.mapTop < nar.listTop && nar.h >= 220 && nar.h <= 420 && nar.btn, JSON.stringify(nar));
   await p.click('#mapToggle');
   check('« Masquer la carte » : carte masquée, bouton « Afficher la carte »', !(await p.isVisible('#map')) && (await p.textContent('#mapToggle')) === 'Afficher la carte' && (await p.getAttribute('#mapToggle', 'aria-expanded')) === 'false');
-  await p.click(`#people li[data-id="${claire.id}"] .who`);
+  await p.click(`#people li[data-id="${claire.id}"] .edit`);
   await p.waitForSelector('#personForm:not([hidden])', T);
   check('600 px, formulaire : la carte sous les lieux, visible', await p.evaluate(() => document.getElementById('pfMapSlot').contains(document.getElementById('map'))) && await p.isVisible('#map'));
   await p.click('#pfCancel'); await p.waitForSelector('#personForm', { state: 'hidden', ...T });
@@ -198,7 +199,7 @@ async function addPerson(p, f) {
   await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(300);
 
   // --- point précis ---
-  await p.click(`#people li[data-id="${martin.id}"] .who`);
+  await p.click(`#people li[data-id="${martin.id}"] .edit`);
   await p.waitForSelector('#personForm:not([hidden])', T);
   await p.waitForSelector('#map .pin.editing', T);
   const before = (await listed(p)).find((x) => x.id === martin.id);
@@ -214,7 +215,7 @@ async function addPerson(p, f) {
   await p.waitForSelector('#personForm', { state: 'hidden', ...T });
   const after = (await listed(p)).find((x) => x.id === martin.id);
   check('point déplacé : lat et lon changent, la ville reste', after.lat !== before.lat && after.lon !== before.lon && after.city === 'Colmar', JSON.stringify([before, after]));
-  await p.click(`#people li[data-id="${martin.id}"] .who`);
+  await p.click(`#people li[data-id="${martin.id}"] .edit`);
   await p.waitForSelector('#personForm:not([hidden])', T);
   check('point à la main gardé à la réouverture, sans coordonnées', /à la main/.test(await p.textContent('#pfPoint')) && !/\d,\d{4}/.test(await p.textContent('#pfPoint')), await p.textContent('#pfPoint'));
   await p.click('#pfPoint .reset-point');
@@ -263,7 +264,7 @@ async function addPerson(p, f) {
   await p.waitForSelector('#bookView', { state: 'visible', ...T });
 
   // --- verrou automatique pendant une modification ---
-  await p.click(`#people li[data-id="${claire.id}"] .who`);
+  await p.click(`#people li[data-id="${claire.id}"] .edit`);
   await p.waitForSelector('#personForm:not([hidden])', T);
   await p.evaluate(() => { Carnet.LOCK_MS = 300; Carnet.touch(); });
   await p.waitForSelector('#lockView:not([hidden])', T);

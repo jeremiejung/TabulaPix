@@ -304,7 +304,7 @@ const T = { timeout: 15000 };
     check(`lat ${lat}, lon ${lon} : enregistrée sans coordonnées`, rec && rec.lat === null && rec.lon === null, JSON.stringify(rec));
     let opened = false, gone = false;
     try {
-      await within(p.click(`#people li[data-id="${hid}"] .who`, T));
+      await within(p.click(`#people li[data-id="${hid}"] .edit`, T));
       await within(p.waitForSelector('#personForm:not([hidden])', T));
       opened = true;
       await within(p.click('#pfDelete', T));

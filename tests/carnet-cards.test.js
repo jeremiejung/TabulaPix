@@ -1,0 +1,110 @@
+// Fiches en dossiers : onglets « Prénom Nom » (lieux), « Contacts », « Réseaux », « Notes » (rôles ARIA, flèches),
+// onglets vides grisés et sautés, « Modifier » seule entrée vers le formulaire, clic sur un marqueur sans modification.
+const { chromium } = require('playwright');
+const [EXT] = process.argv.slice(2);
+const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+const T = { timeout: 15000 };
+
+(async () => {
+  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, viewport: { width: 1280, height: 860 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
+  const id = sw.url().split('/')[2];
+  await ctx.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
+  await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done', carnetEnabled: true })));
+  const errs = [];
+  const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message));
+  await p.goto(`chrome-extension://${id}/carnet.html`); await p.waitForSelector('#lockView:not([hidden])', T);
+  const ids = await p.evaluate(async () => {
+    await Carnet.create('phrase de test assez longue');
+    const a = await Carnet.save({ firstName: 'Ana', lastName: 'Zylberstein', email: 'ana@example.org', phone: '+33 6 12 34 56 78', website: 'https://ana.example.org', links: ['https://instagram.com/ana', 'https://a.example/1', 'https://b.example/2'], notes: 'Drone, anglais.', places: [{ city: 'Lyon', country: 'FR', lat: 45.76, lon: 4.83 }, { city: 'Grenoble', country: 'FR', lat: 45.19, lon: 5.72 }] });
+    const b = await Carnet.save({ firstName: 'Bo', lastName: 'Sans', places: [{ city: 'Riga', country: 'LV', lat: 56.95, lon: 24.1 }] });
+    people = Carnet.list(); openBook(); render();
+    return { a: a.id, b: b.id };
+  });
+  await p.waitForSelector('body:not(.locked)', T);
+  const card = (pid) => `#people li[data-id="${pid}"]`;
+  const tab = (pid, t) => `${card(pid)} [role="tab"][id$="-t-${t}"]`;
+  const state = (pid) => p.evaluate((sel) => {
+    const li = document.querySelector(sel);
+    return {
+      tabs: [...li.querySelectorAll('[role="tab"]')].map((t) => ({ text: t.textContent, sel: t.getAttribute('aria-selected'), dis: t.getAttribute('aria-disabled') === 'true', ti: t.tabIndex, ctl: t.getAttribute('aria-controls') })),
+      shown: [...li.querySelectorAll('[role="tabpanel"]')].filter((x) => !x.hidden).map((x) => x.id.split('-p-').pop()),
+      list: li.querySelector('[role="tablist"]').getAttribute('aria-label'),
+    };
+  }, card(pid));
+
+  const s0 = await state(ids.a);
+  check('quatre onglets : « Ana Zylberstein », Contacts, Réseaux, Notes ; liste d’onglets nommée', s0.tabs.map((t) => t.text).join('|') === 'Ana Zylberstein|Contacts|Réseaux|Notes' && s0.list === 'Ana Zylberstein', JSON.stringify(s0));
+  check('par défaut : onglet du nom choisi, panneau des lieux seul visible', s0.tabs[0].sel === 'true' && s0.tabs.slice(1).every((t) => t.sel === 'false') && JSON.stringify(s0.shown) === '["places"]', JSON.stringify(s0));
+  check('tabindex itinérant : 0 sur l’onglet choisi, -1 ailleurs', s0.tabs.map((t) => t.ti).join() === '0,-1,-1,-1');
+  check('chaque onglet commande son panneau (aria-controls / aria-labelledby)', await p.evaluate((sel) => [...document.querySelectorAll(sel + ' [role="tab"]')].every((t) => { const pn = document.getElementById(t.getAttribute('aria-controls')); return pn && pn.getAttribute('role') === 'tabpanel' && pn.getAttribute('aria-labelledby') === t.id; }), card(ids.a)));
+  const places = await p.textContent(`${card(ids.a)} .panel-places`);
+  check('lieux : lieu principal et « aussi : Grenoble »', /Lyon · France/.test(places) && /aussi : Grenoble/.test(places), places);
+  check('nom accessible de l’onglet du nom : nom, lieu ; aussi', (await p.getAttribute(tab(ids.a, 'places'), 'aria-label')) === 'Ana Zylberstein, Lyon ; aussi : Grenoble', await p.getAttribute(tab(ids.a, 'places'), 'aria-label'));
+
+  await p.click(tab(ids.a, 'contacts'));
+  const s1 = await state(ids.a);
+  check('« Contacts » : son panneau seul, e-mail et téléphone avec copier, liens mailto et tel', JSON.stringify(s1.shown) === '["contacts"]' && s1.tabs[1].sel === 'true' && await p.isVisible(`${card(ids.a)} a[href="mailto:ana@example.org"]`) && await p.isVisible(`${card(ids.a)} a[href="tel:+33612345678"]`) && await p.isVisible(`${card(ids.a)} .copy-email`) && await p.isVisible(`${card(ids.a)} .copy-phone`), JSON.stringify(s1));
+  check('« Contacts » ouvert : pas de formulaire', await p.evaluate(() => document.getElementById('personForm').hidden));
+  await p.click(tab(ids.a, 'social'));
+  const soc = await p.$$eval(`${card(ids.a)} .panel-social a`, (l) => l.map((a) => ({ t: a.textContent, v: !a.hidden })));
+  check('« Réseaux » : site et liens, « +n liens » gardé', soc.length === 4 && soc.filter((x) => x.v).length === 2 && await p.isVisible(`${card(ids.a)} .panel-social .more`), JSON.stringify(soc));
+  await p.click(tab(ids.a, 'notes'));
+  check('« Notes » : le texte des notes', (await p.textContent(`${card(ids.a)} .panel-notes`)) === 'Drone, anglais.' && JSON.stringify((await state(ids.a)).shown) === '["notes"]');
+  await p.click(tab(ids.a, 'places'));
+  check('onglet du nom : retour aux lieux, sans formulaire', JSON.stringify((await state(ids.a)).shown) === '["places"]' && await p.evaluate(() => document.getElementById('personForm').hidden));
+
+  // Onglets vides : grisés, non choisis au clic, sautés au clavier.
+  const sb = await state(ids.b);
+  check('fiche sans contacts, liens ni notes : trois onglets grisés (aria-disabled)', sb.tabs.slice(1).every((t) => t.dis) && !sb.tabs[0].dis, JSON.stringify(sb.tabs));
+  await p.click(tab(ids.b, 'notes'), { force: true });
+  check('onglet grisé : un clic ne change rien', JSON.stringify((await state(ids.b)).shown) === '["places"]');
+  check('onglet grisé : estompé', await p.evaluate((sel) => Number(getComputedStyle(document.querySelector(sel)).opacity) < 0.6, tab(ids.b, 'notes')));
+
+  // Clavier : flèches, Début, Fin.
+  await p.focus(tab(ids.a, 'places'));
+  await p.keyboard.press('ArrowRight');
+  check('flèche droite : « Contacts » choisi et sous le focus', await p.evaluate((sel) => document.activeElement === document.querySelector(sel) && document.activeElement.getAttribute('aria-selected') === 'true', tab(ids.a, 'contacts')));
+  await p.keyboard.press('End');
+  check('Fin : « Notes »', await p.evaluate((sel) => document.activeElement === document.querySelector(sel), tab(ids.a, 'notes')));
+  await p.keyboard.press('ArrowRight');
+  check('flèche droite au bout : retour au nom', await p.evaluate((sel) => document.activeElement === document.querySelector(sel), tab(ids.a, 'places')));
+  await p.keyboard.press('ArrowLeft');
+  check('flèche gauche depuis le nom : « Notes »', await p.evaluate((sel) => document.activeElement === document.querySelector(sel), tab(ids.a, 'notes')));
+  await p.keyboard.press('Home');
+  await p.focus(tab(ids.b, 'places')); await p.keyboard.press('ArrowRight');
+  check('fiche aux onglets vides : la flèche reste sur le nom', await p.evaluate((sel) => document.activeElement === document.querySelector(sel), tab(ids.b, 'places')));
+
+  // Onglet gardé d'un rendu à l'autre.
+  await p.click(tab(ids.a, 'contacts'));
+  await p.evaluate(() => render());
+  check('onglet choisi gardé après un nouveau rendu', JSON.stringify((await state(ids.a)).shown) === '["contacts"]');
+  await p.click(tab(ids.a, 'places'));
+
+  // « Modifier » : seule entrée vers le formulaire.
+  const edit = await p.evaluate((sel) => { const b = document.querySelector(sel + ' .edit'); return { text: b.textContent, aria: b.getAttribute('aria-label') }; }, card(ids.a));
+  check('« Modifier », nommé « Modifier la fiche de Ana Zylberstein »', edit.text === 'Modifier' && edit.aria === 'Modifier la fiche de Ana Zylberstein', JSON.stringify(edit));
+  await p.click(`${card(ids.a)} .panel-places`);
+  check('clic dans la fiche : pas de formulaire', await p.evaluate(() => document.getElementById('personForm').hidden));
+  await p.click(`${card(ids.a)} .edit`);
+  check('« Modifier » ouvre le formulaire de la fiche', await p.evaluate((pid) => !document.getElementById('personForm').hidden && editing && editing.id === pid, ids.a));
+  await p.click('#pfCancel');
+  check('Annuler : le focus revient sur « Modifier »', await p.evaluate((sel) => document.activeElement === document.querySelector(sel + ' .edit'), card(ids.a)));
+
+  // Marqueur cliqué sans formulaire ouvert : la fiche est montrée et mise en avant, jamais modifiée.
+  await p.evaluate(() => map.setView([50, 14], 4, { animate: false }));
+  await p.click(`#map .pin[data-id="${ids.b}"]`);
+  await p.waitForTimeout(200);
+  check('clic sur un marqueur : pas de formulaire, la fiche sous le focus et en avant', await p.evaluate((pid) => document.getElementById('personForm').hidden && document.activeElement.closest('li').dataset.id === pid && document.querySelector(`#people li[data-id="${pid}"]`).classList.contains('hot'), ids.b));
+
+  // Allure de dossier : une seule couleur de dossier, rangée d'onglets plus teintée, escalier au coin droit.
+  const look = await p.evaluate(() => [...document.querySelectorAll('#people li.card')].map((li) => ({ fc: getComputedStyle(li).getPropertyValue('--fc').trim(), head: getComputedStyle(li.querySelector('.card-tabs')).backgroundImage })));
+  check('dossier : même gris neutre pour chaque fiche, escalier dans la rangée d’onglets', look.length === 2 && look.every((x) => x.fc === look[0].fc && /gradient/.test(x.head)), JSON.stringify(look));
+  // EN
+  await sw.evaluate(() => chrome.storage.local.set({ lang: 'en' }));
+  await p.evaluate(async () => { await loadLang(); applyI18n(); render(); });
+  check('EN : tabs Contacts, Social, Notes and “Edit”', (await state(ids.a)).tabs.map((t) => t.text).slice(1).join('|') === 'Contacts|Social|Notes' && (await p.textContent(`${card(ids.a)} .edit`)) === 'Edit');
+  console.log('erreurs', JSON.stringify(errs));
+  await ctx.close();
+})();

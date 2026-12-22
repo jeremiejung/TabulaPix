@@ -107,11 +107,14 @@ const RIGA = { city: 'Riga', country: 'LV', lat: 56.946, lon: 24.1059 };
   await p.keyboard.press('Escape');
   await p.waitForFunction(() => document.querySelectorAll('#people li[data-id]').length === 2, null, T);
 
-  // clic sur un marqueur : la fiche s'ouvre
+  // clic sur un marqueur : la fiche est montrée dans la liste, pas ouverte en modification ; « Modifier » l'ouvre
   await p.evaluate(() => map.setView([58.5, 25.5], 6, { animate: false }));
   await p.locator('#map .leaflet-marker-pane .pin[aria-label="Mari Kask, Tartu"]').click();
+  await p.waitForTimeout(200);
+  check('clic sur un marqueur : pas de formulaire, la fiche sous le focus', await p.evaluate((id) => document.getElementById('personForm').hidden && document.activeElement.closest('li').dataset.id === id, kask.id));
+  await p.click(`#people li[data-id="${kask.id}"] .edit`);
   await p.waitForSelector('#personForm:not([hidden])', T);
-  check('clic sur un marqueur : formulaire de la personne', (await p.inputValue('#pfLast')) === 'Kask');
+  check('« Modifier » : formulaire de la personne', (await p.inputValue('#pfLast')) === 'Kask');
   const form = await p.evaluate(() => [...document.querySelectorAll('#pfPlaces .place-row')].map((r) => [r.querySelector('label').textContent, r.querySelector('input').value, r.querySelector('label').htmlFor === r.querySelector('input').id, r.querySelector('button').getAttribute('aria-label')]));
   check('formulaire : lieu 2 avec son étiquette, sa ville et « Retirer le lieu 2 »', JSON.stringify(form) === JSON.stringify([['Lieu 2', 'Tartu', true, 'Retirer le lieu 2']]), JSON.stringify(form));
   check('formulaire : deux points déplaçables (le principal et le lieu 2)', (await p.$$('#map .pin.editing')).length === 2 && (await p.$$('#map .pin.editing.extra')).length === 1);
@@ -207,7 +210,7 @@ const RIGA = { city: 'Riga', country: 'LV', lat: 56.946, lon: 24.1059 };
   check('marqueurs : 3 + 3 lieux', (await pins()) === 6, await pins());
 
   // verrou avec un formulaire ouvert : plus aucun marqueur
-  await p.click(`#people li[data-id="${trois.id}"] .who`);
+  await p.click(`#people li[data-id="${trois.id}"] .edit`);
   await p.waitForSelector('#personForm:not([hidden])', T);
   await p.click('#lockNow').catch(() => {});
   await ev(() => { if (Carnet.isUnlocked()) { Carnet.lock(); onLocked(); } });

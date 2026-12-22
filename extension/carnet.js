@@ -188,6 +188,7 @@ function onLocked(note) {
   $("cpForm").reset();
   map.closePopup();
   people = [];
+  cardTab.clear();
   origin = null; placeText = null;
   $("where").value = "";
   $("people").textContent = "";
@@ -405,56 +406,29 @@ const routeUrl = (from, to) => {
     + encodeURIComponent(`${coord(from.lat, d)},${coord(from.lon, d)};${coord(to.lat, 5)},${coord(to.lon, 5)}`);
 };
 
-function row(p) {
-  const li = document.createElement("li");
-  li.dataset.id = p.id;
-  const who = document.createElement("button");
-  who.type = "button"; who.className = "who";
-  const { main, others } = shownPlaces(p);
-  const alsoText = others.length ? t("carnet.also", { places: others.join(", ") }) : "";
-  who.setAttribute("aria-label", [main && placeName(main) ? `${fullName(p)}, ${placeName(main)}` : fullName(p), alsoText].filter(Boolean).join(" ; "));
-  const name = document.createElement("span");
-  name.className = "name"; name.textContent = fullName(p);
+// Fiche en dossier (comme les dossiers d'agences de la fenêtre) : une rangée d'onglets — « Prénom Nom » (les lieux),
+// « Contacts », « Réseaux », « Notes » — puis le contenu de l'onglet choisi ; à droite, la distance, « Itinéraire »
+// et « Modifier », seule entrée vers le formulaire. Onglets sans contenu : grisés et sautés (aria-disabled), à la
+// même place sur chaque fiche. Onglet choisi gardé par fiche (cardTab) d'un rendu à l'autre, oublié au verrou.
+const CARD_TABS = ["places", "contacts", "social", "notes"];
+const cardTab = new Map(); // id de fiche → onglet ouvert (absent : les lieux)
+function placesPanel(p, alsoText) {
+  const { main } = shownPlaces(p);
+  const box = document.createDocumentFragment();
   const place = document.createElement("span");
-  place.className = "place";
-  place.textContent = main ? placeLine(main) : "";
-  who.append(name, place);
+  place.className = "place" + (main ? "" : " none");
+  place.textContent = main ? placeLine(main) : t("carnet.card.noPlace");
+  box.append(place);
   if (alsoText) {
     const also = document.createElement("span");
     also.className = "also"; also.textContent = alsoText;
-    who.append(also);
+    box.append(also);
   }
-  who.addEventListener("click", () => openForm(p.id));
+  return box;
+}
+// Email et téléphone en liens texte, chacun avec son bouton « copier ».
+function contactPanel(p) {
   const n = fullName(p);
-  const head = document.createElement("div");
-  head.className = "head";
-  head.append(who);
-  if (origin) {
-    const km = document.createElement("span");
-    km.className = "km" + (p.km === null ? " none" : "");
-    km.id = "km-" + p.id;
-    // Pays entier : la distance à sa capitale, approchée (« ≈ 1 700 km »).
-    // Départ dans ce pays : « dans le pays ».
-    const whole = p.near && p.near.whole, inCountry = whole && origin.country && p.near.country === origin.country;
-    km.textContent = p.km === null ? t("carnet.noPoint") : inCountry ? t("carnet.km.inCountry") : whole ? t("carnet.km.approx", { km: kmText(p.km) }) : kmText(p.km);
-    if (whole && !inCountry) km.title = t(capitalOf(p.near.country) ? "carnet.km.approx.title" : "carnet.km.approx.titleMain");
-    who.setAttribute("aria-describedby", km.id);
-    head.append(km);
-  }
-  if (origin && p.near && !p.near.whole) { // pays entier : pas d'itinéraire vers sa capitale, il tromperait
-    // Ouvre openstreetmap.org dans un onglet, au clic seulement : l'adresse ne porte que les deux points.
-    // Plusieurs lieux : vers le plus proche du départ. Seule pastille de la ligne, à côté des kilomètres.
-    const to = placesOf(p).length > 1 && p.near.city ? `${n} (${p.near.city})` : n;
-    const a = miniLink(routeUrl(origin, p.near), t("carnet.route"), t("carnet.route.aria", { name: to, place: origin.label || t("carnet.route.point") }));
-    a.classList.add("route");
-    a.title = t("carnet.route.title");
-    a.target = "_blank"; a.rel = "noopener noreferrer";
-    head.append(a);
-  }
-  li.append(head);
-  const links = webLinks(p);
-  if (links) li.append(links);
-  // Email et téléphone en liens texte, chacun avec son bouton « copier ».
   const contact = document.createElement("div");
   contact.className = "contact";
   if (p.email) {
@@ -475,8 +449,115 @@ function row(p) {
     }
     contact.append(item);
   }
-  if (contact.children.length) li.append(contact);
-  // Survol ou focus d'une ligne : ses marqueurs sont mis en avant sur la carte.
+  return contact.children.length ? contact : null;
+}
+function notesPanel(p) {
+  if (!p.notes) return null;
+  const el = document.createElement("p");
+  el.className = "notes"; el.textContent = p.notes;
+  return el;
+}
+
+function row(p) {
+  const li = document.createElement("li");
+  li.dataset.id = p.id;
+  li.className = "card";
+  const n = fullName(p), key = "c-" + p.id.replace(/[^\w-]/g, "_");
+  const { main, others } = shownPlaces(p);
+  const alsoText = others.length ? t("carnet.also", { places: others.join(", ") }) : "";
+  const panels = { places: placesPanel(p, alsoText), contacts: contactPanel(p), social: webLinks(p), notes: notesPanel(p) };
+  let open = cardTab.get(p.id) || "places";
+  if (!panels[open]) open = "places";
+
+  const tabs = document.createElement("div");
+  tabs.className = "card-tabs";
+  tabs.setAttribute("role", "tablist");
+  tabs.setAttribute("aria-label", n);
+  const body = document.createElement("div");
+  body.className = "card-body";
+  const tabEls = {};
+  for (const id of CARD_TABS) {
+    const tab = document.createElement("button");
+    tab.type = "button"; tab.id = `${key}-t-${id}`;
+    tab.className = "tab" + (id === "places" ? " who" : "");
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-controls", `${key}-p-${id}`);
+    if (id === "places") {
+      const name = document.createElement("span");
+      name.className = "name"; name.textContent = n;
+      tab.append(name);
+      tab.setAttribute("aria-label", [main && placeName(main) ? `${n}, ${placeName(main)}` : n, alsoText].filter(Boolean).join(" ; "));
+    } else tab.textContent = t("carnet.tab." + id);
+    if (!panels[id]) { tab.setAttribute("aria-disabled", "true"); tab.title = t("carnet.tab.none"); }
+    tabEls[id] = tab;
+    tabs.append(tab);
+    const panel = document.createElement("div");
+    panel.className = "panel panel-" + id; panel.id = `${key}-p-${id}`;
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", tab.id);
+    if (panels[id]) panel.append(panels[id]);
+    body.append(panel);
+  }
+  const select = (id, focus) => {
+    if (!panels[id]) return;
+    cardTab.set(p.id, id);
+    for (const x of CARD_TABS) {
+      const on = x === id;
+      tabEls[x].setAttribute("aria-selected", String(on));
+      tabEls[x].tabIndex = on ? 0 : -1;
+      body.querySelector(`#${CSS.escape(`${key}-p-${x}`)}`).hidden = !on;
+    }
+    if (focus) tabEls[id].focus();
+  };
+  tabs.addEventListener("click", (e) => { const tab = e.target.closest('[role="tab"]'); if (tab) select(CARD_TABS.find((x) => tabEls[x] === tab), false); });
+  // Clavier (onglets ARIA) : flèches gauche et droite, Début, Fin ; les onglets vides sont sautés.
+  tabs.addEventListener("keydown", (e) => {
+    const usable = CARD_TABS.filter((x) => panels[x]);
+    const at = usable.indexOf(cardTab.get(p.id) || "places");
+    const to = e.key === "ArrowRight" ? usable[(at + 1) % usable.length] : e.key === "ArrowLeft" ? usable[(at - 1 + usable.length) % usable.length]
+      : e.key === "Home" ? usable[0] : e.key === "End" ? usable[usable.length - 1] : null;
+    if (!to) return;
+    e.preventDefault();
+    select(to, true);
+  });
+  select(open, false);
+
+  // À droite : distance (avec un départ), itinéraire, et « Modifier ».
+  const side = document.createElement("div");
+  side.className = "card-side";
+  if (origin) {
+    const km = document.createElement("span");
+    km.className = "km" + (p.km === null ? " none" : "");
+    km.id = "km-" + p.id;
+    // Pays entier : la distance à sa capitale, approchée (« ≈ 1 700 km »).
+    // Départ dans ce pays : « dans le pays ».
+    const whole = p.near && p.near.whole, inCountry = whole && origin.country && p.near.country === origin.country;
+    km.textContent = p.km === null ? t("carnet.noPoint") : inCountry ? t("carnet.km.inCountry") : whole ? t("carnet.km.approx", { km: kmText(p.km) }) : kmText(p.km);
+    if (whole && !inCountry) km.title = t(capitalOf(p.near.country) ? "carnet.km.approx.title" : "carnet.km.approx.titleMain");
+    tabEls.places.setAttribute("aria-describedby", km.id);
+    side.append(km);
+  }
+  if (origin && p.near && !p.near.whole) { // pays entier : pas d'itinéraire vers sa capitale, il tromperait
+    // Ouvre openstreetmap.org dans un onglet, au clic seulement : l'adresse ne porte que les deux points.
+    // Plusieurs lieux : vers le plus proche du départ.
+    const to = placesOf(p).length > 1 && p.near.city ? `${n} (${p.near.city})` : n;
+    const a = miniLink(routeUrl(origin, p.near), t("carnet.route"), t("carnet.route.aria", { name: to, place: origin.label || t("carnet.route.point") }));
+    a.classList.add("route");
+    a.title = t("carnet.route.title");
+    a.target = "_blank"; a.rel = "noopener noreferrer";
+    side.append(a);
+  }
+  const edit = document.createElement("button");
+  edit.type = "button"; edit.className = "edit mini";
+  edit.textContent = t("carnet.edit");
+  edit.setAttribute("aria-label", t("carnet.edit.aria", { name: n }));
+  edit.addEventListener("click", () => openForm(p.id));
+  side.append(edit);
+  const wrap = document.createElement("div");
+  wrap.className = "card-main";
+  wrap.append(body, side);
+  li.append(tabs, wrap);
+  // Survol ou focus d'une fiche : ses marqueurs sont mis en avant sur la carte.
   li.addEventListener("mouseenter", () => highlight(p.id, true));
   li.addEventListener("mouseleave", () => highlight(p.id, false));
   li.addEventListener("focusin", () => highlight(p.id, true));
@@ -523,7 +604,7 @@ function focusRow(id) {
   const li = $("people").querySelector(`li[data-id="${CSS.escape(id)}"]`);
   if (!li) return;
   li.scrollIntoView({ block: "nearest" });
-  li.querySelector(".who").focus();
+  li.querySelector('[role="tab"][aria-selected="true"]').focus();
   li.classList.remove("flash"); void li.offsetWidth; li.classList.add("flash");
 }
 
@@ -536,9 +617,9 @@ async function copy(text, okKey) {
 // Marqueurs : un pixel dessiné en CSS dans une boîte transparente de 24 px (cible du clic) ; la croix du lieu de départ, 32 px.
 const pinIcon = (cls) => L.divIcon({ className: "pin " + cls, iconSize: cls === "origin" ? [32, 32] : [24, 24], html: cls === "origin" ? "<i></i>" : "" });
 
-// Un marqueur par lieu avec un point : un bouton (Tab, Entrée) nommé par la personne et le lieu ; un clic ouvre la
-// fiche. Pendant une modification, les marqueurs des autres fiches sont inertes (voir drawPins) : le formulaire en
-// cours n'est jamais perdu, et un point ne se place que par « Placer sur la carte ».
+// Un marqueur par lieu avec un point : un bouton (Tab, Entrée) nommé par la personne et le lieu ; un clic montre la
+// fiche dans la liste, sans l'ouvrir en modification (« Modifier » seulement). Pendant une modification, les marqueurs
+// des autres fiches sont inertes (voir drawPins) : le formulaire en cours n'est jamais perdu, et un point ne se place que par « Placer sur la carte ».
 const pinsOf = new Map(); // id de fiche → ses marqueurs (mise en avant liste ↔ carte)
 let hotId = null;
 // Met en avant (ou plus) la fiche `id` : ses marqueurs grossissent et passent devant, sa ligne se teinte.
@@ -564,10 +645,10 @@ function drawPins(list) {
       if (!hasCoords(pl)) continue;
       const name = placeName(pl) ? `${fullName(p)}, ${placeName(pl)}` : fullName(p);
       // Fiche ouverte : les marqueurs des autres sont inertes (ni clic, ni focus) ; un clic à cet endroit va à la
-      // carte, qui ne place un point que si « Placer sur la carte » a été demandé. Sinon, un clic ouvre la fiche.
+      // carte, qui ne place un point que si « Placer sur la carte » a été demandé. Sinon, un clic montre la fiche.
       const inert = Boolean(editing);
       const m = L.marker([pl.lat, pl.lon], { icon: pinIcon((inert ? "inert" : "") + (pl.whole ? " country" : "")), keyboard: !inert, interactive: !inert, title: inert ? "" : name }).addTo(pins);
-      if (!inert) m.on("click", () => openForm(p.id));
+      if (!inert) m.on("click", () => focusRow(p.id)); // la fiche est mise en avant et montrée, jamais ouverte en modification
       const el = m.getElement();
       if (el && inert) el.setAttribute("aria-hidden", "true");
       else if (el) {
@@ -879,7 +960,7 @@ function closeForm(refocus = true) {
   placeMap();
   render();
   if (!refocus) return;
-  const li = id && $("people").querySelector(`li[data-id="${CSS.escape(id)}"] .who`);
+  const li = id && $("people").querySelector(`li[data-id="${CSS.escape(id)}"] .edit`); // retour sur « Modifier »
   (li || $("addBtn")).focus();
 }
 

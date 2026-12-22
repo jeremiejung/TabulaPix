@@ -9,7 +9,7 @@
   --btn: #3a3b3e; --btn-hover: #1f2022; --on-btn: #fff;
   --ok: #2e7d32; --err: #c62828; --focus: var(--ink);
   --err-muted: #8f3a36; /* rouge éteint d'une action sans retour qu'on ne met pas en avant (Effacer le carnet) : 7:1 sur le papier */
-  --r-control: 7px;
+  --r-control: 7px; --r-block: 9px;
   --pix-bg: var(--paper); --pix-box-bg: var(--card); --pix-edge-c: var(--hair); /* coin en pixels : fond de la page, des boîtes, trait des marches */
   --pin-ink: #141414; --pin-halo: #fff; /* marqueurs : encre et halo blanc dans les deux thèmes (fonds de carte clairs) */
 }
@@ -110,14 +110,27 @@ body.locked #bookView { visibility: hidden; }
 .list-head { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
 .count-title { flex: 1; font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
 #people { list-style: none; margin: 0; padding: 0; }
-#people > li[data-id] { padding: 8px 0 9px; border-bottom: 1px solid var(--hair); }
-#people > li:last-child { border-bottom: 0; } /* le filet des outils ferme la liste */
-#people > li.hot { box-shadow: -8px 0 0 color-mix(in srgb, var(--ink) 5%, var(--paper)), 8px 0 0 color-mix(in srgb, var(--ink) 5%, var(--paper)); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); } /* ligne dont le marqueur est survolé */
-.head { display: flex; align-items: baseline; gap: 8px; }
-.who { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; padding: 2px 4px; margin: 0 -4px; border: 0; border-radius: var(--r-control); background: none; text-align: left; cursor: pointer; }
-.who .name { font-weight: 700; font-size: 14px; }
-.who .place { font-size: 12px; color: var(--muted); }
-.links { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 2px 0 0; font-size: 12px; }
+/* Fiche en dossier, comme les dossiers d'agences de la fenêtre (popup.css) : une seule couleur de dossier, le gris
+   neutre (--fc), pour toutes les fiches ; rangée d'onglets teintée à 20 %, corps à 7 %, coin droit en escalier
+   (sans rouge : le rouge reste à l'action principale). L'onglet ouvert prend la teinte du corps, comme rattaché. */
+#people > li.card { --fc: #7b8089; margin: 10px 0 0; border-radius: var(--r-block) 0 0 var(--r-block); background: color-mix(in srgb, var(--fc) 7%, var(--paper)); }
+#people > li.card.hot { background: color-mix(in srgb, var(--fc) 15%, var(--paper)); } /* fiche dont le marqueur est survolé */
+.card-tabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px; min-height: 34px; padding: 4px 14px 0 4px; border-radius: var(--r-block) 0 0 0; background: var(--fold-corner), color-mix(in srgb, var(--fc) 20%, var(--paper)); }
+.tab { min-height: 28px; padding: 3px 9px; border: 0; border-radius: 6px 6px 0 0; background: none; font-size: 12px; font-weight: 600; color: color-mix(in srgb, var(--fc) 45%, var(--ink)); cursor: pointer; }
+.tab:hover:not([aria-disabled="true"]) { color: var(--ink); background: color-mix(in srgb, var(--fc) 12%, var(--paper)); }
+.tab[aria-selected="true"] { color: var(--ink); background: color-mix(in srgb, var(--fc) 7%, var(--paper)); }
+.tab[aria-disabled="true"] { opacity: .45; cursor: default; }
+.tab:focus-visible { outline-offset: -2px; }
+.tab.who { margin-right: 4px; }
+.tab.who .name { font-size: 14px; font-weight: 750; }
+.card-main { display: flex; align-items: flex-start; gap: 10px; padding: 7px 10px 9px 13px; }
+.card-body { flex: 1; min-width: 0; }
+.card-side { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; max-width: 55%; }
+.panel-places .place, .panel-places .also { display: block; }
+.panel-places .place { font-size: 13px; color: var(--ink-2); }
+.panel-places .place.none { color: var(--muted); font-style: italic; }
+.notes { margin: 0; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.links { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; }
 /* Site et liens : en retrait (encre atténuée, sans soulignement) ; soulignés au survol et au focus. Au-delà de deux,
    « +n liens » montre les autres sur place. E-mail et téléphone restent la ligne de contact, à l'encre. */
 .links a { color: var(--muted); text-decoration: none; text-underline-offset: 2px; overflow-wrap: anywhere; }
@@ -129,12 +142,12 @@ body.locked #bookView { visibility: hidden; }
 .doubt { align-self: center; font-size: 11px; color: var(--muted); border-bottom: 1px dotted currentColor; }
 .lbl-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .doubt-hint { font-size: 12px; color: var(--muted); } /* à côté de l'étiquette : rien ne bouge quand elle paraît */
-.who .also { font-size: 12px; color: var(--muted); font-style: italic; }
+.also { font-size: 12px; color: var(--muted); font-style: italic; }
 .km { flex: none; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .km.none { font-weight: 400; font-size: 12px; color: var(--muted); }
 .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 /* Ligne d'une fiche : email et téléphone en liens texte, chacun suivi d'un bouton « copier » (icône, cible de 24 px) */
-.contact { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin: 2px 0 0; font-size: 13px; }
+.contact { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; } /* sur deux lignes : les cibles de 24 px ne se chevauchent pas */
 .contact-item { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
 .contact a { position: relative; color: var(--ink); text-underline-offset: 2px; overflow-wrap: anywhere; }
 .contact a::after { content: ""; position: absolute; inset: -3px -2px; } /* 18 px de texte, 24 px au clic */
@@ -143,7 +156,7 @@ body.locked #bookView { visibility: hidden; }
 .copy:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .copy svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
 .contact .doubt { margin-left: 6px; }
-.head .route { flex: none; height: 24px; } /* sur la ligne de base du nom et des kilomètres */
+.card-side .mini { height: 26px; }
 .mini { display: inline-flex; align-items: center; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--card); font-size: 12px; font-weight: 600; color: inherit; text-decoration: none; cursor: pointer; }
 .mini:hover { background: color-mix(in srgb, var(--ink) 7%, var(--card)); }
 .empty .link { font-size: inherit; color: var(--ink); }

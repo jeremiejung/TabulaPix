@@ -49,16 +49,17 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   // Une fiche à trois lieux éloignés : la carte du formulaire les cadre tous.
   const pid = await p.evaluate(async () => { const s = await Carnet.save({ lastName: 'Loin', email: 'loin@example.org', phone: '+33 6 12 34 56 78', places: [{ city: 'Brest', country: 'FR', lat: 48.39, lon: -4.49 }, { city: 'Riga', country: 'LV', lat: 56.95, lon: 24.1 }, { city: 'Nice', country: 'FR', lat: 43.7, lon: 7.27 }] }); people = Carnet.list(); render(); return s.id; });
-  await p.click(`#people li[data-id="${pid}"] .who`); await p.waitForSelector('#personForm:not([hidden])');
+  await p.click(`#people li[data-id="${pid}"] .edit`); await p.waitForSelector('#personForm:not([hidden])');
   const fit = await p.evaluate(() => { const b = map.getBounds(); return [[48.39, -4.49], [56.95, 24.1], [43.7, 7.27]].every(([a, o]) => b.contains([a, o])); });
   check('formulaire : la carte cadre tous les lieux de la fiche', fit);
   await p.click('#pfCancel');
   // Cibles : 24 px au moins, à l'œil inchangé.
   await p.evaluate(() => setOrigin({ lat: 48.85, lon: 2.35, label: 'Paris (France)' }));
+  await p.click('#people li[data-id] [role="tab"][id$="-t-contacts"]');
   const hit = await p.evaluate(() => ['#originClear', '#people .contact a.mail', '#people .contact a.tel'].map((sel) => {
     const el = document.querySelector(sel), r = el.getBoundingClientRect(), cx = r.left + r.width / 2;
     const top = document.elementFromPoint(cx, r.top + r.height / 2 - 12 + 0.5), bot = document.elementFromPoint(cx, r.top + r.height / 2 + 12 - 0.5);
-    return { sel, h: Math.round(r.height), ok: el.contains(top) && el.contains(bot) };
+    return { sel, h: Math.round(r.height), ok: el.contains(top) && el.contains(bot), top: top && top.className, bot: bot && bot.className };
   }));
   check('« Retirer », e-mail et téléphone : cible de 24 px', hit.every((x) => x.ok), JSON.stringify(hit));
   console.log('erreurs', JSON.stringify(errs));

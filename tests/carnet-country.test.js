@@ -72,7 +72,7 @@ const T = { timeout: 15000 };
   const ee = await p.evaluate(() => Carnet.list().find((x) => x.lastName === 'Tamm'));
   check('enregistré : pays entier Estonie', ee.places[0].whole === true && ee.places[0].country === 'EE' && ee.places[0].city === '', JSON.stringify(ee.places));
   // Réouverture : le libellé revient.
-  await p.click(`#people li[data-id="${ee.id}"] .who`); await p.waitForSelector('#personForm:not([hidden])', T);
+  await p.click(`#people li[data-id="${ee.id}"] .edit`); await p.waitForSelector('#personForm:not([hidden])', T);
   check('réouverture : « Estonie (tout le pays) »', (await p.inputValue('#pfCity')) === 'Estonie (tout le pays)' && await p.evaluate(() => mainSlot.whole === true));
   await p.click('#pfCancel');
 
@@ -133,7 +133,7 @@ const T = { timeout: 15000 };
   const dd = await p.evaluate(() => Carnet.normalize({ lastName: 'D', places: [{ country: 'LV', lat: 56.9, lon: 24.1, whole: true }, { country: 'lv', lat: 57, lon: 25, whole: true }] }, 'keep').places.length);
   check('un pays entier n’est gardé qu’une fois par fiche', dd === 1, String(dd));
   // Verrouiller pendant un placement demandé : tout est désarmé.
-  await p.click(`#people li[data-id="${saved.id}"] .who`); await p.waitForSelector('#personForm:not([hidden])', T);
+  await p.click(`#people li[data-id="${saved.id}"] .edit`); await p.waitForSelector('#personForm:not([hidden])', T);
   await p.click('#pfArmLine .place-arm');
   await p.evaluate(() => { Carnet.lock(); onLocked(); });
   check('verrou pendant un placement : désarmé, consigne vide', await p.evaluate(() => !arming && document.getElementById('mapHint').textContent === '' && !document.getElementById('map').classList.contains('placing')));

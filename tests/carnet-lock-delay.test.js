@@ -22,7 +22,7 @@ const T = { timeout: 15000 };
   check('défaut : 1 h, et le choix du bandeau le montre', await c.evaluate(() => Carnet.LOCK_MS === 3600000 && document.getElementById('lockDelay').value === '60'));
   await c.fill('#pass1', PASS); await c.fill('#pass2', PASS); await c.click('#lockGo'); await c.waitForSelector('body:not(.locked)', T);
   const lbl = await c.evaluate(() => { const s = document.getElementById('lockDelay'); return { name: s.labels[0].textContent.replace(/\s+/g, ' ').trim(), opts: [...s.options].map((o) => o.textContent).join('|'), near: s.closest('.mast-lock').contains(document.getElementById('lockNow')) }; });
-  check('bandeau : « Verrouillage auto » à côté de « Verrouiller », quatre choix', lbl.near && /^Verrouillage auto/.test(lbl.name) && lbl.opts === "15 min|1 h|4 h|Fermeture de l'onglet", JSON.stringify(lbl));
+  check('bandeau : « Verrouillage auto » à côté de « Verrouiller », quatre choix', lbl.near && /^Verrouillage auto/.test(lbl.name) && lbl.opts === '15 min|1 h|4 h|Onglet fermé', JSON.stringify(lbl));
 
   // Horloge avancée : checkIdle verrouille selon le délai réglé (comme après une mise en veille).
   const idleAfter = (min) => c.evaluate((m) => { const real = Date.now; Date.now = () => real() + m * 60000; Carnet.checkIdle(); const locked = !Carnet.isUnlocked(); Date.now = real; return locked; }, min);

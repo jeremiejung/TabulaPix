@@ -95,6 +95,7 @@ const T = { timeout: 15000 };
   const anc = (await ev(() => Carnet.list())).find((x) => x.lastName === 'Ancien');
   const telA = await p.$eval(`#people li[data-id="${anc.id}"] a[href^="tel:"]`, (a) => a.getAttribute('href'));
   check('tel: en E.164', telA === 'tel:+33699887766', telA);
+  await p.click(`#people li[data-id="${anc.id}"] [role="tab"][id$="-t-contacts"]`);
   await p.click(`#people li[data-id="${anc.id}"] .copy-phone`);
   await p.waitForFunction(() => window.__copied.length === 1, null, T);
   check('« Copier le téléphone » : le numéro mis en forme', (await ev(() => window.__copied[0])) === '+33 6 99 88 77 66');
