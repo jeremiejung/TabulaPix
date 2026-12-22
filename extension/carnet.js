@@ -242,7 +242,7 @@ function onLocked(note) {
   $("where").value = "";
   $("people").textContent = "";
   for (const id of ["pfPoint", "empty", "listTitle", "originText"]) $(id).textContent = "";
-  pins.clearLayers();
+  clearPins();
   hotId = null; nearOf.clear(); drawCrow();
   map.setView([50, 10], 4, { animate: false }); // la vue ne garde pas la dernière fiche
   say("");
@@ -852,11 +852,29 @@ function showOnMap(id) {
   if (narrowMq.matches && !mapOff) $("map").scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
+// Marqueurs gardés d'un dessin à l'autre : clé « fiche|lat|lon|classes|nom » → marqueur. Seuls ceux qui changent sont
+// recréés ; les autres sont remis dans l'ordre de la liste (l'ordre du clavier, comme s'ils étaient tous neufs).
+let pinCache = new Map(), originPin = null;
+function clearPins() { pins.clearLayers(); pinCache = new Map(); originPin = null; }
+function newPin(p, pl, name, inert, cls) {
+  const m = L.marker([pl.lat, pl.lon], { icon: pinIcon(cls), keyboard: !inert, interactive: !inert, title: inert ? "" : name }).addTo(pins);
+  if (!inert) m.on("click", () => focusRow(p.id)); // la fiche est mise en avant et montrée, jamais ouverte en modification
+  const el = m.getElement();
+  if (el && inert) el.setAttribute("aria-hidden", "true");
+  else if (el) {
+    el.setAttribute("aria-label", name); el.dataset.id = p.id;
+    el.addEventListener("focus", () => highlight(p.id, true));
+    el.addEventListener("blur", () => highlight(p.id, false));
+  }
+  m.on("mouseover", () => highlight(p.id, true));
+  m.on("mouseout", () => highlight(p.id, false));
+  return m;
+}
 function drawPins(list) {
   clearTimeout(pinsTimer);
-  pins.clearLayers();
   pinsOf.clear();
   nearOf.clear();
+  const kept = new Map(), order = [];
   for (const p of list) {
     if (editing && editing.id === p.id) continue;
     if (p.near && hasCoords(p.near)) nearOf.set(p.id, p.near);
@@ -866,23 +884,25 @@ function drawPins(list) {
       // Fiche ouverte : les marqueurs des autres sont inertes (ni clic, ni focus) ; un clic à cet endroit va à la
       // carte, qui ne place un point que si « Placer sur la carte » a été demandé. Sinon, un clic montre la fiche.
       const inert = Boolean(editing);
-      const m = L.marker([pl.lat, pl.lon], { icon: pinIcon((inert ? "inert" : "") + (pl.whole ? " country" : "")), keyboard: !inert, interactive: !inert, title: inert ? "" : name }).addTo(pins);
-      if (!inert) m.on("click", () => focusRow(p.id)); // la fiche est mise en avant et montrée, jamais ouverte en modification
-      const el = m.getElement();
-      if (el && inert) el.setAttribute("aria-hidden", "true");
-      else if (el) {
-        el.setAttribute("aria-label", name); el.dataset.id = p.id;
-        el.addEventListener("focus", () => highlight(p.id, true));
-        el.addEventListener("blur", () => highlight(p.id, false));
-      }
-      m.on("mouseover", () => highlight(p.id, true));
-      m.on("mouseout", () => highlight(p.id, false));
+      const cls = (inert ? "inert" : "") + (pl.whole ? " country" : "");
+      let key = [p.id, pl.lat, pl.lon, cls, name].join("|");
+      while (kept.has(key)) key += "+"; // même lieu deux fois : deux marqueurs, comme avant
+      let m = pinCache.get(key);
+      if (m) pinCache.delete(key); else m = newPin(p, pl, name, inert, cls);
+      kept.set(key, m);
+      order.push(m);
       if (!pinsOf.has(p.id)) pinsOf.set(p.id, []);
       pinsOf.get(p.id).push(m);
     }
   }
+  for (const m of pinCache.values()) pins.removeLayer(m); // fiches filtrées, supprimées ou modifiées
+  pinCache = kept;
+  for (const m of order) { const el = m.getElement(); if (el && el.parentNode) el.parentNode.append(el); }
   if (hotId && pinsOf.has(hotId)) highlight(hotId, true); else hotId = null; // la mise en avant survit au redessin
-  if (origin) L.marker([origin.lat, origin.lon], { icon: pinIcon("origin"), keyboard: false, interactive: false, zIndexOffset: -1000 }).addTo(pins);
+  // Départ : son marqueur, derrière les autres, le dernier dans l'ordre (comme avant) ; recréé s'il a bougé.
+  if (originPin && (!origin || originPin.getLatLng().lat !== origin.lat || originPin.getLatLng().lng !== origin.lon)) { pins.removeLayer(originPin); originPin = null; }
+  if (origin && !originPin) originPin = L.marker([origin.lat, origin.lon], { icon: pinIcon("origin"), keyboard: false, interactive: false, zIndexOffset: -1000 }).addTo(pins);
+  else if (originPin) { const el = originPin.getElement(); if (el && el.parentNode) el.parentNode.append(el); }
   drawCrow(); // départ effacé, fiche ouverte ou filtrée : le trait suit
 }
 
