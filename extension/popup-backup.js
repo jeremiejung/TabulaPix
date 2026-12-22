@@ -501,6 +501,22 @@ list.addEventListener("keydown", (e) => {
 
 // Code collé dans le champ des mots-clés, dans l'écran d'ajout ou dans les options ;
 // confirmation de l'import ; autorisations ; configuration d'usine.
+// Code de fiches du carnet de photographes collé ici : pas de recherche ; il s'importe dans le carnet.
+const carnetCodeNote = $id("carnetCodeNote");
+function hideCarnetCodeNote() { carnetCodeNote.hidden = true; }
+async function showCarnetCodeNote() {
+  const on = (await chrome.storage.local.get(CARNET_ON_KEY))[CARNET_ON_KEY] === true;
+  $id("carnetCodeText").textContent = t(on ? "carnet.code.inPopup" : "carnet.code.inPopupOff");
+  $id("carnetCodeOpen").hidden = !on;
+  clearSweepMsg(); hideTabGroupsOffer();
+  carnetCodeNote.hidden = false;
+}
+$id("carnetCodeOpen").addEventListener("click", openCarnetPage);
+input.addEventListener("input", () => {
+  if (!/TabulaPix-carnet:\d+:/.test(input.value)) { if (input.value) hideCarnetCodeNote(); return; }
+  input.value = "";
+  showCarnetCodeNote();
+});
 input.addEventListener("input", async () => {
   if (organizing || !/TabulaPix:\d+:/.test(input.value)) return;
   const code = input.value;

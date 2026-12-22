@@ -144,6 +144,9 @@ body.locked #bookView { visibility: hidden; }
 .sel-bar[hidden] { display: none; }
 .sh-choice { display: block; width: 100%; margin-top: 10px; }
 .sh-warn { font-weight: 650; }
+.check { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; font-weight: 600; }
+#shCodeText { font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
+#shCodeBox [hidden] { display: none; }
 .card-head .edit { flex: none; white-space: nowrap; align-self: center; height: 24px; margin: 0 0 1px; padding: 0 6px; border-color: transparent; background: none; font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .card-head .edit:hover { color: var(--ink); background: color-mix(in srgb, var(--fc) 14%, var(--pix-bg)); border-color: var(--line); }
 .card-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; } /* titre pour la navigation par titres ; le nom visible est dans l'onglet */

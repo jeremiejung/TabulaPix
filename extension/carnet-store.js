@@ -226,8 +226,10 @@ const Carnet = (() => {
   // Import : le fichier doit être un carnet TabulaPix (kind) avant tout déchiffrement,
   // et son contenu une liste de fiches valables. Tout défaut : bad-envelope.
   async function openShared(env, filePass) {
-    if (!env || typeof env !== "object" || env.kind !== SHARE_KIND) throw new Error("bad-envelope");
-    const list = await openList(env, filePass);
+    if (!env || typeof env !== "object" || (env.kind !== SHARE_KIND && env.kind !== SHARE_KIND_PLAIN)) throw new Error("bad-envelope");
+    // Code en clair (carnet-share.js, parseCarnetCode) : les fiches telles quelles, passées par normalize comme le reste.
+    const list = env.kind === SHARE_KIND_PLAIN ? (Array.isArray(env.people) ? env.people : null) : await openList(env, filePass);
+    if (!list) throw new Error("bad-envelope");
     const seen = new Set();
     return list.map((raw) => {
       let f;

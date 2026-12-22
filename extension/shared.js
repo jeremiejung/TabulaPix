@@ -1301,6 +1301,12 @@ const SHARE_VERSION = 1; // version du code ; une version plus récente est refu
 // premier caractère qui n'est pas du base64 « URL » (espace, ponctuation…).
 const SHARE_RE = /TabulaPix:(\d+):([A-Za-z0-9_-]{8,})/;
 
+// Code de fiches du carnet de photographes (carnet-share.js) : « TabulaPix-carnet:1:… » (en clair, lisible par qui
+// le voit) ou « TabulaPix-carnet:2:… » (chiffré avec une phrase). Reconnu ici pour ne pas le chercher : dans la
+// recherche de la fenêtre (renvoi au carnet), et dans le carnet (aperçu de l'import).
+const CARNET_CODE_PREFIX = "TabulaPix-carnet";
+const CARNET_CODE_RE = /TabulaPix-carnet:(\d+):([A-Za-z0-9_-]{8,})/;
+const CARNET_CODE_MAX = 30000; // caractères d'un code créé : au-delà, le fichier (une messagerie coupe un message plus long)
 // Agence qui vaut la peine d'être partagée : ajoutée, ou fournie modifiée
 // (une agence fournie telle quelle, le collègue l'a déjà).
 const isShareable = (a) => Boolean(a && (a.custom || a.modified));

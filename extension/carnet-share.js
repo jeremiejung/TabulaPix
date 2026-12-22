@@ -8,13 +8,16 @@
  */
 
 const SHARE_KIND = "tabulapix-carnet";
+const SHARE_KIND_PLAIN = "tabulapix-carnet-plain"; // fiches d'un code en clair (jamais lu d'un fichier : voir onImportFile)
+const CARNET_CODE_PEOPLE_MAX = 2000; // fiches lues dans un code
 const SHARE_NAMES = 5; // noms cités par groupe dans l'aperçu
 let share = null;      // { env, pass, pv, file } pendant un import
 
 const plural = (key, n) => key + (n === 1 || (LANG === "fr" && n === 0) ? ".one" : ".many");
 
 function shareErr(err, action) {
-  return err && err.message === "bad-envelope" ? t("carnet.err.notCarnet") : errText(err, action); // kdf-failed : son propre message
+  if (err && err.message === "bad-envelope") return t(share && share.code ? "carnet.code.broken" : "carnet.err.notCarnet");
+  return errText(err, action); // kdf-failed : son propre message
 }
 
 // Ferme les fenêtres d'export et d'import, chiffré ou vCard (verrou, fin). Renvoie vrai si l'une était ouverte.
@@ -72,6 +75,7 @@ function openShare(ids, opener) {
   $("shWho").textContent = namesText(people.filter((p) => ids.includes(p.id)));
   $("shChoose").hidden = false;
   $("shVcf").hidden = true;
+  $("shCodeBox").hidden = true;
   $("shareDialog").showModal();
   $("shSealed").focus();
 }
@@ -93,6 +97,137 @@ function downloadShared() {
   downloadFile(name, vcardText(list), "text/vcard;charset=utf-8");
   $("shareDialog").close();
   say(t("carnet.share.vcfDone", { file: name }), "ok");
+}
+
+/* ---------- Code à coller ---------- */
+/*
+ * Les fiches choisies dans un court texte, comme le code de partage des agences : « TabulaPix-carnet:1:… » en clair
+ * (gzip puis base64 « URL » des fiches : lisible par toute personne qui le voit) ou « TabulaPix-carnet:2:… » chiffré
+ * (l'enveloppe d'un fichier exporté, scellée avec la phrase du code, compressée de même). À l'arrivée : collé dans
+ * « Lieu ou nom », il ouvre l'aperçu de l'import (Ajouter par défaut), avec les mêmes règles qu'un fichier.
+ */
+const codeBytes = (obj) => gzipBytes(new TextEncoder().encode(JSON.stringify(obj)));
+
+// Code des fiches `ids` ; pass : phrase du code (chiffré), ou null (en clair). Renvoie { code } ou { error }.
+async function buildCarnetCode(ids, pass) {
+  let v, payload;
+  if (pass) {
+    const { kind: _k, ...env } = await Carnet.exportSealed(pass, ids);
+    v = 2; payload = env;
+  } else {
+    v = 1; payload = { people: Carnet.list().filter((p) => ids.includes(p.id)) };
+  }
+  const code = `${CARNET_CODE_PREFIX}:${v}:${toB64url(await codeBytes(payload))}`;
+  return code.length > CARNET_CODE_MAX ? { error: "carnet.code.tooBig" } : { code };
+}
+
+// Texte collé → { env, sealed } prêt pour l'aperçu de l'import, { error }, ou null (pas un code de fiches).
+// Rien n'est pris tel quel : enveloppe vérifiée comme celle d'un fichier, fiches passées par Carnet.normalize ensuite.
+async function parseCarnetCode(text) {
+  const m = String(text || "").match(CARNET_CODE_RE);
+  if (!m) return null;
+  const v = Number(m[1]);
+  if (v !== 1 && v !== 2) return { error: v > 2 ? "carnet.code.newer" : "carnet.code.broken" };
+  if (m[2].length > CONFIG_MAX_BYTES) return { error: "carnet.code.broken" };
+  let obj;
+  try { obj = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(await gunzipBytes(fromB64url(m[2])))); } catch { return { error: "carnet.code.broken" }; }
+  if (!obj || typeof obj !== "object") return { error: "carnet.code.broken" };
+  if (v === 1) {
+    const list = obj.people;
+    if (!Array.isArray(list) || !list.length || list.length > CARNET_CODE_PEOPLE_MAX || list.some((p) => !p || typeof p !== "object")) return { error: "carnet.code.broken" };
+    try { list.forEach((p) => Carnet.normalize(p)); } catch { return { error: "carnet.code.broken" }; }
+    return { env: { kind: SHARE_KIND_PLAIN, people: list }, sealed: false };
+  }
+  const env = cleanCarnetEnvelope(obj);
+  return env ? { env: { kind: SHARE_KIND, ...env }, sealed: true } : { error: "carnet.code.broken" };
+}
+
+function showCodeBox() {
+  $("shChoose").hidden = true;
+  $("shCodeBox").hidden = false;
+  $("shCodeBox").reset();
+  $("shCodeMsg").textContent = "";
+  $("shCodeText").value = "";
+  $("shCodeDone").textContent = "";
+  renderCodeBox();
+  $("shCodeSeal").focus();
+}
+function renderCodeBox() {
+  const sealed = $("shCodeSeal").checked;
+  $("shCodePassRow").hidden = !sealed;
+  $("shCodeWarn").hidden = sealed;
+  const made = Boolean($("shCodeText").value);
+  $("shCodeOut").hidden = !made;
+  $("shCodeCopy").hidden = !made;
+  $("shCodeGo").hidden = made;
+}
+function resetCode() { // l'option ou la phrase change : le code créé ne vaut plus
+  if (!$("shCodeText").value) return;
+  $("shCodeText").value = ""; $("shCodeDone").textContent = "";
+  renderCodeBox();
+}
+
+async function onMakeCode(e) {
+  e.preventDefault();
+  const sealed = $("shCodeSeal").checked, pass = $("shCodePass").value, msg = $("shCodeMsg");
+  if (sealed && pass.length < MIN_PASS) { msg.textContent = t("carnet.err.short"); $("shCodePass").focus(); return; }
+  if (sealed && pass !== $("shCodePass2").value) { msg.textContent = t("carnet.err.mismatch"); $("shCodePass2").focus(); return; }
+  if (!Carnet.isUnlocked()) { closeShare(); return onLocked(t("carnet.err.locked")); }
+  const btn = $("shCodeGo"), text = btn.textContent;
+  btn.disabled = true; btn.textContent = t("carnet.code.working"); msg.textContent = "";
+  let r;
+  try { r = await buildCarnetCode(shareIds, sealed ? pass : null); } catch (err) {
+    if (err && err.message === "locked") { closeShare(); return onLocked(t("carnet.err.locked")); }
+    msg.textContent = errText(err, "export");
+    return;
+  } finally { btn.disabled = false; btn.textContent = text; }
+  if (!Carnet.isUnlocked()) { closeShare(); return onLocked(t("carnet.err.locked")); }
+  if (r.error) { msg.textContent = t(r.error); return; }
+  $("shCodeText").value = r.code;
+  $("shCodePass").value = ""; $("shCodePass2").value = ""; // la phrase ne reste pas dans la fenêtre
+  renderCodeBox();
+  $("shCodeCopy").focus();
+}
+
+async function copyCode() {
+  const el = $("shCodeText");
+  // Presse-papiers sans réponse (fenêtre sans focus…) : au bout d'une seconde, comme un refus.
+  const late = new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 1000));
+  try { await Promise.race([navigator.clipboard.writeText(el.value), late]); $("shCodeDone").textContent = t("carnet.code.copied"); } catch {
+    el.select(); $("shCodeDone").textContent = t("carnet.code.copyHand"); // presse-papiers refusé : le code est sélectionné
+  }
+}
+
+// Code collé dans « Lieu ou nom » : aperçu de l'import, comme un fichier (phrase demandée s'il est chiffré).
+async function importCode(text) {
+  const r = await parseCarnetCode(text);
+  if (!r) return false;
+  if (r.error) { say(t(r.error), "err"); return true; }
+  if (!Carnet.isUnlocked()) { onLocked(t("carnet.err.locked")); return true; }
+  closeShare();
+  share = { env: r.env, pv: null, config: false, code: true };
+  $("imForm").reset();
+  $("imFileName").textContent = "";
+  $("imHelp").textContent = t("carnet.code.imHelp");
+  $("imPassLabel").textContent = t("carnet.code.imPass");
+  if (r.sealed) {
+    showStep("ask");
+    $("importDialog").showModal();
+    $("imPass").focus();
+    return true;
+  }
+  try { share.pv = await Carnet.previewImport(share.env, null); } catch (err) {
+    share = null;
+    if (err && err.message === "locked") { onLocked(t("carnet.err.locked")); return true; }
+    say(t("carnet.code.broken"), "err");
+    return true;
+  }
+  share.pass = null;
+  renderPreview(share.pv);
+  showStep("preview");
+  $("importDialog").showModal();
+  $("imAdd").focus();
+  return true;
 }
 
 /* ---------- Import ---------- */
@@ -199,7 +334,7 @@ function askReplace() {
 
 async function applyShare(mode) {
   if (!share || !share.pv) return;
-  const { env, pass, pv, config } = share, msg = $("imMsg");
+  const { env, pass, pv, config } = share, fromCode = Boolean(share.code), msg = $("imMsg");
   const btns = ["imAdd", "imReplace", "imReplaceGo"].map($);
   btns.forEach((b) => { b.disabled = true; });
   msg.textContent = "";
@@ -213,10 +348,11 @@ async function applyShare(mode) {
   people = Carnet.list();
   $("importDialog").close();
   render();
-  $("importBtn").focus();
+  if (!fromCode) $("importBtn").focus();
   const done = mode === "replace" ? t(plural("carnet.share.done.replace", people.length), { n: people.length })
     : t("carnet.share.done.add", { added: t(plural("carnet.share.done.added", pv.added.length), { n: pv.added.length }), upd: t(plural("carnet.share.done.upd", pv.updated.length), { n: pv.updated.length }) });
   say(config ? done + " " + t("carnet.share.configIgnored") : done, "ok");
+  if (fromCode) $("where").focus();
 }
 
 function wireShare() {
@@ -224,9 +360,18 @@ function wireShare() {
   $("shSealed").addEventListener("click", () => { const ids = shareIds; $("shareDialog").close(); openExport(ids); });
   $("shPlain").addEventListener("click", () => { $("shChoose").hidden = true; $("shVcf").hidden = false; $("shGet").focus(); });
   $("shGet").addEventListener("click", downloadShared);
+  $("shCode").addEventListener("click", showCodeBox);
+  $("shCodeBox").addEventListener("submit", onMakeCode);
+  $("shCodeSeal").addEventListener("change", () => { resetCode(); renderCodeBox(); });
+  $("shCodePass").addEventListener("input", resetCode);
+  $("shCodeCopy").addEventListener("click", copyCode);
+  $("shCodeBack").addEventListener("click", () => { $("shCodeBox").hidden = true; $("shChoose").hidden = false; $("shCode").focus(); });
   $("shBack").addEventListener("click", () => { $("shVcf").hidden = true; $("shChoose").hidden = false; $("shPlain").focus(); });
   $("shCancel").addEventListener("click", () => $("shareDialog").close());
-  $("shareDialog").addEventListener("close", () => { $("shWho").textContent = ""; }); // aucun nom ne reste dans la page
+  $("shareDialog").addEventListener("close", () => { // aucun nom, aucun code ni phrase ne reste dans la page
+    $("shWho").textContent = "";
+    $("shCodeBox").reset(); $("shCodeText").value = ""; $("shCodeMsg").textContent = ""; $("shCodeDone").textContent = "";
+  });
   $("exForm").addEventListener("submit", onExport);
   $("exCancel").addEventListener("click", () => $("exportDialog").close());
   $("exportDialog").addEventListener("close", () => $("exForm").reset());

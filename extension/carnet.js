@@ -1355,6 +1355,18 @@ function wire() {
     $("where").value = placeText = pl.whole ? wholeLabel(pl.country) : pl.name;
     setOrigin({ lat: pl.lat, lon: pl.lon, country: pl.country, label: pl.whole ? wholeLabel(pl.country) : `${pl.name} (${countryName(pl.country, LANG)})` });
   });
+  // Code collé dans « Lieu ou nom » : jamais cherché. Code de fiches → aperçu de l'import, puis le champ est vidé ;
+  // code d'agences → où le coller. Écouté avant les propositions de lieux (phase de capture).
+  $("where").addEventListener("input", (e) => {
+    const v = $("where").value;
+    const fiches = CARNET_CODE_RE.test(v) || /TabulaPix-carnet:\d+:/.test(v), agences = /TabulaPix:\d+:/.test(v);
+    if (!fiches && !agences) return;
+    e.stopImmediatePropagation();
+    $("where").value = "";
+    renderTyping();
+    if (agences) { say(t("carnet.code.agencies"), "err"); return; }
+    importCode(v).then((done) => { if (!done) say(t("carnet.code.broken"), "err"); });
+  }, true);
   $("where").addEventListener("input", renderTyping);
   $("originClear").addEventListener("click", () => {
     if ($("where").value === placeText) $("where").value = "";

@@ -8,6 +8,7 @@ document.getElementById("form").addEventListener("submit", async (e) => {
   if (sweeping || organizing) return;
   cancelBulkUndo(); // on cherche avec ces cases : plus rien à annuler
   const q = input.value.trim();
+  if (/TabulaPix-carnet:\d+:/.test(q)) { input.value = ""; showCarnetCodeNote(); return; } // fiches du carnet : jamais cherchées
   const ids = readyIds();
   msg.classList.remove("err");
   if (!q) { showMsg(t("main.noKeywords"), "err"); return input.focus({ preventScroll: true }); }
