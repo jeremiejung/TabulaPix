@@ -15,6 +15,7 @@ const SHOTS = process.env.CARNET_SHOTS;
   const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message));
   await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey'));
   await p.goto(`chrome-extension://${id}/carnet.html`); await p.waitForSelector('#lockView:not([hidden])', T);
+  await p.evaluate(() => ensurePlaces()); // lieux chargés comme carnet ouvert (ici des analyses directes, carnet verrouillé)
   const FIELDS = ['firstName', 'lastName', 'email', 'phone', 'places', 'website', 'links', 'notes'];
   await p.evaluate(async (pass) => {
     await Carnet.create(pass);

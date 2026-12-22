@@ -222,12 +222,12 @@ function parseGeo(s) {
 const countryKey = (s) => normalizePlace(s || "").replace(/\./g, "").replace(/\s+/g, " ").trim();
 
 // Pays et lieux, préparés une fois par import à partir de l'index de carnet-geo.js (construit d'un coup
-// s'il ne l'est pas encore).
+// s'il ne l'est pas encore ; sans data/places.js chargé, aucune ville n'est reconnue).
 function placeResolver() {
-  if (!placesIndex) placesIndex = buildPlacesIndex();
+  if (!placesIndex && placesReady()) placesIndex = buildPlacesIndex();
   const exact = new Map(), main = new Map(), byCountry = new Map(), sorted = new Map(), cache = new Map();
   const add = (m, k, v) => { const l = m.get(k); if (l) l.push(v); else m.set(k, [v]); };
-  for (const e of placesIndex) { // ordre de l'index : population décroissante, quartiers à la fin
+  for (const e of placesIndex || []) { // ordre de l'index : population décroissante, quartiers à la fin
     for (const n of new Set(e.names)) add(exact, n, e.place);
     add(main, e.names[0], e.place);
     add(byCountry, e.place.country, e);
@@ -465,6 +465,7 @@ async function onVcardFiles() {
   let res;
   try {
     const bufs = await Promise.all(list.map((f) => f.arrayBuffer()));
+    await ensurePlaces(); // déjà là, carnet ouvert ; par sûreté avant de reconnaître les villes
     // « Lecture… » est peint avant le travail (image suivante, puis une tâche ; délai de secours sans image)
     await new Promise((r) => { const to = setTimeout(r, 100); requestAnimationFrame(() => setTimeout(() => { clearTimeout(to); r(); }, 0)); });
     res = contactsFromVcards(bufs);

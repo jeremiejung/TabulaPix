@@ -27,6 +27,7 @@ const T = { timeout: 15000 };
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // sans la clé de session (verrouillé)
   await p.goto(`chrome-extension://${id}/carnet.html`);
+  await p.evaluate(() => ensurePlaces()); // lieux chargés comme carnet ouvert (ici des analyses directes, carnet verrouillé)
   await p.waitForSelector('#lockView:not([hidden])', T);
   const ev = (fn, arg) => p.evaluate(fn, arg);
 

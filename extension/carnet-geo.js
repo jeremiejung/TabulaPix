@@ -1,6 +1,25 @@
 // Lieux embarqués (data/places.js, global PLACES), recherche et distances. Aucun réseau.
 let placesIndex = null;
 
+// data/places.js (7 Mo) n'est chargé qu'au besoin : à la première frappe de la phrase secrète, au plus tard avant
+// d'ouvrir le carnet. L'écran du verrou et la page « carnet désactivé » ne le chargent jamais. Toujours résolue :
+// sans le fichier, la recherche de lieux ne propose rien (les pays restent).
+let placesLoad = null;
+const placesReady = () => typeof PLACES !== 'undefined';
+function ensurePlaces() {
+  if (placesReady()) return Promise.resolve();
+  if (!placesLoad) {
+    placesLoad = new Promise((done) => {
+      const s = document.createElement('script');
+      s.src = 'data/places.js';
+      s.onload = done;
+      s.onerror = () => { placesLoad = null; done(); };
+      document.head.append(s);
+    });
+  }
+  return placesLoad;
+}
+
 function normalizePlace(s) {
   return foldMarks(s).toLowerCase()
     .replace(/[-'’‘`]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -29,7 +48,7 @@ function buildPlacesIndex() {
 // Un seul travail à la fois ; `stop()` vrai (carnet désactivé, par exemple) l'abandonne.
 let placesWarming = false;
 function warmPlacesIndex(stop = () => false) {
-  if (placesIndex || placesWarming || typeof requestIdleCallback !== 'function') return;
+  if (placesIndex || placesWarming || !placesReady() || typeof requestIdleCallback !== 'function') return;
   placesWarming = true;
   let lines = null, i = 0;
   const index = [];
@@ -50,7 +69,7 @@ function warmPlacesIndex(stop = () => false) {
 // avant les arrondissements « Paris 15 Vaugirard »…
 function searchPlaces(query, limit = 8) {
   const q = normalizePlace(query || '');
-  if (!q) return [];
+  if (!q || !placesReady()) return [];
   if (!placesIndex) placesIndex = buildPlacesIndex();
   const exact = [], prefix = [];
   for (let i = 0; i < placesIndex.length && exact.length < limit; i++) {

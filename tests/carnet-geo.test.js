@@ -12,6 +12,8 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(`chrome-extension://${id}/carnet.html`);
   const ev = (f, a) => p.evaluate(f, a);
+  check('écran du verrou : data/places.js pas chargé', await ev(() => typeof PLACES === 'undefined' && searchPlaces('paris').length === 0));
+  await ev(() => ensurePlaces()); // ce que fait la première frappe de la phrase, ou l'ouverture du carnet
 
   // Index complet construit d'un bloc (ce que coûte une recherche lancée avant la préparation en arrière-plan).
   const cold = await ev(() => { const t = performance.now(); const idx = buildPlacesIndex(); return { ms: performance.now() - t, n: idx.length }; });

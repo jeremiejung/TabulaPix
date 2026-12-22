@@ -308,7 +308,8 @@ async function onLockSubmit(e) {
     $("pass1").select();
     return;
   } finally { btn.disabled = false; btn.textContent = text; }
-  openBook();
+  await ensurePlaces(); // déjà en route depuis la première frappe ; les lieux sont là quand le carnet s'ouvre
+  if (Carnet.isUnlocked() && !isOpen && !carnetOff) openBook();
 }
 
 /* ---------- Propositions de lieux (champ en combobox) ---------- */
@@ -1430,6 +1431,7 @@ function wireResize() {
 function wire() {
   $("lockForm").addEventListener("submit", onLockSubmit);
   $("pass1").addEventListener("input", strength);
+  $("pass1").addEventListener("input", () => ensurePlaces(), { once: true }); // les lieux se chargent pendant la frappe
   placeCombo($("where"), $("placeList"), (pl) => {
     $("where").value = placeText = pl.whole ? wholeLabel(pl.country) : pl.name;
     setOrigin({ lat: pl.lat, lon: pl.lon, country: pl.country, label: pl.whole ? wholeLabel(pl.country) : `${pl.name} (${countryName(pl.country, LANG)})` });
@@ -1626,6 +1628,5 @@ function onChangedElsewhere() {
   wireErase();
   wireMapPlace();
   // Rechargement dans le délai : la clé de session gardée rouvre le carnet sans redemander la phrase.
-  if (await Carnet.resume()) { if (!carnetOff && !isOpen) openBook(); } else await showLock();
-  if (!carnetOff) warmPlacesIndex(() => carnetOff); // après le premier affichage, sur le temps libre de la page
+  if (await Carnet.resume()) { await ensurePlaces(); if (!carnetOff && !isOpen && Carnet.isUnlocked()) openBook(); } else await showLock();
 })();
