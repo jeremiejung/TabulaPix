@@ -26,15 +26,8 @@ document.getElementById("restoreRemoved").addEventListener("click", async () => 
 // parts : ce qu'on y met (tout, par défaut : « Exporter d'abord » garde tout, carnet chiffré compris s'il existe).
 async function exportConfig(parts = [...EXPORT_PARTS, CARNET_PART]) {
   const config = await buildConfigExport(parts);
-  const name = `tabulapix-config-${new Date().toISOString().slice(0, 10)}.json`;
-  const url = URL.createObjectURL(new Blob([JSON.stringify(config, null, 2) + "\n"], { type: "application/json" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  const name = datedName("config");
+  downloadFile(name, JSON.stringify(config, null, 2) + "\n", "application/json");
   return name;
 }
 // « Exporter » : on choisit d'abord ce qu'on met dans le fichier (dernier choix gardé).
@@ -103,9 +96,9 @@ importFile.addEventListener("change", async () => {
   const file = importFile.files && importFile.files[0];
   if (!file) return;
   backupMsg.className = "status err";
-  if (file.size > CONFIG_FILE_MAX_BYTES) return flash(t("backup.err.size"), backupMsg, "err");
-  let parsed;
-  try { parsed = JSON.parse(await file.text()); } catch (_) { return flash(t("backup.err.json"), backupMsg, "err"); }
+  const read = await readJsonFile(file);
+  if (read.error) return flash(t(read.error === "size" ? "backup.err.size" : "backup.err.json"), backupMsg, "err");
+  const parsed = read.data;
   // Fichier du carnet seul (exporté depuis la page du carnet) : lu comme une configuration qui ne contient que lui.
   const result = parsed && parsed.kind === CARNET_FILE_KIND ? parseCarnetFileImport(parsed) : parseConfigImport(parsed);
   if (result.error) return flash(t(result.error), backupMsg, "err");
@@ -436,8 +429,8 @@ importConfirm.addEventListener("keydown", (e) => { // Échap : annule l'import (
 /* Code de partage collé : dans « + Ajouter une agence » (champ de la page de
    résultats) ou dans les options. La boîte d'import s'ouvre sous le champ. */
 async function checkShareCode(field, origin) {
-  if (origin === "settings" && /TabulaPix-carnet:\d+:/.test(field.value)) { await passCarnetCode(field); return true; }
-  if (!/TabulaPix:\d+:/.test(field.value)) return false;
+  if (origin === "settings" && CARNET_CODE_HINT_RE.test(field.value)) { await passCarnetCode(field); return true; }
+  if (!SHARE_HINT_RE.test(field.value)) return false;
   const msgEl = origin === "editor" ? ed.detectMsg : backupMsg;
   if (origin === "editor" && draft && draft.editing) { flash(t("share.err.editing"), msgEl, "err"); return true; }
   const result = (await parseShareCode(field.value)) || { error: "share.err.broken" }; // trop court ou tronqué
@@ -466,7 +459,7 @@ async function passCarnetCode(field) {
 ed.detUrl.addEventListener("input", () => checkShareCode(ed.detUrl, "editor"));
 // Un code collé par erreur dans « Mots-clés cherchés » est reconnu aussi.
 ed.detQ.addEventListener("input", () => {
-  if (!/TabulaPix:\d+:/.test(ed.detQ.value)) return;
+  if (!SHARE_HINT_RE.test(ed.detQ.value)) return;
   ed.detUrl.value = ed.detQ.value;
   ed.detQ.value = "";
   checkShareCode(ed.detUrl, "editor");
@@ -535,12 +528,12 @@ async function showCarnetCodeNote() {
 }
 $id("carnetCodeOpen").addEventListener("click", openCarnetPage);
 input.addEventListener("input", () => {
-  if (!/TabulaPix-carnet:\d+:/.test(input.value)) { if (input.value) hideCarnetCodeNote(); return; }
+  if (!CARNET_CODE_HINT_RE.test(input.value)) { if (input.value) hideCarnetCodeNote(); return; }
   input.value = "";
   showCarnetCodeNote();
 });
 input.addEventListener("input", async () => {
-  if (organizing || !/TabulaPix:\d+:/.test(input.value)) return;
+  if (organizing || !SHARE_HINT_RE.test(input.value)) return;
   const code = input.value;
   input.value = "";
   await chrome.storage.session.remove(AGENCY_DRAFT_KEY);

@@ -775,7 +775,7 @@ function focusRow(id) {
 }
 
 async function copy(text, okKey) {
-  try { await navigator.clipboard.writeText(text); say(t(okKey), "ok"); } catch { say(t("carnet.copyFailed"), "err"); }
+  if (await copyText(text)) say(t(okKey), "ok"); else say(t("carnet.copyFailed"), "err");
 }
 
 /* ---------- Carte ---------- */
@@ -1438,7 +1438,7 @@ function wire() {
   // code d'agences → où le coller. Écouté avant les propositions de lieux (phase de capture).
   $("where").addEventListener("input", (e) => {
     const v = $("where").value;
-    const fiches = CARNET_CODE_RE.test(v) || /TabulaPix-carnet:\d+:/.test(v), agences = /TabulaPix:\d+:/.test(v);
+    const fiches = CARNET_CODE_HINT_RE.test(v), agences = SHARE_HINT_RE.test(v);
     if (!fiches && !agences) return;
     e.stopImmediatePropagation();
     $("where").value = "";

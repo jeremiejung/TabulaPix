@@ -7,8 +7,6 @@
  * fichier ne vit que dans `share`, effacé à la fermeture de la fenêtre.
  */
 
-const SHARE_KIND = "tabulapix-carnet";
-const SHARE_KIND_PLAIN = "tabulapix-carnet-plain"; // fiches d'un code en clair (jamais lu d'un fichier : voir onImportFile)
 const CARNET_CODE_PEOPLE_MAX = 2000; // fiches lues dans un code
 const SHARE_NAMES = 5; // noms cités par groupe dans l'aperçu
 let share = null;      // { env, pass, pv, file } pendant un import
@@ -29,17 +27,6 @@ function closeShare() {
 
 /* ---------- Export ---------- */
 
-function downloadFile(name, text, type) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
-}
-
 async function onExport(e) {
   e.preventDefault();
   const pass = $("exPass").value, msg = $("exMsg");
@@ -55,7 +42,7 @@ async function onExport(e) {
     return;
   } finally { btn.disabled = false; }
   if (!Carnet.isUnlocked()) { closeShare(); return onLocked(t("carnet.err.locked")); } // verrou tombé pendant le chiffrement : pas de fichier
-  const name = `tabulapix-carnet-${new Date().toISOString().slice(0, 10)}.json`;
+  const name = datedName("carnet");
   downloadFile(name, JSON.stringify(file, null, 2) + "\n", "application/json");
   const shared = exportIds, opener = shareOpener;
   $("exportDialog").close();
@@ -106,8 +93,6 @@ function downloadShared() {
  * (l'enveloppe d'un fichier exporté, scellée avec la phrase du code, compressée de même). À l'arrivée : collé dans
  * « Lieu ou nom », il ouvre l'aperçu de l'import (Ajouter par défaut), avec les mêmes règles qu'un fichier.
  */
-const codeBytes = (obj) => gzipBytes(new TextEncoder().encode(JSON.stringify(obj)));
-
 // Code des fiches `ids` ; pass : phrase du code (chiffré), ou null (en clair). Renvoie { code } ou { error }.
 async function buildCarnetCode(ids, pass) {
   let v, payload;
@@ -117,29 +102,26 @@ async function buildCarnetCode(ids, pass) {
   } else {
     v = 1; payload = { people: Carnet.list().filter((p) => ids.includes(p.id)) };
   }
-  const code = `${CARNET_CODE_PREFIX}:${v}:${toB64url(await codeBytes(payload))}`;
+  const code = await encodeCode(CARNET_CODE_PREFIX, v, payload);
   return code.length > CARNET_CODE_MAX ? { error: "carnet.code.tooBig" } : { code };
 }
 
 // Texte collé → { env, sealed } prêt pour l'aperçu de l'import, { error }, ou null (pas un code de fiches).
 // Rien n'est pris tel quel : enveloppe vérifiée comme celle d'un fichier, fiches passées par Carnet.normalize ensuite.
 async function parseCarnetCode(text) {
-  const m = String(text || "").match(CARNET_CODE_RE);
-  if (!m) return null;
-  const v = Number(m[1]);
-  if (v !== 1 && v !== 2) return { error: v > 2 ? "carnet.code.newer" : "carnet.code.broken" };
-  if (m[2].length > CONFIG_MAX_BYTES) return { error: "carnet.code.broken" };
-  let obj;
-  try { obj = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(await gunzipBytes(fromB64url(m[2])))); } catch { return { error: "carnet.code.broken" }; }
+  const d = await decodeCode(CARNET_CODE_RE, text, { min: 1, max: 2 });
+  if (!d) return null;
+  if (d.error) return { error: d.error === "newer" ? "carnet.code.newer" : "carnet.code.broken" };
+  const { v, obj } = d;
   if (!obj || typeof obj !== "object") return { error: "carnet.code.broken" };
   if (v === 1) {
     const list = obj.people;
     if (!Array.isArray(list) || !list.length || list.length > CARNET_CODE_PEOPLE_MAX || list.some((p) => !p || typeof p !== "object")) return { error: "carnet.code.broken" };
     try { list.forEach((p) => Carnet.normalize(p)); } catch { return { error: "carnet.code.broken" }; }
-    return { env: { kind: SHARE_KIND_PLAIN, people: list }, sealed: false };
+    return { env: { kind: CARNET_PLAIN_KIND, people: list }, sealed: false };
   }
   const env = cleanCarnetEnvelope(obj);
-  return env ? { env: { kind: SHARE_KIND, ...env }, sealed: true } : { error: "carnet.code.broken" };
+  return env ? { env: { kind: CARNET_FILE_KIND, ...env }, sealed: true } : { error: "carnet.code.broken" };
 }
 
 function showCodeBox() {
@@ -174,8 +156,7 @@ async function onMakeCode(e) {
     if (gone()) return;
     if (r.error) { msg.textContent = t(r.error); return; }
     // Presse-papiers sans réponse (fenêtre sans focus…) : au bout d'une seconde, comme un refus.
-    const late = new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 1000));
-    try { await Promise.race([navigator.clipboard.writeText(r.code), late]); } catch { msg.textContent = t("carnet.code.copyFail"); return; }
+    if (!(await copyText(r.code, { timeout: 1000 }))) { msg.textContent = t("carnet.code.copyFail"); return; }
   } catch (err) {
     if (err && err.message === "locked") { closeShare(); return onLocked(t("carnet.err.locked")); }
     msg.textContent = errText(err, "export");
@@ -225,7 +206,7 @@ async function importCode(text) {
 // « Ajouter » seulement.
 function importPending(env) {
   closeShare();
-  share = { env: { kind: SHARE_KIND, ...env }, pv: null, config: false, code: true, pending: true };
+  share = { env: { kind: CARNET_FILE_KIND, ...env }, pv: null, config: false, code: true, pending: true };
   $("imForm").reset();
   $("imFileName").textContent = "";
   $("imHelp").textContent = t("carnet.share.imHelp.config");
@@ -276,18 +257,18 @@ async function onImportFile() {
   const input = $("importFile"), f = input.files && input.files[0];
   input.value = "";
   if (!f) return;
-  if (f.size > CONFIG_FILE_MAX_BYTES) { say(t("backup.err.size"), "err"); return; } // avant de le lire : rien ne peut figer l'onglet
-  let env;
-  try { env = JSON.parse(await f.text()); } catch { env = null; }
+  const read = await readJsonFile(f); // taille vérifiée avant la lecture : rien ne peut figer l'onglet
+  if (read.error === "size") { say(t("backup.err.size"), "err"); return; }
+  let env = read.error ? null : read.data;
   // Fichier de configuration de TabulaPix : seul son carnet est lu (le reste se prend par les Options).
   const config = Boolean(env && typeof env === "object" && env.format === CONFIG_FORMAT);
   if (config) {
     if (env.carnet === undefined) { say(t("carnet.share.noCarnet"), "err"); return; }
     const r = parseConfigImport(env);
     if (r.error || !r.carnet) { say(t(r.error ? r.error : r.summary.carnetBig ? "backup.carnet.big" : r.summary.carnetBad ? "backup.carnet.fileBad" : "carnet.share.noCarnet"), "err"); return; }
-    env = { kind: SHARE_KIND, ...r.carnet.envelope };
+    env = { kind: CARNET_FILE_KIND, ...r.carnet.envelope };
   }
-  if (!env || typeof env !== "object" || env.kind !== SHARE_KIND) { say(t("carnet.err.notCarnet"), "err"); return; }
+  if (!env || typeof env !== "object" || env.kind !== CARNET_FILE_KIND) { say(t("carnet.err.notCarnet"), "err"); return; }
   if (!Carnet.isUnlocked()) return onLocked(t("carnet.err.locked"));
   share = { env, pv: null, config };
   $("imForm").reset();

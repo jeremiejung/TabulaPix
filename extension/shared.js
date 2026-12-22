@@ -87,6 +87,9 @@ function optionValue(id, values) {
   return new RegExp(def.pattern).test(raw) ? raw : def.default;
 }
 
+// Texte sans ses accents latins (diacritiques combinants U+0300-U+036F) : noms comparés, lieux du carnet.
+const foldMarks = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
 // Mots-clés sans accents ni caractères spéciaux (agences « ascii ») : accents retirés,
 // ligatures et ponctuation typographique remplacées, tout autre caractère non ASCII
 // remplacé par une espace.
@@ -517,7 +520,7 @@ async function applyNewAgencyDefaults() {
     // s'il a déjà un dossier du même nom, ses nouvelles agences y vont.
     const lang = typeof LANG === "string" ? LANG : "fr";
     // Nom comparé sans casse, accents ni pluriels : « Service Presse » = « Services presse ».
-    const norm = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map((w) => w.replace(/s$/, "")).join(" ");
+    const norm = (s) => foldMarks(s).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map((w) => w.replace(/s$/, "")).join(" ");
     const sameName = new Map(); // dossier livré → dossier de l'utilisateur du même nom
     for (const f of FOLDERS) {
       if (knownFolders.includes(f.id) || folders.some((x) => x.id === f.id)) continue;
@@ -572,7 +575,7 @@ function siteOf(url, options) {
 // accents, pluriels, drapeaux ni précision entre parenthèses (« Qwant Image 🇫🇷 » = « Qwant Images (FR) »).
 function sameAgencyBrand(builtin, custom, options) {
   const brand = (url) => { const h = hostOf(url, options); return h ? siteOfHost(h).split(".")[0] : null; };
-  const name = (s) => String(s || "").replace(/\([^)]*\)/g, " ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  const name = (s) => foldMarks(String(s || "").replace(/\([^)]*\)/g, " ")).toLowerCase()
     .split(/[^a-z0-9]+/).filter(Boolean).map((w) => w.replace(/s$/, "")).join(" ");
   const b = brand(builtin.url);
   return Boolean(b) && b === brand(custom.url) && Boolean(name(builtin.name)) && name(builtin.name) === name(custom.name);
@@ -633,6 +636,33 @@ const EXPORT_PARTS_KEY = "exportParts"; // dernier choix fait à l'export
 const CARNET_PART = "carnet"; // partie facultative : le carnet de photographes, chiffré (seulement s'il existe)
 const CONFIG_MAX_BYTES = 1024 * 1024; // code de partage
 const CONFIG_FILE_MAX_BYTES = 10 * 1024 * 1024; // fichier de configuration : chrome.storage.local tient 10 Mo en tout
+// Fichier choisi (configuration, carnet) : { data } (JSON lu), ou { error: "size" | "json" }. Taille vérifiée avant
+// la lecture : un fichier énorme ne fige pas la page.
+async function readJsonFile(file) {
+  if (file.size > CONFIG_FILE_MAX_BYTES) return { error: "size" };
+  try { return { data: JSON.parse(await file.text()) }; } catch (_) { return { error: "json" }; }
+}
+// Nom daté d'un fichier exporté : « tabulapix-config-AAAA-MM-JJ.json », « tabulapix-carnet-… ».
+const datedName = (kind) => `tabulapix-${kind}-${new Date().toISOString().slice(0, 10)}.json`;
+// Téléchargement d'un texte (aucun envoi nulle part).
+function downloadFile(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+// Copie dans le presse-papiers : vrai si c'est fait. timeout (ms) : sans réponse dans ce délai, compté comme un refus.
+async function copyText(text, { timeout = 0 } = {}) {
+  try {
+    const write = navigator.clipboard.writeText(text);
+    await (timeout ? Promise.race([write, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), timeout))]) : write);
+    return true;
+  } catch (_) { return false; }
+}
 const CARNET_ENVELOPE_MAX_B64 = 8 * 1024 * 1024; // données chiffrées d'un carnet importé (base64) : au-delà, l'écriture échouerait
 const CONFIG_FORMAT_VERSION_BASE = 8; // format écrit sans carnet : lisible tel quel par les versions publiées
 
@@ -643,14 +673,6 @@ const CONFIG_FORMAT_VERSION_BASE = 8; // format écrit sans carnet : lisible tel
 // Error("bad-envelope"). Sert à la page du carnet (avant de déchiffrer) et à l'import de configuration.
 function carnetEnvelopeParts(env) {
   const bad = () => new Error("bad-envelope");
-  const bytes = (str) => {
-    if (typeof str !== "string") throw bad();
-    let bin;
-    try { bin = atob(str); } catch (_) { throw bad(); }
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  };
   if (!env || typeof env !== "object" || (env.v !== 1 && env.v !== 2)) throw bad();
   const { kdf, cipher } = env;
   if (!kdf || !cipher || typeof kdf !== "object" || typeof cipher !== "object" || cipher.name !== "AES-GCM") throw bad();
@@ -658,7 +680,7 @@ function carnetEnvelopeParts(env) {
   if (env.v === 1 && (kdf.name !== "PBKDF2" || kdf.hash !== "SHA-256" || !int(kdf.iterations, 1, 2000000))) throw bad();
   if (env.v === 2 && (kdf.name !== "Argon2id" || !int(kdf.p, 1, 1) || !int(kdf.t, 1, 4) || !int(kdf.m, 8 * kdf.p, 131072))) throw bad();
   if (typeof env.data !== "string" || env.data.length > CARNET_ENVELOPE_MAX_B64) throw bad(); // avant atob : trop gros pour le stockage
-  const salt = bytes(kdf.salt), iv = bytes(cipher.iv), data = bytes(env.data);
+  const salt = base64ToBytes(kdf.salt), iv = base64ToBytes(cipher.iv), data = base64ToBytes(env.data);
   if (salt.length !== 16 || iv.length !== 12 || data.length < 16) throw bad();
   return { salt, iv, data };
 }
@@ -678,6 +700,7 @@ function cleanCarnetEnvelope(env) {
 // fichier de configuration qui ne contiendrait que le carnet. L'enveloppe est gardée telle quelle : elle s'ouvre avec
 // la phrase de ce fichier. Le serveur de cartes d'ici ne change pas (tiles: undefined), le carnet est activé.
 const CARNET_FILE_KIND = "tabulapix-carnet";
+const CARNET_PLAIN_KIND = "tabulapix-carnet-plain"; // fiches d'un code en clair, en mémoire seulement (jamais lu d'un fichier)
 function parseCarnetFileImport(file) {
   const envelope = cleanCarnetEnvelope(file);
   if (!envelope) return { error: "backup.carnet.fileBad" };
@@ -1307,6 +1330,9 @@ const SHARE_RE = /TabulaPix:(\d+):([A-Za-z0-9_-]{8,})/;
 // recherche de la fenêtre (renvoi au carnet), et dans le carnet (aperçu de l'import).
 const CARNET_CODE_PREFIX = "TabulaPix-carnet";
 const CARNET_CODE_RE = /TabulaPix-carnet:(\d+):([A-Za-z0-9_-]{8,})/;
+// Début d'un code, même tronqué : reconnu partout de la même façon (un code abîmé est dit, jamais cherché).
+const SHARE_HINT_RE = /TabulaPix:\d+:/;
+const CARNET_CODE_HINT_RE = /TabulaPix-carnet:\d+:/;
 const CARNET_PENDING_KEY = "carnetPendingCode"; // code collé dans les Options, en session, jusqu'à son aperçu dans le carnet
 // { code, at } : un code de fiches en clair n'attend pas plus que le temps d'ouvrir le carnet ; plus vieux, il est oublié.
 const CARNET_PENDING_MS = 10 * 60 * 1000;
@@ -1369,15 +1395,37 @@ async function gunzipBytes(bytes) {
   for (const p of parts) { out.set(p, at); at += p.length; }
   return out;
 }
+// Base64 de tout le projet (codes, adresses « emballées », enveloppe et clé de session du carnet). Par tranches de
+// 32 Kio : rapide même pour une enveloppe de plusieurs Mo. Le décodage lève Error("bad-envelope") sur un texte invalide.
 function bytesToBase64(bytes) {
   let bin = "";
-  for (const b of bytes) bin += String.fromCharCode(b);
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.slice(i, i + 0x8000));
   return btoa(bin);
 }
-const base64ToBytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+function base64ToBytes(str) {
+  if (typeof str !== "string") throw new Error("bad-envelope");
+  let bin;
+  try { bin = atob(str); } catch (_) { throw new Error("bad-envelope"); }
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
 // Base64 « URL » (lettres, chiffres, - et _, sans =) : pour les codes de partage.
 const toB64url = (bytes) => bytesToBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const fromB64url = (s) => { const t = s.replace(/-/g, "+").replace(/_/g, "/"); return base64ToBytes(t + "===".slice((t.length + 3) % 4)); };
+
+// Codes à coller (agences « TabulaPix:v:… », fiches « TabulaPix-carnet:v:… ») : JSON, gzip, puis base64 « URL ».
+const encodeCode = async (prefix, v, obj) => `${prefix}:${v}:${toB64url(await gzipBytes(new TextEncoder().encode(JSON.stringify(obj))))}`;
+// Texte collé → { v, obj }, { error: "newer" | "broken" }, ou null (pas un code). Toutes les vérifications d'un code
+// reçu sont ici : numéro de version, longueur, décompression bornée (1 Mo), UTF-8 strict, JSON.
+async function decodeCode(re, text, { max, min = 0 }) {
+  const m = String(text || "").match(re);
+  if (!m) return null;
+  const v = Number(m[1]);
+  if (v > max) return { error: "newer" };
+  if (v < min || m[2].length > CONFIG_MAX_BYTES) return { error: "broken" }; // compressé, il serait bien plus court
+  try { return { v, obj: JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(await gunzipBytes(fromB64url(m[2])))) }; } catch (_) { return { error: "broken" }; }
+}
 
 // Code d'une ou plusieurs agences (agencyIds), ou d'un dossier et de ses agences
 // visibles (folderId). Renvoie { code, agencies, name } ou null (rien à partager).
@@ -1397,21 +1445,16 @@ async function buildShareCode({ agencyIds, folderId }) {
   // À l'arrivée, les agences partagées sont cochées (comme une agence ajoutée à la main).
   agencies = agencies.map((a) => ({ ...a, checked: true, hidden: false }));
   const mini = { format: CONFIG_FORMAT, formatVersion: CONFIG_FORMAT_VERSION_BASE, minReaderVersion: 1, share: true, folders, agencies, removedBuiltins: [] };
-  const code = `${SHARE_PREFIX}:${SHARE_VERSION}:${toB64url(await gzipBytes(new TextEncoder().encode(JSON.stringify(mini))))}`;
+  const code = await encodeCode(SHARE_PREFIX, SHARE_VERSION, mini);
   return { code, agencies: agencies.length, name: folderId ? folders[0].name : agencies[0].name };
 }
 
 // Texte collé → résultat de parseConfigImport, { error }, ou null (pas un code).
 async function parseShareCode(text) {
-  const m = String(text || "").match(SHARE_RE);
-  if (!m) return null;
-  if (Number(m[1]) > SHARE_VERSION) return { error: "share.err.newer" };
-  if (m[2].length > CONFIG_MAX_BYTES) return { error: "share.err.broken" }; // compressé, il serait bien plus court
-  let file;
-  try {
-    const bytes = await gunzipBytes(fromB64url(m[2]));
-    file = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-  } catch (_) { return { error: "share.err.broken" }; }
+  const d = await decodeCode(SHARE_RE, text, { max: SHARE_VERSION });
+  if (!d) return null;
+  if (d.error) return { error: d.error === "newer" ? "share.err.newer" : "share.err.broken" };
+  const file = d.obj;
   if (!file || file.share !== true) return { error: "share.err.broken" };
   const result = parseConfigImport(file);
   if (result.error) return { error: result.error === "backup.err.newer" ? "share.err.newer" : "share.err.broken" };

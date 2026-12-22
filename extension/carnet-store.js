@@ -16,7 +16,6 @@
  */
 
 const Carnet = (() => {
-  const SHARE_KIND = "tabulapix-carnet"; // marque des fichiers exportés
   let sess = null; // null = verrouillé ; sinon { key, raw, salt, kdf } : la clé de la session et ce qui la décrit
   const SESSION_KEY = "carnetSessionKey"; // dans chrome.storage.session
   let savedAt = 0;
@@ -137,7 +136,7 @@ const Carnet = (() => {
     if (!force && savedAt && now - savedAt < 15000) return;
     savedAt = now;
     const { m, t, p } = sess.kdf;
-    chrome.storage.session.set({ [SESSION_KEY]: { k: carnetB64Encode(sess.raw), salt: carnetB64Encode(sess.salt), m, t, p, exp: lastActivity + api.LOCK_MS } }).catch(() => {});
+    chrome.storage.session.set({ [SESSION_KEY]: { k: bytesToBase64(sess.raw), salt: bytesToBase64(sess.salt), m, t, p, exp: lastActivity + api.LOCK_MS } }).catch(() => {});
   }
   function clearSession() {
     savedAt = 0;
@@ -230,9 +229,9 @@ const Carnet = (() => {
   // Import : le fichier doit être un carnet TabulaPix (kind) avant tout déchiffrement,
   // et son contenu une liste de fiches valables. Tout défaut : bad-envelope.
   async function openShared(env, filePass) {
-    if (!env || typeof env !== "object" || (env.kind !== SHARE_KIND && env.kind !== SHARE_KIND_PLAIN)) throw new Error("bad-envelope");
+    if (!env || typeof env !== "object" || (env.kind !== CARNET_FILE_KIND && env.kind !== CARNET_PLAIN_KIND)) throw new Error("bad-envelope");
     // Code en clair (carnet-share.js, parseCarnetCode) : les fiches telles quelles, passées par normalize comme le reste.
-    const list = env.kind === SHARE_KIND_PLAIN ? (Array.isArray(env.people) ? env.people : null) : await openList(env, filePass);
+    const list = env.kind === CARNET_PLAIN_KIND ? (Array.isArray(env.people) ? env.people : null) : await openList(env, filePass);
     if (!list) throw new Error("bad-envelope");
     const seen = new Set();
     return list.map((raw) => {
@@ -331,7 +330,7 @@ const Carnet = (() => {
       return enqueue(async () => {
         requireUnlocked();
         const env = await sealCarnet({ people: people.filter((p) => !ids || ids.includes(p.id)).map((p) => ({ ...p })) }, filePass);
-        return { kind: SHARE_KIND, ...env };
+        return { kind: CARNET_FILE_KIND, ...env };
       });
     },
 
@@ -463,9 +462,9 @@ const Carnet = (() => {
           if (api.LOCK_MS <= 0 || !(st.exp > Date.now())) throw new Error("expired");
           const env = await readEnvelope();
           if (!env || env.v !== 2 || env.kdf.salt !== st.salt || env.kdf.m !== st.m || env.kdf.t !== st.t || env.kdf.p !== st.p) throw new Error("stale");
-          const raw = carnetB64Decode(st.k);
+          const raw = base64ToBytes(st.k);
           if (raw.length !== 32) throw new Error("bad");
-          const s = { key: await carnetImportKey(raw), raw, salt: carnetB64Decode(st.salt), kdf: { m: st.m, t: st.t, p: st.p } };
+          const s = { key: await carnetImportKey(raw), raw, salt: base64ToBytes(st.salt), kdf: { m: st.m, t: st.t, p: st.p } };
           const list = await openPeopleKey(env, s);
           if (sess !== null) return true;
           sess = s; people = list; known = dataOf(env);

@@ -223,10 +223,8 @@ async function copyShareCode(what, msgEl) {
   let text, err = false;
   if (!share) text = t("share.nothing");
   else {
-    try {
-      await navigator.clipboard.writeText(share.code);
-      text = t(what.folderId ? "share.copied.folder" : "share.copied", { name: share.name, agencies: selCount(share.agencies) });
-    } catch (_) { text = t("share.copyFailed"); err = true; }
+    if (await copyText(share.code)) text = t(what.folderId ? "share.copied.folder" : "share.copied", { name: share.name, agencies: selCount(share.agencies) });
+    else { text = t("share.copyFailed"); err = true; }
   }
   if (msgEl === msg) return showMsg(text, err ? "err" : share ? "ok" : "info"); // sous le bouton de recherche : 15 s, puis replié
   flash(text, msgEl, err ? "err" : share ? "ok" : "info");

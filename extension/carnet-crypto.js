@@ -10,20 +10,7 @@
 // Réglages Argon2id : 64 Mio de mémoire, 3 passes, 1 voie ; sel de 16 octets, clé de 32 octets (AES-256).
 const CARNET_ARGON2 = { m: 65536, t: 3, p: 1 };
 
-function carnetB64Encode(bytes) {
-  let s = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-
-function carnetB64Decode(str) {
-  if (typeof str !== "string") throw new Error("bad-envelope");
-  let bin;
-  try { bin = atob(str); } catch (e) { throw new Error("bad-envelope"); }
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
+// Base64 : bytesToBase64 et base64ToBytes (shared.js).
 
 async function carnetDeriveKey(passphrase, salt, iterations, usage) {
   const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(passphrase), "PBKDF2", false, ["deriveKey"]);
@@ -48,7 +35,7 @@ const carnetImportKey = (raw) => crypto.subtle.importKey("raw", raw, { name: "AE
 async function sealCarnetWithKey(data, key, salt, { m, t, p }) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(data))));
-  return { v: 2, kdf: { name: "Argon2id", m, t, p, salt: carnetB64Encode(salt) }, cipher: { name: "AES-GCM", iv: carnetB64Encode(iv) }, data: carnetB64Encode(cipher) };
+  return { v: 2, kdf: { name: "Argon2id", m, t, p, salt: bytesToBase64(salt) }, cipher: { name: "AES-GCM", iv: bytesToBase64(iv) }, data: bytesToBase64(cipher) };
 }
 async function openCarnetWithKey(env, key) {
   const { iv, data } = carnetEnvelopeParts(env);
@@ -68,10 +55,10 @@ async function sealCarnet(data, passphrase, kdf = CARNET_ARGON2) {
   const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plain));
   return {
     v: v1 ? 1 : 2,
-    kdf: v1 ? { name: "PBKDF2", hash: "SHA-256", iterations: kdf, salt: carnetB64Encode(salt) }
-      : { name: "Argon2id", m: kdf.m, t: kdf.t, p: kdf.p, salt: carnetB64Encode(salt) },
-    cipher: { name: "AES-GCM", iv: carnetB64Encode(iv) },
-    data: carnetB64Encode(cipher),
+    kdf: v1 ? { name: "PBKDF2", hash: "SHA-256", iterations: kdf, salt: bytesToBase64(salt) }
+      : { name: "Argon2id", m: kdf.m, t: kdf.t, p: kdf.p, salt: bytesToBase64(salt) },
+    cipher: { name: "AES-GCM", iv: bytesToBase64(iv) },
+    data: bytesToBase64(cipher),
   };
 }
 

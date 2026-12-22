@@ -2,7 +2,7 @@
 let placesIndex = null;
 
 function normalizePlace(s) {
-  return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  return foldMarks(s).toLowerCase()
     .replace(/[-'’‘`]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
