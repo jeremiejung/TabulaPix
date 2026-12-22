@@ -50,16 +50,27 @@ async function openCarnet(ctx, id, errs, setup) {
   check('« Chiffrer avec une phrase » cochée d’office, phrase et confirmation, pas d’avertissement', box.seal && box.pass && box.warn && box.focus === 'shCodeSeal', JSON.stringify(box));
   await a.uncheck('#shCodeSeal');
   check('décochée : avertissement clair, plus de phrase', await a.isVisible('#shCodeWarn') && /Ce code n'est pas chiffré : toute personne qui le voit peut lire ces fiches\./.test(await a.textContent('#shCodeWarn')) && !(await a.isVisible('#shCodePass')));
+  // Presse-papiers relevé (rien n'est affiché : le code ne se lit que là).
+  await a.evaluate(() => { navigator.clipboard.writeText = async (v) => { window.clip = v; }; });
+  const copy = async () => {
+    await a.evaluate(() => { window.clip = ''; });
+    await a.click('#shCodeGo');
+    await a.waitForFunction(() => !document.getElementById('shareDialog').open, null, T);
+    return a.evaluate(() => ({ code: window.clip, msg: document.getElementById('bookMsg').textContent, shown: document.body.textContent.includes(window.clip), areas: document.querySelectorAll('#shareDialog textarea').length }));
+  };
+  check('un seul bouton, « Copier le code »', (await a.textContent('#shCodeGo')) === 'Copier le code' && !(await a.$('#shCodeCopy')) && !(await a.$('#shCodeText')));
+  const c1 = await copy();
+  const plain = c1.code;
+  check('en clair : « TabulaPix-carnet:1: » dans le presse-papiers, fenêtre fermée, code jamais affiché', /^TabulaPix-carnet:1:[A-Za-z0-9_-]+$/.test(plain) && plain.length < 1200 && !c1.shown && !c1.areas, plain.slice(0, 40));
+  check('en clair : « Code copié dans le presse-papiers »', c1.msg === 'Code copié dans le presse-papiers', c1.msg);
+  // Presse-papiers refusé : dit, la fenêtre reste ouverte.
+  await card('Zylberstein').locator('.share').click(); await a.click('#shCode'); await a.uncheck('#shCodeSeal');
+  await a.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error('non'); }; });
   await a.click('#shCodeGo');
-  await a.waitForSelector('#shCodeOut:not([hidden])', T);
-  const plain = await a.inputValue('#shCodeText');
-  check('code en clair : « TabulaPix-carnet:1: », compact, bouton « Copier »', /^TabulaPix-carnet:1:[A-Za-z0-9_-]+$/.test(plain) && plain.length < 1200 && await a.isVisible('#shCodeCopy'), plain.length + ' ' + plain.slice(0, 40));
-  await a.click('#shCodeCopy');
-  await a.waitForFunction(() => document.getElementById('shCodeDone').textContent.length > 0, null, T);
-  check('« Copier » : dit', /Code copié|copiez-le au clavier/.test(await a.textContent('#shCodeDone')), await a.textContent('#shCodeDone'));
+  await a.waitForFunction(() => document.getElementById('shCodeMsg').textContent.length > 0, null, T);
+  check('copie refusée : dit dans la fenêtre, qui reste ouverte', /Copie refusée/.test(await a.textContent('#shCodeMsg')) && await a.evaluate(() => document.getElementById('shareDialog').open));
+  await a.evaluate(() => { navigator.clipboard.writeText = async (v) => { window.clip = v; }; });
   await a.keyboard.press('Escape');
-  await a.waitForTimeout(150);
-  check('fenêtre fermée : le code ne reste pas dans la page', await a.inputValue('#shCodeText') === '', JSON.stringify(await a.evaluate(() => [document.getElementById('shareDialog').open, document.activeElement.id])));
 
   // Deux fiches (« Sélectionner »), code chiffré.
   await a.click('#selBtn');
@@ -69,14 +80,13 @@ async function openCarnet(ctx, id, errs, setup) {
   await a.fill('#shCodePass', 'court'); await a.click('#shCodeGo');
   check('phrase trop courte : dit', /12/.test(await a.textContent('#shCodeMsg')), await a.textContent('#shCodeMsg'));
   await a.fill('#shCodePass', CODEPASS); await a.fill('#shCodePass2', CODEPASS + 'x'); await a.click('#shCodeGo');
-  check('confirmation différente : dit', (await a.textContent('#shCodeMsg')).length > 0 && await a.inputValue('#shCodeText') === '');
-  await a.fill('#shCodePass2', CODEPASS); await a.click('#shCodeGo');
-  await a.waitForSelector('#shCodeOut:not([hidden])', T);
-  const sealed = await a.inputValue('#shCodeText');
-  check('code chiffré : « TabulaPix-carnet:2: », sans aucun nom en clair', /^TabulaPix-carnet:2:[A-Za-z0-9_-]+$/.test(sealed) && !/Zylberstein|Keita/.test(sealed), sealed.slice(0, 40));
-  check('code créé : la phrase ne reste pas dans les champs', await a.inputValue('#shCodePass') === '' && await a.inputValue('#shCodePass2') === '');
-  if (SHOTS) await a.screenshot({ path: SHOTS + '/v11-share-code.png' });
-  await a.keyboard.press('Escape');
+  check('confirmation différente : dit, fenêtre ouverte', (await a.textContent('#shCodeMsg')).length > 0 && await a.evaluate(() => document.getElementById('shareDialog').open));
+  await a.fill('#shCodePass2', CODEPASS);
+  const c2 = await copy();
+  const sealed = c2.code;
+  check('code chiffré : « TabulaPix-carnet:2: » copié, sans aucun nom en clair, fenêtre fermée', /^TabulaPix-carnet:2:[A-Za-z0-9_-]+$/.test(sealed) && !/Zylberstein|Keita/.test(sealed) && !c2.shown, sealed.slice(0, 40));
+  check('code chiffré : la phrase est à transmettre à part (dit)', c2.msg === 'Code chiffré copié : transmettez la phrase à part.', c2.msg);
+  check('la phrase ne reste pas dans les champs', await a.inputValue('#shCodePass') === '' && await a.inputValue('#shCodePass2') === '');
   await a.click('#selBtn');
 
   // Profil B : celui qui reçoit.
@@ -92,6 +102,7 @@ async function openCarnet(ctx, id, errs, setup) {
   await b.waitForSelector('#importDialog[open] #imPreview:not([hidden])', T);
   const pv = await b.evaluate(() => ({ sum: document.getElementById('imSummary').textContent, where: document.getElementById('where').value, focus: document.activeElement.id }));
   check('code en clair collé : aperçu de l’import (Ajouter par défaut), champ vidé', /1 fiche ajoutée|Ana Zylberstein/.test(pv.sum) && pv.where === '' && pv.focus === 'imAdd', JSON.stringify(pv));
+  check('import d’un code : « Ajouter » seulement, pas de « Remplacer »', await b.isHidden('#imReplace') && await b.isHidden('#imReplaceGo') && !/Remplacer/.test(await b.innerText('#imPreview')));
   await b.click('#imAdd'); await b.waitForTimeout(400);
   const afterPlain = await b.evaluate(() => Carnet.list());
   check('aller-retour en clair : la fiche arrive à l’identique', pick(afterPlain, 'Zylberstein') === pick(original, 'Zylberstein') && afterPlain.length === 2, pick(afterPlain, 'Zylberstein'));
@@ -104,6 +115,7 @@ async function openCarnet(ctx, id, errs, setup) {
   check('mauvaise phrase : refusée, rien d’écrit', !(await b.isVisible('#imPreview')) && (await names()) === 'Déjà-là,Zylberstein', await b.textContent('#imMsg'));
   await b.fill('#imPass', CODEPASS); await b.click('#imGo');
   await b.waitForSelector('#imPreview:not([hidden])', T);
+  check('code chiffré : pas de « Remplacer » non plus', await b.isHidden('#imReplace'));
   await b.click('#imAdd'); await b.waitForTimeout(400);
   check('aller-retour chiffré, plusieurs fiches : Keita ajoutée, Zylberstein pas en double', (await names()) === 'Déjà-là,Keita,Zylberstein', await names());
 
@@ -139,7 +151,7 @@ async function openCarnet(ctx, id, errs, setup) {
   });
   await b.click('#shCode'); await b.uncheck('#shCodeSeal'); await b.click('#shCodeGo');
   await b.waitForFunction(() => document.getElementById('shCodeMsg').textContent.length > 0, null, T);
-  check('trop de fiches : « Trop de fiches pour un code : utilisez le fichier chiffré. », pas de code', /Trop de fiches pour un code : utilisez le fichier/.test(await b.textContent('#shCodeMsg')) && await b.inputValue('#shCodeText') === '', await b.textContent('#shCodeMsg'));
+  check('trop de fiches : « Trop de fiches pour un code : utilisez le fichier chiffré. », fenêtre ouverte', /Trop de fiches pour un code : utilisez le fichier/.test(await b.textContent('#shCodeMsg')) && await b.evaluate(() => document.getElementById('shareDialog').open), await b.textContent('#shCodeMsg'));
   await b.keyboard.press('Escape');
 
   // Recherche de la fenêtre (profil B) : code de fiches reconnu, pas de recherche, renvoi au carnet.
@@ -162,6 +174,30 @@ async function openCarnet(ctx, id, errs, setup) {
   await B.sw.evaluate(() => chrome.storage.local.set({ carnetEnabled: false }));
   await w.fill('#q', sealed); await w.waitForSelector('#carnetCodeNote:not([hidden])', T);
   check('carnet désactivé : dire de l’activer dans les Options, sans bouton', /activez le carnet de photographes dans les Options/.test(await w.textContent('#carnetCodeText')) && await w.isHidden('#carnetCodeOpen'));
+
+  // Options : « Coller un code de partage » accepte un code de fiches.
+  const o = await B.ctx.newPage(); o.on('pageerror', (e) => errs.push(e.message));
+  await o.goto(`chrome-extension://${B.id}/popup.html`); await o.waitForSelector('#list li', T); await o.click('#settings'); await o.waitForTimeout(300);
+  await o.fill('#shareCodeInput', plain);
+  await o.waitForFunction(() => document.getElementById('backupMsg').textContent.length > 0, null, T);
+  check('Options, carnet désactivé : « Activez d’abord le carnet de photographes. »', (await o.textContent('#backupMsg')) === "Activez d'abord le carnet de photographes." && !(await B.sw.evaluate(() => chrome.storage.session.get('carnetPendingCode'))).carnetPendingCode, await o.textContent('#backupMsg'));
+  await B.sw.evaluate(() => chrome.storage.local.set({ carnetEnabled: true }));
+  for (const x of B.ctx.pages()) if (x.url().endsWith('/carnet.html')) await x.close();
+  const [tab] = await Promise.all([B.ctx.waitForEvent('page'), o.fill('#shareCodeInput', sealed)]);
+  tab.on('pageerror', (e) => errs.push(e.message));
+  await tab.waitForLoadState();
+  await tab.waitForSelector('body:not(.locked), #lockView:not([hidden])', T);
+  if (await tab.isVisible('#lockView')) { await tab.fill('#pass1', PASS); await tab.click('#lockGo'); }
+  await tab.waitForSelector('#importDialog[open] #imAsk:not([hidden])', T);
+  check('Options : code chiffré → onglet du carnet, phrase du code demandée', (await tab.textContent('#imPassLabel')) === 'Phrase secrète du code');
+  await tab.fill('#imPass', CODEPASS); await tab.click('#imGo'); await tab.waitForSelector('#imPreview:not([hidden])', T);
+  check('Options : aperçu de l’import, sans « Remplacer »', await tab.isHidden('#imReplace') && await tab.isVisible('#imAdd'));
+  check('code en attente retiré', !(await B.sw.evaluate(() => chrome.storage.session.get('carnetPendingCode'))).carnetPendingCode);
+  await tab.click('#imCancel');
+  // Carnet déjà ouvert : l'aperçu s'ouvre tout de suite.
+  await o.fill('#shareCodeInput', plain);
+  await tab.waitForSelector('#importDialog[open] #imPreview:not([hidden])', T);
+  check('Options, carnet déjà ouvert : aperçu immédiat, clé retirée', await tab.isHidden('#imReplace') && !(await B.sw.evaluate(() => chrome.storage.session.get('carnetPendingCode'))).carnetPendingCode);
 
   check('aucune erreur de page', errs.length === 0, errs.join(' | '));
   await A.ctx.close(); await B.ctx.close();

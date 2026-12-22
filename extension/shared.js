@@ -1306,6 +1306,7 @@ const SHARE_RE = /TabulaPix:(\d+):([A-Za-z0-9_-]{8,})/;
 // recherche de la fenêtre (renvoi au carnet), et dans le carnet (aperçu de l'import).
 const CARNET_CODE_PREFIX = "TabulaPix-carnet";
 const CARNET_CODE_RE = /TabulaPix-carnet:(\d+):([A-Za-z0-9_-]{8,})/;
+const CARNET_PENDING_KEY = "carnetPendingCode"; // code collé dans les Options, en session, jusqu'à son aperçu dans le carnet
 const CARNET_CODE_MAX = 30000; // caractères d'un code créé : au-delà, le fichier (une messagerie coupe un message plus long)
 // Agence qui vaut la peine d'être partagée : ajoutée, ou fournie modifiée
 // (une agence fournie telle quelle, le collègue l'a déjà).

@@ -688,8 +688,8 @@ html.sel-editing #go { display: none; }
 @media (forced-colors: active) { .cd { background: ButtonFace !important; color: ButtonText !important; border-color: ButtonText !important; } .cd::before { inset: auto auto 0 0; height: 3px; background: Highlight; forced-color-adjust: none; } }
 
 /* Import : le carnet de photographes du fichier (chiffré), à part des autres parties */
-.import-carnet { margin: 0 0 8px; padding-top: 6px; border-top: 1px solid var(--line); }
-.import-carnet > .help { margin: 0; font-size: 12.5px; color: CanvasText; }
+.import-carnet[hidden], .import-carnet [hidden] { display: none; }
+.import-carnet p.help { margin: 0; font-size: 12px; }
 .replace-box.share-mode .import-carnet { display: none; }
 .export-carnet-help { margin: 0 0 4px 22px; }
 /* Mot à taper avant un effacement définitif (« EFFACER ») */

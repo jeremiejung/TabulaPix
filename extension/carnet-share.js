@@ -147,8 +147,6 @@ function showCodeBox() {
   $("shCodeBox").hidden = false;
   $("shCodeBox").reset();
   $("shCodeMsg").textContent = "";
-  $("shCodeText").value = "";
-  $("shCodeDone").textContent = "";
   renderCodeBox();
   $("shCodeSeal").focus();
 }
@@ -156,49 +154,40 @@ function renderCodeBox() {
   const sealed = $("shCodeSeal").checked;
   $("shCodePassRow").hidden = !sealed;
   $("shCodeWarn").hidden = sealed;
-  const made = Boolean($("shCodeText").value);
-  $("shCodeOut").hidden = !made;
-  $("shCodeCopy").hidden = !made;
-  $("shCodeGo").hidden = made;
-}
-function resetCode() { // l'option ou la phrase change : le code créé ne vaut plus
-  if (!$("shCodeText").value) return;
-  $("shCodeText").value = ""; $("shCodeDone").textContent = "";
-  renderCodeBox();
 }
 
+// « Copier le code » : le code est créé, mis dans le presse-papiers (jamais affiché) et la fenêtre se ferme.
+// Une erreur (phrase, taille, presse-papiers refusé) reste dans la fenêtre.
 async function onMakeCode(e) {
   e.preventDefault();
   const sealed = $("shCodeSeal").checked, pass = $("shCodePass").value, msg = $("shCodeMsg");
   if (sealed && pass.length < MIN_PASS) { msg.textContent = t("carnet.err.short"); $("shCodePass").focus(); return; }
   if (sealed && pass !== $("shCodePass2").value) { msg.textContent = t("carnet.err.mismatch"); $("shCodePass2").focus(); return; }
   if (!Carnet.isUnlocked()) { closeShare(); return onLocked(t("carnet.err.locked")); }
-  const btn = $("shCodeGo"), text = btn.textContent;
+  const btn = $("shCodeGo"), text = btn.textContent, ids = shareIds;
+  // Fenêtre fermée (Échap, Retour, verrou) pendant le chiffrement : rien n'est copié.
+  const gone = () => !$("shareDialog").open || $("shCodeBox").hidden || shareIds !== ids;
   btn.disabled = true; btn.textContent = t("carnet.code.working"); msg.textContent = "";
-  let r;
-  try { r = await buildCarnetCode(shareIds, sealed ? pass : null); } catch (err) {
+  try {
+    const r = await buildCarnetCode(ids, sealed ? pass : null);
+    if (!Carnet.isUnlocked()) { closeShare(); return onLocked(t("carnet.err.locked")); }
+    if (gone()) return;
+    if (r.error) { msg.textContent = t(r.error); return; }
+    // Presse-papiers sans réponse (fenêtre sans focus…) : au bout d'une seconde, comme un refus.
+    const late = new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 1000));
+    try { await Promise.race([navigator.clipboard.writeText(r.code), late]); } catch { msg.textContent = t("carnet.code.copyFail"); return; }
+  } catch (err) {
     if (err && err.message === "locked") { closeShare(); return onLocked(t("carnet.err.locked")); }
     msg.textContent = errText(err, "export");
     return;
   } finally { btn.disabled = false; btn.textContent = text; }
-  if (!Carnet.isUnlocked()) { closeShare(); return onLocked(t("carnet.err.locked")); }
-  if (r.error) { msg.textContent = t(r.error); return; }
-  $("shCodeText").value = r.code;
-  $("shCodePass").value = ""; $("shCodePass2").value = ""; // la phrase ne reste pas dans la fenêtre
-  renderCodeBox();
-  $("shCodeCopy").focus();
+  $("shCodeBox").reset(); // la phrase ne reste pas dans la page
+  $("shareDialog").close();
+  say(t(sealed ? "carnet.code.copiedSealed" : "carnet.code.copied"), "ok");
 }
 
-async function copyCode() {
-  const el = $("shCodeText");
-  // Presse-papiers sans réponse (fenêtre sans focus…) : au bout d'une seconde, comme un refus.
-  const late = new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 1000));
-  try { await Promise.race([navigator.clipboard.writeText(el.value), late]); $("shCodeDone").textContent = t("carnet.code.copied"); } catch {
-    el.select(); $("shCodeDone").textContent = t("carnet.code.copyHand"); // presse-papiers refusé : le code est sélectionné
-  }
-}
-
-// Code collé dans « Lieu ou nom » : aperçu de l'import, comme un fichier (phrase demandée s'il est chiffré).
+// Code collé (dans « Lieu ou nom » ou dans les Options) : aperçu de l'import, comme un fichier (phrase demandée s'il est
+// chiffré), mais « Ajouter » seulement : « Remplacer » n'est jamais proposé pour un code.
 async function importCode(text) {
   const r = await parseCarnetCode(text);
   if (!r) return false;
@@ -240,6 +229,9 @@ function namesText(list) {
 }
 
 function renderPreview(pv) {
+  const fromCode = Boolean(share && share.code);
+  $("imReplace").hidden = fromCode;
+  $("imAddHelp").textContent = t(fromCode ? "carnet.code.addHelp" : "carnet.share.addHelp");
   const ul = $("imSummary");
   ul.textContent = "";
   const line = (key, n, names) => {
@@ -333,7 +325,7 @@ function askReplace() {
 }
 
 async function applyShare(mode) {
-  if (!share || !share.pv) return;
+  if (!share || !share.pv || (share.code && mode !== "add")) return;
   const { env, pass, pv, config } = share, fromCode = Boolean(share.code), msg = $("imMsg");
   const btns = ["imAdd", "imReplace", "imReplaceGo"].map($);
   btns.forEach((b) => { b.disabled = true; });
@@ -362,15 +354,13 @@ function wireShare() {
   $("shGet").addEventListener("click", downloadShared);
   $("shCode").addEventListener("click", showCodeBox);
   $("shCodeBox").addEventListener("submit", onMakeCode);
-  $("shCodeSeal").addEventListener("change", () => { resetCode(); renderCodeBox(); });
-  $("shCodePass").addEventListener("input", resetCode);
-  $("shCodeCopy").addEventListener("click", copyCode);
+  $("shCodeSeal").addEventListener("change", () => { $("shCodeMsg").textContent = ""; renderCodeBox(); });
   $("shCodeBack").addEventListener("click", () => { $("shCodeBox").hidden = true; $("shChoose").hidden = false; $("shCode").focus(); });
   $("shBack").addEventListener("click", () => { $("shVcf").hidden = true; $("shChoose").hidden = false; $("shPlain").focus(); });
   $("shCancel").addEventListener("click", () => $("shareDialog").close());
   $("shareDialog").addEventListener("close", () => { // aucun nom, aucun code ni phrase ne reste dans la page
     $("shWho").textContent = "";
-    $("shCodeBox").reset(); $("shCodeText").value = ""; $("shCodeMsg").textContent = ""; $("shCodeDone").textContent = "";
+    $("shCodeBox").reset(); $("shCodeMsg").textContent = "";
   });
   $("exForm").addEventListener("submit", onExport);
   $("exCancel").addEventListener("click", () => $("exportDialog").close());

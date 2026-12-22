@@ -74,7 +74,7 @@ const T = { timeout: 15000 };
   // Même carnet ici : la boîte le dit au lieu de « Cochez au moins un élément ».
   await importPath(pathA);
   check('(a) même carnet ici : « déjà celui de cet ordinateur »', /déjà celui de cet ordinateur/.test(await p.textContent('#importConfirmText')) && await p.isDisabled('#importOk'), await p.textContent('#importConfirmText'));
-  check('(a) carnet seul : ni mode ni parties à choisir', await p.evaluate(() => document.querySelector('#importConfirm .import-mode').hidden && document.querySelector('#importConfirm .import-parts').hidden));
+  check('(a) carnet seul : ni mode ni parties à choisir', await p.evaluate(() => document.querySelector('#importConfirm .import-mode').hidden && document.getElementById('importParts').hidden && document.querySelector('#importConfirm .import-parts > legend').hidden));
   await p.click('#importCancel');
   await sw.evaluate(() => chrome.storage.local.remove('carnet'));
   await importPath(pathA);
@@ -92,6 +92,8 @@ const T = { timeout: 15000 };
   await openSettings();
   await p.setInputFiles('#importFile', { name: 'tabulapix-carnet.json', mimeType: 'application/json', buffer: shareBuf });
   await p.waitForSelector('#importConfirm:not([hidden])', T); await p.waitForTimeout(200);
+  check('(b) autre carnet ici : « Carnet de photographes et ses réglages » proposée, non cochée', await p.isVisible('#importCarnetPart') && !(await p.isChecked('#importCarnetPart')) && await p.isHidden('#importCarnetReplaceRow') && await p.isDisabled('#importOk'));
+  await p.check('#importCarnetPart'); await p.waitForTimeout(150);
   const bx = await p.evaluate(() => ({ row: !document.getElementById('importCarnetReplaceRow').hidden, checked: document.getElementById('importCarnetReplace').checked, text: document.getElementById('importConfirmText').textContent, dis: document.getElementById('importOk').disabled }));
   check('(b) carnet ici : « Remplacer le carnet de cet ordinateur » non cochée, et la boîte dit de la cocher', bx.row && !bx.checked && bx.dis && /cochez « Remplacer le carnet/.test(bx.text), JSON.stringify(bx));
   await p.check('#importCarnetReplace'); await p.waitForTimeout(150);
@@ -137,7 +139,7 @@ const T = { timeout: 15000 };
 
   // Fichier complet avec un autre carnet, « Remplacer le carnet » cochée en mode Ajouter : bouton rouge, et dit.
   await importPath(path);
-  await p.check('#importCarnetReplace'); await p.waitForTimeout(150);
+  await p.check('#importCarnetPart'); await p.check('#importCarnetReplace'); await p.waitForTimeout(150);
   const full = await p.evaluate(() => ({ title: document.getElementById('importTitleText').textContent, text: document.getElementById('importConfirmText').textContent, ok: document.getElementById('importOk').textContent, cls: document.getElementById('importOk').className, role: document.getElementById('importConfirm').getAttribute('role') }));
   check('fichier complet, carnet remplacé (mode Ajouter) : bouton rouge et la ligne qui le dit', full.cls === 'danger' && /sera aussi remplacé par celui du fichier/.test(full.text), JSON.stringify(full));
   // Mode « Remplacer » choisi pour un fichier : le fichier suivant repart en « Ajouter ».

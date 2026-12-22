@@ -192,14 +192,8 @@
       </div>
       <p id="shCodeWarn" class="sh-warn" data-i18n="carnet.code.plainWarn" hidden>Ce code n'est pas chiffré : toute personne qui le voit peut lire ces fiches.</p>
       <p id="shCodeMsg" class="status err" role="alert"></p>
-      <div id="shCodeOut" hidden>
-        <label for="shCodeText" class="lbl" data-i18n="carnet.code.out">Code à coller dans le carnet de la personne</label>
-        <textarea id="shCodeText" readonly rows="4" spellcheck="false"></textarea>
-        <p id="shCodeDone" class="status ok" role="status"></p>
-      </div>
       <div class="acts">
-        <button id="shCodeGo" type="submit" class="primary pix-go" data-i18n="carnet.code.make">Créer le code</button>
-        <button id="shCodeCopy" type="button" class="primary pix-go" data-i18n="carnet.code.copy" hidden>Copier</button>
+        <button id="shCodeGo" type="submit" class="primary pix-go" data-i18n="carnet.code.make">Copier le code</button>
         <button id="shCodeBack" type="button" class="secondary" data-i18n="carnet.share.back">Retour</button>
       </div>
     </form>
@@ -241,7 +235,7 @@
       </div>
       <div id="imPreview" hidden>
         <ul id="imSummary" class="summary"></ul>
-        <p class="help small" data-i18n="carnet.share.addHelp"></p>
+        <p id="imAddHelp" class="help small"></p>
         <div class="acts">
           <button id="imAdd" type="button" class="primary pix-go" aria-describedby="imSummary" data-i18n="carnet.share.add">Ajouter</button>
           <button id="imReplace" type="button" class="secondary" data-i18n="carnet.share.replace">Remplacer</button>

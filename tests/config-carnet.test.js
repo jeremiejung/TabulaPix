@@ -99,6 +99,8 @@ const T = { timeout: 15000 };
   const withAgency = JSON.parse(JSON.stringify(file));
   withAgency.agencies.push({ id: 'custom-maison', builtin: false, name: 'Maison', url: 'https://maison.example/s?q={q}', checked: true });
   await importFile(withAgency);
+  check('import avec un autre carnet ici : la case du carnet n’est pas cochée d’office', !(await p.isChecked('#importCarnetPart')));
+  await p.check('#importCarnetPart'); await p.waitForTimeout(150);
   const box2 = await p.evaluate(() => { const b = document.getElementById('importCarnetReplace'); return { shown: !document.getElementById('importCarnetReplaceRow').hidden, checked: b.checked, text: document.getElementById('importCarnetReplaceRow').textContent, note: !document.getElementById('importCarnetNew').hidden }; });
   check('import avec un carnet ici : « Remplacer le carnet de cet ordinateur », non cochée, avec l’avertissement', box2.shown && !box2.checked && !box2.note && /Remplacer le carnet de cet ordinateur/.test(box2.text) && /il faudra la phrase secrète du carnet exporté ; celui d'ici sera remplacé/.test(box2.text), JSON.stringify(box2));
   await p.click('#importOk'); await p.waitForTimeout(800);
@@ -108,7 +110,7 @@ const T = { timeout: 15000 };
   await c.goto(CAR); await c.waitForSelector('#lockView:not([hidden])', T);
   await c.fill('#pass1', PASS2); await c.click('#lockGo'); await c.waitForSelector('body:not(.locked)', T);
   await importFile(file);
-  await p.check('#importCarnetReplace'); await p.waitForTimeout(150);
+  await p.check('#importCarnetPart'); await p.check('#importCarnetReplace'); await p.waitForTimeout(150);
   check('avec la case : « Exporter d’abord » est proposé', await p.isVisible('#importExport'));
   await p.click('#importOk'); await p.waitForTimeout(1000);
   check('avec la case : carnet remplacé par celui du fichier', (await all()).carnet.data === env1.data);
@@ -155,6 +157,7 @@ const T = { timeout: 15000 };
   const msgOther = await p.textContent('#backupMsg');
   check('bilan : serveur de cartes nommé, et comment rallumer le carnet', /restauré[^.]*avec le serveur de cartes : tiles\.example\.org/.test(msgOther) && /Cochez Carnet de photographes dans les Options pour l'ouvrir\./.test(msgOther) && (await all()).carnetEnabled === false && (await all()).carnetTiles === other.carnet.tiles, msgOther);
   await importFile(other); // un carnet existe maintenant : l'aide de « Remplacer » nomme aussi le serveur
+  if (!(await p.isChecked('#importCarnetPart'))) await p.check('#importCarnetPart');
   check('aide de « Remplacer » : serveur de cartes nommé', /celui d'ici sera remplacé, avec le serveur de cartes : tiles\.example\.org/.test(await p.textContent('#importCarnetReplaceRow')), await p.textContent('#importCarnetReplaceRow'));
   await p.click('#importCancel');
 

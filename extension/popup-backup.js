@@ -248,43 +248,46 @@ function renderImportChoice() {
   // Carnet de photographes du fichier : restauré s'il n'y en a pas ici ; sinon, remplacé seulement si la case est cochée.
   const fc = pendingImport.carnet, local = importCurrent[CARNET_KEY];
   const sameCarnet = Boolean(fc && local && local.data === fc.envelope.data);
-  // Même carnet ici : il n'est pas réécrit, mais ses réglages du fichier (s'ils diffèrent) sont proposés, cochés.
-  const setDiff = sameCarnet ? carnetSettingsDiff(fc, importCurrent) : null;
+  // Une seule case « Carnet de photographes et ses réglages » : décochée, ni le carnet ni ses réglages ne bougent.
+  const taken = Boolean(fc) && $id("importCarnetPart").checked;
+  // Carnet gardé ici (le même, ou un autre sans « Remplacer ») : les réglages du fichier qui diffèrent sont repris.
+  const setDiff = fc && local !== undefined ? carnetSettingsDiff(fc, importCurrent) : null;
+  const replaced = taken && local !== undefined && !sameCarnet && $id("importCarnetReplace").checked;
   const carnetBox = $id("importCarnet");
   carnetBox.hidden = !fc || (sameCarnet && carnetOnlyFile(fc) && !setDiff);
   $id("importCarnetSame").hidden = !sameCarnet;
   $id("importCarnetSame").textContent = sameCarnet ? t(setDiff ? "backup.carnet.sameSettings" : "backup.carnet.sameKept") : "";
-  $id("importCarnetSetRow").hidden = !setDiff;
-  $id("importCarnetSetHelp").textContent = setDiff ? carnetSettingsList(setDiff) : "";
-  $id("importCarnetNew").hidden = !fc || local !== undefined;
-  $id("importCarnetSettings").hidden = !fc || sameCarnet || !carnetSettingsText(fc);
-  $id("importCarnetSettings").textContent = fc ? carnetSettingsText(fc) : "";
+  $id("importCarnetNew").hidden = !taken || local !== undefined;
+  const listed = !taken ? "" : local === undefined || replaced ? carnetSettingsText(fc)
+    : setDiff ? t("backup.carnet.settings", { list: carnetSettingsList(setDiff) }) : "";
+  $id("importCarnetSettings").hidden = !listed;
+  $id("importCarnetSettings").textContent = listed;
   // Fichier sans aucune autre partie (carnet seul) : ni mode ni parties à choisir, seulement le carnet.
   const carnetOnly = Boolean(fc && pendingImport.contains && !pendingImport.contains.length);
   importConfirm.querySelector(".import-mode").hidden = carnetOnly;
-  importConfirm.querySelector(".import-parts").hidden = carnetOnly;
-  $id("importCarnetReplaceRow").hidden = !fc || local === undefined || sameCarnet;
+  for (const el of importConfirm.querySelectorAll(".import-parts > legend, #importParts")) el.hidden = carnetOnly;
+  if (carnetOnly) $id("importSettings").hidden = true;
+  $id("importCarnetReplaceRow").hidden = !taken || local === undefined || sameCarnet;
   if (fc) {
     $id("importCarnetNew").textContent = withTilesHost(t("backup.carnet.new"), fc.tiles);
     $id("importCarnetReplaceRow").querySelector(".help").textContent = withTilesHost(t("backup.carnet.replace.help"), fc.tiles);
   }
-  const carnet = !fc ? null : sameCarnet ? (setDiff && $id("importCarnetSet").checked ? "settings" : null)
-    : local === undefined ? "restore" : $id("importCarnetReplace").checked ? "replace" : null;
+  const carnet = !taken ? null : local === undefined ? "restore" : replaced ? "replace" : setDiff ? "settings" : null;
   importChoice = { mode, parts, settings: pick, carnet };
   $id("importExport").hidden = (add && carnet !== "replace") || Boolean(pendingImport.share); // Remplacer : de quoi garder la configuration actuelle
   if (carnet) changes += 1; // le carnet à écrire compte comme un changement
   // Rien de coché mais un carnet dans le fichier : dire pourquoi il n'est pas pris (déjà le même ici, ou case à cocher).
   // Fichier du carnet seul : la phrase seule ; sinon, ajoutée au message habituel.
-  const carnetWhy = !fc || carnet ? "" : sameCarnet ? t(setDiff ? "backup.carnet.sameUntick" : "backup.carnet.same") : t("backup.carnet.tick");
+  const carnetWhy = !fc || carnet ? "" : sameCarnet && !setDiff ? t("backup.carnet.same") : t(taken ? "backup.carnet.tick" : "backup.carnet.untaken");
   const nothing = !parts.length && !carnet ? (carnetOnly && carnetWhy ? carnetWhy : [t("backup.nothing"), carnetWhy].filter(Boolean).join(" "))
     : !changes ? t(pendingImport.share ? "share.add.nothing" : add ? "backup.add.nothing" : "backup.replace.nothing") : "";
   const replacing = carnet === "replace"; // le carnet d'ici sera écrasé : bouton rouge, et dit
   const ok = $id("importOk");
   if (carnetOnly) {
     // Carnet seul : titre, texte et bouton du carnet, quel que soit le mode.
-    const only = carnet === "settings" ? "settings" : replacing ? "replace" : "restore";
+    const only = carnet === "settings" ? "settings" : replacing || (local !== undefined && !sameCarnet) ? "replace" : "restore";
     $id("importTitleText").textContent = t({ settings: "backup.carnetOnly.settingsTitle", replace: "backup.carnetOnly.replaceTitle", restore: "backup.carnetOnly.title" }[only]);
-    $id("importConfirmText").textContent = nothing || t({ settings: "backup.carnetOnly.settingsText", replace: "backup.carnetOnly.replaceText", restore: "backup.carnetOnly.restoreText" }[only]);
+    $id("importConfirmText").textContent = nothing || t({ settings: sameCarnet ? "backup.carnetOnly.settingsText" : "backup.carnetOnly.settingsOther", replace: "backup.carnetOnly.replaceText", restore: "backup.carnetOnly.restoreText" }[only]);
     ok.textContent = t({ settings: "backup.carnetOnly.settingsOk", replace: "backup.carnetOnly.replaceOk", restore: "backup.carnetOnly.restoreOk" }[only]);
   } else {
     $id("importConfirmText").textContent = nothing || (t(pendingImport.share ? "share.add.text" : add ? "backup.add.text" : "backup.replace.text") + (replacing ? " " + t("backup.carnet.willReplace") : ""));
@@ -374,7 +377,13 @@ async function showImportConfirm(result, { focus = true } = {}) {
   $id("importParts").querySelector('.import-part input[value="settings"]').closest(".import-part").after(subs);
   subs.replaceChildren(...IMPORT_SETTINGS.map((id) =>
     row("import-sub", checkbox(id, previous.settings.includes(id), renderImportChoice), settingLabel(id))));
-  if (focus) { $id("importCarnetReplace").checked = false; $id("importCarnetSet").checked = true; } // jamais coché d'office : le carnet d'ici est gardé ; ses réglages du fichier, si c'est le même, repris
+  if (focus) {
+    // « Remplacer » jamais coché d'office. La case du carnet : cochée sans carnet ici, ou si c'est le même (ses
+    // réglages reviennent) ; avec un autre carnet ici, rien ne bouge tant qu'on ne la coche pas.
+    const here = importCurrent[CARNET_KEY];
+    $id("importCarnetReplace").checked = false;
+    $id("importCarnetPart").checked = Boolean(result.carnet && (here === undefined || here.data === result.carnet.envelope.data));
+  }
   renderImportChoice();
   const notes = [s.carnetBig ? t("backup.carnet.big") : "", s.carnetBad ? t("backup.carnet.bad") : "", s.skipped ? t("backup.skipped", { n: s.skipped }) : "", s.unknown ? t("backup.unknown", { n: s.unknown }) : "", s.newer ? t("backup.newer") : ""].filter(Boolean).join(" ");
   $id("importNotes").textContent = notes;
@@ -391,7 +400,7 @@ async function showImportConfirm(result, { focus = true } = {}) {
 }
 for (const r of importConfirm.querySelectorAll('input[name="importMode"]')) r.addEventListener("change", renderImportChoice);
 $id("importCarnetReplace").addEventListener("change", renderImportChoice);
-$id("importCarnetSet").addEventListener("change", renderImportChoice);
+$id("importCarnetPart").addEventListener("change", renderImportChoice);
 $id("importExport").addEventListener("click", async () => {
   flash(t("backup.exported", { file: await exportConfig() }), $id("importExportMsg"), "ok");
 });
@@ -428,6 +437,7 @@ importConfirm.addEventListener("keydown", (e) => { // Échap : annule l'import (
 /* Code de partage collé : dans « + Ajouter une agence » (champ de la page de
    résultats) ou dans les options. La boîte d'import s'ouvre sous le champ. */
 async function checkShareCode(field, origin) {
+  if (origin === "settings" && /TabulaPix-carnet:\d+:/.test(field.value)) { await passCarnetCode(field); return true; }
   if (!/TabulaPix:\d+:/.test(field.value)) return false;
   const msgEl = origin === "editor" ? ed.detectMsg : backupMsg;
   if (origin === "editor" && draft && draft.editing) { flash(t("share.err.editing"), msgEl, "err"); return true; }
@@ -441,6 +451,18 @@ async function checkShareCode(field, origin) {
   if (origin === "editor") { editorView.classList.add("share-code"); ed.title.textContent = t("share.view.title"); }
   await showImportConfirm(result);
   return true;
+}
+// Code de fiches collé dans les Options : passé au carnet (mémoire de session), qui ouvre l'aperçu de l'import.
+async function passCarnetCode(field) {
+  const found = field.value.match(CARNET_CODE_RE);
+  field.value = "";
+  hideImportConfirm();
+  const refuse = (key) => { backupMsg.className = "status err"; flash(t(key), backupMsg, "err"); };
+  if (!found) return refuse("carnet.code.broken");
+  if ((await chrome.storage.local.get(CARNET_ON_KEY))[CARNET_ON_KEY] !== true) return refuse("carnet.code.optOff");
+  backupMsg.textContent = "";
+  await chrome.storage.session.set({ [CARNET_PENDING_KEY]: found[0] });
+  await openCarnetPage();
 }
 ed.detUrl.addEventListener("input", () => checkShareCode(ed.detUrl, "editor"));
 // Un code collé par erreur dans « Mots-clés cherchés » est reconnu aussi.
@@ -531,6 +553,7 @@ $id("shareCodeInput").addEventListener("input", () => checkShareCode($id("shareC
 $id("importOk").addEventListener("click", async () => {
   if (!pendingImport || !importChoice || (!importChoice.parts.length && !importChoice.carnet)) return;
   const result = pendingImport, choice = importChoice, origin = importOrigin;
+  const shownCarnet = importCurrent[CARNET_KEY] && importCurrent[CARNET_KEY].data; // carnet d'ici quand la boîte a été montrée
   hideImportConfirm();
   const current = await chrome.storage.local.get(null);
   const importCurrent0 = current[CARNET_KEY]; // carnet d'ici avant l'import (pour le bilan)
@@ -540,7 +563,7 @@ $id("importOk").addEventListener("click", async () => {
   // cette lecture et l'écriture plus bas (quelques millisecondes) serait remplacé. L'onglet du carnet, lui, le verrait
   // et se verrouillerait (enveloppe changée sous lui).
   const carnetMode = choice.carnet === "restore" && importCurrent0 !== undefined ? null
-    : choice.carnet === "settings" && !sameEnv ? null : choice.carnet; // même carnet attendu : changé entre-temps, rien
+    : choice.carnet === "settings" && (!importCurrent0 || importCurrent0.data !== shownCarnet) ? null : choice.carnet; // carnet changé entre-temps : rien
   const merged = mergeConfigImport(current, result, choice);
   // Sites des agences importées qui remplissent un champ : pas de fenêtre de Chrome
   // d'emblée. Elles arrivent cochées, avec la pastille et le bandeau « Autoriser »,
@@ -549,7 +572,7 @@ $id("importOk").addEventListener("click", async () => {
 
   // Carnet chiffré du fichier (forme vérifiée à la lecture) : écrit tel quel, avec son activation et son serveur
   // de cartes. Un onglet du carnet ouvert voit l'enveloppe changer et se verrouille (carnet.js, onChangedElsewhere).
-  // Même carnet : seulement ses réglages du fichier qui diffèrent d'ici (la case « Reprendre les réglages »).
+  // Carnet d'ici gardé : seulement les réglages du fichier qui diffèrent d'ici.
   const setDiff = carnetMode === "settings" ? carnetSettingsDiff(result.carnet, current) || {} : null;
   const fcSet = setDiff || result.carnet || {};
   if (carnetMode && result.carnet) {
@@ -596,7 +619,7 @@ $id("importOk").addEventListener("click", async () => {
       ? addedLines(r)
       : [t("backup.replaced", { parts: r.parts.map((p) => t("backup.part." + p).toLowerCase()).join(", ") }),
         r.refused.length ? t("backup.added.refused", { names: r.refused.join(", ") }) : ""];
-    if (carnetMode === "settings") lines.push(t("backup.carnet.settingsDone", { list: carnetSettingsList(setDiff) }));
+    if (carnetMode === "settings") lines.push(t("backup.carnet.settingsDone", { list: carnetSettingsList(setDiff) }), sameEnv ? "" : t("backup.carnet.kept"));
     else if (carnetMode) {
       lines.push(withTilesHost(t(carnetMode === "restore" ? "backup.carnet.restored" : "backup.carnet.replaced"), result.carnet.tiles));
       if (!result.carnet.enabled) lines.push(t("backup.carnet.off")); // désactivé dans le fichier : où le rallumer

@@ -62,15 +62,26 @@ async function run(mode) {
   // (B) Sans remise à zéro : réglages changés ici, le carnet d'ici est celui du fichier.
   await p.selectOption('#carnetLock', '15'); await p.selectOption('#carnetUnit', 'km'); await p.waitForTimeout(300);
   await pick(panel ? POP : POP + '#import');
-  const bx = await p.evaluate(() => ({ same: document.getElementById('importCarnetSame').textContent, row: !document.getElementById('importCarnetSetRow').hidden, on: document.getElementById('importCarnetSet').checked, help: document.getElementById('importCarnetSetHelp').textContent, ok: !document.getElementById('importOk').disabled }));
-  check(`${L} même carnet ici, réglages différents : dit, et « Reprendre les réglages du carnet du fichier » cochée`, /déjà celui de cet ordinateur/.test(bx.same) && bx.row && bx.on && /4 h/.test(bx.help) && /Miles/.test(bx.help) && bx.ok, JSON.stringify(bx));
-  await p.click('#importOk'); await p.waitForTimeout(1200);
+  const bx = await p.evaluate(() => ({ same: document.getElementById('importCarnetSame').textContent, row: !document.getElementById('importCarnet').hidden, on: document.getElementById('importCarnetPart').checked, help: document.getElementById('importCarnetSettings').textContent, ok: !document.getElementById('importOk').disabled }));
+  check(`${L} même carnet ici, réglages différents : dit, et « Carnet de photographes et ses réglages » cochée`, /déjà celui de cet ordinateur/.test(bx.same) && bx.row && bx.on && /4 h/.test(bx.help) && /Miles/.test(bx.help) && bx.ok, JSON.stringify(bx));
+  // Case décochée : ni le carnet ni ses réglages ne bougent.
+  // (le fichier apporte ici une agence, pour qu'il reste quelque chose à importer)
+  await p.click('#importCancel');
+  const more = JSON.parse(JSON.stringify(file));
+  more.agencies.push({ id: 'custom-maison', builtin: false, name: 'Maison', url: 'https://maison.example/s?q={q}', checked: true });
+  await p.setInputFiles('#importFile', { name: 'plus.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(more)) });
+  await p.waitForSelector('#importConfirm:not([hidden])', T); await p.waitForTimeout(250);
+  await p.uncheck('#importCarnetPart'); await p.click('#importOk'); await p.waitForTimeout(1200);
   let st = await all();
+  check(`${L} case décochée : carnet et réglages inchangés (15 min, km)`, st.carnetLockMinutes === 15 && st.carnetUnit === 'km' && st.carnet.data === env.data, JSON.stringify([st.carnetLockMinutes, st.carnetUnit]));
+  await pick(POP);
+  await p.click('#importOk'); await p.waitForTimeout(1200);
+  st = await all();
   check(`${L} même carnet : réglages repris (4 h, miles), carnet inchangé`, st.carnetLockMinutes === 240 && st.carnetUnit === 'mi' && st.carnet.data === env.data, JSON.stringify([st.carnetLockMinutes, st.carnetUnit]));
   check(`${L} bilan : réglages du carnet repris`, /Réglages du carnet de photographes repris/.test(await p.textContent('#backupMsg')), await p.textContent('#backupMsg'));
   // Même fichier encore : réglages identiques, le carnet est nommé (plus de partie invisible).
   await pick(POP);
-  check(`${L} même carnet, mêmes réglages : dit qu'il est gardé`, await p.evaluate(() => !document.getElementById('importCarnet').hidden && /gardé tel quel/.test(document.getElementById('importCarnetSame').textContent) && document.getElementById('importCarnetSetRow').hidden));
+  check(`${L} même carnet, mêmes réglages : dit qu'il est gardé`, await p.evaluate(() => !document.getElementById('importCarnet').hidden && /gardé tel quel/.test(document.getElementById('importCarnetSame').textContent) && document.getElementById('importCarnetSettings').hidden));
   await p.click('#importCancel');
 
   // (A) Configuration d'usine par les Options, puis « Importer… ».

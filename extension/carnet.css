@@ -152,7 +152,6 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 .sh-choice { display: block; width: 100%; margin-top: 10px; }
 .sh-warn { font-weight: 650; }
 .check { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; font-weight: 600; }
-#shCodeText { font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
 #shCodeBox [hidden] { display: none; }
 .card-head .edit { flex: none; white-space: nowrap; align-self: center; height: 24px; margin: 0 0 1px; padding: 0 6px; border-color: transparent; background: none; font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .card-head .edit:hover { color: var(--ink); background: color-mix(in srgb, var(--fc) 14%, var(--pix-bg)); border-color: var(--line); }
@@ -234,7 +233,10 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 .cd::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--cd-p) * 100%); background: color-mix(in srgb, var(--ink) 16%, transparent); z-index: -1; transition: width .2s linear; }
 @keyframes flash { from { background-color: color-mix(in srgb, var(--ok) 26%, transparent); } to { background-color: transparent; } }
 .flash { animation: flash 1.6s ease-out; }
-@media (prefers-reduced-motion: reduce) { .cd::before { transition: none; } .flash { animation: none; } }
+/* Trace d'une fiche supprimée : le même flash, en rouge. */
+@keyframes flash-del { from { background-color: color-mix(in srgb, var(--pix) 26%, transparent); } to { background-color: transparent; } }
+.flash-del { animation: flash-del 1.6s ease-out; }
+@media (prefers-reduced-motion: reduce) { .cd::before { transition: none; } .flash, .flash-del { animation: none; } }
 
 /* Fiche */
 .person { margin-top: 14px; }

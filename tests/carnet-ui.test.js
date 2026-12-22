@@ -149,11 +149,14 @@ async function addPerson(p, f) {
   await p.waitForSelector('#personForm:not([hidden])', T);
   await p.click('#pfDelete');
   await p.waitForSelector('#people .undo-row', T);
+  const flash = () => p.evaluate(() => { const li = document.querySelector('#people .undo-row'), s = getComputedStyle(li); return { on: li.classList.contains('flash-del'), name: s.animationName, n: s.animationIterationCount }; });
+  const f1 = await flash();
+  check('trace de la fiche supprimée : un seul flash rouge qui s’estompe', f1.on && f1.name === 'flash-del' && f1.n === '1', JSON.stringify(f1));
   check('ligne supprimée', !(await ids(p)).includes(martin.id) && (await listed(p)).length === 1);
   check('délai réglé (15 s) affiché', /15/.test(await p.textContent('#people .undo-row')), await p.textContent('#people .undo-row'));
   await p.click('#people .undo-row button');
   await p.waitForFunction((id) => !!document.querySelector(`#people li[data-id="${id}"]`), martin.id, T);
-  check('Annuler rétablit la fiche', (await listed(p)).some((x) => x.id === martin.id) && !(await p.$('#people .undo-row')));
+  check('Annuler rétablit la fiche', (await listed(p)).some((x) => x.id === martin.id) && !(await p.$('#people .undo-row')) && !(await p.$('#people .flash-del')));
 
   // --- chercher ici ---
   await p.evaluate(() => map.setView([45.76, 4.84], 8, { animate: false }));

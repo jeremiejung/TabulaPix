@@ -248,6 +248,17 @@ function openBook() {
   map.invalidateSize();
   $("where").focus();
   warmPlacesIndex(() => carnetOff); // sans effet si l'index est prêt ou déjà en préparation
+  takePendingCode();
+}
+
+// Code de fiches collé dans les Options (gardé en mémoire de session) : une fois le carnet ouvert, et dans l'onglet
+// au premier plan, son aperçu d'import s'ouvre ; la clé est retirée avant.
+async function takePendingCode() {
+  if (!isOpen || !Carnet.isUnlocked() || document.visibilityState !== "visible") return;
+  const code = (await chrome.storage.session.get(CARNET_PENDING_KEY))[CARNET_PENDING_KEY];
+  if (typeof code !== "string" || !isOpen || !Carnet.isUnlocked()) return;
+  await chrome.storage.session.remove(CARNET_PENDING_KEY);
+  if (!(await importCode(code))) say(t("carnet.code.broken"), "err");
 }
 
 function strength() {
@@ -1276,6 +1287,11 @@ function undoRow() {
   btn.append(t("undo.action"), " · ", n);
   btn.addEventListener("click", doUndo);
   li.append(text, btn);
+  // Un seul flash rouge à l'apparition de la trace (comme le vert d'un ajout) ; une liste refaite entre-temps le
+  // reprend où il en est, sans le rejouer.
+  undo.shown ??= performance.now();
+  const age = performance.now() - undo.shown;
+  if (age < 1600) { li.classList.add("flash-del"); li.style.animationDelay = `-${Math.round(age)}ms`; }
   queueMicrotask(paintUndo);
   return li;
 }
@@ -1459,6 +1475,8 @@ function wire() {
   $("cpCancel").addEventListener("click", () => $("passDialog").close());
   $("lockNow").addEventListener("click", () => { Carnet.lock(); onLocked(); });
   map.on("click", onMapClick);
+  chrome.storage.session.onChanged.addListener((c) => { if (c[CARNET_PENDING_KEY] && c[CARNET_PENDING_KEY].newValue) takePendingCode(); });
+  document.addEventListener("visibilitychange", takePendingCode);
 
   // Chaque saisie ou clic repousse le verrou ; un verrou tombé entre-temps (ou dû, au retour de
   // veille) est montré tout de suite.
