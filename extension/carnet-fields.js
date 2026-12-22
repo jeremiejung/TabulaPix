@@ -37,21 +37,23 @@ const seg = (path) => path.split("/").filter(Boolean).map((x) => { try { return 
 const handleOk = (h) => /^[\p{L}\p{N}._-]{1,60}$/u.test(h);
 const at = (h) => (h && handleOk(h) ? "@" + h : null);
 const atPath = (s) => (s.length === 1 && s[0].startsWith("@") ? at(s[0].slice(1)) : null); // « /@nom »
+// icon : son pictogramme (carnet-icons.js) ; les mêmes hôtes servent au nom et à l'icône.
 const LINK_SITES = [
-  { hosts: ["instagram.com"], name: "Instagram", handle: (s) => (s.length === 1 && !["p", "reel", "reels", "explore", "stories", "tv", "accounts"].includes(s[0]) ? at(s[0].replace(/^@/, "")) : null) },
-  { hosts: ["linkedin.com"], name: "LinkedIn", handle: (s) => ((s[0] === "in" || s[0] === "company") && s.length === 2 && handleOk(s[1]) ? s[1] : null) },
-  { hosts: ["bsky.app"], name: "Bluesky", handle: (s) => (s[0] === "profile" && s.length === 2 ? at(s[1]) : null) },
-  { hosts: ["x.com", "twitter.com"], name: "X", handle: (s) => (s.length === 1 && !["home", "i", "intent", "share", "search", "explore", "hashtag", "settings"].includes(s[0]) ? at(s[0]) : null) },
-  { hosts: ["facebook.com", "fb.com"], name: "Facebook", handle: (s) => (s.length === 1 && !["profile.php", "groups", "pages", "share", "watch", "events"].includes(s[0]) && handleOk(s[0]) ? s[0] : null) },
-  { hosts: ["threads.net", "threads.com"], name: "Threads", handle: (s) => (s.length === 1 && s[0].startsWith("@") ? at(s[0].slice(1)) : null) },
-  { hosts: ["youtube.com", "youtu.be"], name: "YouTube", handle: (s) => (s.length === 1 && s[0].startsWith("@") ? at(s[0].slice(1)) : null) },
-  { hosts: ["vimeo.com"], name: "Vimeo", handle: (s) => (s.length === 1 && !/^\d+$/.test(s[0]) && handleOk(s[0]) ? s[0] : null) },
-  { hosts: ["behance.net"], name: "Behance", handle: (s) => (s.length === 1 && handleOk(s[0]) ? s[0] : null) },
-  { hosts: ["flickr.com"], name: "Flickr", handle: (s) => ((s[0] === "photos" || s[0] === "people") && s.length === 2 && handleOk(s[1]) ? s[1] : null) },
-  { hosts: ["tiktok.com"], name: "TikTok", handle: atPath },
-  { hosts: ["medium.com"], name: "Medium", handle: atPath },
+  { hosts: ["instagram.com"], icon: "instagram", name: "Instagram", handle: (s) => (s.length === 1 && !["p", "reel", "reels", "explore", "stories", "tv", "accounts"].includes(s[0]) ? at(s[0].replace(/^@/, "")) : null) },
+  { hosts: ["linkedin.com"], icon: "linkedin", name: "LinkedIn", handle: (s) => ((s[0] === "in" || s[0] === "company") && s.length === 2 && handleOk(s[1]) ? s[1] : null) },
+  { hosts: ["bsky.app"], icon: "bluesky", name: "Bluesky", handle: (s) => (s[0] === "profile" && s.length === 2 ? at(s[1]) : null) },
+  { hosts: ["x.com", "twitter.com"], icon: "x", name: "X", handle: (s) => (s.length === 1 && !["home", "i", "intent", "share", "search", "explore", "hashtag", "settings"].includes(s[0]) ? at(s[0]) : null) },
+  { hosts: ["facebook.com", "fb.com"], icon: "facebook", name: "Facebook", handle: (s) => (s.length === 1 && !["profile.php", "groups", "pages", "share", "watch", "events"].includes(s[0]) && handleOk(s[0]) ? s[0] : null) },
+  { hosts: ["threads.net", "threads.com"], icon: "threads", name: "Threads", handle: (s) => (s.length === 1 && s[0].startsWith("@") ? at(s[0].slice(1)) : null) },
+  { hosts: ["youtube.com", "youtu.be"], icon: "youtube", name: "YouTube", handle: (s) => (s.length === 1 && s[0].startsWith("@") ? at(s[0].slice(1)) : null) },
+  { hosts: ["vimeo.com"], icon: "vimeo", name: "Vimeo", handle: (s) => (s.length === 1 && !/^\d+$/.test(s[0]) && handleOk(s[0]) ? s[0] : null) },
+  { hosts: ["behance.net"], icon: "behance", name: "Behance", handle: (s) => (s.length === 1 && handleOk(s[0]) ? s[0] : null) },
+  { hosts: ["flickr.com"], icon: "flickr", name: "Flickr", handle: (s) => ((s[0] === "photos" || s[0] === "people") && s.length === 2 && handleOk(s[1]) ? s[1] : null) },
+  { hosts: ["tiktok.com"], icon: "tiktok", name: "TikTok", handle: atPath },
+  { hosts: ["medium.com"], icon: "medium", name: "Medium", handle: atPath },
 ];
-// Quelques serveurs Mastodon connus (liste courte, volontairement) : leur nom est remplacé par « Mastodon ».
+// Quelques serveurs Mastodon connus (liste courte, volontairement) : leur nom est remplacé par « Mastodon » (et leurs
+// liens prennent l'icône de Mastodon, comme tout serveur dont le nom dit mastodon ou mstdn : carnet-icons.js).
 const MASTODON_HOSTS = ["mastodon.social", "mastodon.online", "mastodon.world", "mstdn.social", "piaille.fr", "mamot.fr", "framapiaf.org"];
 
 // Nom affiché d'un lien : { site, handle } (handle null sans profil reconnu), et text = « Instagram · @xyz ».

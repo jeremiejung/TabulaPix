@@ -462,10 +462,9 @@ function webLinks(p) {
 }
 
 // Bouton « copier » d'une ligne : une icône, son nom accessible dit quoi et de qui (« Copier l'email de Prénom Nom »).
-const COPY_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M3.5 10.5h-1v-8h8v1"/></svg>';
 function copyButton(cls, aria, onClick) {
   const b = document.createElement("button");
-  b.type = "button"; b.className = "copy " + cls; b.innerHTML = COPY_SVG; // icône fixe, aucune donnée de la fiche
+  b.type = "button"; b.className = "copy " + cls; b.append(icon("copy"));
   b.setAttribute("aria-label", aria);
   b.title = t("carnet.copy");
   b.addEventListener("click", onClick);
@@ -497,8 +496,6 @@ const routeUrl = (from, to) => {
     + encodeURIComponent(`${coord(from.lat, d)},${coord(from.lon, d)};${coord(to.lat, 5)},${coord(to.lon, 5)}`);
 };
 
-// L'icône du bouton « Modifier » (Organiser) de la fenêtre (popup.html).
-const ORGANIZE_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M7 4h6.5M7 8h6.5M7 12h6.5"/><g fill="currentColor" stroke="none"><circle cx="3" cy="3" r=".9"/><circle cx="5" cy="3" r=".9"/><circle cx="3" cy="5" r=".9"/><circle cx="5" cy="5" r=".9"/><circle cx="3" cy="11" r=".9"/><circle cx="5" cy="11" r=".9"/><circle cx="3" cy="13" r=".9"/><circle cx="5" cy="13" r=".9"/></g></svg>';
 
 // Fiche en dossier (comme les dossiers d'agences de la fenêtre) : une rangée d'onglets — « Prénom Nom » (les lieux),
 // « Contacts », « Réseaux », « Notes » — puis le contenu de l'onglet choisi ; à droite, la distance, « Itinéraire »
@@ -517,22 +514,8 @@ function pinGlyph() {
   svg.append(path, dot);
   return svg;
 }
-// Icônes des onglets (trait d'1,5 px, comme le bouton « copier ») : enveloppe, maillon, note.
-const TAB_ICONS = {
-  contacts: ["M2.5 4.5h11v7h-11z", "M2.5 4.5 8 9l5.5-4.5"],
-  social: ["M7 9.2a2.6 2.6 0 0 0 3.7 0l2-2a2.6 2.6 0 0 0-3.7-3.7l-.8.8", "M9 6.8a2.6 2.6 0 0 0-3.7 0l-2 2a2.6 2.6 0 0 0 3.7 3.7l.8-.8"],
-  notes: ["M3.5 2.5h6l3 3v8h-9z", "M9.5 2.5v3h3", "M5.5 8.5h5M5.5 11h3.5"],
-};
-function tabIcon(id) {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("focusable", "false");
-  for (const d of TAB_ICONS[id]) {
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", d);
-    svg.append(path);
-  }
-  return svg;
-}
+// Icône d'un onglet de fiche (shared.js) : enveloppe, maillon, note.
+const tabIcon = (id) => icon(id === "social" ? "link" : id);
 function placesPanel(p, alsoText) {
   const { main } = shownPlaces(p);
   const box = document.createDocumentFragment();
@@ -579,7 +562,6 @@ function notesPanel(p) {
   return el;
 }
 
-const SHARE_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M14.2 1.8 1.8 6.9l5 2.3 2.3 5z"/><path d="M14.2 1.8 6.8 9.2"/></svg>'; // avion en papier, comme le partage d'une agence
 
 // « Sélectionner » : des cases sur les fiches, pour en partager plusieurs. Quitter le mode (ou le verrou) vide le choix.
 let selecting = false;
@@ -716,8 +698,7 @@ function row(p) {
   edit.type = "button"; edit.className = "edit mini";
   const editText = document.createElement("span"); // liste étroite : l'icône seule (carnet.css)
   editText.className = "edit-label"; editText.textContent = t("carnet.edit");
-  edit.innerHTML = ORGANIZE_SVG; // icône fixe, aucune donnée de la fiche
-  edit.append(editText);
+  edit.append(icon("organize"), editText);
   edit.title = t("carnet.edit");
   edit.setAttribute("aria-label", t("carnet.edit.aria", { name: n }));
   edit.addEventListener("click", () => openForm(p.id));
@@ -734,7 +715,7 @@ function row(p) {
   } else {
     const share = document.createElement("button");
     share.type = "button"; share.className = "share mini";
-    share.innerHTML = SHARE_SVG; // icône fixe
+    share.append(icon("share"));
     share.title = t("carnet.share.button");
     share.setAttribute("aria-label", t("carnet.share.button.aria", { name: n }));
     share.addEventListener("click", () => openShare([p.id], share));

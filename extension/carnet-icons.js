@@ -17,12 +17,9 @@ const SOCIAL_PATHS = {
   tiktok: "M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z",
   medium: "M4.21 0A4.201 4.201 0 0 0 0 4.21v15.58A4.201 4.201 0 0 0 4.21 24h15.58A4.201 4.201 0 0 0 24 19.79v-1.093c-.137.013-.278.02-.422.02-2.577 0-4.027-2.146-4.09-4.832a7.592 7.592 0 0 1 .022-.708c.093-1.186.475-2.241 1.105-3.022a3.885 3.885 0 0 1 1.395-1.1c.468-.237 1.127-.367 1.664-.367h.023c.101 0 .202.004.303.01V4.211A4.201 4.201 0 0 0 19.79 0Zm.198 5.583h4.165l3.588 8.435 3.59-8.435h3.864v.146l-.019.004c-.705.16-1.063.397-1.063 1.254h-.003l.003 10.274c.06.676.424.885 1.063 1.03l.02.004v.145h-4.923v-.145l.019-.005c.639-.144.994-.353 1.054-1.03V7.267l-4.745 11.15h-.261L6.15 7.569v9.445c0 .857.358 1.094 1.063 1.253l.02.004v.147H4.405v-.147l.019-.004c.705-.16 1.065-.397 1.065-1.253V6.987c0-.857-.358-1.094-1.064-1.254l-.018-.004zm19.25 3.668c-1.086.023-1.733 1.323-1.813 3.124H24V9.298a1.378 1.378 0 0 0-.342-.047Zm-1.862 3.632c-.1 1.756.86 3.239 2.204 3.634v-3.634z",
 };
-// Hôte (sans « www. » ni « m. ») → réseau.
-const SOCIAL_HOSTS = {
-  "instagram.com": "instagram", "linkedin.com": "linkedin", "x.com": "x", "twitter.com": "x", "facebook.com": "facebook", "fb.com": "facebook",
-  "bsky.app": "bluesky", "threads.net": "threads", "threads.com": "threads", "youtube.com": "youtube", "youtu.be": "youtube", "vimeo.com": "vimeo",
-  "behance.net": "behance", "flickr.com": "flickr", "flic.kr": "flickr", "tiktok.com": "tiktok", "medium.com": "medium",
-};
+// Hôte (sans « www. » ni « m. ») → réseau : les hôtes des sites connus (LINK_SITES, carnet-fields.js), plus l'adresse
+// courte de Flickr (flic.kr, qui garde son nom d'hôte comme libellé).
+const SOCIAL_HOSTS = { ...Object.fromEntries(LINK_SITES.flatMap((site) => site.hosts.map((h) => [h, site.icon]))), "flic.kr": "flickr" };
 // Réseau d'une adresse https : son hôte, ou un sous-domaine (*.medium.com, *.bsky.social) ; Mastodon : une adresse en /@nom
 // sur une instance connue ou dont le nom dit mastodon. null : lien générique.
 function socialOf(url) {
@@ -32,6 +29,6 @@ function socialOf(url) {
   if (SOCIAL_HOSTS[host]) return SOCIAL_HOSTS[host];
   if (host.endsWith(".medium.com")) return "medium";
   if (host.endsWith(".bsky.social")) return "bluesky";
-  if (/(^|\.)(mastodon|mstdn)\b|^(mastodon\.social|piaille\.fr|framapiaf\.org|mamot\.fr)$/.test(host) || (/^\/@[\w.]+\/?$/.test(u.pathname) && /\b(social|toot|masto)\b/.test(host))) return "mastodon";
+  if (/(^|\.)(mastodon|mstdn)\b/.test(host) || MASTODON_HOSTS.includes(host) || (/^\/@[\w.]+\/?$/.test(u.pathname) && /\b(social|toot|masto)\b/.test(host))) return "mastodon";
   return null;
 }

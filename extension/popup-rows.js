@@ -42,7 +42,7 @@ function tabCloseButton(a) {
   b.className = "tab-close";
   b.dataset.key = "tc:" + a.id;
   b.title = b.ariaLabel = tabCloseLabel(a);
-  b.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>';
+  b.append(icon("close"));
   b.addEventListener("click", async () => {
     const ids = openTabs.get(a.id) || [];
     try { await chrome.tabs.remove(ids); } catch (_) { /* déjà fermé */ }
