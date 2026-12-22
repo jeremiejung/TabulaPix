@@ -136,14 +136,14 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 #people > li.card:is(:hover, :focus-within, .hot) > .card-head { background: var(--fold-corner-hot), color-mix(in srgb, var(--fc) 20%, var(--pix-bg)); }
 .card-head { display: flex; align-items: flex-end; gap: 4px; min-height: 34px; padding: 4px 12px 0 4px; }
 .card-tabs { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 2px; } /* une seule ligne : le nom cède la place */
-.card-head .share { flex: none; justify-content: center; align-self: center; width: 28px; height: 24px; margin: 0 0 1px; padding: 0; border-color: transparent; background: none; color: var(--ink-2); }
+.card-head .share { flex: none; justify-content: center; align-self: center; width: 25px; height: 24px; margin: 0 0 1px; padding: 0; border-color: transparent; background: none; color: var(--ink-2); }
 .card-head .share:hover { color: var(--ink); background: color-mix(in srgb, var(--fc) 14%, var(--pix-bg)); border-color: var(--line); }
 .card-head .share svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 /* « Partager » d'un clic (code en clair, comme une agence), et à côté le chevron des autres façons de partager */
 .share-split { flex: none; display: inline-flex; align-items: center; }
 .card-head .share-split { align-self: center; margin: 0 0 1px; }
 .card-head .share-split .share { margin: 0; border-radius: var(--r-control) 0 0 var(--r-control); }
-.card-head .share-more { flex: none; justify-content: center; width: 18px; height: 24px; padding: 0; border-color: transparent; border-radius: 0 var(--r-control) var(--r-control) 0; background: none; color: var(--ink-2); }
+.card-head .share-more { flex: none; justify-content: center; width: 15px; height: 24px; padding: 0; border-color: transparent; border-radius: 0 var(--r-control) var(--r-control) 0; background: none; color: var(--ink-2); }
 .card-head .share-more:hover, .card-head .share-more[aria-expanded="true"] { color: var(--ink); background: color-mix(in srgb, var(--fc) 14%, var(--pix-bg)); border-color: var(--line); }
 .share-more svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .sel-bar .share-split #selShare { border-radius: var(--r-control) 0 0 var(--r-control); }
@@ -176,7 +176,7 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 .tab.who { flex: 0 1 auto; min-width: 0; margin-right: 2px; color: var(--ink); }
 .tab.who .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 750; color: var(--ink); }
 /* Contacts, Réseaux, Notes : une icône (le mot dans l'infobulle et le nom accessible) ; liste assez large : le mot revient */
-.tab:not(.who) { min-width: 28px; justify-content: center; padding: 3px 7px; }
+.tab:not(.who) { min-width: 26px; justify-content: center; padding: 3px 5px; } /* cible de 24 px au moins */
 .tab:not(.who) svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @container people (min-width: 470px) { .tab-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; } }

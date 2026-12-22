@@ -49,7 +49,7 @@ async function openCarnet(ctx, id, errs, setup) {
   const c1 = await oneClick(card('Zylberstein').locator('.share'));
   const plain = c1.code;
   check('un clic sur « Partager » : « TabulaPix-carnet:1: » dans le presse-papiers, aucune fenêtre, code jamais affiché', /^TabulaPix-carnet:1:[A-Za-z0-9_-]+$/.test(plain) && plain.length < 1200 && !c1.dialog && !c1.shown, plain.slice(0, 40));
-  check('message (vert, sous la liste) : « Code copié (non chiffré) : la fiche de Ana Zylberstein. »', c1.ok && c1.msg === 'Code copié (non chiffré) : la fiche de Ana Zylberstein. Votre destinataire le colle dans « Lieu ou nom » de son carnet.', c1.msg);
+  check('message (vert, sous la liste) : « Code copié (non chiffré) : Ana Zylberstein. »', c1.ok && c1.msg === 'Code copié (non chiffré) : Ana Zylberstein. Votre destinataire le colle dans « Lieu ou nom » de son carnet.', c1.msg);
   check('infobulle de « Partager » : copie un code non chiffré', /non chiffré/.test(await card('Zylberstein').locator('.share').getAttribute('title')));
   // Presse-papiers refusé : dit, rien d'autre.
   await a.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error('non'); }; });

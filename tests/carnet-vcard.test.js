@@ -151,7 +151,7 @@ const files = [
   await p.setInputFiles('#vcardFile', files);
   await p.waitForSelector('#vcardDialog[open]', T);
   const pv = await p.textContent('#vcSummary');
-  check('aperçu : à ajouter : 9, cinq noms puis « et 4 autres »', /à ajouter : 9/.test(pv) && /et 4 autres/.test(pv) && /Kadri Tamm/.test(pv), pv);
+  check('aperçu : à ajouter : 9, trois noms puis « et 6 autres » (règle commune)', /à ajouter : 9 \([^,]+, [^,]+, [^,]+ et 6 autres\)/.test(pv) && /Kadri Tamm/.test(pv), pv);
   check('aperçu : déjà présentes : 2, avec les noms (même nom et email ; même nom, sans email, même téléphone)', /déjà présentes : 2 \(Marc Petit, PAUL roux\)/.test(pv), pv);
   check('aperçu : ville introuvable : 1 (Nina Nowhere)', /ville introuvable : 1 \(Nina Nowhere\)/.test(pv), pv);
   check('aperçu : ignorées (sans nom) : 1', /ignorées \(sans nom\) : 1/.test(pv), pv);
