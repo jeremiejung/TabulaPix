@@ -23,9 +23,15 @@
   --pix-fc: #7b8089;           /* gris neutre des dossiers (--c-gray de la fenêtre) */
   --pix-grow: 180ms;           /* hauteur d'un dossier qui s'ouvre ou change d'onglet (animateHeight, shared.js) */
   --pix-ease: cubic-bezier(.2, .7, .2, 1); /* la courbe du chevron d'un dossier */
+  /* Jetons communs à la fenêtre et au carnet : arrondis, couleurs d'état (≥ 4,5:1 sur les deux fonds), icône d'erreur. */
+  --r-control: 7px; --r-block: 9px;
+  --ok: #2e7d32; --err: #c62828;
+  --err-muted: #8f3a36;        /* rouge éteint : action sans retour gardée à l'écart (Effacer le carnet) */
+  --err-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.5' fill='none' stroke='black' stroke-width='1.6'/%3E%3Cpath d='M8 4.6v4.2' stroke='black' stroke-width='1.7' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='11.3' r='1' fill='black'/%3E%3C/svg%3E");
 }
 @media (prefers-color-scheme: dark) {
-  :where(:root) { --pix: #c8463f; --pix-btn: #4a4c50; --pix-btn-hover: #64666b; --pix-btn-active: #3f4145; --pix-shadow: 0 2px 1px -1px rgb(0 0 0 / .6); }
+  :where(:root) { --pix: #c8463f; --pix-btn: #4a4c50; --pix-btn-hover: #64666b; --pix-btn-active: #3f4145; --pix-shadow: 0 2px 1px -1px rgb(0 0 0 / .6);
+    --ok: #81c784; --err: #ff8a80; --err-muted: #d98a84; }
 }
 :root, .pix-box {
   --pix-steps: linear-gradient(var(--pix-bg), var(--pix-bg)) right 0 top 0 / 3px 3px no-repeat, linear-gradient(var(--pix-bg), var(--pix-bg)) right 6px top 0 / 3px 3px no-repeat, linear-gradient(var(--pix-bg), var(--pix-bg)) right 3px top 3px / 3px 3px no-repeat, linear-gradient(var(--pix-bg), var(--pix-bg)) right 0 top 6px / 3px 3px no-repeat;
@@ -54,7 +60,7 @@ input.pix-field:focus, input.pix-field:focus-visible { outline: none; border-col
 
 /* Dossier (les dossiers d'agences de la fenêtre, les fiches du carnet) : bloc teinté à 7 % de sa couleur (--fc),
    en-tête à 20 %, coins gauches arrondis, coin haut-droit en escalier de 3 px découpé dans le fond (--pix-bg), sans rouge.
-   Mêmes formules que #list .group / .group-head de popup.css (où --pix-bg vaut Canvas). */
+   La fenêtre (où --pix-bg vaut Canvas) y ajoute le coin bas-gauche arrondi d'un dossier replié, le survol et le dépôt. */
 .pix-folder { --fc: var(--pix-fc); border-radius: 9px 0 0 9px; background: var(--fold-corner), color-mix(in srgb, var(--fc) 7%, var(--pix-bg)); }
 .pix-folder-head { border-radius: 9px 0 0 4px; background: var(--fold-corner), color-mix(in srgb, var(--fc) 20%, var(--pix-bg)); }
 
@@ -70,6 +76,18 @@ input[type=search]::-webkit-search-cancel-button {
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 4l8 8M12 4l-8 8' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 input[type=search]::-webkit-search-cancel-button:hover { opacity: .9; }
+
+/* Messages (fenêtre et carnet) : vert pour une action réussie, rouge avec une icône pour une erreur (le rouge seul
+   se confondrait avec le bouton) ; ils se déroulent en arrivant et se replient en partant. */
+.status.ok { color: var(--ok); }
+.status.err { color: var(--err); }
+#msg.err::before, :is(.status.err, #lockMsg):not(:empty)::before { content: ""; display: inline-block; width: 13px; height: 13px; margin-right: 5px; vertical-align: -2px; background: currentColor; -webkit-mask: var(--err-icon) center / contain no-repeat; mask: var(--err-icon) center / contain no-repeat; }
+
+/* Annulation (fenêtre et carnet) : la ligne « … supprimée » et son bouton à rebours, dont la jauge (--cd-p) se vide.
+   Le squelette ici (:where, sans poids) ; chaque page donne la couleur de la jauge et l'allure du bouton. */
+.undo-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+:where(.cd)::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--cd-p) * 100%); z-index: -1; transition: width .2s linear; }
+@media (prefers-reduced-motion: reduce) { :where(.cd)::before { transition: none; } }
 
 /* Messages (fenêtre et carnet) : ils se déroulent en arrivant et se replient en partant. */
 .unfold { overflow: hidden; animation: unfold .22s ease-out; }

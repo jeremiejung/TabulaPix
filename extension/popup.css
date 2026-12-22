@@ -4,12 +4,12 @@
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --indent: 28px;
   /* Arrondis : deux valeurs (contrôles, blocs) et la pastille */
-  --r-control: 7px; --r-block: 9px; --r-pill: 999px;              /* colonne des cases d'agence, dans un dossier comme hors dossier */
+  --r-pill: 999px;              /* arrondis des contrôles et des blocs : pix.css */
   /* Identité : celle de l'icône. Gris sombre pour l'action, coins en gros pixels,
      et le rouge de la loupe seulement en touches (deux pixels du bouton de
      recherche) ; le rouge vif reste aux erreurs et aux actions sans retour.
      Les dossiers ont leurs propres couleurs de repérage ; tout le reste est neutre. */
-  --ink-btn: #3a3b3e;          /* boutons et pastilles pleins : gris sombre, pas noir */
+  --ink-btn: var(--pix-btn);   /* boutons et pastilles pleins : gris sombre, pas noir (pix.css) */
   --ink-btn-hover: #2c2d30;
   --accent: var(--ink-btn);
   --accent-hover: var(--ink-btn-hover);
@@ -28,14 +28,12 @@
   /* Couleurs des dossiers : teintes moyennes, lisibles en clair comme en sombre */
   --c-blue: #2f6fd0; --c-teal: #17908b; --c-green: #2f8a4c; --c-amber: #b98900; --c-orange: #d0661c;
   --c-red: #cc3f3c; --c-pink: #c43f86; --c-violet: #7b52c7; --c-gray: #7b8089;
-  /* Statuts : lisibles (≥ 4,5:1) sur le fond clair comme sur le fond sombre */
-  --ok: #2e7d32; --err: #c62828;
-  --err-muted: #8f3a36; /* rouge éteint : action sans retour gardée à l'écart (Effacer le carnet), comme dans le carnet */
+  /* Statuts (--ok, --err, --err-muted) : pix.css, communs avec le carnet */
 }
 @media (prefers-color-scheme: dark) {
   /* Thème sombre composé, pas inversé : un gris un peu plus clair que le fond,
      des pixels rouges éclaircis, des textes d'état lisibles sur fond sombre. */
-  :root { --err-muted: #d98a84; --ok: #81c784; --err: #ff8a80; --warn: #e0b437; --ink-btn: #4a4c50; --ink-btn-hover: #5a5c61; }
+  :root { --warn: #e0b437; --ink-btn-hover: #5a5c61; }
 }
 ::placeholder { color: var(--muted); opacity: 1; }
 body { width: 260px; margin: 0; padding: 12px; font: 13px/1.35 system-ui, sans-serif; background: Canvas; color: CanvasText; }
@@ -103,10 +101,10 @@ li .hint { margin-left: auto; padding: 1px 7px; font-size: 12px; color: var(--mu
 /* Dossiers : un bloc teinté de la couleur du dossier */
 #list > li.group { display: block; }
 #list .group { --fc: var(--c-gray); }
-#list .group:not(.root) { margin: 0 0 6px; border-radius: var(--r-block) 0 0 var(--r-block); background: var(--fold-corner), color-mix(in srgb, var(--fc) 7%, Canvas); }
+#list .group:not(.root) { margin: 0 0 6px; } /* teinte, coins et escalier : pix-folder (pix.css) */
 #list .group:not(.root) input[type=checkbox] { accent-color: var(--fc); }
-.group-head { display: flex; align-items: center; gap: 2px; min-height: 32px; padding: 0 8px 0 2px; border-radius: var(--r-block) 0 0 var(--r-block); background: var(--fold-corner), color-mix(in srgb, var(--fc) 20%, Canvas); }
-.group:not(.collapsed) > .group-head { border-radius: var(--r-block) 0 0 4px; }
+.group-head { display: flex; align-items: center; gap: 2px; min-height: 32px; padding: 0 8px 0 2px; } /* teinte et coins : pix-folder-head (pix.css) */
+.group.collapsed > .group-head { border-radius: var(--r-block) 0 0 var(--r-block); } /* replié : l'en-tête est tout le dossier */
 /* Survol d'un dossier (son en-tête ou l'une de ses agences) : les deux pixels rouges
    du bouton s'allument sur l'en-tête (pas pendant un glisser) */
 #list:not(.drag-on) .group:not(.root):hover > .group-head:not(.drop-target) { background: var(--fold-corner-hot), color-mix(in srgb, var(--fc) 20%, Canvas); }
@@ -255,9 +253,7 @@ html.organizing #go > .go-paused { display: inline; }
 #msg { margin: 6px 0 0; font-size: 12px; color: var(--muted); } /* information : gris */
 #msg.ok { color: var(--ok); }   /* action réussie */
 #msg.err { color: var(--err); } /* erreur */
-/* Erreur : une icône en plus de la couleur (le rouge seul se confondrait avec le bouton) */
-#msg.err::before, .status.err:not(:empty)::before { content: ""; display: inline-block; width: 13px; height: 13px; margin-right: 5px; vertical-align: -2px; background: currentColor; -webkit-mask: var(--err-icon) center / contain no-repeat; mask: var(--err-icon) center / contain no-repeat; }
-:root { --err-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.5' fill='none' stroke='black' stroke-width='1.6'/%3E%3Cpath d='M8 4.6v4.2' stroke='black' stroke-width='1.7' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='11.3' r='1' fill='black'/%3E%3C/svg%3E"); }
+/* Erreur : une icône en plus de la couleur (pix.css) */
 .tg-offer { margin: 6px 0 0; font-size: 12px; color: var(--muted); } /* proposition des groupes d'onglets, discrète */
 .tg-offer[hidden] { display: none; }
 .carnet-code-note { margin: 0; font-size: 12px; color: var(--ink, inherit); } /* code de fiches collé dans la recherche : où l'importer */
@@ -380,8 +376,6 @@ code { font-size: 12px; }
 @keyframes fresh-calm { 0%, 40% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .fresh::after { animation-name: fresh-calm; } }
 @media (prefers-reduced-motion: reduce) { .flash, .group-head.flash { animation: none; } .toggle svg { transition: none; } }
-.status.ok { color: var(--ok); }
-.status.err { color: var(--err); }
 
 /* Agence « remplir le champ » */
 .fillbox { margin: 0 0 10px; padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--r-control); background: color-mix(in srgb, CanvasText 4%, Canvas); }
@@ -481,7 +475,6 @@ html.organizing .group-head:is(:hover, .kbd-tools) :is(.fdel, .fhide) { display:
 /* Ligne « supprimée — Annuler », à la place de ce qui vient d'être supprimé */
 .undo-row { display: flex; align-items: center; gap: 8px; min-height: 30px; margin: 2px 0; padding: 0 10px; font-size: 12px; color: var(--muted); border: 1px dashed color-mix(in srgb, CanvasText 30%, transparent); border-radius: var(--r-control); }
 .undo-row { padding-top: 4px; padding-bottom: 4px; }
-.undo-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } /* sur deux lignes plutôt que de couper « supprimée » */
 .undo-row .link { color: CanvasText; font-weight: 600; }
 
 /* Options : titres de section nettement au-dessus des libellés de champ */
@@ -670,8 +663,7 @@ html.sel-editing #go { display: none; }
 .cd { --cd-p: 1; position: relative; isolation: isolate; overflow: hidden !important; font-variant-numeric: tabular-nums; background: Canvas !important; color: CanvasText !important; border-color: color-mix(in srgb, CanvasText 45%, Canvas) !important; }
 .cd:hover { background: color-mix(in srgb, CanvasText 7%, Canvas) !important; }
 /* La jauge : remplie au départ, elle se vide de droite à gauche jusqu'à la fin du délai. */
-.cd::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--cd-p) * 100%); background: color-mix(in srgb, CanvasText 16%, transparent); z-index: -1; transition: width .2s linear; }
-@media (prefers-reduced-motion: reduce) { .cd::before { transition: none; } }
+.cd::before { background: color-mix(in srgb, CanvasText 16%, transparent); } /* jauge (squelette : pix.css) */
 .sel-pill.cd { display: inline-flex; justify-content: center; align-items: baseline; gap: 3px; padding: 0 6px; }
 .sel-pill.icon.cd { align-items: center; } /* Tout / Aucune en icônes : la flèche seule, la jauge dit le temps */
 .sel-pill.icon.cd .cd-arrow { top: 0; width: 14px; height: 14px; stroke-width: 1.6; }
