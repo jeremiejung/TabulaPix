@@ -109,7 +109,6 @@ function kmText(km) {
 }
 function applyUnit(v) {
   unit = carnetUnitFor(v, navigator.language);
-  for (const r of document.querySelectorAll('input[name="distUnit"]')) r.checked = r.value === carnetUnit(v);
   render();
 }
 // Message d'un échec ; `action` (unlock, create, save, remove, restore, changePass) donne le texte générique.
@@ -186,12 +185,11 @@ const lockMinutes = () => Math.round(Carnet.LOCK_MS / 60000);
 const lockWhenText = () => (lockMinutes() ? t("carnet.lock.when", { delay: t("carnet.delay." + lockMinutes()) }) : t("carnet.lock.whenTab"));
 function applyLockMinutes(v) {
   Carnet.setLockMinutes(carnetLockMinutes(v));
-  for (const r of document.querySelectorAll('input[name="lockDelay"]')) r.checked = Number(r.value) === lockMinutes();
   if (lockMode === "create" && !$("lockWhen").hidden && $("lockWhen").textContent) $("lockWhen").textContent = lockWhenText();
 }
 
-// Panneau « Réglages » (fenêtre modale à droite) : sauvegarde et partage, sécurité (phrase, délai du verrou),
-// zone sensible. Le focus y entre, Échap le ferme, le focus revient à « Réglages ». Indisponible pendant la
+// Panneau « Réglages » (fenêtre modale à droite) : les réglages des Options (verrouillage, unité, serveur de cartes),
+// puis sauvegarde et partage, phrase secrète, zone sensible. Le focus y entre, Échap le ferme, le focus revient à « Réglages ». Indisponible pendant la
 // modification d'une fiche. Ses messages (erreurs d'import d'un fichier…) s'affichent en haut du panneau (say).
 function openSettings() {
   if ($("setBtn").disabled || !isOpen) return;
@@ -205,12 +203,8 @@ function wireSettings() {
   $("setClose").addEventListener("click", closeSettings);
   $("setPanel").addEventListener("close", () => { if (isOpen) $("setBtn").focus(); });
   $("setPanel").addEventListener("click", (e) => { if (e.target === $("setPanel")) closeSettings(); }); // clic sur le voile
-  for (const r of document.querySelectorAll('input[name="lockDelay"]')) {
-    r.addEventListener("change", () => { const v = Number(r.value); applyLockMinutes(v); chrome.storage.local.set({ [CARNET_LOCK_KEY]: v }); });
-  }
-  for (const r of document.querySelectorAll('input[name="distUnit"]')) {
-    r.addEventListener("change", () => { applyUnit(r.value); chrome.storage.local.set({ [CARNET_UNIT_KEY]: r.value }); });
-  }
+  // Verrouillage, unité, serveur de cartes : le bloc des Options (shared.js) ; la page suit par onSettingsChanged.
+  mountCarnetSettings($("setShared"));
 }
 
 // Le carnet vient de se verrouiller : tout ce qui vient des fiches quitte la page.

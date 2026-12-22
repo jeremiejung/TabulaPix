@@ -38,19 +38,16 @@ body.locked .mast-lock { visibility: hidden; } /* rien à verrouiller (verrou, c
 .icon-btn svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .icon-btn.bare { border-color: transparent; background: none; min-width: 28px; padding: 0; }
 @media (max-width: 420px) { #setBtn .btn-lbl { display: none; } #setBtn { padding: 0 6px; } }
-/* Panneau « Réglages » : fenêtre modale collée à droite, sous un voile ; trois blocs séparés de filets fins */
+/* Panneau « Réglages » : fenêtre modale collée à droite, sous un voile ; les réglages des Options, puis les actions du
+   carnet ouvert, en blocs séparés de filets fins, titrés comme les sections des Options */
 dialog.drawer { margin: 0 0 0 auto; width: min(360px, 100vw); max-width: none; height: 100%; max-height: none; padding: 14px 18px 20px; border: 0; border-left: 1px solid var(--hair); background: var(--paper); overflow: auto; }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
 .set-block { padding: 12px 0 14px; border-bottom: 1px solid var(--hair); }
 .set-block:last-child { border-bottom: 0; }
-.set-block h3 { margin: 0 0 8px; font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+.set-block h3 { margin: 0 0 8px; font-size: 13.5px; font-weight: 750; color: var(--ink); } /* comme les titres des Options */
+#setShared { --cset-bg: var(--card); --cset-muted: var(--muted); padding-bottom: 4px; } /* bloc des Options (pix.css) */
 .set-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .set-block .help.small { margin-top: 8px; }
-.lock-radios, .unit-radios { margin: 12px 0 0; padding: 0; border: 0; }
-.unit-radios { margin-top: 0; }
-:is(.lock-radios, .unit-radios) legend { padding: 0; margin-bottom: 4px; font-size: 12px; font-weight: 650; color: var(--ink-2); }
-:is(.lock-radios, .unit-radios) label { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; cursor: pointer; }
-:is(.lock-radios, .unit-radios) input[type=radio] { width: auto; margin: 0; padding: 0; accent-color: var(--ink); }
 #setMsg:not(:empty) { margin: 10px 0 0; }
 h2 { margin: 0; font-size: 16px; font-weight: 750; }
 

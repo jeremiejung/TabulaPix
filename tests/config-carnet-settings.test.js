@@ -103,7 +103,7 @@ async function run(mode) {
   await c.goto(CAR); await c.waitForSelector('#lockView:not([hidden])', T);
   await c.fill('#pass1', PASS); await c.click('#lockGo');
   await c.waitForSelector('body:not(.locked)', T);
-  const r = await c.evaluate(() => ({ names: Carnet.list().map((x) => x.lastName).sort().join(), ms: Carnet.LOCK_MS, lock: document.querySelector('input[name="lockDelay"]:checked')?.value, unit: document.querySelector('input[name="distUnit"]:checked')?.value }));
+  const r = await c.evaluate(() => ({ names: Carnet.list().map((x) => x.lastName).sort().join(), ms: Carnet.LOCK_MS, lock: document.getElementById('carnetLock').value, unit: document.getElementById('carnetUnit').value }));
   check(`${L} carnet restauré : s'ouvre avec sa phrase, fiches, 4 h et miles`, r.names === 'Arnaud,Zylberstein' && r.ms === 4 * 3600 * 1000 && r.lock === '240' && r.unit === 'mi', JSON.stringify(r));
   check(`${L} aucune erreur de page`, errs.length === 0, errs.join(' | '));
   await ctx.close();

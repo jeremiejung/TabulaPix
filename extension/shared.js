@@ -1604,3 +1604,82 @@ function animateHeight(el, change) {
   const ms = parseFloat(css.getPropertyValue("--pix-grow")) || 180, ease = css.getPropertyValue("--pix-ease").trim() || "ease-out";
   return el.animate([{ height: from + "px", overflow: "hidden" }, { height: to + "px", overflow: "hidden" }], { duration: ms, easing: ease, id: "pix-grow" });
 }
+
+/* ---------- Réglages du carnet (Options de la fenêtre et panneau « Réglages » du carnet) ----------
+   Un seul bloc, construit ici pour les deux pages (même balisage, mêmes contrôles, même « ✓ Enregistré ») :
+   verrouillage automatique, unité de distance, et en réglage avancé le serveur de cartes. Chaque changement est
+   écrit dans chrome.storage.local ; l'autre page (et toute autre fenêtre) suit par storage.onChanged. Des listes
+   déroulantes dans les deux pages : la fenêtre (260 px) n'a que des listes pour ses choix (délai d'annulation,
+   langue), et quatre boutons radio par réglage y prendraient la hauteur de la moitié de l'écran. */
+// « ✓ Enregistré » à côté d'un réglage : 2,5 s, puis effacé (s'il n'a pas changé entre-temps).
+function showSaved(el, text = t("opt.saved")) {
+  el.textContent = text;
+  setTimeout(() => { if (el.textContent === text) el.textContent = ""; }, 2500);
+}
+function carnetSettingsBlock() {
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  const i18n = (e, key) => { e.dataset.i18n = key; e.textContent = t(key); return e; };
+  const label = (forId, key, savedId) => el("label", { htmlFor: forId, className: "with-status" }, i18n(el("span"), key), " ",
+    el("span", { id: savedId, className: "saved", role: "status" }));
+  const select = (id, values, key) => el("select", { id }, ...values.map((v) => i18n(el("option", { value: String(v) }), key(v))));
+  const lock = el("div", { id: "carnetLockField", className: "field" }, label("carnetLock", "carnet.opt.lock", "carnetLockSaved"),
+    select("carnetLock", CARNET_LOCK_CHOICES, (v) => "carnet.opt.lock." + v), i18n(el("p", { id: "carnetLockHelp", className: "help" }), "carnet.settings.lockHelp"));
+  const unit = el("div", { id: "carnetUnitField", className: "field" }, label("carnetUnit", "carnet.unit", "carnetUnitSaved"),
+    select("carnetUnit", CARNET_UNIT_CHOICES, (v) => "carnet.unit." + v));
+  lock.querySelector("select").setAttribute("aria-describedby", "carnetLockHelp");
+  const tiles = el("input", { id: "carnetTiles", maxLength: 500, autocomplete: "off", spellcheck: false });
+  tiles.dataset.i18nPlaceholder = "carnet.opt.tilesPh"; tiles.placeholder = t("carnet.opt.tilesPh");
+  tiles.setAttribute("aria-describedby", "carnetTilesErr carnetTilesHelp");
+  const adv = el("details", { id: "carnetAdvanced", className: "advanced" }, i18n(el("summary"), "carnet.opt.advanced"),
+    el("div", { id: "carnetTilesField", className: "field" }, label("carnetTiles", "carnet.opt.tiles", "carnetTilesSaved"), tiles,
+      el("p", { id: "carnetTilesErr", className: "status err field-err" }), i18n(el("p", { id: "carnetTilesHelp", className: "help" }), "carnet.opt.tilesHelp")));
+  return el("div", { className: "cset" }, lock, unit, adv);
+}
+// Remet les valeurs enregistrées dans le bloc ; fill : aussi le champ du serveur de cartes (et le réglage avancé ouvert
+// s'il porte une autre adresse), en arrivant dans la page, jamais pendant la saisie.
+async function refreshCarnetSettings(fill = false) {
+  const d = await chrome.storage.local.get([CARNET_LOCK_KEY, CARNET_UNIT_KEY, CARNET_TILES_KEY]);
+  const $c = (id) => document.getElementById(id);
+  if (!$c("carnetLock")) return;
+  $c("carnetLock").value = String(carnetLockMinutes(d[CARNET_LOCK_KEY]));
+  $c("carnetUnit").value = carnetUnit(d[CARNET_UNIT_KEY]);
+  const tiles = $c("carnetTiles"), v = typeof d[CARNET_TILES_KEY] === "string" ? d[CARNET_TILES_KEY] : "";
+  if (fill || (document.activeElement !== tiles && !tiles.hasAttribute("aria-invalid"))) {
+    tiles.value = v;
+    $c("carnetTilesErr").textContent = "";
+    tiles.removeAttribute("aria-invalid");
+  }
+  if (fill && v) $c("carnetAdvanced").open = true;
+}
+// Construit le bloc dans `slot` et le branche. Fonds de carte : en https, avec {z}, {x} et {y} ; sinon un message sous
+// le champ et rien n'est enregistré ; vide : OpenStreetMap.
+function mountCarnetSettings(slot) {
+  slot.replaceChildren(carnetSettingsBlock());
+  const $c = (id) => document.getElementById(id);
+  const tiles = $c("carnetTiles"), err = $c("carnetTilesErr");
+  $c("carnetLock").addEventListener("change", async (e) => {
+    await chrome.storage.local.set({ [CARNET_LOCK_KEY]: Number(e.target.value) });
+    showSaved($c("carnetLockSaved"));
+  });
+  $c("carnetUnit").addEventListener("change", async (e) => {
+    await chrome.storage.local.set({ [CARNET_UNIT_KEY]: e.target.value });
+    showSaved($c("carnetUnitSaved"));
+  });
+  tiles.addEventListener("change", async () => {
+    const v = tiles.value.trim();
+    tiles.value = v;
+    const code = v ? carnetTilesError(v) : "";
+    if (code) { err.textContent = t("carnet.opt.err." + code); tiles.setAttribute("aria-invalid", "true"); return; }
+    err.textContent = "";
+    tiles.removeAttribute("aria-invalid");
+    const { [CARNET_TILES_KEY]: cur = "" } = await chrome.storage.local.get(CARNET_TILES_KEY);
+    if (cur === v) return;
+    if (v) await chrome.storage.local.set({ [CARNET_TILES_KEY]: v });
+    else await chrome.storage.local.remove(CARNET_TILES_KEY);
+    showSaved($c("carnetTilesSaved"));
+  });
+  tiles.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); tiles.blur(); } });
+  tiles.addEventListener("input", () => { err.textContent = ""; tiles.removeAttribute("aria-invalid"); });
+  chrome.storage.local.onChanged.addListener((c) => { if (c[CARNET_LOCK_KEY] || c[CARNET_UNIT_KEY] || c[CARNET_TILES_KEY]) refreshCarnetSettings(); });
+  refreshCarnetSettings(true);
+}

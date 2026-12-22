@@ -218,26 +218,11 @@
     <p id="carnetOnHelp" class="help" data-i18n="carnet.opt.help">Un carnet privé pour retrouver les photographes près d'un lieu.</p>
     <p id="carnetKeep" class="help small" data-i18n="carnet.opt.keep" hidden>Décocher masque le carnet sans l'effacer.</p>
     <p id="carnetWhere" class="help carnet-where" role="status"></p>
-    <div id="carnetLockField" class="field" hidden>
-      <label for="carnetLock" data-i18n="carnet.opt.lock">Verrouillage automatique du carnet</label> <span id="carnetLockSaved" class="saved" role="status"></span>
-      <select id="carnetLock"><option value="15" data-i18n="carnet.opt.lock.15">15 min</option><option value="60" data-i18n="carnet.opt.lock.60">1 h (par défaut)</option><option value="240" data-i18n="carnet.opt.lock.240">4 h</option><option value="0" data-i18n="carnet.opt.lock.0">À la fermeture de l'onglet</option></select>
-    </div>
-    <div id="carnetUnitField" class="field" hidden>
-      <label for="carnetUnit" data-i18n="carnet.unit">Unité de distance</label> <span id="carnetUnitSaved" class="saved" role="status"></span>
-      <select id="carnetUnit"><option value="auto" data-i18n="carnet.unit.auto">Automatique (selon le navigateur)</option><option value="km" data-i18n="carnet.unit.km">Kilomètres (km)</option><option value="mi" data-i18n="carnet.unit.mi">Miles (mi)</option><option value="nm" data-i18n="carnet.unit.nm">Milles marins (NM)</option></select>
-    </div>
+    <!-- Réglages partagés avec le panneau « Réglages » du carnet (mountCarnetSettings, shared.js) -->
+    <div id="carnetSet" hidden></div>
     <p id="carnetOpenLine" hidden><button type="button" id="carnetOpen" class="secondary" data-i18n="carnet.opt.open">Ouvrir le carnet</button></p>
     <div id="carnetPermNote" class="perm-note" hidden><p id="carnetPermText" class="help" data-i18n="carnet.opt.permNote">La carte vient d'OpenStreetMap : Chrome vous demandera de l'autoriser.</p> <button type="button" id="carnetPermAsk" class="secondary" aria-describedby="carnetPermText" data-i18n="carnet.opt.permAsk">Autoriser la carte</button></div>
     <p id="carnetPrivacy" class="help small" data-i18n="carnet.opt.privacy" hidden>OpenStreetMap voit la région affichée, jamais vos fiches.</p>
-    <details id="carnetAdvanced" class="advanced" hidden>
-    <summary data-i18n="carnet.opt.advanced">Réglage avancé : autre serveur de cartes</summary>
-    <div id="carnetTilesField" class="field">
-      <label for="carnetTiles" class="with-status"><span data-i18n="carnet.opt.tiles">Serveur de cartes</span> <span id="carnetTilesSaved" class="saved" role="status"></span></label>
-      <input id="carnetTiles" maxlength="500" autocomplete="off" spellcheck="false" placeholder="Laisser vide : OpenStreetMap" data-i18n-placeholder="carnet.opt.tilesPh" aria-describedby="carnetTilesErr carnetTilesHelp">
-      <p class="status err field-err" id="carnetTilesErr"></p>
-      <p class="help" id="carnetTilesHelp" data-i18n="carnet.opt.tilesHelp">Adresse en https, avec {z}, {x} et {y}.</p>
-    </div>
-    </details>
     <p class="carnet-erase-line"><button type="button" id="carnetErase" class="link inline erase-link" data-i18n="carnet.erase" hidden>Effacer le carnet</button></p>
     <div id="carnetEraseConfirm" class="replace-box" role="alertdialog" aria-labelledby="carnetEraseTitle" aria-describedby="carnetEraseText" hidden>
       <p id="carnetEraseTitle" class="replace-title"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.5l6 11H2z"/><path d="M8 6.5v3.2M8 11.6v.1"/></svg><span data-i18n="carnet.erase.title">Effacer le carnet de photographes ?</span></p>

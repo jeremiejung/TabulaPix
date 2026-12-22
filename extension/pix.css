@@ -95,3 +95,21 @@ input[type=search]::-webkit-search-cancel-button:hover { opacity: .9; }
 @keyframes unfold { from { max-height: 0; opacity: 0; } to { max-height: 4em; opacity: 1; } }
 @keyframes fold { from { max-height: 4em; opacity: 1; } to { max-height: 0; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .unfold, .folding { animation: none; } }
+
+/* Réglages du carnet : un seul bloc pour les Options de la fenêtre et le panneau « Réglages » du carnet
+   (mountCarnetSettings, shared.js) — mêmes champs, mêmes listes, même « ✓ Enregistré » à droite du libellé.
+   Une page sur un autre fond donne celui des champs (--cset-bg) et le gris des aides (--cset-muted). */
+.cset .field { margin: 0 0 10px; }
+.cset label.with-status { display: flex; align-items: baseline; gap: 8px; margin: 0 0 3px; font-size: 13px; font-weight: 500; color: inherit; }
+.cset .saved { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--ok); }
+.cset :is(select, input) { display: block; width: 100%; box-sizing: border-box; min-height: 32px; padding: 6px 9px; font: 13px system-ui, sans-serif; color: inherit; background: var(--cset-bg, Canvas); border: 1px solid color-mix(in srgb, CanvasText 30%, transparent); border-radius: var(--r-control); }
+.cset select { padding-right: 6px; cursor: pointer; }
+.cset :is(select, input):hover { border-color: color-mix(in srgb, CanvasText 45%, transparent); }
+.cset :is(select, input):focus-visible { outline: 2px solid CanvasText; outline-offset: 0; border-color: CanvasText; }
+.cset input[aria-invalid="true"] { border-color: var(--err); }
+.cset .help { margin: 3px 0 6px; font-size: 12px; color: var(--cset-muted, color-mix(in srgb, CanvasText 64%, Canvas)); }
+.cset details.advanced { margin: 2px 0 10px; }
+.cset details.advanced .field { margin-top: 4px; }
+.cset summary { min-height: 24px; line-height: 24px; margin-bottom: 4px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.cset .field-err { margin: 4px 0 0; font-size: 12px; }
+.cset .field-err:empty { display: none; }

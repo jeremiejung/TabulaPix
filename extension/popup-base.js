@@ -474,7 +474,7 @@ tabGroupsCollapse.addEventListener("change", async () => { await saveTabGroups()
 // « Effacer le carnet » ne retire que la clé du carnet.
 const carnetBtn = document.getElementById("carnetBtn"), carnetOn = document.getElementById("carnetOn");
 const carnetOpen = document.getElementById("carnetOpenLine");
-const carnetTiles = document.getElementById("carnetTiles"), carnetTilesErr = document.getElementById("carnetTilesErr");
+mountCarnetSettings(document.getElementById("carnetSet")); // verrouillage, unité, serveur de cartes : le bloc du carnet (shared.js)
 const carnetErase = document.getElementById("carnetErase"), carnetEraseBox = document.getElementById("carnetEraseConfirm");
 let carnetAsking = false; // demande d'autorisation du serveur de tuiles en cours
 const showCarnetEntry = (on) => { carnetBtn.hidden = !on; };
@@ -487,32 +487,20 @@ function titleCarnetBtn(key) { carnetBtn.title = key ? t("carnet.btn.key", { key
 // Réglé ailleurs (autre fenêtre, colonne, configuration d'usine) : bouton et options suivent.
 chrome.storage.local.onChanged.addListener((c) => {
   if (c[CARNET_ON_KEY]) showCarnetEntry(c[CARNET_ON_KEY].newValue === true);
-  if ((c[CARNET_ON_KEY] || c[CARNET_KEY] || c[CARNET_TILES_KEY] || c[CARNET_LOCK_KEY] || c[CARNET_UNIT_KEY]) && !settingsView.hidden) renderCarnet();
+  if ((c[CARNET_ON_KEY] || c[CARNET_KEY] || c[CARNET_TILES_KEY]) && !settingsView.hidden) renderCarnet();
   if (c[CARNET_ON_KEY] && !settingsView.hidden) renderShortcut();
 });
 
 // fill : remet aussi le champ des fonds de carte (en arrivant dans les options, pas pendant la saisie).
 async function renderCarnet(fill = false) {
-  const d = await chrome.storage.local.get([CARNET_ON_KEY, CARNET_TILES_KEY, CARNET_KEY, CARNET_LOCK_KEY, CARNET_UNIT_KEY]);
+  const d = await chrome.storage.local.get([CARNET_ON_KEY, CARNET_TILES_KEY, CARNET_KEY]);
   carnetOn.checked = d[CARNET_ON_KEY] === true;
-  // Délai du verrou d'inactivité (absent : 1 h) ; 0 : seulement à la fermeture de l'onglet.
-  document.getElementById("carnetLockField").hidden = !carnetOn.checked;
-  document.getElementById("carnetLock").value = String(carnetLockMinutes(d[CARNET_LOCK_KEY]));
-  document.getElementById("carnetUnitField").hidden = !carnetOn.checked;
-  document.getElementById("carnetUnit").value = carnetUnit(d[CARNET_UNIT_KEY]);
-  // Serveur de cartes : un réglage avancé, replié ; ouvert d'office si une autre adresse est enregistrée.
-  const adv = document.getElementById("carnetAdvanced");
-  adv.hidden = !carnetOn.checked;
+  document.getElementById("carnetSet").hidden = !carnetOn.checked;
   carnetOpen.hidden = !carnetOn.checked;
   document.getElementById("carnetKeep").hidden = !carnetOn.checked;
   // Ce que voit OpenStreetMap, sous ce qui concerne la carte ; autre serveur : dit dans le réglage avancé.
   document.getElementById("carnetPrivacy").hidden = !carnetOn.checked || carnetTileUrl(d[CARNET_TILES_KEY]) !== CARNET_TILES_DEFAULT;
-  if (fill && typeof d[CARNET_TILES_KEY] === "string" && d[CARNET_TILES_KEY]) adv.open = true;
-  if (fill) {
-    carnetTiles.value = typeof d[CARNET_TILES_KEY] === "string" ? d[CARNET_TILES_KEY] : "";
-    carnetTilesErr.textContent = "";
-    carnetTiles.removeAttribute("aria-invalid");
-  }
+  if (fill) await refreshCarnetSettings(true);
   // Fonds OpenStreetMap sans l'autorisation (refusée) : une phrase sous la case.
   // Pendant la demande, rien : la réponse n'est pas encore connue.
   const needsPerm = carnetOn.checked && carnetTileUrl(d[CARNET_TILES_KEY]) === CARNET_TILES_DEFAULT;
@@ -522,10 +510,6 @@ async function renderCarnet(fill = false) {
   if (!exists) carnetEraseBox.hidden = true;
   carnetErase.hidden = !exists || !carnetEraseBox.hidden; // rien à effacer : pas de bouton
 }
-function showSaved(el, text) {
-  el.textContent = text;
-  setTimeout(() => { if (el.textContent === text) el.textContent = ""; }, 2500);
-}
 // En cochant, avec les fonds OpenStreetMap : l'autorisation de tile.openstreetmap.org est demandée
 // directement depuis le clic (elle permet d'envoyer le Referer de TabulaPix, voir shared.js).
 // Refusée, le carnet est activé quand même (liste, recherche et distances marchent sans fond).
@@ -533,14 +517,14 @@ function showSaved(el, text) {
 // une autorisation accordée est prise en compte par l'arrière-plan (permissions.onAdded).
 carnetOn.addEventListener("change", async () => {
   const on = carnetOn.checked;
-  const ask = on && carnetTileUrl(carnetTiles.value.trim()) === CARNET_TILES_DEFAULT;
+  const ask = on && carnetTileUrl(document.getElementById("carnetTiles").value.trim()) === CARNET_TILES_DEFAULT;
   const asked = ask ? chrome.permissions.request({ origins: [CARNET_TILES_ORIGIN] }).catch(() => false) : null;
   // Décoché : l'accès au serveur de tuiles est rendu (redemandé en cochant de nouveau).
   if (!on) chrome.permissions.remove({ origins: [CARNET_TILES_ORIGIN] }).catch(() => {});
   carnetAsking = Boolean(asked);
   await chrome.storage.local.set({ [CARNET_ON_KEY]: on });
   await renderCarnet();
-  showSaved(document.getElementById("carnetSaved"), t("opt.saved"));
+  showSaved(document.getElementById("carnetSaved"));
   // Juste après l'activation, une fois : où retrouver le carnet ensuite.
   document.getElementById("carnetWhere").textContent = on ? t("carnet.opt.where") : "";
   await renderShortcut();
@@ -556,37 +540,6 @@ carnetOn.addEventListener("change", async () => {
 document.getElementById("carnetPermAsk").addEventListener("click", () => {
   chrome.permissions.request({ origins: [CARNET_TILES_ORIGIN] }).catch(() => false).then(() => renderCarnet());
 });
-
-// Fonds de carte : en https, avec {z}, {x} et {y} ; sinon un message et rien n'est enregistré.
-// Champ vide : la valeur par défaut (OpenStreetMap).
-async function saveCarnetTiles() {
-  const v = carnetTiles.value.trim();
-  carnetTiles.value = v;
-  const code = v ? carnetTilesError(v) : "";
-  if (code) {
-    carnetTilesErr.textContent = t("carnet.opt.err." + code);
-    carnetTiles.setAttribute("aria-invalid", "true");
-    return;
-  }
-  carnetTilesErr.textContent = "";
-  carnetTiles.removeAttribute("aria-invalid");
-  const { [CARNET_TILES_KEY]: cur = "" } = await chrome.storage.local.get(CARNET_TILES_KEY);
-  if (cur === v) return;
-  if (v) await chrome.storage.local.set({ [CARNET_TILES_KEY]: v });
-  else await chrome.storage.local.remove(CARNET_TILES_KEY);
-  showSaved(document.getElementById("carnetTilesSaved"), t("opt.saved"));
-}
-carnetTiles.addEventListener("change", saveCarnetTiles);
-document.getElementById("carnetLock").addEventListener("change", async (e) => {
-  await chrome.storage.local.set({ [CARNET_LOCK_KEY]: Number(e.target.value) });
-  showSaved(document.getElementById("carnetLockSaved"), t("opt.saved"));
-});
-document.getElementById("carnetUnit").addEventListener("change", async (e) => {
-  await chrome.storage.local.set({ [CARNET_UNIT_KEY]: e.target.value });
-  showSaved(document.getElementById("carnetUnitSaved"), t("opt.saved"));
-});
-carnetTiles.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); carnetTiles.blur(); } });
-carnetTiles.addEventListener("input", () => { carnetTilesErr.textContent = ""; carnetTiles.removeAttribute("aria-invalid"); });
 
 function closeCarnetErase(focus = true) {
   carnetEraseBox.hidden = true;

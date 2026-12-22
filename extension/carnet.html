@@ -111,13 +111,15 @@
   </main>
   </div>
 
-  <!-- Réglages du carnet : panneau latéral (fenêtre modale), quatre blocs -->
+  <!-- Réglages du carnet : panneau latéral (fenêtre modale) ; les réglages partagés avec les Options, puis les actions du carnet ouvert -->
   <dialog id="setPanel" class="drawer" aria-labelledby="setTitle">
     <div class="drawer-head">
       <h2 id="setTitle" data-i18n="carnet.settings.title">Réglages du carnet</h2>
       <button id="setClose" type="button" class="icon-btn bare" data-i18n-aria="carnet.settings.close" aria-label="Fermer les réglages"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
     <p id="setMsg" class="status" role="status"></p>
+    <!-- Les réglages des Options (section « Photographes »), construits par mountCarnetSettings (shared.js) -->
+    <section id="setShared" class="set-block" aria-labelledby="setTitle"></section>
     <section class="set-block" aria-labelledby="setBackupT">
       <h3 id="setBackupT" data-i18n="carnet.settings.backup">Sauvegarde et partage</h3>
       <div class="set-acts">
@@ -132,24 +134,6 @@
     <section class="set-block" aria-labelledby="setSecT">
       <h3 id="setSecT" data-i18n="carnet.settings.security">Sécurité</h3>
       <div class="set-acts"><button id="changePass" type="button" class="secondary" data-i18n="carnet.changePass.short">Phrase secrète…</button></div>
-      <fieldset class="lock-radios">
-        <legend data-i18n="carnet.lockDelay.aria">Délai du verrouillage automatique</legend>
-        <label><input type="radio" name="lockDelay" value="15"> <span data-i18n="carnet.lockDelay.15">15 min</span></label>
-        <label><input type="radio" name="lockDelay" value="60"> <span data-i18n="carnet.lockDelay.60">1 h (par défaut)</span></label>
-        <label><input type="radio" name="lockDelay" value="240"> <span data-i18n="carnet.lockDelay.240">4 h</span></label>
-        <label><input type="radio" name="lockDelay" value="0"> <span data-i18n="carnet.lockDelay.0">À la fermeture de l'onglet</span></label>
-      </fieldset>
-      <p class="help small" data-i18n="carnet.settings.lockHelp"></p>
-    </section>
-    <section class="set-block" aria-labelledby="setViewT">
-      <h3 id="setViewT" data-i18n="carnet.settings.display">Affichage</h3>
-      <fieldset class="unit-radios">
-        <legend data-i18n="carnet.unit">Unité de distance</legend>
-        <label><input type="radio" name="distUnit" value="auto"> <span data-i18n="carnet.unit.auto">Automatique (selon le navigateur)</span></label>
-        <label><input type="radio" name="distUnit" value="km"> <span data-i18n="carnet.unit.km">Kilomètres (km)</span></label>
-        <label><input type="radio" name="distUnit" value="mi"> <span data-i18n="carnet.unit.mi">Miles (mi)</span></label>
-        <label><input type="radio" name="distUnit" value="nm"> <span data-i18n="carnet.unit.nm">Milles marins (NM)</span></label>
-      </fieldset>
     </section>
     <section class="set-block danger-zone" aria-labelledby="setDangerT">
       <h3 id="setDangerT" data-i18n="carnet.settings.danger">Zone sensible</h3>
