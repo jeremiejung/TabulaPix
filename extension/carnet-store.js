@@ -319,12 +319,12 @@ const Carnet = (() => {
 
     async exists() { return (await readEnvelope()) !== null; },
 
-    // Fichier à partager : tout le carnet, scellé avec la phrase du fichier (pas celle du carnet).
-    exportSealed(filePass) {
+    // Fichier à partager : tout le carnet (ou les fiches `ids`), scellé avec la phrase du fichier (pas celle du carnet).
+    exportSealed(filePass, ids = null) {
       requireUnlocked();
       return enqueue(async () => {
         requireUnlocked();
-        const env = await sealCarnet({ people: people.map((p) => ({ ...p })) }, filePass);
+        const env = await sealCarnet({ people: people.filter((p) => !ids || ids.includes(p.id)).map((p) => ({ ...p })) }, filePass);
         return { kind: SHARE_KIND, ...env };
       });
     },

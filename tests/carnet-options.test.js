@@ -237,7 +237,7 @@ const TILE_HOSTS = ['tile.openstreetmap.org', 'tiles.example.org'];
   const [dl] = await Promise.all([p.waitForEvent('download', T), p.click('#exportOk')]);
   const file = fs.readFileSync(await dl.path(), 'utf8');
   const fj = JSON.parse(file), stNow = await all();
-  check('export complet : le carnet chiffré (enveloppe enregistrée), rien d’autre du carnet', fj.carnet && fj.carnet.envelope.data === stNow.carnet.data && Object.keys(fj.carnet).every((k) => ['envelope', 'enabled', 'tiles'].includes(k)) && !file.includes(PASS), JSON.stringify(Object.keys(fj.carnet || {})));
+  check('export complet : le carnet chiffré (enveloppe enregistrée), rien d’autre du carnet', fj.carnet && fj.carnet.envelope.data === stNow.carnet.data && Object.keys(fj.carnet).every((k) => ['envelope', 'enabled', 'tiles', 'lockMinutes', 'unit'].includes(k)) && !file.includes(PASS), JSON.stringify(Object.keys(fj.carnet || {})));
   const share = await p.evaluate(async () => {
     const r = await buildShareCode({ agencyIds: ['afp', 'custom-abcd'] });
     const m = r.code.match(/^[^:]+:\d+:(.+)$/);

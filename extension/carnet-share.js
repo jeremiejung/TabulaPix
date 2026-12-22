@@ -19,15 +19,15 @@ function shareErr(err, action) {
 
 // Ferme les fenêtres d'export et d'import, chiffré ou vCard (verrou, fin). Renvoie vrai si l'une était ouverte.
 function closeShare() {
-  const ids = ["exportDialog", "importDialog", "vcardDialog"].filter((id) => $(id) && $(id).open);
+  const ids = ["shareDialog", "exportDialog", "importDialog", "vcardDialog"].filter((id) => $(id) && $(id).open);
   for (const id of ids) $(id).close();
   return ids.length > 0;
 }
 
 /* ---------- Export ---------- */
 
-function downloadJson(name, data) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" }));
+function downloadFile(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement("a");
   a.href = url;
   a.download = name;
@@ -46,17 +46,53 @@ async function onExport(e) {
   const btn = $("exGo");
   btn.disabled = true; msg.textContent = "";
   let file;
-  try { file = await Carnet.exportSealed(pass); } catch (err) {
+  try { file = await Carnet.exportSealed(pass, exportIds); } catch (err) {
     if (err && err.message === "locked") { closeShare(); return onLocked(t("carnet.err.locked")); }
     msg.textContent = errText(err, "export");
     return;
   } finally { btn.disabled = false; }
   if (!Carnet.isUnlocked()) { closeShare(); return onLocked(t("carnet.err.locked")); } // verrou tombé pendant le chiffrement : pas de fichier
   const name = `tabulapix-carnet-${new Date().toISOString().slice(0, 10)}.json`;
-  downloadJson(name, file);
+  downloadFile(name, JSON.stringify(file, null, 2) + "\n", "application/json");
+  const shared = exportIds, opener = shareOpener;
   $("exportDialog").close();
-  $("exportBtn").focus();
-  say(t("carnet.share.exDone", { file: name }), "ok");
+  (shared && opener && opener.isConnected ? opener : $("exportBtn")).focus();
+  say(t(shared ? "carnet.share.shDone" : "carnet.share.exDone", { file: name }), "ok");
+}
+
+/* ---------- Partager des fiches ---------- */
+
+let shareIds = null;    // fiches de la fenêtre « Partager »
+let exportIds = null;   // fiches de l'export chiffré ; null : tout le carnet
+let shareOpener = null; // bouton qui a ouvert la fenêtre
+
+function openShare(ids, opener) {
+  if (!Carnet.isUnlocked() || !ids.length) return;
+  shareIds = ids; shareOpener = opener;
+  $("shWho").textContent = namesText(people.filter((p) => ids.includes(p.id)));
+  $("shChoose").hidden = false;
+  $("shVcf").hidden = true;
+  $("shareDialog").showModal();
+  $("shSealed").focus();
+}
+
+function openExport(ids) {
+  exportIds = ids;
+  $("exForm").reset();
+  $("exMsg").textContent = "";
+  $("exTitle").textContent = t(ids ? "carnet.share.shTitle.sealed" : "carnet.share.exTitle");
+  $("exportDialog").showModal();
+  $("exPass").focus();
+}
+
+function downloadShared() {
+  if (!Carnet.isUnlocked()) { closeShare(); return onLocked(t("carnet.err.locked")); }
+  const list = people.filter((p) => shareIds.includes(p.id));
+  if (!list.length) return $("shareDialog").close();
+  const name = vcardFileName(list);
+  downloadFile(name, vcardText(list), "text/vcard;charset=utf-8");
+  $("shareDialog").close();
+  say(t("carnet.share.vcfDone", { file: name }), "ok");
 }
 
 /* ---------- Import ---------- */
@@ -99,10 +135,20 @@ async function onImportFile() {
   if (!f) return;
   let env;
   try { env = JSON.parse(await f.text()); } catch { env = null; }
+  // Fichier de configuration de TabulaPix : seul son carnet est lu (le reste se prend par les Options).
+  const config = Boolean(env && typeof env === "object" && env.format === CONFIG_FORMAT);
+  if (config) {
+    if (env.carnet === undefined) { say(t("carnet.share.noCarnet"), "err"); return; }
+    const r = parseConfigImport(env);
+    if (r.error || !r.carnet) { say(t(r.error ? r.error : r.summary.carnetBig ? "backup.carnet.big" : r.summary.carnetBad ? "backup.carnet.fileBad" : "carnet.share.noCarnet"), "err"); return; }
+    env = { kind: SHARE_KIND, ...r.carnet.envelope };
+  }
   if (!env || typeof env !== "object" || env.kind !== SHARE_KIND) { say(t("carnet.err.notCarnet"), "err"); return; }
   if (!Carnet.isUnlocked()) return onLocked(t("carnet.err.locked"));
-  share = { env, pv: null };
+  share = { env, pv: null, config };
   $("imForm").reset();
+  $("imHelp").textContent = t(config ? "carnet.share.imHelp.config" : "carnet.share.imHelp");
+  $("imPassLabel").textContent = t(config ? "carnet.share.imPass.config" : "carnet.share.imPass");
   $("imFileName").textContent = t("carnet.share.imFile", { file: f.name });
   showStep("ask");
   $("importDialog").showModal();
@@ -153,7 +199,7 @@ function askReplace() {
 
 async function applyShare(mode) {
   if (!share || !share.pv) return;
-  const { env, pass, pv } = share, msg = $("imMsg");
+  const { env, pass, pv, config } = share, msg = $("imMsg");
   const btns = ["imAdd", "imReplace", "imReplaceGo"].map($);
   btns.forEach((b) => { b.disabled = true; });
   msg.textContent = "";
@@ -168,12 +214,19 @@ async function applyShare(mode) {
   $("importDialog").close();
   render();
   $("importBtn").focus();
-  say(mode === "replace" ? t(plural("carnet.share.done.replace", people.length), { n: people.length })
-    : t("carnet.share.done.add", { added: t(plural("carnet.share.done.added", pv.added.length), { n: pv.added.length }), upd: t(plural("carnet.share.done.upd", pv.updated.length), { n: pv.updated.length }) }), "ok");
+  const done = mode === "replace" ? t(plural("carnet.share.done.replace", people.length), { n: people.length })
+    : t("carnet.share.done.add", { added: t(plural("carnet.share.done.added", pv.added.length), { n: pv.added.length }), upd: t(plural("carnet.share.done.upd", pv.updated.length), { n: pv.updated.length }) });
+  say(config ? done + " " + t("carnet.share.configIgnored") : done, "ok");
 }
 
 function wireShare() {
-  $("exportBtn").addEventListener("click", () => { $("exForm").reset(); $("exMsg").textContent = ""; $("exportDialog").showModal(); $("exPass").focus(); });
+  $("exportBtn").addEventListener("click", () => openExport(null));
+  $("shSealed").addEventListener("click", () => { const ids = shareIds; $("shareDialog").close(); openExport(ids); });
+  $("shPlain").addEventListener("click", () => { $("shChoose").hidden = true; $("shVcf").hidden = false; $("shGet").focus(); });
+  $("shGet").addEventListener("click", downloadShared);
+  $("shBack").addEventListener("click", () => { $("shVcf").hidden = true; $("shChoose").hidden = false; $("shPlain").focus(); });
+  $("shCancel").addEventListener("click", () => $("shareDialog").close());
+  $("shareDialog").addEventListener("close", () => { $("shWho").textContent = ""; }); // aucun nom ne reste dans la page
   $("exForm").addEventListener("submit", onExport);
   $("exCancel").addEventListener("click", () => $("exportDialog").close());
   $("exportDialog").addEventListener("close", () => $("exForm").reset());

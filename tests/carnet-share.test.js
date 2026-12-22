@@ -208,12 +208,12 @@ const T = { timeout: 15000 };
   fs.writeFileSync(junk, JSON.stringify({ format: 'tabulapix-config', settings: {} }));
   const beforeUi = await stored();
   await p.setInputFiles('#importFile', junk);
-  await p.waitForFunction(() => /pas un carnet|illisible/i.test(document.querySelector('#setMsg').textContent), null, T);
+  await p.waitForFunction(() => /pas un carnet|illisible|ne contient pas de carnet/i.test(document.querySelector('#setMsg').textContent), null, T);
   check('import d’un fichier de configuration : refus net', !(await p.isVisible('#importDialog')) && (await stored()) === beforeUi, await p.textContent('#setMsg'));
   check('erreur d’import : en haut des Réglages ouverts, avec l’icône d’erreur des messages de la fenêtre', await p.evaluate(() => { const m = document.getElementById('setMsg'); return document.getElementById('setPanel').open && m.classList.contains('err') && getComputedStyle(m, '::before').maskImage.includes('svg') && m.getBoundingClientRect().top < 200 && !document.getElementById('bookMsg').textContent; }));
   fs.writeFileSync(junk, 'pas du json');
   await p.setInputFiles('#importFile', junk);
-  await p.waitForFunction(() => /pas un carnet|illisible/i.test(document.querySelector('#setMsg').textContent), null, T);
+  await p.waitForFunction(() => /pas un carnet|illisible|ne contient pas de carnet/i.test(document.querySelector('#setMsg').textContent), null, T);
   check('import d’un texte quelconque : refus net', (await stored()) === beforeUi);
 
   // import : un fichier avec 8 nouvelles fiches, une mise à jour, une identique

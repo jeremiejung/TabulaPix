@@ -387,6 +387,44 @@ function contactsFromVcards(bufs) {
   return { people, noName, urlsDropped, cards: cards.length, perFile };
 }
 
+/* ---------- Écriture (« Partager » : fiche contact) ---------- */
+
+const vcEsc = (s) => s.replace(/\\/g, "\\\\").replace(/\r\n|\r|\n/g, "\\n").replace(/;/g, "\\;").replace(/,/g, "\\,");
+// Lignes repliées à 75 octets (la suite commence par une espace).
+function vcFold(line) {
+  const enc = new TextEncoder();
+  let out = "", size = 0;
+  for (const c of line) {
+    const n = enc.encode(c).length;
+    if (size + n > 75) { out += "\r\n "; size = 1; }
+    out += c; size += n;
+  }
+  return out;
+}
+// vCard 3.0, non chiffré : ce que « Contacts (.vcf)… » sait relire. Le site en URL, les autres liens en profils.
+function vcardText(list) {
+  const lines = [];
+  for (const p of list) {
+    const places = placesOf(p), main = places[0];
+    lines.push("BEGIN:VCARD", "VERSION:3.0", `N:${vcEsc(p.lastName)};${vcEsc(p.firstName)};;;`, `FN:${vcEsc(fullName(p))}`);
+    if (p.email) lines.push(`EMAIL;TYPE=INTERNET:${vcEsc(p.email)}`);
+    if (p.phone) lines.push(`TEL;TYPE=CELL:${vcEsc(phoneInfo(p.phone, p.country).e164 || p.phone)}`);
+    for (const pl of places) if (pl.city || pl.country) lines.push(`ADR;TYPE=WORK:;;;${vcEsc(pl.city)};;;${vcEsc(pl.country ? countryName(pl.country, LANG) : "")}`);
+    // Point du lieu principal (déplacé à la main : il le reste).
+    if (main && hasCoords(main) && (main.city || main.country || places.length === 1)) lines.push(`GEO:${main.lat};${main.lon}`);
+    if (p.website) lines.push(`URL:${p.website}`);
+    for (const url of p.links || []) lines.push(`X-SOCIALPROFILE:${url}`);
+    if (p.notes) lines.push(`NOTE:${vcEsc(p.notes)}`);
+    lines.push("END:VCARD");
+  }
+  return lines.map(vcFold).join("\r\n") + "\r\n";
+}
+function vcardFileName(list) {
+  if (list.length > 1) return `photographes-${new Date().toISOString().slice(0, 10)}.vcf`;
+  const slug = list[0].lastName.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+  return `photographe-${slug || "contact"}.vcf`;
+}
+
 /* ---------- Interface ---------- */
 
 function renderVcardPreview() {

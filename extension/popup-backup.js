@@ -167,6 +167,14 @@ function withTilesHost(text, tiles) {
   const end = /\.$/.test(text) ? "." : "";
   return text.replace(/\.$/, "") + t("backup.carnet.server", { host }) + end;
 }
+// Réglages du carnet que le fichier reprendra (rien pour un fichier du carnet seul, qui n'en porte pas).
+function carnetSettingsText(fc) {
+  const list = [];
+  if (fc.tiles !== undefined) list.push(t("backup.carnet.set.map", { host: carnetTilesHost(fc.tiles) || "OpenStreetMap" }));
+  if (fc.lockMinutes != null) list.push(t("backup.carnet.set.lock", { delay: t("carnet.lockDelay." + fc.lockMinutes) }));
+  if (fc.unit) list.push(t("backup.carnet.set.unit", { unit: t("carnet.unit." + fc.unit) }));
+  return list.length ? t("backup.carnet.settings", { list: list.join(", ") }) : "";
+}
 // Titre, texte, bouton, cases et effets selon le mode et les parties cochées.
 function renderImportChoice() {
   const mode = importMode();
@@ -229,6 +237,8 @@ function renderImportChoice() {
   const carnetBox = $id("importCarnet");
   carnetBox.hidden = !fc || sameCarnet;
   $id("importCarnetNew").hidden = !fc || local !== undefined;
+  $id("importCarnetSettings").hidden = !fc || sameCarnet || !carnetSettingsText(fc);
+  $id("importCarnetSettings").textContent = fc ? carnetSettingsText(fc) : "";
   // Fichier sans aucune autre partie (carnet seul) : ni mode ni parties à choisir, seulement le carnet.
   const carnetOnly = Boolean(fc && pendingImport.contains && !pendingImport.contains.length);
   importConfirm.querySelector(".import-mode").hidden = carnetOnly;
@@ -503,6 +513,8 @@ $id("importOk").addEventListener("click", async () => {
     merged.storage[CARNET_KEY] = result.carnet.envelope;
     merged.storage[CARNET_ON_KEY] = result.carnet.enabled;
     if (result.carnet.tiles) merged.storage[CARNET_TILES_KEY] = result.carnet.tiles;
+    if (result.carnet.lockMinutes != null) merged.storage[CARNET_LOCK_KEY] = result.carnet.lockMinutes;
+    if (result.carnet.unit) merged.storage[CARNET_UNIT_KEY] = result.carnet.unit;
   }
   // Écriture refusée (stockage de Chrome plein, 10 Mo) : dit, plutôt qu'un import qui n'arrive jamais.
   try {

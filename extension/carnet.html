@@ -59,8 +59,10 @@
       <div id="listPane">
         <div class="list-head">
           <h2 id="listTitle" class="count-title"></h2>
+          <button id="selBtn" type="button" class="link inline" aria-pressed="false" data-i18n="carnet.select">Sélectionner</button>
           <button id="addBtn" type="button" class="secondary" data-i18n="carnet.add">+ Ajouter une fiche</button>
         </div>
+        <div id="selBar" class="sel-bar" hidden><button id="selShare" type="button" class="secondary"></button></div>
         <p id="bookMsg" class="status" role="status"></p>
         <ul id="people" data-i18n-aria="carnet.list" aria-label="Fiches"></ul>
         <p id="empty" class="empty" hidden></p>
@@ -168,6 +170,25 @@
     </form>
   </dialog>
 
+  <dialog id="shareDialog" class="pix-box" aria-labelledby="shTitle">
+    <h2 id="shTitle" data-i18n="carnet.share.shTitle">Partager</h2>
+    <p id="shWho" class="help"></p>
+    <div id="shChoose">
+      <button id="shSealed" type="button" class="secondary sh-choice" aria-describedby="shSealedHelp" data-i18n="carnet.share.sealed">Fichier chiffré TabulaPix</button>
+      <p id="shSealedHelp" class="help small" data-i18n="carnet.share.sealedHelp"></p>
+      <button id="shPlain" type="button" class="secondary sh-choice" aria-describedby="shPlainHelp" data-i18n="carnet.share.vcf">Fiche contact (.vcf)</button>
+      <p id="shPlainHelp" class="help small" data-i18n="carnet.share.vcfHelp"></p>
+      <div class="acts"><button id="shCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button></div>
+    </div>
+    <div id="shVcf" hidden>
+      <p id="shWarn" class="sh-warn" data-i18n="carnet.share.vcfWarn">Ce fichier n'est pas chiffré : toute personne qui le reçoit peut le lire.</p>
+      <div class="acts">
+        <button id="shGet" type="button" class="primary pix-go" aria-describedby="shWarn" data-i18n="carnet.share.vcfGet">Télécharger</button>
+        <button id="shBack" type="button" class="secondary" data-i18n="carnet.share.back">Retour</button>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="exportDialog" class="pix-box" aria-labelledby="exTitle">
     <form id="exForm" method="dialog" novalidate>
       <h2 id="exTitle" data-i18n="carnet.share.exTitle">Exporter le carnet</h2>
@@ -187,9 +208,9 @@
       <h2 id="imTitle" data-i18n="carnet.share.imTitle">Importer un carnet</h2>
       <p id="imMsg" class="status err" role="alert"></p>
       <div id="imAsk">
-        <p class="help small" data-i18n="carnet.share.imHelp"></p>
+        <p id="imHelp" class="help small"></p>
         <p id="imFileName" class="help small"></p>
-        <label for="imPass" class="lbl" data-i18n="carnet.share.imPass">Phrase secrète du fichier</label><input id="imPass" type="password" autocomplete="off" spellcheck="false">
+        <label for="imPass" id="imPassLabel" class="lbl">Phrase secrète du fichier</label><input id="imPass" type="password" autocomplete="off" spellcheck="false">
         <div class="acts">
           <button id="imGo" type="submit" class="primary pix-go" data-i18n="carnet.share.imGo">Voir ce qui va changer</button>
           <button id="imAskCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>

@@ -264,7 +264,7 @@
         <label class="import-part"><input type="checkbox" value="agencies" checked> <span><strong data-i18n="backup.part.agencies">Agences</strong></span></label>
         <label class="import-part"><input type="checkbox" value="folders" checked> <span><strong data-i18n="backup.part.folders">Dossiers</strong></span></label>
         <label class="import-part"><input type="checkbox" value="selections" checked> <span><strong data-i18n="backup.part.selections">Sélections</strong></span></label>
-        <label id="exportCarnetRow" class="import-part" hidden><input type="checkbox" value="carnet" checked> <span><strong data-i18n="backup.part.carnet">Carnet de photographes (chiffré)</strong> <span class="help" data-i18n="backup.part.carnet.help">tel qu'il est enregistré ; il s'ouvrira avec sa phrase secrète</span></span></label>
+        <label id="exportCarnetRow" class="import-part" hidden><input type="checkbox" value="carnet" checked> <span><strong data-i18n="backup.part.carnet">Carnet de photographes (chiffré)</strong> <span class="help" data-i18n="backup.part.carnet.help">tel qu'il est enregistré ; il s'ouvrira avec sa phrase secrète</span> <span class="help" data-i18n="backup.part.carnet.settings">avec ses réglages : carte, verrouillage, unité</span></span></label>
         <p id="exportCarnetHelp" class="help export-carnet-help" data-i18n="backup.part.carnet.colleagues" hidden>À décocher si le fichier est destiné à des collègues.</p>
         <p id="exportCarnetBig" class="help export-carnet-help" data-i18n="backup.part.carnet.big" hidden>Avec le carnet, ce fichier dépasse 1 Mo : les versions plus anciennes de TabulaPix ne pourront pas l'ouvrir.</p>
       </fieldset>
@@ -293,6 +293,7 @@
       <!-- Carnet de photographes (chiffré) du fichier : restauré s'il n'y en a pas ici ; sinon remplacé seulement sur demande -->
       <div id="importCarnet" class="import-carnet" hidden>
         <p id="importCarnetNew" class="help" data-i18n="backup.carnet.new" hidden>Carnet de photographes (chiffré) : il sera restauré et s'ouvrira avec la phrase secrète utilisée lors de l'export.</p>
+        <p id="importCarnetSettings" class="help" hidden></p>
         <label id="importCarnetReplaceRow" class="import-part" hidden><input type="checkbox" id="importCarnetReplace"> <span><strong data-i18n="backup.carnet.replace">Remplacer le carnet de cet ordinateur</strong> <span class="help" data-i18n="backup.carnet.replace.help">il faudra la phrase secrète du carnet exporté ; celui d'ici sera remplacé</span></span></label>
       </div>
       <p id="importConfirmText"></p>

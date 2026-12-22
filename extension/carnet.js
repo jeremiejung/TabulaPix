@@ -223,6 +223,7 @@ function onLocked(note) {
   map.closePopup();
   people = [];
   cardTab.clear();
+  selecting = false; selected.clear(); paintSelection();
   origin = null; placeText = null;
   $("where").value = "";
   $("people").textContent = "";
@@ -532,6 +533,25 @@ function notesPanel(p) {
   return el;
 }
 
+const SHARE_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M14.2 1.8 1.8 6.9l5 2.3 2.3 5z"/><path d="M14.2 1.8 6.8 9.2"/></svg>'; // avion en papier, comme le partage d'une agence
+
+// « Sélectionner » : des cases sur les fiches, pour en partager plusieurs. Quitter le mode (ou le verrou) vide le choix.
+let selecting = false;
+const selected = new Set(); // ids cochés
+const selectedIds = () => people.filter((p) => selected.has(p.id)).map((p) => p.id);
+function paintSelection() {
+  $("selBtn").setAttribute("aria-pressed", String(selecting));
+  $("selBar").hidden = !selecting;
+  const n = selectedIds().length;
+  $("selShare").textContent = t("carnet.select.share", { n });
+  $("selShare").disabled = !n;
+}
+function setSelecting(on) {
+  selecting = on;
+  selected.clear();
+  render();
+}
+
 function row(p) {
   const li = document.createElement("li");
   li.dataset.id = p.id;
@@ -660,7 +680,21 @@ function row(p) {
   title.className = "card-name"; title.textContent = [main && placeName(main) ? `${n}, ${placeName(main)}` : n, alsoText].filter(Boolean).join(" ; ");
   const head = document.createElement("div");
   head.className = "card-head pix-folder-head";
-  head.append(tabs, edit);
+  if (selecting) {
+    const box = document.createElement("input");
+    box.type = "checkbox"; box.className = "pick"; box.checked = selected.has(p.id);
+    box.setAttribute("aria-label", t("carnet.select.one", { name: n }));
+    box.addEventListener("change", () => { if (box.checked) selected.add(p.id); else selected.delete(p.id); paintSelection(); });
+    head.append(box, tabs, edit);
+  } else {
+    const share = document.createElement("button");
+    share.type = "button"; share.className = "share mini";
+    share.innerHTML = SHARE_SVG; // icône fixe
+    share.title = t("carnet.share.button");
+    share.setAttribute("aria-label", t("carnet.share.button.aria", { name: n }));
+    share.addEventListener("click", () => openShare([p.id], share));
+    head.append(tabs, share, edit);
+  }
   const wrap = document.createElement("div");
   wrap.className = "card-main";
   wrap.append(body);
@@ -686,6 +720,7 @@ function render(pinsLater = false) {
   const ul = $("people"), list = visiblePeople();
   ul.textContent = "";
   for (const p of list) ul.append(row(p));
+  paintSelection();
   if (undo) ul.insertBefore(undoRow(), ul.children[Math.min(undo.index, ul.children.length)] || null);
   const total = people.length, n = list.length;
   const countKey = (k) => (k === 0 ? t("carnet.count.zero") : k === 1 ? t("carnet.count.one") : t("carnet.count.many", { n: k }));
@@ -1327,6 +1362,8 @@ function wire() {
     $("where").focus();
   });
   $("addBtn").addEventListener("click", () => openForm(null));
+  $("selBtn").addEventListener("click", () => setSelecting(!selecting));
+  $("selShare").addEventListener("click", () => openShare(selectedIds(), $("selShare")));
   $("personForm").addEventListener("submit", onSave);
   $("pfCancel").addEventListener("click", () => closeForm());
   $("pfDelete").addEventListener("click", onDelete);

@@ -121,7 +121,7 @@ body.locked #bookView { visibility: hidden; }
 .origin .link { position: relative; margin-left: 4px; vertical-align: baseline; min-height: 0; }
 .origin .link::after { content: ""; position: absolute; inset: -4px -4px; } /* « Retirer » : 17 px de haut à l'œil, 25 px au clic */
 
-.list-head { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
+.list-head { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin: 14px 0 0; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
 .count-title { flex: 1; font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
 #people { list-style: none; margin: 0; padding: 0; container: people / inline-size; } /* les onglets suivent la largeur de la liste */
 /* Fiche en dossier : les dossiers d'agences de la fenêtre (pix-folder / pix-folder-head de pix.css : même gris neutre,
@@ -134,6 +134,16 @@ body.locked #bookView { visibility: hidden; }
 #people > li.card:is(:hover, :focus-within, .hot) > .card-head { background: var(--fold-corner-hot), color-mix(in srgb, var(--fc) 20%, var(--pix-bg)); }
 .card-head { display: flex; align-items: flex-end; gap: 4px; min-height: 34px; padding: 4px 12px 0 4px; }
 .card-tabs { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 2px; } /* une seule ligne : le nom cède la place */
+.card-head .share { flex: none; justify-content: center; align-self: center; width: 28px; height: 24px; margin: 0 0 1px; padding: 0; border-color: transparent; background: none; color: var(--ink-2); }
+.card-head .share:hover { color: var(--ink); background: color-mix(in srgb, var(--fc) 14%, var(--pix-bg)); border-color: var(--line); }
+.card-head .share svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.card-head .pick { flex: none; align-self: center; width: 16px; height: 16px; margin: 0 2px 0 6px; padding: 0; accent-color: var(--ink); }
+#selBtn { margin-left: auto; margin-right: 4px; }
+#selBtn[aria-pressed="true"] { font-weight: 750; color: var(--ink); }
+.sel-bar { display: flex; margin-top: 8px; }
+.sel-bar[hidden] { display: none; }
+.sh-choice { display: block; width: 100%; margin-top: 10px; }
+.sh-warn { font-weight: 650; }
 .card-head .edit { flex: none; white-space: nowrap; align-self: center; height: 24px; margin: 0 0 1px; padding: 0 6px; border-color: transparent; background: none; font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .card-head .edit:hover { color: var(--ink); background: color-mix(in srgb, var(--fc) 14%, var(--pix-bg)); border-color: var(--line); }
 .card-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; } /* titre pour la navigation par titres ; le nom visible est dans l'onglet */

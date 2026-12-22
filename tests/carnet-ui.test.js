@@ -142,7 +142,7 @@ async function addPerson(p, f) {
   check('bouton copier l’e-mail : nom accessible', (await copyMail.getAttribute('aria-label')) === "Copier l'e-mail de Martin Durand", await copyMail.getAttribute('aria-label'));
   await copyMail.click(); await p.waitForTimeout(200);
   check('email copié', (await p.evaluate(() => window.__copied)).pop() === 'martin@example.org', JSON.stringify(await p.evaluate(() => window.__copied)));
-  check('ligne calme : plus de pastilles Écrire / Appeler / Copier', (await p.$$(`#people li[data-id="${martin.id}"] .mini:not(.route):not(.edit)`)).length === 0);
+  check('ligne calme : plus de pastilles Écrire / Appeler / Copier', (await p.$$(`#people li[data-id="${martin.id}"] .mini:not(.route):not(.edit):not(.share)`)).length === 0);
 
   // --- supprimer et annuler ---
   await p.click(`#people li[data-id="${martin.id}"] .edit`);

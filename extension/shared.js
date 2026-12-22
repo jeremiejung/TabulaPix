@@ -618,7 +618,8 @@ function sameAgencySite(builtin, custom, options) {
  * sélections. Un fichier partiel exige un lecteur qui comprend contains
  * (minReaderVersion 2) ; un fichier complet reste lisible par tous.
  *
- * Carnet de photographes (format 9, facultatif) : file.carnet = { envelope, enabled, tiles },
+ * Carnet de photographes (format 9, facultatif) : file.carnet = { envelope, enabled, tiles,
+ * lockMinutes, unit },
  * l'enveloppe chiffrée telle qu'elle est enregistrée (jamais les fiches en clair ni la phrase
  * secrète), avec l'activation et le serveur de cartes ; "carnet" figure alors dans contains.
  * Un lecteur plus ancien l'ignore. Les codes de partage ne le portent jamais.
@@ -748,7 +749,7 @@ const newSelectionId = () => "s-" + Date.now().toString(36) + Math.random().toSt
 async function buildConfigExport(parts = [...EXPORT_PARTS, CARNET_PART]) {
   const want = new Set(EXPORT_PARTS.filter((p) => parts.includes(p)));
   const data = await chrome.storage.local.get({
-    [CARNET_KEY]: null, [CARNET_ON_KEY]: false, [CARNET_TILES_KEY]: null,
+    [CARNET_KEY]: null, [CARNET_ON_KEY]: false, [CARNET_TILES_KEY]: null, [CARNET_LOCK_KEY]: null, [CARNET_UNIT_KEY]: null,
     [STORAGE_KEYS.checked]: null, [STORAGE_KEYS.order]: [], [CUSTOM_KEY]: [], [OVERRIDES_KEY]: {},
     [HIDDEN_KEY]: [], [REMOVED_KEY]: [], [OPTIONS_KEY]: {}, [LANG_KEY]: "auto",
     [FOLDERS_KEY]: [], [FOLDER_OF_KEY]: {}, [TAB_GROUPS_KEY]: {}, [SELECTIONS_KEY]: [], [UNDO_DELAY_KEY]: UNDO_DEFAULT
@@ -805,7 +806,7 @@ async function buildConfigExport(parts = [...EXPORT_PARTS, CARNET_PART]) {
   const envelope = parts.includes(CARNET_PART) ? cleanCarnetEnvelope(data[CARNET_KEY]) : null;
   if (envelope) {
     file.contains.push(CARNET_PART);
-    file.carnet = { envelope, enabled: data[CARNET_ON_KEY] === true, ...(typeof data[CARNET_TILES_KEY] === "string" && data[CARNET_TILES_KEY] ? { tiles: data[CARNET_TILES_KEY] } : {}) };
+    file.carnet = { envelope, enabled: data[CARNET_ON_KEY] === true, ...(typeof data[CARNET_TILES_KEY] === "string" && data[CARNET_TILES_KEY] ? { tiles: data[CARNET_TILES_KEY] } : {}), lockMinutes: carnetLockMinutes(data[CARNET_LOCK_KEY]), unit: carnetUnit(data[CARNET_UNIT_KEY]) };
   }
   // Format 9 seulement avec le carnet : sans lui, le fichier reste au format 8 des versions publiées.
   file.formatVersion = file.carnet ? CONFIG_FORMAT_VERSION : CONFIG_FORMAT_VERSION_BASE;
@@ -928,7 +929,8 @@ function readConfigImport(file) {
     const data = c.envelope && typeof c.envelope === "object" ? c.envelope.data : null;
     if (!envelope && typeof data === "string" && data.length > CARNET_ENVELOPE_MAX_B64) carnetBig = true;
     else if (!envelope) carnetBad = true;
-    else carnet = { envelope, enabled: c.enabled === true, tiles: typeof c.tiles === "string" && c.tiles && !carnetTilesError(c.tiles) ? c.tiles : null };
+    else carnet = { envelope, enabled: c.enabled === true, tiles: typeof c.tiles === "string" && c.tiles && !carnetTilesError(c.tiles) ? c.tiles : null,
+      lockMinutes: CARNET_LOCK_CHOICES.includes(c.lockMinutes) ? c.lockMinutes : null, unit: CARNET_UNIT_CHOICES.includes(c.unit) ? c.unit : null }; // null : absent ou inconnu, le réglage d'ici reste
   }
   return {
     carnet,
