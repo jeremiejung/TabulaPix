@@ -169,10 +169,23 @@ const Carnet = (() => {
     if (cur === null) { api.lock(); throw new Error("erased"); }
     if (cur !== expect) { api.lock(); throw new Error("stale"); }
   }
+  // Effacement (Options, configuration d'usine) arrivé entre la vérification et la fin de l'écriture : sans cela,
+  // l'écriture recréerait le carnet effacé. L'effacement l'emporte : si le stockage tient encore ce que cette page
+  // vient d'écrire, il est retiré de nouveau, et l'écriture finit en « erased » comme si elle était arrivée après.
+  let writeInFlight = false, erasedInFlight = false;
+  chrome.storage.local.onChanged.addListener((c) => { if (writeInFlight && c[CARNET_KEY] && c[CARNET_KEY].newValue === undefined) erasedInFlight = true; });
   async function write(env) {
     written.push(env.data); // avant l'écriture : l'avis de stockage peut arriver avant la fin de set()
     if (written.length > 20) written.shift();
-    await chrome.storage.local.set({ [CARNET_KEY]: env });
+    writeInFlight = true; erasedInFlight = false;
+    try { await chrome.storage.local.set({ [CARNET_KEY]: env }); } finally { writeInFlight = false; }
+    if (erasedInFlight) {
+      erasedInFlight = false;
+      if (dataOf(await readEnvelope()) === env.data) await chrome.storage.local.remove(CARNET_KEY);
+      known = null;
+      api.lock();
+      throw new Error("erased");
+    }
     known = env.data;
   }
   async function openList(env, pass) {
