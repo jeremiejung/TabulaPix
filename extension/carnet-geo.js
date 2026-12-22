@@ -154,12 +154,31 @@ function searchCountries(query) {
 // Le filtre de la liste trouve-t-il le pays `cc` ? La requête normalisée (3 caractères au moins) doit commencer un
 // de ses noms (français, anglais, autres noms), ou un mot d'un de ces noms : « let » et « lettonie » trouvent la
 // Lettonie, « etats unis » les États-Unis, mais « ali » ne trouve ni l'Italie ni le Mali.
+// Noms normalisés d'un pays et leurs mots, calculés une fois par code (le filtre les relit à chaque frappe).
+const countryWords = new Map();
 function countryMatches(cc, nq) {
   if (!cc || !nq || nq.length < 3) return false;
-  const names = ['fr', 'en'].map((l) => countryName(cc, l)).concat(COUNTRY_ALIASES[String(cc).toUpperCase()] || []).map(normalizePlace);
-  return names.some((n) => n.startsWith(nq) || n.split(' ').some((w) => w.startsWith(nq)));
+  const key = String(cc);
+  let names = countryWords.get(key);
+  if (!names) {
+    names = ['fr', 'en'].map((l) => countryName(cc, l)).concat(COUNTRY_ALIASES[key.toUpperCase()] || []).map(normalizePlace)
+      .map((n) => ({ n, words: n.split(' ') }));
+    countryWords.set(key, names);
+  }
+  return names.some(({ n, words }) => n.startsWith(nq) || words.some((w) => w.startsWith(nq)));
 }
 
+// Nom d'un pays dans une langue : un Intl.DisplayNames par langue, chaque nom calculé une fois.
+const regionNames = new Map(), countryNameCache = new Map();
 function countryName(code, lang) {
-  try { return new Intl.DisplayNames([lang], { type: 'region' }).of(String(code).toUpperCase()) || code; } catch { return code; }
+  const key = lang + '|' + code;
+  let name = countryNameCache.get(key);
+  if (name === undefined) {
+    try {
+      if (!regionNames.has(lang)) regionNames.set(lang, new Intl.DisplayNames([lang], { type: 'region' }));
+      name = regionNames.get(lang).of(String(code).toUpperCase()) || code;
+    } catch { name = code; }
+    countryNameCache.set(key, name);
+  }
+  return name;
 }

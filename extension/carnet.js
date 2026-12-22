@@ -226,6 +226,7 @@ function onLocked(note) {
   $("cpForm").reset();
   map.closePopup();
   people = [];
+  phoneShown.clear();
   cardTab.clear();
   selecting = false; selected.clear(); paintSelection();
   origin = null; placeText = null;
@@ -384,10 +385,30 @@ function visiblePeople() {
   let list = people;
   if (nq && $("where").value !== placeText) {
     // Nom, villes, notes, liens : n'importe où dans le texte ; pays : seulement au début d'un nom ou d'un mot (countryMatches).
-    list = list.filter((p) => normalizePlace([p.firstName, p.lastName, ...placesOf(p).map((pl) => pl.city), p.notes, ...webOf(p).map(linkWords)].join(" ")).includes(nq)
-      || placesOf(p).some((pl) => countryMatches(pl.country, nq)));
+    list = list.filter((p) => haystack(p).includes(nq) || placesOf(p).some((pl) => countryMatches(pl.country, nq)));
   }
   return origin ? sortByDistance(list, origin) : [...list].sort(byName);
+}
+
+// Texte normalisé où le filtre cherche (nom, villes, notes, liens), calculé une fois par fiche : `people` est remplacé
+// à chaque écriture (Carnet.list() rend des copies), donc l'objet de la fiche est une clé sûre.
+const haystacks = new WeakMap();
+function haystack(p) {
+  let h = haystacks.get(p);
+  if (h === undefined) {
+    h = normalizePlace([p.firstName, p.lastName, ...placesOf(p).map((pl) => pl.city), p.notes, ...webOf(p).map(linkWords)].join(" "));
+    haystacks.set(p, h);
+  }
+  return h;
+}
+// Numéro affiché d'une fiche (phoneInfo, une analyse par numéro, pays et langue) : gardé pour les rendus suivants,
+// vidé au verrouillage (des numéros en clair).
+const phoneShown = new Map();
+function phoneOf(p) {
+  const key = `${LANG}|${p.country}|${p.phone}`;
+  let ph = phoneShown.get(key);
+  if (!ph) { ph = phoneInfo(p.phone, p.country); phoneShown.set(key, ph); }
+  return ph;
 }
 
 // Adresses web d'une fiche : le site d'abord, puis les liens.
@@ -529,7 +550,7 @@ function contactPanel(p) {
   if (p.phone) {
     // Le numéro est enregistré au format international s'il est valable : la copie le donne tel quel,
     // tel: prend sa forme E.164. Un numéro douteux est gardé tel que tapé, avec une marque discrète.
-    const ph = phoneInfo(p.phone, p.country);
+    const ph = phoneOf(p);
     const item = contactItem("tel", "tel:" + (ph.e164 || p.phone.replace(/[^\d+]/g, "")), p.phone,
       copyButton("copy-phone", t("carnet.copyPhone.aria", { name: n }), () => copy(p.phone, "carnet.copied.phone")));
     if (ph.valid === false) {

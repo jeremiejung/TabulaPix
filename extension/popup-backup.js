@@ -34,6 +34,14 @@ async function exportConfig(parts = [...EXPORT_PARTS, CARNET_PART]) {
 const exportBox = $id("exportBox");
 const exportBoxes = () => [...exportBox.querySelectorAll('input[type="checkbox"]')].filter((b) => !b.closest(".import-part").hidden); // la ligne du carnet, sans carnet, ne compte pas
 let exportBigFor = null; // choix pour lequel la taille du fichier a été calculée
+const exportBigKnown = new Map(); // choix → fichier de plus de 1 Mo ? (calculé une fois tant que la boîte est ouverte)
+// Taille exacte du fichier exporté, sans recopier l'enveloppe du carnet : son texte base64 (ASCII, sans échappement)
+// compte pour sa longueur, le reste est mis en forme comme à l'export.
+function exportFileSize(f) {
+  if (!f.carnet) return new Blob([JSON.stringify(f, null, 2) + "\n"]).size;
+  const light = { ...f, carnet: { ...f.carnet, envelope: { ...f.carnet.envelope, data: "" } } };
+  return new Blob([JSON.stringify(light, null, 2) + "\n"]).size + f.carnet.envelope.data.length;
+}
 function renderExportChoice() {
   const on = exportBoxes().filter((b) => b.checked).map((b) => b.value);
   $id("exportOk").disabled = !on.length;
@@ -42,9 +50,11 @@ function renderExportChoice() {
   if (!withCarnet) { $id("exportCarnetBig").hidden = true; return; }
   const key = on.join();
   exportBigFor = key;
+  if (exportBigKnown.has(key)) { $id("exportCarnetBig").hidden = !exportBigKnown.get(key); return; }
   buildConfigExport(on).then((f) => {
-    if (exportBigFor !== key) return;
-    $id("exportCarnetBig").hidden = new Blob([JSON.stringify(f, null, 2) + "\n"]).size <= CONFIG_MAX_BYTES;
+    const big = exportFileSize(f) > CONFIG_MAX_BYTES;
+    exportBigKnown.set(key, big);
+    if (exportBigFor === key) $id("exportCarnetBig").hidden = !big;
   }).catch(() => {});
 }
 function hideExportBox({ focus = false } = {}) {
@@ -62,6 +72,7 @@ document.getElementById("exportBtn").addEventListener("click", async () => {
   const hasCarnet = (await chrome.storage.local.get(CARNET_KEY))[CARNET_KEY] !== undefined;
   $id("exportCarnetRow").hidden = !hasCarnet;
   for (const b of exportBoxes()) b.checked = b.value === CARNET_PART || chosen.includes(b.value);
+  exportBigKnown.clear(); // le carnet a pu changer depuis la dernière ouverture
   renderExportChoice();
   exportBox.hidden = false;
   $id("exportBtn").setAttribute("aria-expanded", "true");
