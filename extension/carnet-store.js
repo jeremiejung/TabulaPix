@@ -2,8 +2,13 @@
 /*
  * Carnet de photographes : fiches, verrou et stockage.
  * Seule l'enveloppe chiffrée va dans chrome.storage.local (clé CARNET_KEY).
- * La phrase secrète et la liste déchiffrée ne vivent qu'en mémoire de la page,
- * le temps du déverrouillage ; lock() les efface. Chaque modification re-scelle
+ * La phrase secrète ne sert qu'au déverrouillage : la page garde en mémoire la clé tirée (Argon2id, 32 octets)
+ * et la liste déchiffrée, le temps du déverrouillage ; lock() les efface.
+ * Clé de session : tant que le carnet est ouvert (délai d'inactivité réglé), les 32 octets de la clé, son sel et
+ * l'heure d'expiration sont aussi gardés dans chrome.storage.session (mémoire de Chrome, jamais sur le disque,
+ * accès réservé aux pages de l'extension : niveau d'accès par défaut, TRUSTED_CONTEXTS) ; un rechargement de la
+ * page rouvre alors le carnet sans la phrase (resume). Effacée au verrou, à l'expiration, à l'effacement, quand
+ * le carnet change ailleurs ou est désactivé ; rien n'est gardé avec « À la fermeture de l'onglet ». Chaque modification re-scelle
  * tout le carnet, donc un verrou automatique ne perd aucune fiche validée.
  * Deux écrivains (deux onglets, les Options) : juste avant d'écrire, la file relit le stockage et
  * n'écrit que si l'enveloppe est encore celle que cette page a lue ou écrite en dernier ; sinon
@@ -12,7 +17,9 @@
 
 const Carnet = (() => {
   const SHARE_KIND = "tabulapix-carnet"; // marque des fichiers exportés
-  let passphrase = null; // null = verrouillé
+  let sess = null; // null = verrouillé ; sinon { key, raw, salt, kdf } : la clé de la session et ce qui la décrit
+  const SESSION_KEY = "carnetSessionKey"; // dans chrome.storage.session
+  let savedAt = 0;
   let people = null;
   let timer = null;
   let gen = 0; // incrémenté à chaque lock() : une écriture lancée avant ne repeuple pas la mémoire
@@ -113,10 +120,39 @@ const Carnet = (() => {
     lastActivity = Date.now();
     clearTimeout(timer);
     timer = api.LOCK_MS > 0 ? setTimeout(() => api.lock(), api.LOCK_MS) : null; // 0 : seulement à la fermeture de l'onglet
+    saveSession(false);
   }
   function requireUnlocked() {
-    if (passphrase === null) throw new Error("locked");
+    if (sess === null) throw new Error("locked");
   }
+  // Clé de session dans chrome.storage.session, l'expiration repoussée avec l'activité (au plus toutes les 15 s).
+  function saveSession(force) {
+    if (!sess) return;
+    if (api.LOCK_MS <= 0) { clearSession(); return; } // « À la fermeture de l'onglet » : rien n'est gardé
+    const now = Date.now();
+    if (!force && savedAt && now - savedAt < 15000) return;
+    savedAt = now;
+    const { m, t, p } = sess.kdf;
+    chrome.storage.session.set({ [SESSION_KEY]: { k: carnetB64Encode(sess.raw), salt: carnetB64Encode(sess.salt), m, t, p, exp: lastActivity + api.LOCK_MS } }).catch(() => {});
+  }
+  function clearSession() {
+    savedAt = 0;
+    return chrome.storage.session.remove(SESSION_KEY).catch(() => {});
+  }
+  // Nouvelle clé (création, nouvelle phrase, ancien format) : sel neuf, réglages du jour.
+  async function newSession(pass) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const raw = await carnetArgon2Raw(pass, salt, CARNET_ARGON2);
+    return { key: await carnetImportKey(raw), raw, salt, kdf: { ...CARNET_ARGON2 } };
+  }
+  // Clé de l'enveloppe v2 lue (sel et réglages de l'enveloppe).
+  async function envSession(env, pass) {
+    const { salt } = carnetEnvelopeParts(env);
+    const kdf = { m: env.kdf.m, t: env.kdf.t, p: env.kdf.p };
+    const raw = await carnetArgon2Raw(pass, salt, kdf);
+    return { key: await carnetImportKey(raw), raw, salt, kdf };
+  }
+  const seal = (data, s) => sealCarnetWithKey(data, s.key, s.salt, s.kdf);
   async function readEnvelope() {
     const data = await chrome.storage.local.get(CARNET_KEY);
     return data[CARNET_KEY] || null;
@@ -142,14 +178,19 @@ const Carnet = (() => {
     return data.people;
   }
   const openPeople = async (env, pass) => (await openList(env, pass)).map(migrate);
+  async function openPeopleKey(env, s) {
+    const data = await openCarnetWithKey(env, s.key);
+    if (!data || !Array.isArray(data.people)) throw new Error("bad-envelope");
+    return data.people.map(migrate);
+  }
   // Migration v1 → v2 : seulement si le carnet est toujours ouvert dans la même session et inchangé ailleurs (guard).
   // Re-scelle le contenu déchiffré tel quel (`raw`), pas la liste mise à la forme du jour : déverrouiller seul ne
   // change aucune fiche (une fiche illisible ou un champ inconnu restent tels quels).
   async function resealV1(myGen, raw) {
-    if (gen !== myGen || passphrase === null) return;
-    const pass = passphrase, expect = known;
-    const env = await sealCarnet(raw, pass);
-    if (gen !== myGen || passphrase === null) return;
+    if (gen !== myGen || sess === null) return;
+    const s = sess, expect = known;
+    const env = await seal(raw, s);
+    if (gen !== myGen || sess === null) return;
     await guard(expect);
     await write(env);
   }
@@ -160,10 +201,10 @@ const Carnet = (() => {
   // la mémoire n'est mise à jour que si rien n'a verrouillé.
   function mutate(fn) {
     requireUnlocked();
-    const myGen = gen, myPass = passphrase;
+    const myGen = gen, mySess = sess;
     return enqueue(async () => {
-      const sameSession = gen === myGen && passphrase !== null;
-      const pass = sameSession ? passphrase : myPass;
+      const sameSession = gen === myGen && sess !== null;
+      const s = sameSession ? sess : mySess;
       const expect = known;
       let base;
       if (sameSession && people) base = people;
@@ -171,13 +212,13 @@ const Carnet = (() => {
         const env = await readEnvelope();
         if (!env) throw new Error("erased");
         if (dataOf(env) !== expect) { api.lock(); throw new Error("stale"); }
-        base = await openPeople(env, pass);
+        base = await openPeopleKey(env, s);
       }
       const { next, result } = fn(base);
-      const env = await sealCarnet({ people: next }, pass);
+      const env = await seal({ people: next }, s);
       await guard(expect);
       await write(env);
-      if (gen === myGen && passphrase !== null) { people = next; arm(); }
+      if (gen === myGen && sess !== null) { people = next; arm(); }
       return result;
     });
   }
@@ -268,7 +309,8 @@ const Carnet = (() => {
     // Nouveau délai (Options ou bandeau du carnet) : pris tout de suite, compté depuis la dernière action.
     setLockMinutes(min) {
       api.LOCK_MS = carnetLockMinutes(min) * 60 * 1000;
-      if (passphrase === null) return;
+      if (sess === null) return;
+      saveSession(true); // délai changé : l'expiration gardée suit (0 : la clé gardée est effacée)
       clearTimeout(timer);
       timer = api.LOCK_MS > 0 ? setTimeout(() => api.lock(), Math.max(0, lastActivity + api.LOCK_MS - Date.now())) : null;
     },
@@ -342,12 +384,14 @@ const Carnet = (() => {
     create(pass) {
       return enqueue(async () => {
         if (await readEnvelope()) throw new Error("exists");
-        const env = await sealCarnet({ people: [] }, pass);
+        const s = await newSession(pass);
+        const env = await seal({ people: [] }, s);
         if (await readEnvelope()) throw new Error("exists"); // créé ailleurs pendant le chiffrement
         await write(env);
-        passphrase = pass;
+        sess = s;
         people = [];
         arm();
+        saveSession(true);
       });
     },
 
@@ -355,27 +399,62 @@ const Carnet = (() => {
       return enqueue(async () => {
         const env = await readEnvelope();
         if (!env) throw new Error("bad-envelope");
-        const raw = await openCarnet(env, pass);
+        let raw, s;
+        if (env.v === 2) {
+          try { s = await envSession(env, pass); } catch (e) { throw e && e.message === "kdf-failed" ? e : new Error("bad-envelope"); }
+          raw = await openCarnetWithKey(env, s.key);
+        } else {
+          raw = await openCarnet(env, pass); // v1 (PBKDF2) : réécrit tout de suite en v2, avec une clé neuve
+          s = await newSession(pass);
+        }
         if (!raw || !Array.isArray(raw.people)) throw new Error("bad-envelope");
-        passphrase = pass;
+        sess = s;
         people = raw.people.map(migrate); // fiches mises à la forme du jour en mémoire seulement
         known = dataOf(env);
         arm();
+        saveSession(true);
         // Ancien carnet (v1, PBKDF2) : re-scellé une fois en v2 (Argon2id), par la file, juste après le déverrouillage.
         const g = gen; // la session de ce déverrouillage : un verrou entre-temps annule la migration
         if (env.v === 1) enqueue(() => resealV1(g, raw)).catch(() => {}); // échec : il reste en v1, réessayé au prochain déverrouillage
       });
     },
 
-    lock() {
+    // keepSession : la page s'en va (rechargement, fermeture de l'onglet) ; la clé de session reste pour un rechargement.
+    lock(keepSession = false) {
       gen++;
       clearTimeout(timer);
       timer = null;
-      passphrase = null;
+      sess = null;
       people = null;
+      if (!keepSession) clearSession();
     },
 
-    isUnlocked() { return passphrase !== null; },
+    isUnlocked() { return sess !== null; },
+
+    // Au chargement de la page : une clé de session gardée, non expirée, qui ouvre l'enveloppe enregistrée,
+    // rouvre le carnet sans la phrase. Sinon (expirée, enveloppe changée, délai « onglet ») : effacée, false.
+    resume() {
+      if (sess !== null) return Promise.resolve(true);
+      return enqueue(async () => {
+        let st;
+        try { st = (await chrome.storage.session.get(SESSION_KEY))[SESSION_KEY]; } catch { return false; }
+        if (!st) return false;
+        try {
+          if (api.LOCK_MS <= 0 || !(st.exp > Date.now())) throw new Error("expired");
+          const env = await readEnvelope();
+          if (!env || env.v !== 2 || env.kdf.salt !== st.salt || env.kdf.m !== st.m || env.kdf.t !== st.t || env.kdf.p !== st.p) throw new Error("stale");
+          const raw = carnetB64Decode(st.k);
+          if (raw.length !== 32) throw new Error("bad");
+          const s = { key: await carnetImportKey(raw), raw, salt: carnetB64Decode(st.salt), kdf: { m: st.m, t: st.t, p: st.p } };
+          const list = await openPeopleKey(env, s);
+          if (sess !== null) return true;
+          sess = s; people = list; known = dataOf(env);
+          arm();
+          saveSession(true);
+          return true;
+        } catch { await clearSession(); return false; }
+      });
+    },
 
     list() {
       requireUnlocked();
@@ -419,14 +498,15 @@ const Carnet = (() => {
       const myGen = gen;
       return enqueue(async () => {
         const env = await readEnvelope();
-        if (!env) throw new Error(passphrase !== null || known !== null ? "erased" : "bad-envelope");
-        const open = gen === myGen && passphrase !== null;
+        if (!env) throw new Error(sess !== null || known !== null ? "erased" : "bad-envelope");
+        const open = gen === myGen && sess !== null;
         if (open && dataOf(env) !== known) { api.lock(); throw new Error("stale"); }
         const list = await openPeople(env, oldP);
-        const sealed = await sealCarnet({ people: list }, newP);
+        const ns = await newSession(newP);
+        const sealed = await seal({ people: list }, ns);
         await guard(dataOf(env));
         await write(sealed);
-        if (gen === myGen && passphrase !== null) { passphrase = newP; people = list; arm(); }
+        if (gen === myGen && sess !== null) { sess = ns; people = list; arm(); saveSession(true); } // la nouvelle clé gardée à la place
       });
     },
 
@@ -438,11 +518,11 @@ const Carnet = (() => {
       });
     },
 
-    touch() { if (passphrase !== null) arm(); },
+    touch() { if (sess !== null) arm(); },
 
     // Verrou d'inactivité vérifié à l'horloge (appelé chaque seconde par la page) : un minuteur
     // suspendu pendant la mise en veille ne retarde pas le verrou.
-    checkIdle() { if (passphrase !== null && api.LOCK_MS > 0 && Date.now() - lastActivity >= api.LOCK_MS) api.lock(); },
+    checkIdle() { if (sess !== null && api.LOCK_MS > 0 && Date.now() - lastActivity >= api.LOCK_MS) api.lock(); },
 
     // L'enveloppe `newValue` d'un avis de stockage vient-elle de cette page (écrite, ou déjà lue) ?
     isOwnWrite(env) { const d = dataOf(env); return d !== null && (d === known || written.includes(d)); },

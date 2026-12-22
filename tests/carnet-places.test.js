@@ -22,6 +22,7 @@ const RIGA = { city: 'Riga', country: 'LV', lat: 56.946, lon: 24.1059 };
   await ctx.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({ contentType: 'image/png', body: PNG }));
   await ctx.route('https://www.openstreetmap.org/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>osm</title>' }));
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // sans la clé de session (verrouillé)
   await p.goto(`chrome-extension://${id}/carnet.html`);
   await p.waitForSelector('#lockView:not([hidden])', T);
   const ev = (fn, arg) => p.evaluate(fn, arg);
@@ -51,7 +52,7 @@ const RIGA = { city: 'Riga', country: 'LV', lat: 56.946, lon: 24.1059 };
 
   // --- migration à la lecture, sans écriture au déverrouillage ---
   await ev(async ([pass, t]) => {
-    const env = await sealCarnet({ people: [{ id: 'old1', firstName: 'Mari', lastName: 'Kask', email: '', phone: '', city: t.city, country: t.country, lat: t.lat, lon: t.lon, notes: '', created: 5, modified: 6 }] }, pass, 1000);
+    const env = await sealCarnet({ people: [{ id: 'old1', firstName: 'Mari', lastName: 'Kask', email: '', phone: '', city: t.city, country: t.country, lat: t.lat, lon: t.lon, notes: '', created: 5, modified: 6 }] }, pass);
     await chrome.storage.local.set({ carnet: env });
   }, [PASS, TARTU]);
   const before = await stored();

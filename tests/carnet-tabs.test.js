@@ -22,6 +22,7 @@ const CHANGED = /modifié dans un autre onglet/;
   const errs = [];
   const page = async () => {
     const pg = await ctx.newPage(); pg.on('pageerror', (e) => errs.push(e.message));
+    await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // nouvel onglet sans la clé de session : le verrou
     await pg.goto(URL_); await pg.waitForSelector('#lockView:not([hidden])', T);
     return pg;
   };
@@ -41,10 +42,10 @@ const CHANGED = /modifié dans un autre onglet/;
   // Barrière : le prochain chiffrement de la page attend release().
   const gate = (pg) => pg.evaluate(() => {
     window.__gate = new Promise((r) => { window.__release = r; });
-    if (!window.__origSeal) window.__origSeal = sealCarnet;
-    sealCarnet = async (...a) => { await window.__gate; return window.__origSeal(...a); };
+    if (!window.__origSeal) window.__origSeal = sealCarnetWithKey;
+    sealCarnetWithKey = async (...a) => { await window.__gate; return window.__origSeal(...a); };
   });
-  const release = (pg) => pg.evaluate(() => { window.__release(); sealCarnet = window.__origSeal; });
+  const release = (pg) => pg.evaluate(() => { window.__release(); sealCarnetWithKey = window.__origSeal; });
   // Noms enregistrés, lus dans une page à part qui déchiffre le stockage.
   const storedNames = (pg, pass = PASS) => pg.evaluate(async (pass) => {
     const d = await chrome.storage.local.get('carnet');
@@ -55,6 +56,7 @@ const CHANGED = /modifié dans un autre onglet/;
   const A = await page();
   await A.evaluate((p) => Carnet.create(p), PASS);
   await A.evaluate(() => Carnet.save({ lastName: 'Initiale' }));
+  await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // sans la clé de session : le verrou
   await A.reload();
   const B = await page();
   await unlockUI(A); await unlockUI(B);
@@ -149,6 +151,7 @@ const CHANGED = /modifié dans un autre onglet/;
   check('(c) sans barrière : effacement pendant le chiffrement, rien ne revient', (await A.evaluate(() => Carnet.exists())) === false, aSlowRes);
 
   // --- Verrou pendant un enregistrement qui aboutit : pas de « n'a pas été enregistrée » ---
+  await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // sans la clé de session : le verrou
   await A.reload();
   await A.waitForSelector('#lockView:not([hidden])', T);
   await A.fill('#pass1', PASS); await A.fill('#pass2', PASS); await A.click('#lockGo');

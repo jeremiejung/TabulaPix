@@ -34,10 +34,27 @@ async function carnetDeriveKey(passphrase, salt, iterations, usage) {
 
 // Argon2id : 32 octets tirés de la phrase, importés comme clé AES-256-GCM (non extractible).
 // Échec du calcul lui-même (WebAssembly, mémoire) : Error("kdf-failed"), jamais « abîmé ».
-async function carnetArgon2Key(passphrase, salt, { m, t, p }, usage) {
-  let raw;
-  try { raw = await hashwasm.argon2id({ password: passphrase, salt, parallelism: p, iterations: t, memorySize: m, hashLength: 32, outputType: "binary" }); } catch (e) { throw new Error("kdf-failed"); }
+async function carnetArgon2Raw(passphrase, salt, { m, t, p }) {
+  try { return await hashwasm.argon2id({ password: passphrase, salt, parallelism: p, iterations: t, memorySize: m, hashLength: 32, outputType: "binary" }); } catch (e) { throw new Error("kdf-failed"); }
+}
+async function carnetArgon2Key(passphrase, salt, kdf, usage) {
+  const raw = await carnetArgon2Raw(passphrase, salt, kdf);
   try { return await crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, [usage]); } finally { raw.fill(0); }
+}
+
+// Clé de session du carnet ouvert (carnet-store.js) : les 32 octets tirés par Argon2id, importés une fois
+// (non extractible, chiffrer et déchiffrer) ; les écritures de la session gardent le sel et changent d'iv.
+const carnetImportKey = (raw) => crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+async function sealCarnetWithKey(data, key, salt, { m, t, p }) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(data))));
+  return { v: 2, kdf: { name: "Argon2id", m, t, p, salt: carnetB64Encode(salt) }, cipher: { name: "AES-GCM", iv: carnetB64Encode(iv) }, data: carnetB64Encode(cipher) };
+}
+async function openCarnetWithKey(env, key) {
+  const { iv, data } = carnetEnvelopeParts(env);
+  let plain;
+  try { plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data); } catch (e) { throw new Error("bad-passphrase"); }
+  try { return JSON.parse(new TextDecoder().decode(plain)); } catch (e) { throw new Error("bad-envelope"); }
 }
 
 // kdf : absent, la v2 avec CARNET_ARGON2 ; un objet { m, t, p }, la v2 avec ces réglages ;

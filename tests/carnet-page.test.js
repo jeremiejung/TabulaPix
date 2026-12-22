@@ -56,6 +56,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   // Cibles : 24 px au moins, à l'œil inchangé.
   await p.evaluate(() => setOrigin({ lat: 48.85, lon: 2.35, label: 'Paris (France)' }));
   await p.click('#people li[data-id] [role="tab"][id$="-t-contacts"]');
+  await p.waitForTimeout(300); // fin de l'animation de hauteur de la fiche
   const hit = await p.evaluate(() => ['#originClear', '#people .contact a.mail', '#people .contact a.tel'].map((sel) => {
     const el = document.querySelector(sel), r = el.getBoundingClientRect(), cx = r.left + r.width / 2;
     const top = document.elementFromPoint(cx, r.top + r.height / 2 - 12 + 0.5), bot = document.elementFromPoint(cx, r.top + r.height / 2 + 12 - 0.5);

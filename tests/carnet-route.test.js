@@ -20,6 +20,7 @@ const OSM = 'https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&ro
   await ctx.route('https://www.openstreetmap.org/**', (route) => { osmHits.push({ url: route.request().url(), referer: route.request().headers().referer || '' }); route.fulfill({ contentType: 'text/html', body: '<title>osm</title>' }); });
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // sans la clé de session (verrouillé)
   await p.goto(`chrome-extension://${id}/carnet.html`);
 
   await p.waitForSelector('#lockView:not([hidden])', T);
@@ -88,6 +89,7 @@ const OSM = 'https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&ro
 
   // Anglais
   await p.evaluate(() => chrome.storage.local.set({ lang: 'en' }));
+  await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // sans la clé de session (verrouillé)
   await p.reload();
   await p.waitForSelector('#lockView:not([hidden])', T);
   await p.fill('#pass1', PASS); await p.click('#lockGo');

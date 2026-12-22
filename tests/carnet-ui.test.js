@@ -227,7 +227,7 @@ async function addPerson(p, f) {
   const moved = { lat: fmtC(after.lat), lon: fmtC(after.lon) };
 
   // --- changer la phrase ---
-  await p.click('#changePass');
+  await p.click('#setBtn'); await p.click('#changePass');
   await p.waitForSelector('#passDialog[open]', T);
   check('demande l’ancienne et la nouvelle', (await p.isVisible('#cpOld')) && (await p.isVisible('#cpNew')));
   await p.fill('#cpOld', PASS); await p.fill('#cpNew', 'court'); await p.fill('#cpNew2', 'court');
@@ -240,6 +240,7 @@ async function addPerson(p, f) {
   await p.fill('#cpOld', PASS);
   await p.click('#cpGo');
   await p.waitForSelector('#passDialog:not([open])', { state: 'attached', ...T });
+  await p.keyboard.press('Escape'); // ferme les Réglages
   await p.fill('#where', 'Durandxyz');
   await p.waitForFunction(() => /Durandxyz/.test(document.querySelector('#empty').textContent), null, T);
   await p.click('#lockNow');

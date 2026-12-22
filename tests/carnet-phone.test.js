@@ -28,6 +28,7 @@ const T = { timeout: 15000 };
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', carnetEnabled: true })));
   await ctx.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({ contentType: 'image/png', body: PNG }));
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // sans la clé de session (verrouillé)
   await p.goto(`chrome-extension://${id}/carnet.html`);
   await p.waitForSelector('#lockView:not([hidden])', T);
   const ev = (fn, arg) => p.evaluate(fn, arg);
@@ -87,6 +88,7 @@ const T = { timeout: 15000 };
   check('import d’un ancien fichier : téléphone mis en forme', (await ev(() => Carnet.list())).find((x) => x.lastName === 'Ancien').phone === '+33 6 99 88 77 66');
 
   // --- interface ---
+  await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // sans la clé de session (verrouillé)
   await p.reload();
   await p.waitForSelector('#lockView:not([hidden])', T);
   await p.fill('#pass1', PASS); await p.click('#lockGo');
@@ -130,6 +132,7 @@ const T = { timeout: 15000 };
 
   // anglais
   await sw.evaluate(() => chrome.storage.local.set({ lang: 'en' }));
+  await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // sans la clé de session (verrouillé)
   await p.reload();
   await p.waitForSelector('#lockView:not([hidden])', T);
   await p.fill('#pass1', PASS); await p.click('#lockGo');

@@ -16,6 +16,7 @@ const LONG = 'Anne-Marie de La Tour-Montgomery';
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done', carnetEnabled: true })));
   const errs = [];
   const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message));
+  await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // sans la clé de session (verrouillé)
   await p.goto(`chrome-extension://${id}/carnet.html`); await p.waitForSelector('#lockView:not([hidden])', T);
   const ids = await p.evaluate(async (long) => {
     await Carnet.create('phrase de test assez longue');
@@ -68,6 +69,20 @@ const LONG = 'Anne-Marie de La Tour-Montgomery';
   await p.evaluate(() => map.setView([50, 14], 4, { animate: false }));
   await p.click(`${card(ids.a)} [role="tab"][id$="-t-contacts"]`); await p.waitForTimeout(300);
   check('clic sur un autre onglet : la carte ne bouge pas', (await view()).z === 4);
+
+  // Changement d'onglet : la hauteur de la fiche s'anime (animateHeight, comme un dossier d'agences qui s'ouvre).
+  await p.click(`${card(ids.a)} [role="tab"][id$="-t-notes"]`);
+  check('changement d’onglet : hauteur animée (pix-grow)', await p.evaluate((s) => document.querySelector(s).getAnimations().some((x) => x.id === 'pix-grow'), card(ids.a)));
+  await p.waitForTimeout(250);
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  await p.click(`${card(ids.a)} [role="tab"][id$="-t-contacts"]`);
+  check('animation réduite : pas d’animation de hauteur', await p.evaluate((s) => !document.querySelector(s).getAnimations().some((x) => x.id === 'pix-grow'), card(ids.a)));
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
+  // « Réglages » indisponible pendant la modification d'une fiche.
+  await p.click(`${card(ids.a)} .edit`); await p.waitForSelector('#personForm:not([hidden])', T);
+  check('fiche en modification : « Réglages » indisponible', await p.isDisabled('#setBtn'));
+  await p.click('#pfCancel'); await p.waitForSelector('#personForm', { state: 'hidden', ...T });
+  check('fiche refermée : « Réglages » de nouveau disponible', !(await p.isDisabled('#setBtn')));
 
   // Onglets : icônes, nom accessible et infobulle ; nom long coupé d'une ellipse, en entier dans l'infobulle.
   const tabsInfo = await p.evaluate((s) => [...document.querySelectorAll(s + ' [role="tab"]:not(.who)')].map((t) => ({ txt: t.textContent, title: t.title, svg: !!t.querySelector('svg') })), card(ids.a));

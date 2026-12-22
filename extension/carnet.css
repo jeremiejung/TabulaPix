@@ -31,32 +31,28 @@ button, input, textarea { font: inherit; color: inherit; }
 .brand img { width: 16px; height: 16px; }
 .mast-sep { color: var(--muted); font-weight: 400; }
 .mast-btn { min-height: 28px; padding: 0 10px; font-size: 12px; }
-body.locked #lockSplit, body.locked .mast-tools { visibility: hidden; } /* rien à verrouiller (verrou, carnet désactivé) ; sa place reste : le bandeau ne bouge pas */
-/* Outils dans le bandeau, après le nom : liens séparés de points ; « Effacer le carnet » au bout, en rouge éteint.
-   Étroit : ils passent sur une seconde ligne, sous le nom, et s'y replient. */
-.mast { flex-wrap: wrap; row-gap: 2px; }
-.mast-tools { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; padding-left: 6px; border-left: 1px solid var(--hair); font-size: 12px; }
-.mast-tools .dot { color: var(--muted); }
-.mast-tools .erase { color: var(--err-muted); }
+body.locked .mast-lock { visibility: hidden; } /* rien à verrouiller (verrou, carnet désactivé) ; sa place reste : le bandeau ne bouge pas */
 .mast-lock { display: flex; align-items: center; gap: 10px; margin-left: auto; }
-/* « Verrouiller ▾ » : bouton partagé ; le chevron ouvre le délai du verrouillage automatique (menu de boutons radio) */
-.split { position: relative; display: flex; }
-.split > .split-main { border-radius: var(--r-control) 0 0 var(--r-control); }
-.split > .split-caret { display: inline-grid; place-items: center; width: 24px; padding: 0; margin-left: -1px; border-radius: 0 var(--r-control) var(--r-control) 0; }
-.split-caret svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.split-caret[aria-expanded="true"] { background: color-mix(in srgb, var(--ink) 9%, var(--card)); }
-.split > button:focus-visible { position: relative; z-index: 1; }
-.lock-menu { position: absolute; z-index: 1300; top: calc(100% + 4px); right: 0; min-width: 210px; padding: 4px 0; background: var(--card); border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); box-shadow: 0 6px 18px rgb(0 0 0 / .14); }
-.lock-menu .menu-cap { margin: 0; padding: 5px 12px 4px; font-size: 11px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.lock-menu [role="menuitemradio"] { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 0 12px; border: 0; background: none; font-size: 13px; text-align: left; cursor: pointer; }
-.lock-menu [role="menuitemradio"]::before { content: ""; flex: none; width: 6px; height: 6px; background: currentColor; visibility: hidden; } /* pixel : le délai en cours */
-.lock-menu [role="menuitemradio"][aria-checked="true"] { font-weight: 650; }
-.lock-menu [role="menuitemradio"][aria-checked="true"]::before { visibility: visible; }
-.lock-menu [role="menuitemradio"]:hover, .lock-menu [role="menuitemradio"]:focus-visible { background: color-mix(in srgb, var(--ink) 8%, var(--card)); }
-.lock-menu [role="menuitemradio"]:focus-visible { outline-offset: -2px; }
-@media (max-width: 760px) {
-  .mast-tools { order: 3; flex-basis: 100%; padding-left: 0; border-left: 0; }
-}
+/* « Réglages » : bouton à icône comme celui de la fenêtre (#settings, .icon-btn de popup.css), le mot à côté */
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 28px; height: 28px; padding: 0 9px 0 7px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--card); color: inherit; font: 600 12px system-ui, sans-serif; cursor: pointer; }
+.icon-btn:hover { background: color-mix(in srgb, var(--ink) 7%, var(--card)); }
+.icon-btn:disabled { opacity: .45; cursor: default; }
+.icon-btn svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn.bare { border-color: transparent; background: none; min-width: 28px; padding: 0; }
+@media (max-width: 420px) { #setBtn .btn-lbl { display: none; } #setBtn { padding: 0 6px; } }
+/* Panneau « Réglages » : fenêtre modale collée à droite, sous un voile ; trois blocs séparés de filets fins */
+dialog.drawer { margin: 0 0 0 auto; width: min(360px, 100vw); max-width: none; height: 100%; max-height: none; padding: 14px 18px 20px; border: 0; border-left: 1px solid var(--hair); background: var(--paper); overflow: auto; }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
+.set-block { padding: 12px 0 14px; border-bottom: 1px solid var(--hair); }
+.set-block:last-child { border-bottom: 0; }
+.set-block h3 { margin: 0 0 8px; font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+.set-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.set-block .help.small { margin-top: 8px; }
+.lock-radios { margin: 12px 0 0; padding: 0; border: 0; }
+.lock-radios legend { padding: 0; margin-bottom: 4px; font-size: 12px; font-weight: 650; color: var(--ink-2); }
+.lock-radios label { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; cursor: pointer; }
+.lock-radios input[type=radio] { width: auto; margin: 0; padding: 0; accent-color: var(--ink); }
+#setMsg:not(:empty) { margin: 10px 0 0; }
 h2 { margin: 0; font-size: 16px; font-weight: 750; }
 
 /* Champs et boutons, comme dans la fenêtre de TabulaPix. Tailles de texte : celles de la fenêtre (11, 12, 13, 14, 16 px),
@@ -84,6 +80,9 @@ textarea { resize: vertical; }
 .status.ok { color: var(--ok); }
 .status.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .status.err, #lockMsg, #formMsg, #cpMsg { color: var(--err); }
+/* Erreur : l'icône des messages de la fenêtre (cercle et point d'exclamation, --err-icon de popup.css) */
+:root { --err-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.5' fill='none' stroke='black' stroke-width='1.6'/%3E%3Cpath d='M8 4.6v4.2' stroke='black' stroke-width='1.7' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='11.3' r='1' fill='black'/%3E%3C/svg%3E"); }
+.status.err:not(:empty)::before, #lockMsg:not(:empty)::before { content: ""; display: inline-block; width: 13px; height: 13px; margin-right: 5px; vertical-align: -2px; background: currentColor; -webkit-mask: var(--err-icon) center / contain no-repeat; mask: var(--err-icon) center / contain no-repeat; }
 
 /* Scène : le verrou recouvre le carnet ; la carte reste dessous (ses tuiles se chargent). */
 .stage { position: relative; flex: 1; min-height: 0; display: flex; }
@@ -161,14 +160,14 @@ body.locked #bookView { visibility: hidden; }
 .panel-places .place.none { color: var(--muted); font-style: italic; }
 .notes { margin: 0; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .links { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; }
-/* Site et liens : en retrait (encre atténuée, sans soulignement) ; soulignés au survol et au focus. Au-delà de deux,
-   « +n liens » montre les autres sur place. E-mail et téléphone restent la ligne de contact, à l'encre. */
-.links a { color: var(--muted); text-decoration: none; text-underline-offset: 2px; overflow-wrap: anywhere; }
-.links a:hover, .links a:focus-visible { color: var(--ink); text-decoration: underline; }
-.links .more { padding: 0; border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; position: relative; }
-.links .more:hover, .links .more:focus-visible { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
-.links a, .links .more { position: relative; }
-.links a::after, .links .more::after { content: ""; position: absolute; inset: -4px -3px; }
+/* Site et liens : comme l'e-mail et le téléphone de « Contacts » (encre, soulignés) ; chacun précédé du pictogramme
+   de son réseau (Simple Icons) ou d'une icône de lien. Tous montrés. */
+.links { flex-direction: column; gap: 4px; }
+.links a { position: relative; display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; max-width: 100%; color: var(--ink); text-underline-offset: 2px; overflow-wrap: anywhere; }
+.links a::after { content: ""; position: absolute; inset: -3px -2px; }
+.links svg { flex: none; width: 14px; height: 14px; color: var(--ink-2); }
+.links svg:not(.brand-icon) { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.links svg.brand-icon { fill: currentColor; }
 .doubt { align-self: center; font-size: 11px; color: var(--muted); border-bottom: 1px dotted currentColor; }
 .lbl-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .doubt-hint { font-size: 12px; color: var(--muted); } /* à côté de l'étiquette : rien ne bouge quand elle paraît */
@@ -296,4 +295,3 @@ dialog::backdrop { background: rgb(20 20 20 / .35); }
 /* Mot à taper avant d'effacer le carnet (« EFFACER ») */
 .erase-word { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 0; }
 .erase-word input { width: 100%; box-sizing: border-box; letter-spacing: .04em; }
-.mast-tools[inert] { opacity: .45; } /* fiche en cours de modification : outils en attente */

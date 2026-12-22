@@ -262,7 +262,7 @@ function updateGoCount() {
 const goCount = document.getElementById("goCount");
 
 async function setCollapsed(group, collapsed, persist = true) {
-  group.classList.toggle("collapsed", collapsed);
+  animateHeight(group, () => group.classList.toggle("collapsed", collapsed)); // le dossier s'ouvre en grandissant
   group.querySelector(".toggle").setAttribute("aria-expanded", String(!collapsed));
   if (persist) await updateFolder(group.dataset.folder, { collapsed });
 }

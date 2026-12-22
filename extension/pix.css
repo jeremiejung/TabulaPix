@@ -21,6 +21,8 @@
   --pix-line: color-mix(in srgb, CanvasText 28%, Canvas); /* bord du champ principal */
   --pix-focus: CanvasText;     /* focus : le bord passe à l'encre (un contour serait coupé par l'escalier) */
   --pix-fc: #7b8089;           /* gris neutre des dossiers (--c-gray de la fenêtre) */
+  --pix-grow: 180ms;           /* hauteur d'un dossier qui s'ouvre ou change d'onglet (animateHeight, shared.js) */
+  --pix-ease: cubic-bezier(.2, .7, .2, 1); /* la courbe du chevron d'un dossier */
 }
 @media (prefers-color-scheme: dark) {
   :where(:root) { --pix: #c8463f; --pix-btn: #4a4c50; --pix-btn-hover: #64666b; --pix-btn-active: #3f4145; --pix-shadow: 0 2px 1px -1px rgb(0 0 0 / .6); }

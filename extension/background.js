@@ -178,6 +178,15 @@ function syncCarnetMenu() {
 chrome.runtime.onInstalled.addListener(() => syncCarnetMenu());
 chrome.runtime.onStartup.addListener(() => syncCarnetMenu());
 chrome.storage.onChanged.addListener((changes, area) => { if (area === "local" && (CARNET_ON_KEY in changes || LANG_KEY in changes)) syncCarnetMenu(); });
+// Clé de session du carnet (carnet-store.js, mémoire de session de Chrome) : effacée quand le carnet est désactivé,
+// effacé ou remplacé (Options, configuration importée, configuration d'usine), ou quand le délai passe à « onglet ».
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local") return;
+  const off = CARNET_ON_KEY in changes && changes[CARNET_ON_KEY].newValue !== true;
+  const gone = CARNET_KEY in changes && !changes[CARNET_KEY].newValue;
+  const tabOnly = CARNET_LOCK_KEY in changes && carnetLockMinutes(changes[CARNET_LOCK_KEY].newValue) === 0;
+  if (off || gone || tabOnly) chrome.storage.session.remove("carnetSessionKey").catch(() => {});
+});
 if (chrome.contextMenus) chrome.contextMenus.onClicked.addListener((info) => {
   if (info.menuItemId === CARNET_MENU_ID) carnetEnabled().then((on) => (on ? openCarnetTab() : syncCarnetMenu())).catch(() => {});
 });

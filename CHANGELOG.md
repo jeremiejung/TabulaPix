@@ -6,6 +6,7 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- Photographer address book: within the auto-lock delay, reloading the page no longer asks for the passphrase (the derived key stays in Chrome's session memory, never on disk, until locking, expiry or the browser closes); a **Settings** panel gathers backup and sharing, security (passphrase, lock delay) and erasing; social links show their network's icon (Simple Icons, CC0) and all at once; one-line tabs with icons; hovering a card turns its pins red, clicking it shows its places on the map.
 - Photographer address book, compatibility: an older version reads a “whole country” place as a place with no city, with its country and its capital's point; it ignores `whole` and drops it if it saves the entry again.
 - Photographer address book: a place can be a whole country (“Latvia (whole country)”), useful for someone based in a small country: point at the capital, approximate distance (“≈ 1,700 km”), hollow marker, no directions. The country's name, in French or English, offers it and filters the list; when importing contacts (.vcf), a country with no city gives a whole country.
 - Photographer address book: while an entry is being edited, a point is placed only on request (**Place on the map**, then a click; Esc cancels); other entries' markers no longer react, so a place cannot be moved by accident.

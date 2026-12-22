@@ -17,6 +17,7 @@ const T = { timeout: 15000 };
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', carnetEnabled: true, undoSeconds: 15 })));
   await ctx.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({ contentType: 'image/png', body: PNG }));
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // sans la clé de session (verrouillé)
   await p.goto(`chrome-extension://${id}/carnet.html`);
   await p.waitForSelector('#lockView:not([hidden])', T);
   const ev = (fn, arg) => p.evaluate(fn, arg);
@@ -161,6 +162,7 @@ const T = { timeout: 15000 };
   check('remplacer : scellé avec la phrase de l’utilisateur', (await ev(() => Carnet.list())).length === 1);
 
   // ============ Interface ============
+  await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // sans la clé de session (verrouillé)
   await p.reload();
   await p.waitForSelector('#lockView:not([hidden])', T);
   await p.fill('#pass1', PASS); await p.click('#lockGo');
@@ -170,6 +172,7 @@ const T = { timeout: 15000 };
     await Carnet.save({ firstName: 'Martin', lastName: 'Durand', email: 'm@ex.org', phone: '03 89 11 22 33' });
     await Carnet.save({ firstName: 'Claire', lastName: 'Petit', phone: '06 99 88 77 66' });
   });
+  await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // sans la clé de session (verrouillé)
   await p.reload();
   await p.waitForSelector('#lockView:not([hidden])', T);
   await p.fill('#pass1', PASS); await p.click('#lockGo');
@@ -177,7 +180,7 @@ const T = { timeout: 15000 };
   await p.waitForFunction(() => document.querySelectorAll('#people li[data-id]').length === 2, null, T);
 
   // export : validations
-  await p.click('#exportBtn');
+  await p.click('#setBtn'); await p.click('#exportBtn');
   await p.waitForSelector('#exportDialog[open]', T);
   const help = await p.textContent('#exportDialog');
   check('export : la phrase à donner à la personne qui reçoit le fichier, par un autre moyen', /la phrase à donner à la personne qui recevra le fichier, par un autre moyen/.test(help), help);
@@ -196,7 +199,7 @@ const T = { timeout: 15000 };
   const parsed = JSON.parse(body);
   check('fichier téléchargé : kind et enveloppe', parsed.kind === 'tabulapix-carnet' && parsed.v === 2 && parsed.kdf.name === 'Argon2id', body.slice(0, 120));
   await p.waitForSelector('#exportDialog', { state: 'hidden', ...T });
-  check('export : message de confirmation', /exporté|Exporté/.test(await p.textContent('#bookMsg')), await p.textContent('#bookMsg'));
+  check('export : message de confirmation', /exporté|Exporté/.test(await p.textContent('#setMsg')), await p.textContent('#setMsg'));
   const dlPath = await dl.path();
 
   // import : mauvais fichier
@@ -205,11 +208,12 @@ const T = { timeout: 15000 };
   fs.writeFileSync(junk, JSON.stringify({ format: 'tabulapix-config', settings: {} }));
   const beforeUi = await stored();
   await p.setInputFiles('#importFile', junk);
-  await p.waitForFunction(() => /pas un carnet|illisible/i.test(document.querySelector('#bookMsg').textContent), null, T);
-  check('import d’un fichier de configuration : refus net', !(await p.isVisible('#importDialog')) && (await stored()) === beforeUi, await p.textContent('#bookMsg'));
+  await p.waitForFunction(() => /pas un carnet|illisible/i.test(document.querySelector('#setMsg').textContent), null, T);
+  check('import d’un fichier de configuration : refus net', !(await p.isVisible('#importDialog')) && (await stored()) === beforeUi, await p.textContent('#setMsg'));
+  check('erreur d’import : en haut des Réglages ouverts, avec l’icône d’erreur des messages de la fenêtre', await p.evaluate(() => { const m = document.getElementById('setMsg'); return document.getElementById('setPanel').open && m.classList.contains('err') && getComputedStyle(m, '::before').maskImage.includes('svg') && m.getBoundingClientRect().top < 200 && !document.getElementById('bookMsg').textContent; }));
   fs.writeFileSync(junk, 'pas du json');
   await p.setInputFiles('#importFile', junk);
-  await p.waitForFunction(() => /pas un carnet|illisible/i.test(document.querySelector('#bookMsg').textContent), null, T);
+  await p.waitForFunction(() => /pas un carnet|illisible/i.test(document.querySelector('#setMsg').textContent), null, T);
   check('import d’un texte quelconque : refus net', (await stored()) === beforeUi);
 
   // import : un fichier avec 8 nouvelles fiches, une mise à jour, une identique
@@ -259,7 +263,7 @@ const T = { timeout: 15000 };
   await p.waitForFunction(() => document.querySelectorAll('#people li[data-id]').length === 9, null, T);
   const after = await ev(() => Carnet.list());
   check('Ajouter : 9 fiches, la mise à jour est appliquée', after.length === 9 && after.find((x) => x.id === martin.id).phone === 'NOUVEAU', JSON.stringify(after.map((x) => x.lastName)));
-  check('Ajouter : message de résultat', /7/.test(await p.textContent('#bookMsg')), await p.textContent('#bookMsg'));
+  check('Ajouter : message de résultat', /7/.test(await p.textContent('#setMsg')), await p.textContent('#setMsg'));
 
   // Remplacer, avec des fiches locales qui disparaissent
   fs.writeFileSync(share, JSON.stringify(await makeFile([P({ id: 'only', lastName: 'Unique', modified: 5 })])));
@@ -319,7 +323,7 @@ const T = { timeout: 15000 };
   // --- verrou pendant l'export ou pendant la lecture d'un import : un message le dit toujours ---
   if (!(await p.isVisible('#bookView'))) { await p.fill('#pass1', PASS); await p.click('#lockGo'); await p.waitForSelector('#bookView', { state: 'visible', ...T }); }
   await ev(() => { window.__seal = sealCarnet; window.sealCarnet = async (...a) => { const r = await window.__seal(...a); Carnet.lock(); return r; }; });
-  await p.click('#exportBtn');
+  await p.click('#setBtn'); await p.click('#exportBtn');
   await p.waitForSelector('#exportDialog[open]', T);
   await p.fill('#exPass', FP); await p.fill('#exPass2', FP);
   await p.click('#exGo');

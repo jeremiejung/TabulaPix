@@ -1407,3 +1407,18 @@ async function loadFolders() {
 }
 const MAX_FOLDERS = 100;
 const newFolderId = () => "f-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+// Hauteur animée d'un dossier (dossiers d'agences de la fenêtre à l'ouverture, fiches du carnet au changement
+// d'onglet) : `change()` est appliqué, puis la boîte passe de sa hauteur d'avant à celle d'après. Durée et courbe :
+// --pix-grow et --pix-ease de pix.css (celles du chevron d'un dossier). Rien si l'animation est réduite.
+function animateHeight(el, change) {
+  const from = el.getBoundingClientRect().height;
+  change();
+  if (!el.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const to = el.getBoundingClientRect().height;
+  if (Math.abs(to - from) < 1) return;
+  for (const a of el.getAnimations()) if (a.id === "pix-grow") a.cancel();
+  const css = getComputedStyle(document.documentElement);
+  const ms = parseFloat(css.getPropertyValue("--pix-grow")) || 180, ease = css.getPropertyValue("--pix-ease").trim() || "ease-out";
+  el.animate([{ height: from + "px", overflow: "hidden" }, { height: to + "px", overflow: "hidden" }], { duration: ms, easing: ease, id: "pix-grow" });
+}

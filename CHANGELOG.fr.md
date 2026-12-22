@@ -6,6 +6,7 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Carnet de photographes : pendant le délai de verrouillage, recharger la page ne redemande plus la phrase (la clé tirée reste dans la mémoire de session de Chrome, jamais sur le disque, jusqu'au verrouillage, à l'expiration ou à la fermeture du navigateur) ; un panneau **Réglages** réunit sauvegarde et partage, sécurité (phrase, délai) et effacement ; les liens des réseaux portent le pictogramme de leur réseau (Simple Icons, CC0) et sont tous montrés ; onglets sur une ligne, avec icônes ; survoler une fiche met ses marqueurs en rouge, cliquer dessus montre ses lieux sur la carte.
 - Carnet de photographes, compatibilité : une version précédente lit un lieu « tout le pays » comme un lieu sans ville, avec son pays et le point de sa capitale ; elle ignore `whole` et le perd si elle réenregistre la fiche.
 - Carnet de photographes : un lieu peut être un pays entier (« Lettonie (tout le pays) »), utile pour une personne installée dans un petit pays : point à la capitale, distance indicative (« ≈ 1 700 km »), marqueur creux, sans itinéraire. Le nom du pays, en français ou en anglais, le propose et filtre la liste ; à l'import de contacts (.vcf), un pays sans ville donne un pays entier.
 - Carnet de photographes : pendant la modification d'une fiche, un point ne se place que sur demande (**Placer sur la carte**, puis un clic ; Échap annule) ; les marqueurs des autres fiches ne réagissent plus, pour éviter de déplacer un lieu par mégarde.

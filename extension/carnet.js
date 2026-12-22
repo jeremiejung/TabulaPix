@@ -114,8 +114,9 @@ function errText(err, action) {
   }[code] || "carnet.err." + action);
 }
 // Ligne d'état sous la liste ; kind "sr" : annoncée aux lecteurs d'écran seulement (déjà visible ailleurs).
+// Panneau « Réglages » ouvert : le message s'affiche en haut du panneau (là où l'on regarde).
 function say(text, kind = "") {
-  const el = $("bookMsg");
+  const el = $("setPanel").open ? $("setMsg") : $("bookMsg");
   el.textContent = text;
   el.className = "status" + (kind ? " " + kind : "");
 }
@@ -166,54 +167,33 @@ async function showLock(note = "") {
   $("pass1").focus();
 }
 
-// Délai du verrou d'inactivité (carnetLockMinutes) : réglé dans les Options ou dans le menu de « Verrouiller ▾ ».
+// Délai du verrou d'inactivité (carnetLockMinutes) : réglé dans les Options ou dans les Réglages du carnet.
 const lockMinutes = () => Math.round(Carnet.LOCK_MS / 60000);
 const lockWhenText = () => (lockMinutes() ? t("carnet.lock.when", { delay: t("carnet.delay." + lockMinutes()) }) : t("carnet.lock.whenTab"));
 function applyLockMinutes(v) {
   Carnet.setLockMinutes(carnetLockMinutes(v));
-  for (const b of $("lockMenu").querySelectorAll('[role="menuitemradio"]')) b.setAttribute("aria-checked", String(Number(b.dataset.min) === lockMinutes()));
+  for (const r of document.querySelectorAll('input[name="lockDelay"]')) r.checked = Number(r.value) === lockMinutes();
   if (lockMode === "create" && !$("lockWhen").hidden && $("lockWhen").textContent) $("lockWhen").textContent = lockWhenText();
 }
 
-// Menu du chevron de « Verrouiller ▾ » (menu ARIA de boutons radio) : flèches, Début, Fin, Échap (retour au chevron).
-// Le choix est enregistré (carnetLockMinutes, comme dans les Options) ; applyLockMinutes le coche à son retour.
-function closeLockMenu(focusCaret) {
-  if ($("lockMenu").hidden) return;
-  $("lockMenu").hidden = true;
-  $("lockMenuBtn").setAttribute("aria-expanded", "false");
-  if (focusCaret) $("lockMenuBtn").focus();
+// Panneau « Réglages » (fenêtre modale à droite) : sauvegarde et partage, sécurité (phrase, délai du verrou),
+// zone sensible. Le focus y entre, Échap le ferme, le focus revient à « Réglages ». Indisponible pendant la
+// modification d'une fiche. Ses messages (erreurs d'import d'un fichier…) s'affichent en haut du panneau (say).
+function openSettings() {
+  if ($("setBtn").disabled || !isOpen) return;
+  $("setMsg").textContent = ""; $("setMsg").className = "status";
+  $("setPanel").showModal();
+  $("setClose").focus();
 }
-function wireLockMenu() {
-  const btn = $("lockMenuBtn"), menu = $("lockMenu");
-  const items = () => [...menu.querySelectorAll('[role="menuitemradio"]')];
-  const open = (which) => {
-    menu.hidden = false;
-    btn.setAttribute("aria-expanded", "true");
-    const all = items();
-    (which === "last" ? all[all.length - 1] : all.find((b) => b.getAttribute("aria-checked") === "true") || all[0]).focus();
-  };
-  btn.addEventListener("click", () => (menu.hidden ? open() : closeLockMenu(false)));
-  btn.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); open(e.key === "ArrowUp" ? "last" : null); }
-  });
-  menu.addEventListener("click", (e) => {
-    const b = e.target.closest('[role="menuitemradio"]');
-    if (!b) return;
-    const v = Number(b.dataset.min);
-    applyLockMinutes(v);
-    chrome.storage.local.set({ [CARNET_LOCK_KEY]: v });
-    closeLockMenu(true);
-  });
-  menu.addEventListener("keydown", (e) => {
-    const all = items(), at = all.indexOf(document.activeElement);
-    const to = e.key === "ArrowDown" ? all[(at + 1) % all.length] : e.key === "ArrowUp" ? all[(at - 1 + all.length) % all.length]
-      : e.key === "Home" ? all[0] : e.key === "End" ? all[all.length - 1] : null;
-    if (to) { e.preventDefault(); to.focus(); return; }
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeLockMenu(true); }
-    else if (e.key === "Tab") closeLockMenu(false);
-  });
-  menu.addEventListener("focusout", (e) => { if (!$("lockSplit").contains(e.relatedTarget)) closeLockMenu(false); });
-  document.addEventListener("pointerdown", (e) => { if (!$("lockSplit").contains(e.target)) closeLockMenu(false); });
+function closeSettings() { if ($("setPanel").open) $("setPanel").close(); }
+function wireSettings() {
+  $("setBtn").addEventListener("click", openSettings);
+  $("setClose").addEventListener("click", closeSettings);
+  $("setPanel").addEventListener("close", () => { if (isOpen) $("setBtn").focus(); });
+  $("setPanel").addEventListener("click", (e) => { if (e.target === $("setPanel")) closeSettings(); }); // clic sur le voile
+  for (const r of document.querySelectorAll('input[name="lockDelay"]')) {
+    r.addEventListener("change", () => { const v = Number(r.value); applyLockMinutes(v); chrome.storage.local.set({ [CARNET_LOCK_KEY]: v }); });
+  }
 }
 
 // Le carnet vient de se verrouiller : tout ce qui vient des fiches quitte la page.
@@ -221,7 +201,7 @@ function wireLockMenu() {
 function onLocked(note) {
   if (!isOpen) return;
   isOpen = false;
-  closeLockMenu(false);
+  closeSettings();
   const lostDraft = !$("personForm").hidden;
   const lostShare = closeShare(); // export ou import en cours : abandonné, rien n'est écrit
   stopUndo();
@@ -380,7 +360,16 @@ function linkWords(url) {
   try { host = new URL(url).hostname; } catch { /* adresse illisible : son nom suffit */ }
   return [l.text, host].join(" ");
 }
-const LINKS_SHOWN = 2; // liens montrés d'emblée sur une ligne de la liste
+// Pictogramme d'un réseau (carnet-icons.js) : tracé plein, une couleur.
+function socialIcon(net) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("focusable", "false");
+  svg.classList.add("brand-icon");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", SOCIAL_PATHS[net]);
+  svg.append(path);
+  return svg;
+}
 // Liens d'une fiche, en petit sous son nom. Texte seulement (textContent) ; ouverts dans un onglet au clic,
 // sans Referer ni accès à cette page. Rien n'est chargé avant le clic.
 function webLinks(p) {
@@ -393,21 +382,12 @@ function webLinks(p) {
     if (!url) continue;
     const a = document.createElement("a");
     const text = linkLabel(url).text;
-    a.href = url; a.textContent = text; a.title = url;
+    a.href = url; a.title = url;
+    const net = socialOf(url); // Instagram, LinkedIn… : son pictogramme (Simple Icons) ; autre site : l'icône de lien
+    a.append(net ? socialIcon(net) : tabIcon("social"), text);
     a.target = "_blank"; a.rel = "noopener noreferrer";
     a.setAttribute("aria-label", t("carnet.link.aria", { label: text, name: fullName(p) }));
     box.append(a);
-  }
-  // Au-delà de deux liens : « +n liens », qui montre les autres sur place (le focus va au premier montré).
-  const extra = [...box.children].slice(LINKS_SHOWN);
-  if (extra.length) {
-    for (const a of extra) a.hidden = true;
-    const more = document.createElement("button");
-    more.type = "button"; more.className = "more";
-    more.textContent = t(extra.length === 1 ? "carnet.links.more.one" : "carnet.links.more", { n: extra.length });
-    more.setAttribute("aria-label", t(extra.length === 1 ? "carnet.links.more.aria.one" : "carnet.links.more.aria", { n: extra.length, name: fullName(p) }));
-    more.addEventListener("click", () => { for (const a of extra) a.hidden = false; more.remove(); extra[0].focus(); });
-    box.append(more);
   }
   return box.children.length ? box : null;
 }
@@ -577,15 +557,19 @@ function row(p) {
     if (panels[id]) panel.append(panels[id]);
     body.append(panel);
   }
-  const select = (id, focus) => {
+  // Changement d'onglet : la fiche passe à sa nouvelle hauteur en douceur (comme un dossier qui s'ouvre).
+  const select = (id, focus, grow = true) => {
     if (!panels[id]) return;
     cardTab.set(p.id, id);
-    for (const x of CARD_TABS) {
-      const on = x === id;
-      tabEls[x].setAttribute("aria-selected", String(on));
-      tabEls[x].tabIndex = on ? 0 : -1;
-      body.querySelector(`#${CSS.escape(`${key}-p-${x}`)}`).hidden = !on;
-    }
+    const apply = () => {
+      for (const x of CARD_TABS) {
+        const on = x === id;
+        tabEls[x].setAttribute("aria-selected", String(on));
+        tabEls[x].tabIndex = on ? 0 : -1;
+        body.querySelector(`#${CSS.escape(`${key}-p-${x}`)}`).hidden = !on;
+      }
+    };
+    if (grow && li.isConnected) animateHeight(li, apply); else apply();
     if (focus) tabEls[id].focus();
   };
   tabs.addEventListener("click", (e) => { const tab = e.target.closest('[role="tab"]'); if (tab) select(CARD_TABS.find((x) => tabEls[x] === tab), false); });
@@ -599,7 +583,7 @@ function row(p) {
     e.preventDefault();
     select(to, true);
   });
-  select(open, false);
+  select(open, false, false);
 
   // À droite : distance (avec un départ), itinéraire, et « Modifier ».
   const side = document.createElement("div");
@@ -1031,7 +1015,7 @@ function openForm(id) {
   $("formMsg").textContent = "";
   $("pfDelete").hidden = !p;
   $("listPane").hidden = true;
-  document.querySelector(".mast-tools").inert = true; // pas d'import ni d'export pendant la modification d'une fiche
+  $("setBtn").disabled = true; // pas d'import ni d'export pendant la modification d'une fiche
   $("personForm").hidden = false;
   placeMap(); // petit écran : la carte vient près des lieux
   if (places[0]) fillSlot(mainSlot, main); // point déplacé à la main : il le reste
@@ -1069,7 +1053,7 @@ function closeForm(refocus = true) {
   $("pfSave").disabled = false;
   $("personForm").hidden = true;
   $("listPane").hidden = false;
-  document.querySelector(".mast-tools").inert = false;
+  $("setBtn").disabled = false;
   placeMap();
   render();
   if (!refocus) return;
@@ -1330,7 +1314,7 @@ function wire() {
     document.addEventListener(type, () => { if (idle()) onLocked(); else Carnet.touch(); }, true);
   }
   setInterval(() => { if (idle()) onLocked(); }, 1000); // verrou d'inactivité, à l'horloge
-  addEventListener("pagehide", () => { Carnet.lock(); onLocked(); });
+  addEventListener("pagehide", () => { Carnet.lock(true); onLocked(); }); // la clé de session reste : un rechargement rouvre le carnet
 
   chrome.storage.local.get(UNDO_DELAY_KEY).then((d) => { undoMs = undoDelay(d[UNDO_DELAY_KEY]) * 1000; });
   chrome.storage.local.onChanged.addListener((c) => { if (c[UNDO_DELAY_KEY]) undoMs = undoDelay(c[UNDO_DELAY_KEY].newValue) * 1000; });
@@ -1434,7 +1418,7 @@ function onChangedElsewhere() {
   document.title = t("carnet.title");
   const st = { ...(await chrome.storage.local.get([CARNET_ON_KEY, CARNET_TILES_KEY, CARNET_LOCK_KEY])), ...early };
   applyLockMinutes(st[CARNET_LOCK_KEY]); // absent : 1 h
-  wireLockMenu();
+  wireSettings();
   started = true;
   if (st[CARNET_ON_KEY] !== true) return showOff(); // désactivé : ni carte, ni tuile, ni verrou
   map = initMap($("map"), carnetTileUrl(st[CARNET_TILES_KEY]));
@@ -1444,6 +1428,7 @@ function onChangedElsewhere() {
   wire();
   wireErase();
   wireMapPlace();
-  await showLock();
+  // Rechargement dans le délai : la clé de session gardée rouvre le carnet sans redemander la phrase.
+  if (await Carnet.resume()) { if (!carnetOff && !isOpen) openBook(); } else await showLock();
   if (!carnetOff) warmPlacesIndex(() => carnetOff); // après le premier affichage, sur le temps libre de la page
 })();

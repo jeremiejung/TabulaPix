@@ -124,6 +124,7 @@ const files = [
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', carnetEnabled: true, undoSeconds: 15 })));
   await ctx.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({ contentType: 'image/png', body: PNG }));
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // sans la clé de session (verrouillé)
   await p.goto(`chrome-extension://${id}/carnet.html`);
   await p.waitForSelector('#lockView:not([hidden])', T);
   const ev = (fn, arg) => p.evaluate(fn, arg);
@@ -138,13 +139,14 @@ const files = [
     await Carnet.save({ firstName: 'Marc', lastName: 'Petit', email: 'marc@ex.org' });
     await Carnet.save({ firstName: 'Paul', lastName: 'Roux', phone: '06 11 22 33 44' });
   });
+  await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // sans la clé de session (verrouillé)
   await p.reload();
   await p.waitForSelector('#lockView:not([hidden])', T);
   await unlockUi();
   await p.waitForFunction(() => document.querySelectorAll('#people li[data-id]').length === 2, null, T);
 
-  check('bouton « Contacts (.vcf)… » à côté de « Importer… », sous « Partager »', (await p.textContent('#vcardBtn')).trim() === 'Contacts (.vcf)…'
-    && (await ev(() => document.querySelector('#importBtn').parentElement === document.querySelector('#vcardBtn').parentElement)));
+  check('bouton « Contacts (.vcf)… » à côté de « Importer… », dans le bloc « Sauvegarde et partage » des Réglages', (await p.textContent('#vcardBtn')).trim() === 'Contacts (.vcf)…'
+    && (await ev(() => document.querySelector('#importBtn').parentElement === document.querySelector('#vcardBtn').parentElement && document.querySelector('#vcardBtn').closest('#setPanel .set-block').querySelector('h3').textContent === 'Sauvegarde et partage')));
   check('champ fichier : .vcf, plusieurs fichiers', (await p.getAttribute('#vcardFile', 'accept')) === '.vcf,text/vcard,text/x-vcard' && (await ev(() => document.querySelector('#vcardFile').multiple)));
 
   // --- aperçu puis Annuler ---
@@ -168,11 +170,11 @@ const files = [
   // --- échec d'écriture : rien n'est écrit, la fenêtre reste ouverte ---
   await p.setInputFiles('#vcardFile', files);
   await p.waitForSelector('#vcardDialog[open]', T);
-  await ev(() => { window.__seal = sealCarnet; window.sealCarnet = () => Promise.reject(new Error('boom')); });
+  await ev(() => { window.__seal = sealCarnetWithKey; window.sealCarnetWithKey = () => Promise.reject(new Error('boom')); });
   await p.click('#vcAdd');
   await p.waitForFunction(() => document.querySelector('#vcMsg').textContent.length > 0, null, T);
   check('échec : message, fenêtre ouverte, carnet identique octet pour octet', (await p.isVisible('#vcardDialog')) && (await stored()) === before, await p.textContent('#vcMsg'));
-  await ev(() => { window.sealCarnet = window.__seal; });
+  await ev(() => { window.sealCarnetWithKey = window.__seal; });
 
   // --- Ajouter ---
   await p.click('#vcAdd');
@@ -213,6 +215,7 @@ const files = [
   await ev((pass) => Carnet.unlock(pass), PASS);
   check('scellé avec la phrase de l’utilisateur', (await ev(() => Carnet.list())).length === 11);
   check('fiches jamais en clair dans le stockage', !/Tamm|Dupr|Rossi/.test(await stored()));
+  await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // sans la clé de session (verrouillé)
   await p.reload();
   await p.waitForSelector('#lockView:not([hidden])', T);
   await unlockUi();
@@ -231,13 +234,13 @@ const files = [
   await p.waitForSelector('#vcardDialog[open]', T);
   const dupTxt = await p.textContent('#vcSummary');
   check('doublon dans les fichiers : nommé et compté à part', /déjà présentes : 2 \(Marc Petit, ble dou ; dont 1 en double dans les fichiers\)/.test(dupTxt) && /à ajouter : 1 \(Ble Dou\)/.test(dupTxt), dupTxt);
-  await ev(() => { window.__seal = sealCarnet; window.sealCarnet = (...a) => new Promise((res) => { window.__go = () => res(window.__seal(...a)); }); });
+  await ev(() => { window.__seal = sealCarnetWithKey; window.sealCarnetWithKey = (...a) => new Promise((res) => { window.__go = () => res(window.__seal(...a)); }); });
   await p.click('#vcAdd');
   await p.waitForFunction(() => typeof window.__go === 'function', null, T);
   await p.keyboard.press('Escape');
   await p.keyboard.press('Escape'); // une seconde fois : Chrome peut alors fermer malgré preventDefault
   check('écriture en cours : Annuler désactivé, Échap sans effet', (await p.isVisible('#vcardDialog')) && (await p.isDisabled('#vcCancel')));
-  await ev(() => { window.__go(); window.sealCarnet = window.__seal; delete window.__go; });
+  await ev(() => { window.__go(); window.sealCarnetWithKey = window.__seal; delete window.__go; });
   await p.waitForSelector('#vcardDialog', { state: 'hidden', ...T });
   check('écriture finie : 1 fiche ajoutée', (await ev(() => Carnet.list())).filter((x) => x.lastName === 'Dou').length === 1);
 
@@ -379,10 +382,11 @@ const files = [
 
   // --- anglais ---
   await sw.evaluate(() => chrome.storage.local.set({ lang: 'en' }));
+  await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // sans la clé de session (verrouillé)
   await p.reload();
   await p.waitForSelector('#lockView:not([hidden])', T);
   await unlockUi();
-  check('EN : “Contacts (.vcf)…” in the masthead tools', (await p.textContent('#vcardBtn')).trim() === 'Contacts (.vcf)…' && await p.evaluate(() => document.getElementById('vcardBtn').closest('nav.mast-tools').getAttribute('aria-label') === 'Address book tools'), await p.textContent('#vcardBtn'));
+  check('EN : “Contacts (.vcf)…” in the settings panel, “Backup and sharing”', (await p.textContent('#vcardBtn')).trim() === 'Contacts (.vcf)…' && await p.evaluate(() => document.getElementById('vcardBtn').closest('.set-block').querySelector('h3').textContent === 'Backup and sharing'));
   const enFile = Buffer.from(card0('N:Neu;Ny\nADR:;;;Qzxville;;;France') + card0('N:Petit;Marc\nEMAIL:marc@ex.org') + card0('N:Rep;Ra') + card0('N:Rep;Ra') + card0('EMAIL:x@ex.org'));
   await p.setInputFiles('#vcardFile', [{ name: 'en.vcf', mimeType: 'text/vcard', buffer: enFile }]);
   await p.waitForSelector('#vcardDialog[open]', T);

@@ -11,24 +11,10 @@
 <body class="locked">
   <header class="mast">
     <h1 class="brand"><picture><source media="(prefers-color-scheme: dark)" srcset="icons/icon-16-dark.png 1x, icons/icon-32-dark.png 2x"><img src="icons/icon-16.png" srcset="icons/icon-16.png 1x, icons/icon-32.png 2x" width="16" height="16" alt=""></picture><span>TabulaPix</span><span class="mast-sep" aria-hidden="true">·</span><span data-i18n="carnet.title">Photographes</span></h1>
-    <!-- Outils du carnet : en haut, pour ne pas se perdre sous une longue liste ; l'effacement au bout, en rouge éteint -->
-    <nav class="mast-tools" data-i18n-aria="carnet.tools" aria-label="Outils du carnet">
-      <button id="exportBtn" type="button" class="link inline" data-i18n="carnet.share.export">Exporter…</button><span class="dot" aria-hidden="true">·</span><button id="importBtn" type="button" class="link inline" data-i18n="carnet.share.import">Importer…</button><span class="dot" aria-hidden="true">·</span><button id="vcardBtn" type="button" class="link inline" data-i18n="carnet.vcard.import">Contacts (.vcf)…</button><span class="dot" aria-hidden="true">·</span><button id="changePass" type="button" class="link inline" data-i18n="carnet.changePass.short">Phrase secrète…</button><span class="dot" aria-hidden="true">·</span><button id="eraseBtn" type="button" class="link inline erase" data-i18n="carnet.erase">Effacer le carnet</button>
-      <input id="importFile" type="file" accept=".json,application/json" hidden>
-      <input id="vcardFile" type="file" accept=".vcf,text/vcard,text/x-vcard" multiple hidden>
-    </nav>
+    <!-- À droite : « Réglages » (sauvegarde, sécurité, effacement : panneau #setPanel) et la seule action globale, « Verrouiller » -->
     <div class="mast-lock">
-      <!-- « Verrouiller ▾ » : la partie principale verrouille, le chevron ouvre le délai du verrouillage automatique -->
-      <div class="split" id="lockSplit">
-        <button id="lockNow" type="button" class="secondary mast-btn split-main" data-i18n="carnet.lockNow">Verrouiller</button><button id="lockMenuBtn" type="button" class="secondary mast-btn split-caret" aria-haspopup="menu" aria-expanded="false" aria-controls="lockMenu" data-i18n-aria="carnet.lockDelay.aria" aria-label="Délai du verrouillage automatique" data-i18n-title="carnet.lockDelay.aria" title="Délai du verrouillage automatique"><svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M2 3.5 5 6.5 8 3.5"/></svg></button>
-        <div id="lockMenu" class="lock-menu" role="menu" aria-labelledby="lockMenuCap" hidden>
-          <p class="menu-cap" id="lockMenuCap" role="presentation" data-i18n="carnet.lockDelay">Verrouillage auto</p>
-          <button type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-min="15" data-i18n="carnet.lockDelay.15">15 min</button>
-          <button type="button" role="menuitemradio" aria-checked="true" tabindex="-1" data-min="60" data-i18n="carnet.lockDelay.60">1 h (par défaut)</button>
-          <button type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-min="240" data-i18n="carnet.lockDelay.240">4 h</button>
-          <button type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-min="0" data-i18n="carnet.lockDelay.0">À la fermeture de l'onglet</button>
-        </div>
-      </div>
+      <button id="setBtn" type="button" class="icon-btn" aria-haspopup="dialog" aria-controls="setPanel" data-i18n-title="carnet.settings" title="Réglages"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M12.51 7.09 L14.25 7.18 L14.25 8.82 L12.51 8.91 L11.83 10.54 L12.99 11.84 L11.84 12.99 L10.54 11.83 L8.91 12.51 L8.82 14.25 L7.18 14.25 L7.09 12.51 L5.46 11.83 L4.16 12.99 L3.01 11.84 L4.17 10.54 L3.49 8.91 L1.75 8.82 L1.75 7.18 L3.49 7.09 L4.17 5.46 L3.01 4.16 L4.16 3.01 L5.46 4.17 L7.09 3.49 L7.18 1.75 L8.82 1.75 L8.91 3.49 L10.54 4.17 L11.84 3.01 L12.99 4.16 L11.83 5.46Z"/><circle cx="8" cy="8" r="2"/></svg><span class="btn-lbl" data-i18n="carnet.settings">Réglages</span></button>
+      <button id="lockNow" type="button" class="secondary mast-btn" data-i18n="carnet.lockNow">Verrouiller</button>
     </div>
   </header>
 
@@ -75,9 +61,9 @@
           <h2 id="listTitle" class="count-title"></h2>
           <button id="addBtn" type="button" class="secondary" data-i18n="carnet.add">+ Ajouter une fiche</button>
         </div>
+        <p id="bookMsg" class="status" role="status"></p>
         <ul id="people" data-i18n-aria="carnet.list" aria-label="Fiches"></ul>
         <p id="empty" class="empty" hidden></p>
-        <p id="bookMsg" class="status" role="status"></p>
       </div>
 
       <form id="personForm" class="person" novalidate hidden aria-labelledby="pfTitle">
@@ -121,6 +107,42 @@
   </main>
   </div>
 
+  <!-- Réglages du carnet : panneau latéral (fenêtre modale), trois blocs -->
+  <dialog id="setPanel" class="drawer" aria-labelledby="setTitle">
+    <div class="drawer-head">
+      <h2 id="setTitle" data-i18n="carnet.settings.title">Réglages du carnet</h2>
+      <button id="setClose" type="button" class="icon-btn bare" data-i18n-aria="carnet.settings.close" aria-label="Fermer les réglages"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+    </div>
+    <p id="setMsg" class="status" role="status"></p>
+    <section class="set-block" aria-labelledby="setBackupT">
+      <h3 id="setBackupT" data-i18n="carnet.settings.backup">Sauvegarde et partage</h3>
+      <div class="set-acts">
+        <button id="exportBtn" type="button" class="secondary" data-i18n="carnet.share.export">Exporter…</button>
+        <button id="importBtn" type="button" class="secondary" data-i18n="carnet.share.import">Importer…</button>
+        <button id="vcardBtn" type="button" class="secondary" data-i18n="carnet.vcard.import">Contacts (.vcf)…</button>
+      </div>
+      <p class="help small" data-i18n="carnet.settings.backupHelp">Exporter crée un fichier chiffré par sa propre phrase secrète ; Importer le relit. Contacts (.vcf) ajoute des fiches depuis un carnet d'adresses.</p>
+      <input id="importFile" type="file" accept=".json,application/json" hidden>
+      <input id="vcardFile" type="file" accept=".vcf,text/vcard,text/x-vcard" multiple hidden>
+    </section>
+    <section class="set-block" aria-labelledby="setSecT">
+      <h3 id="setSecT" data-i18n="carnet.settings.security">Sécurité</h3>
+      <div class="set-acts"><button id="changePass" type="button" class="secondary" data-i18n="carnet.changePass.short">Phrase secrète…</button></div>
+      <fieldset class="lock-radios">
+        <legend data-i18n="carnet.lockDelay.aria">Délai du verrouillage automatique</legend>
+        <label><input type="radio" name="lockDelay" value="15"> <span data-i18n="carnet.lockDelay.15">15 min</span></label>
+        <label><input type="radio" name="lockDelay" value="60"> <span data-i18n="carnet.lockDelay.60">1 h (par défaut)</span></label>
+        <label><input type="radio" name="lockDelay" value="240"> <span data-i18n="carnet.lockDelay.240">4 h</span></label>
+        <label><input type="radio" name="lockDelay" value="0"> <span data-i18n="carnet.lockDelay.0">À la fermeture de l'onglet</span></label>
+      </fieldset>
+      <p class="help small" data-i18n="carnet.settings.lockHelp"></p>
+    </section>
+    <section class="set-block danger-zone" aria-labelledby="setDangerT">
+      <h3 id="setDangerT" data-i18n="carnet.settings.danger">Zone sensible</h3>
+      <div class="set-acts"><button id="eraseBtn" type="button" class="danger" data-i18n="carnet.erase">Effacer le carnet</button></div>
+    </section>
+  </dialog>
+
   <dialog id="passDialog" class="pix-box" aria-labelledby="cpTitle">
     <form id="cpForm" method="dialog" novalidate>
       <h2 id="cpTitle" data-i18n="carnet.changePass">Changer la phrase secrète</h2>
@@ -153,6 +175,7 @@
   <dialog id="importDialog" class="pix-box" aria-labelledby="imTitle">
     <form id="imForm" method="dialog" novalidate>
       <h2 id="imTitle" data-i18n="carnet.share.imTitle">Importer un carnet</h2>
+      <p id="imMsg" class="status err" role="alert"></p>
       <div id="imAsk">
         <p class="help small" data-i18n="carnet.share.imHelp"></p>
         <p id="imFileName" class="help small"></p>
@@ -178,13 +201,13 @@
           <button id="imBack" type="button" class="secondary" aria-describedby="imConfirmText" data-i18n="carnet.share.back">Retour</button>
         </div>
       </div>
-      <p id="imMsg" class="status err" role="alert"></p>
     </form>
   </dialog>
 
   <dialog id="vcardDialog" class="pix-box" aria-labelledby="vcTitle">
     <form id="vcForm" method="dialog" novalidate>
       <h2 id="vcTitle" data-i18n="carnet.vcard.title">Importer des contacts</h2>
+      <p id="vcMsg" class="status err" role="alert"></p>
       <p id="vcFiles" class="help small"></p>
       <ul id="vcSummary" class="summary"></ul>
       <p class="help small" data-i18n="carnet.vcard.help"></p>
@@ -192,7 +215,6 @@
         <button id="vcAdd" type="button" class="primary pix-go" aria-describedby="vcSummary" data-i18n="carnet.share.add">Ajouter</button>
         <button id="vcCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
       </div>
-      <p id="vcMsg" class="status err" role="alert"></p>
     </form>
   </dialog>
 
@@ -222,6 +244,7 @@
   <script src="data/places.js"></script>
   <script src="data/countries.js"></script>
   <script src="carnet-geo.js"></script>
+  <script src="carnet-icons.js"></script>
   <script src="carnet.js"></script>
   <script src="carnet-share.js"></script>
   <script src="carnet-vcard.js"></script>

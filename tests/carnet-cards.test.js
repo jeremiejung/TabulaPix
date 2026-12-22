@@ -14,6 +14,7 @@ const T = { timeout: 15000 };
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done', carnetEnabled: true })));
   const errs = [];
   const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message));
+  await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // sans la clé de session (verrouillé)
   await p.goto(`chrome-extension://${id}/carnet.html`); await p.waitForSelector('#lockView:not([hidden])', T);
   const ids = await p.evaluate(async () => {
     await Carnet.create('phrase de test assez longue');
@@ -54,7 +55,9 @@ const T = { timeout: 15000 };
   check('« Contacts » ouvert : pas de formulaire', await p.evaluate(() => document.getElementById('personForm').hidden));
   await p.click(tab(ids.a, 'social'));
   const soc = await p.$$eval(`${card(ids.a)} .panel-social a`, (l) => l.map((a) => ({ t: a.textContent, v: !a.hidden })));
-  check('« Réseaux » : site et liens, « +n liens » gardé', soc.length === 4 && soc.filter((x) => x.v).length === 2 && await p.isVisible(`${card(ids.a)} .panel-social .more`), JSON.stringify(soc));
+  check('« Réseaux » : site et liens, tous montrés', soc.length === 4 && soc.every((x) => x.v) && !(await p.$(`${card(ids.a)} .panel-social .more`)), JSON.stringify(soc));
+  const ink = await p.evaluate((s) => { const c = (q) => { const a = document.querySelector(s + ' ' + q); return a && [getComputedStyle(a).color, getComputedStyle(a).fontWeight, getComputedStyle(a).textDecorationLine].join(); }; return [c('.panel-social a'), c('.panel-contacts a[href^="mailto"]')]; }, card(ids.a));
+  check('liens de « Réseaux » et de « Contacts » : même couleur, même graisse, même soulignement', ink[0] && ink[0] === ink[1], JSON.stringify(ink));
   await p.click(tab(ids.a, 'notes'));
   check('« Notes » : le texte des notes', (await p.textContent(`${card(ids.a)} .panel-notes`)) === 'Drone, anglais.' && JSON.stringify((await state(ids.a)).shown) === '["notes"]');
   await p.click(tab(ids.a, 'places'));

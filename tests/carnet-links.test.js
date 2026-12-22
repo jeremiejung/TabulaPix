@@ -19,6 +19,7 @@ const T = { timeout: 15000 };
   const web = []; // toute autre requête du réseau : aucune ne doit partir vers les liens
   await ctx.route((u) => !/tile\.openstreetmap\.org/.test(u.href) && /^https?:/.test(u.protocol), (route) => { web.push(route.request().url()); route.abort(); });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // sans la clé de session (verrouillé)
   await p.goto(`chrome-extension://${id}/carnet.html`);
   await p.waitForSelector('#lockView:not([hidden])', T);
   const ev = (fn, arg) => p.evaluate(fn, arg);
@@ -64,6 +65,7 @@ const T = { timeout: 15000 };
   check('normalize : ancienne fiche sans ces champs', (await ev(() => { const x = Carnet.normalize({ lastName: 'Old' }); return x.website === '' && Array.isArray(x.links) && !x.links.length; })));
 
   // --- formulaire ---
+  await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // sans la clé de session (verrouillé)
   await p.reload();
   await p.waitForSelector('#lockView:not([hidden])', T);
   await p.fill('#pass1', PASS); await p.click('#lockGo');
@@ -86,20 +88,19 @@ const T = { timeout: 15000 };
   const jane = (await ev(() => Carnet.list())).find((x) => x.lastName === 'Doe');
   check('enregistré : site et liens en https', jane.website === 'https://www.site.fr/' && JSON.stringify(jane.links) === JSON.stringify(['https://instagram.com/xyz', 'https://mastodon.social/@jane']), JSON.stringify(jane));
   const as = await p.$$eval(`#people li[data-id="${jane.id}"] .links a`, (l) => l.map((a) => ({ text: a.textContent, href: a.getAttribute('href'), target: a.target, rel: a.rel, aria: a.getAttribute('aria-label'), kids: a.children.length })));
-  check('ligne : liens en petit, texte seulement', as.map((a) => a.text).join(' | ') === 'site.fr | Instagram · @xyz | Mastodon · @jane@mastodon.social' && as.every((a) => a.kids === 0), JSON.stringify(as));
+  check('ligne : liens : texte et un pictogramme', as.map((a) => a.text).join(' | ') === 'site.fr | Instagram · @xyz | Mastodon · @jane@mastodon.social' && as.every((a) => a.kids === 1), JSON.stringify(as));
   check('ligne : target _blank, rel noopener noreferrer', as.every((a) => a.target === '_blank' && a.rel === 'noopener noreferrer'), JSON.stringify(as));
   check('ligne : nom accessible avec la personne', as[1].aria === 'Instagram · @xyz, de Jane Doe (s’ouvre dans un onglet)'.replace('’', "'"), as[1].aria);
   check('aucune requête vers les liens avant un clic', web.length === 0, web.join());
-  // Au-delà de deux liens : « +1 lien », bouton nommé, qui montre le reste sur place.
+  // Tous les liens montrés (plus de « +n liens »), chacun avec le pictogramme de son réseau ; même encre que « Contacts ».
   const sel = `#people li[data-id="${jane.id}"] .links`;
   await p.click(`#people li[data-id="${jane.id}"] [role="tab"][id$="-t-social"]`); // onglet « Réseaux »
-  const vis = () => p.$$eval(`${sel} a`, (l) => l.filter((a) => a.offsetParent).map((a) => a.textContent));
-  const more = await p.$eval(`${sel} .more`, (b) => ({ text: b.textContent, aria: b.getAttribute('aria-label'), tag: b.tagName })).catch(() => null);
-  check('plus de deux liens : deux montrés, puis « +1 lien »', (await vis()).length === 2 && more && more.text === '+1 lien' && more.tag === 'BUTTON' && more.aria === 'Afficher un autre lien de Jane Doe', JSON.stringify([await vis(), more]));
-  const look = await p.$eval(`${sel} a`, (a) => ({ deco: getComputedStyle(a).textDecorationLine, color: getComputedStyle(a).color, ink: getComputedStyle(document.body).color }));
-  check('liens au repos : sans soulignement, encre atténuée', look.deco === 'none' && look.color !== look.ink, JSON.stringify(look));
-  await p.click(`${sel} .more`);
-  check('« +1 lien » : le reste apparaît, le focus va au premier montré', (await vis()).length === 3 && !(await p.$(`${sel} .more`)) && await p.evaluate(() => document.activeElement.textContent) === 'Mastodon · @jane@mastodon.social');
+  const vis = () => p.$$eval(`${sel} a`, (l) => l.filter((a) => a.offsetParent).map((a) => ({ t: a.textContent, brand: !!a.querySelector('svg.brand-icon'), svg: !!a.querySelector('svg[aria-hidden="true"]'), name: a.getAttribute('aria-label') })));
+  const shown = await vis();
+  check('trois liens, tous montrés, sans « +n liens »', shown.length === 3 && !(await p.$(`${sel} .more`)), JSON.stringify(shown));
+  check('pictogrammes : Mastodon reconnu, chaque lien a une icône cachée aux lecteurs d’écran, nom accessible gardé', shown.every((x) => x.svg && /Jane Doe/.test(x.name)) && shown.some((x) => x.brand && /Mastodon/.test(x.t)), JSON.stringify(shown));
+  const look = await p.$eval(`${sel} a`, (a) => ({ deco: getComputedStyle(a).textDecorationLine, color: getComputedStyle(a).color, weight: getComputedStyle(a).fontWeight, ink: getComputedStyle(document.body).color }));
+  check('liens : encre et soulignement, comme l’e-mail de « Contacts »', look.deco === 'underline' && look.color === look.ink && look.weight === '400', JSON.stringify(look));
   await p.click(`#people li[data-id="${jane.id}"] .edit`);
   await p.waitForSelector('#personForm:not([hidden])', T);
   check('réouverture : site et liens dans le formulaire', (await p.inputValue('#pfWebsite')) === 'https://www.site.fr/' && (await p.inputValue('#pfLinks')) === 'https://instagram.com/xyz\nhttps://mastodon.social/@jane');
