@@ -83,16 +83,17 @@ const LONG = 'Anne-Marie de La Tour-Montgomery';
   // Onglets : icônes, nom accessible et infobulle ; nom long coupé d'une ellipse, en entier dans l'infobulle.
   const tabsInfo = await p.evaluate((s) => [...document.querySelectorAll(s + ' [role="tab"]:not(.who)')].map((t) => ({ txt: t.textContent, title: t.title, svg: !!t.querySelector('svg') })), card(ids.a));
   check('Contacts, Réseaux, Notes : icône, mot en nom accessible et en infobulle', tabsInfo.map((x) => x.txt).join('|') === 'Contacts|Réseaux|Notes' && tabsInfo.every((x) => x.svg && x.title === x.txt), JSON.stringify(tabsInfo));
-  const row = (w) => p.evaluate(([s, long]) => {
-    const head = document.querySelector(s + ' .card-head'), kids = [...head.querySelectorAll('[role="tab"], .edit')];
+  // Rangée d'onglets : le nom et ses trois onglets seulement ; « Modifier » et le partage dans la colonne d'actions du corps.
+  const row = () => p.evaluate(([s, long]) => {
+    const li = document.querySelector(s), head = li.querySelector('.card-head'), kids = [...head.querySelectorAll('[role="tab"]')];
     const tops = kids.map((k) => Math.round(k.getBoundingClientRect().top + k.getBoundingClientRect().height / 2));
     const name = head.querySelector('.who .name'), who = head.querySelector('.who');
-    const r = head.getBoundingClientRect(), edit = head.querySelector('.edit').getBoundingClientRect();
-    return { oneLine: Math.max(...tops) - Math.min(...tops) <= 4, cut: name.scrollWidth > name.clientWidth, title: who.title === long, editIn: edit.right <= r.right + 1, editOne: edit.height < 30, side: document.querySelector('.side').getBoundingClientRect().width, labels: getComputedStyle(head.querySelector('.tab-label')).position };
+    const r = li.getBoundingClientRect(), edit = li.querySelector('.edit').getBoundingClientRect();
+    return { oneLine: Math.max(...tops) - Math.min(...tops) <= 4, cut: name.scrollWidth > name.clientWidth, title: who.title === long, headOnlyTabs: !head.querySelector('button:not([role="tab"]), a'), editIn: edit.right <= r.right + 1, editOne: edit.height < 30, side: document.querySelector('.side').getBoundingClientRect().width, labels: getComputedStyle(head.querySelector('.tab-label')).position };
   }, [card(ids.a), LONG]);
   const wide = await row();
   check('liste plafonnée vers 380 px (1400 px de large)', wide.side <= 381 && wide.side >= 370, JSON.stringify(wide));
-  check('nom long à 380 px : une seule ligne, nom coupé, nom entier dans l’infobulle, « Modifier » sur une ligne', wide.oneLine && wide.cut && wide.title && wide.editIn && wide.editOne && wide.labels === 'absolute', JSON.stringify(wide));
+  check('nom long à 380 px : une seule ligne, nom coupé, nom entier dans l’infobulle ; rangée sans boutons d’action, « Modifier » sur une ligne', wide.oneLine && wide.cut && wide.title && wide.headOnlyTabs && wide.editIn && wide.editOne && wide.labels === 'absolute', JSON.stringify(wide));
   await p.setViewportSize({ width: 1000, height: 800 }); await p.waitForTimeout(150);
   const narrow = await row();
   check('nom long à 300 px : une seule ligne', narrow.side <= 301 && narrow.oneLine && narrow.editIn && narrow.editOne, JSON.stringify(narrow));

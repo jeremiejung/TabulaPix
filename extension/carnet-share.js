@@ -83,7 +83,7 @@ async function shareNow(ids) {
 }
 
 // Menu du chevron : un seul pour toute la page, placé sous le chevron qui l'ouvre. Flèches haut et bas, Début, Fin ;
-// Échap ou Tab le ferment (Échap rend le focus au chevron) ; un clic ailleurs aussi.
+// Échap ou Tab le ferment (Échap et Maj+Tab rendent le focus au chevron, Tab le passe à la suite) ; un clic ailleurs aussi.
 let menuIds = null, menuCaret = null;
 function openShareMenu(ids, caret) {
   if (!Carnet.isUnlocked() || !ids.length) return;
@@ -105,6 +105,16 @@ function closeShareMenu(focus) {
   if (!caret) return;
   caret.setAttribute("aria-expanded", "false");
   if (focus && caret.isConnected) caret.focus();
+}
+// Tab dans le menu : il se ferme et le focus suit l'ordre de la page comme si le menu suivait le chevron (Tab : la
+// commande d'après le chevron ; Maj+Tab : le chevron), jamais perdu sur la page.
+function tabFromMenu(back) {
+  const caret = menuCaret;
+  closeShareMenu(true);
+  if (back || !caret) return;
+  const stops = [...document.querySelectorAll("a[href], button, input, select, textarea, [tabindex]")]
+    .filter((el) => el.tabIndex >= 0 && !el.disabled && !el.closest("[hidden], dialog:not([open])") && el.getClientRects().length);
+  stops[stops.indexOf(caret) + 1]?.focus();
 }
 function pickShareMenu(what) {
   const ids = menuIds, caret = menuCaret;
@@ -194,7 +204,7 @@ async function onMakeCode(e) {
   if (pass !== $("shCodePass2").value) { msg.textContent = t("carnet.err.mismatch"); $("shCodePass2").focus(); return; }
   if (!Carnet.isUnlocked()) return lockedOut();
   const btn = $("shCodeGo"), text = btn.textContent, ids = shareIds;
-  // Fenêtre fermée (Échap, Retour, verrou) pendant le chiffrement : rien n'est copié.
+  // Fenêtre fermée (Échap, Annuler, verrou) pendant le chiffrement : rien n'est copié.
   const gone = () => !$("shareDialog").open || $("shCodeBox").hidden || shareIds !== ids;
   btn.disabled = true; btn.textContent = t("carnet.code.working"); msg.textContent = "";
   try {
@@ -402,7 +412,7 @@ function wireShare() {
   $("shareMenu").addEventListener("keydown", (e) => {
     const items = [...$("shareMenu").querySelectorAll('[role="menuitem"]')], i = items.indexOf(document.activeElement);
     const to = { ArrowDown: items[(i + 1) % items.length], ArrowUp: items[(i - 1 + items.length) % items.length], Home: items[0], End: items[items.length - 1] }[e.key];
-    if (to) { e.preventDefault(); to.focus(); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeShareMenu(true); } else if (e.key === "Tab") closeShareMenu(false);
+    if (to) { e.preventDefault(); to.focus(); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeShareMenu(true); } else if (e.key === "Tab") { e.preventDefault(); tabFromMenu(e.shiftKey); }
   });
   document.addEventListener("pointerdown", (e) => { if (menuCaret && !$("shareMenu").contains(e.target) && !menuCaret.contains(e.target)) closeShareMenu(false); }, true);
   addEventListener("resize", () => closeShareMenu(false));

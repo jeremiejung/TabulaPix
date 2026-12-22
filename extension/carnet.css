@@ -128,7 +128,7 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 #people { list-style: none; margin: 0; padding: 0; container: people / inline-size; } /* les onglets suivent la largeur de la liste */
 /* Fiche en dossier : les dossiers d'agences de la fenêtre (pix-folder / pix-folder-head de pix.css : même gris neutre,
    mêmes teintes 7 % / 20 %, même escalier au coin haut-droit, sans rouge). Rangée d'onglets dans l'en-tête ; l'onglet
-   ouvert prend la teinte du corps, comme rattaché. « Modifier » au bout de la rangée, à la place des outils d'un dossier. */
+   ouvert prend la teinte du corps, comme rattaché. La rangée sert à lire ; les actions sont dans la colonne de droite du corps. */
 #people > li.card { margin: 10px 0 0; }
 #people > li.card { cursor: pointer; } /* un clic montre ses lieux sur la carte */
 /* Survol ou focus d'une fiche, ou survol de son marqueur : les deux pixels rouges s'allument au coin de l'en-tête,
@@ -136,15 +136,14 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 #people > li.card:is(:hover, :focus-within, .hot) > .card-head { background: var(--fold-corner-hot), color-mix(in srgb, var(--fc) 20%, var(--pix-bg)); }
 .card-head { display: flex; align-items: flex-end; gap: 4px; min-height: 34px; padding: 4px 12px 0 4px; }
 .card-tabs { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 2px; } /* une seule ligne : le nom cède la place */
-.card-head .share { flex: none; justify-content: center; align-self: center; width: 25px; height: 24px; margin: 0 0 1px; padding: 0; border-color: transparent; background: none; color: var(--ink-2); }
-.card-head .share:hover { color: var(--ink); background: color-mix(in srgb, var(--fc) 14%, var(--pix-bg)); border-color: var(--line); }
-.card-head .share svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-/* « Partager » d'un clic (code en clair, comme une agence), et à côté le chevron des autres façons de partager */
+/* « Partager » d'un clic (code en clair, comme une agence), et à côté le chevron des autres façons de partager :
+   deux moitiés d'un même bouton, séparées d'un filet ; le chevron fait 24 px de large, loin d'un clic de travers. */
 .share-split { flex: none; display: inline-flex; align-items: center; }
-.card-head .share-split { align-self: center; margin: 0 0 1px; }
-.card-head .share-split .share { margin: 0; border-radius: var(--r-control) 0 0 var(--r-control); }
-.card-head .share-more { flex: none; justify-content: center; width: 15px; height: 24px; padding: 0; border-color: transparent; border-radius: 0 var(--r-control) var(--r-control) 0; background: none; color: var(--ink-2); }
-.card-head .share-more:hover, .card-head .share-more[aria-expanded="true"] { color: var(--ink); background: color-mix(in srgb, var(--fc) 14%, var(--pix-bg)); border-color: var(--line); }
+.card-acts .share { justify-content: center; width: 30px; padding: 0; border-radius: var(--r-control) 0 0 var(--r-control); }
+.card-acts .share svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.card-acts .share-more { justify-content: center; width: 24px; padding: 0; border-left-color: color-mix(in srgb, var(--ink) 28%, transparent); margin-left: -1px; border-radius: 0 var(--r-control) var(--r-control) 0; }
+.card-acts .share-more[aria-expanded="true"] { background: color-mix(in srgb, var(--ink) 7%, var(--card)); }
+.card-acts .share-split > :focus-visible { position: relative; z-index: 1; }
 .share-more svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .sel-bar .share-split #selShare { border-radius: var(--r-control) 0 0 var(--r-control); }
 .sel-bar .share-more { display: inline-flex; align-items: center; justify-content: center; width: 30px; padding: 0; border-left: 0; border-radius: 0 var(--r-control) var(--r-control) 0; }
@@ -163,8 +162,9 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 .sel-bar { display: flex; margin-top: 8px; }
 .sel-bar[hidden] { display: none; }
 .sh-warn { font-weight: 650; }
-.card-head .edit { flex: none; white-space: nowrap; align-self: center; height: 24px; margin: 0 0 1px; padding: 0 6px; border-color: transparent; background: none; font-size: 12px; font-weight: 600; color: var(--ink-2); }
-.card-head .edit:hover { color: var(--ink); background: color-mix(in srgb, var(--fc) 14%, var(--pix-bg)); border-color: var(--line); }
+/* « Modifier » : le crayon et le mot (le crayon seul si la colonne est trop étroite ; nom accessible toujours) */
+.card-acts .edit { gap: 5px; white-space: nowrap; padding: 0 8px 0 7px; }
+.card-acts .edit svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .card-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; } /* titre pour la navigation par titres ; le nom visible est dans l'onglet */
 .tab { min-height: 28px; padding: 3px 8px; border: 0; border-radius: 6px 6px 0 0; background: none; font-size: 12px; font-weight: 600; color: color-mix(in srgb, var(--fc) 45%, var(--ink)); cursor: pointer; }
 .tab:hover:not([aria-disabled="true"]) { color: var(--ink); background: color-mix(in srgb, var(--fc) 12%, var(--pix-bg)); }
@@ -184,7 +184,9 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 .tab.who[aria-selected="true"] svg { color: var(--ink-2); }
 .card-main { display: flex; align-items: flex-start; gap: 10px; padding: 7px 10px 9px 13px; }
 .card-body { flex: 1; min-width: 0; }
-.card-side { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.card-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.card-go, .card-acts { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.card-acts { gap: 6px; }
 .panel-places .place, .panel-places .also { display: block; }
 .panel-places .place { font-size: 13px; color: var(--ink-2); }
 .panel-places .place.none { color: var(--muted); font-style: italic; }
@@ -222,15 +224,18 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 .copy svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
 .contact .doubt { margin-left: 6px; }
 .card-side .mini { height: 26px; }
-.card-head .edit svg { display: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-/* Liste étroite (colonne latérale, petite fenêtre) : « Modifier » devient l'icône du bouton « Modifier » de la fenêtre, et la
-   distance avec « Itinéraire » passe sur sa propre ligne, au-dessus du contenu : lieu, contacts et liens ont toute la largeur. */
+/* Liste étroite (colonne latérale, petite fenêtre) : la colonne d'actions passe sur sa propre ligne, au-dessus du
+   contenu (distance, « Itinéraire », partager, « Modifier », à droite) : lieu, contacts et liens ont toute la largeur.
+   Très étroite : « Modifier » se réduit au crayon. */
 @container people (max-width: 420px) {
-  .card-head .edit { display: inline-flex; align-items: center; justify-content: center; width: 28px; padding: 0; }
-  .card-head .edit svg { display: block; }
-  .card-head .edit-label { display: none; }
   .card-main { flex-direction: column; align-items: stretch; gap: 4px; }
-  .card-side { order: -1; }
+  .card-side { order: -1; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: 6px 8px; }
+}
+/* Liste très large (sous 860 px, la liste prend la page) : la colonne d'actions tient sur une ligne. */
+@container people (min-width: 600px) { .card-side { flex-direction: row; gap: 8px; } }
+@container people (max-width: 300px) {
+  .card-acts .edit { justify-content: center; width: 28px; padding: 0; }
+  .card-acts .edit-label { display: none; }
 }
 .mini { display: inline-flex; align-items: center; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--card); font-size: 12px; font-weight: 600; color: inherit; text-decoration: none; cursor: pointer; }
 .mini:hover { background: color-mix(in srgb, var(--ink) 7%, var(--card)); }
@@ -310,10 +315,13 @@ dialog::backdrop { background: rgb(20 20 20 / .35); }
 @media (prefers-color-scheme: dark) { dialog::backdrop { background: rgb(0 0 0 / .62); } } /* en sombre, le voile se voit */
 
 /* Fenêtres : l'anatomie des boîtes de la fenêtre (popup.css, .replace-box) — une action destructrice a l'icône d'alerte
-   dans son titre, les boutons vont [Exporter d'abord] [action] [Retour / Annuler] ; en ligne, et l'un sous l'autre sur
+   dans son titre, les boutons vont [Exporter d'abord] [action] [Annuler] ; en ligne, et l'un sous l'autre sur
    toute la largeur dans une fenêtre étroite (moins de 480 px), comme dans la fenêtre de TabulaPix. */
 .warn-title { display: flex; align-items: center; gap: 7px; color: color-mix(in srgb, var(--err) 75%, var(--ink)); }
 .warn-title svg { flex: none; width: 17px; height: 17px; fill: none; stroke: var(--err); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* Effacer et Remplacer : même largeur de fenêtre (460 px), pour que leurs trois boutons tiennent sur une ligne dans les
+   deux langues ; même ordre, même forme. */
+#importDialog, #eraseDialog { max-width: 460px; }
 @media (max-width: 479px) { dialog .acts { flex-direction: column; } dialog .acts > button { width: 100%; } }
 #imExportMsg:not(:empty) { margin: 8px 0 0; }
 

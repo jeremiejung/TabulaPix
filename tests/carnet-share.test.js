@@ -256,7 +256,7 @@ const T = { timeout: 15000 };
   await p.waitForSelector('#imConfirm:not([hidden])', T);
   const cf = (await p.textContent('#imTitle')) + ' ' + (await p.textContent('#imConfirm'));
   const anat = await p.evaluate(() => ({ icon: !!document.querySelector('#imTitle.warn-title svg'), order: [...document.querySelectorAll('#imConfirm .acts button')].map((b) => b.id).join(), focus: document.activeElement.id, go: !document.getElementById('imReplaceGo').disabled }));
-  check('Remplacer : titre à l’icône d’alerte, [Exporter d’abord][Remplacer le carnet][Retour], Retour sous le focus', anat.icon && anat.order === 'imExportFirst,imReplaceGo,imBack' && anat.focus === 'imBack' && anat.go, JSON.stringify(anat));
+  check('Remplacer : titre à l’icône d’alerte, [Exporter d’abord][Remplacer le carnet][Annuler], Annuler sous le focus', anat.icon && anat.order === 'imExportFirst,imReplaceGo,imBack' && anat.focus === 'imBack' && anat.go, JSON.stringify(anat));
   check('Remplacer : la fiche modifiée et les 7 ajouts comptés, aucune disparition', /\(9 fiches\)/.test(cf) && /1 fiche modifiée ici reviendra à la version du fichier : Martin Durand/.test(cf) && /7 fiches du fichier seront ajoutées/.test(cf) && !/disparaîtr/.test(cf) && /ne peut pas être annulée/.test(cf), cf);
   // « Exporter d'abord » : la fenêtre d'export par-dessus, puis retour à la confirmation, qui le dit.
   await p.click('#imExportFirst'); await p.waitForSelector('#exportDialog[open]', T);

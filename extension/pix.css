@@ -86,7 +86,7 @@ input[type=search]::-webkit-search-cancel-button:hover { opacity: .9; }
 /* Annulation (fenêtre et carnet) : la ligne « … supprimée » et son bouton à rebours « ↶ Annuler · 10 » (countdownContent,
    shared.js), une pastille de 24 px dont la jauge (--cd-p) se vide. Chaque page donne les couleurs (.cd). */
 .undo-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.cd-btn { flex: none; white-space: nowrap; display: inline-flex; align-items: baseline; gap: 4px; height: 24px; padding: 0 9px; box-sizing: border-box; border: 1px solid; border-radius: 999px; font: 600 12px/22px system-ui, sans-serif; cursor: pointer; }
+.cd-btn { flex: none; white-space: nowrap; display: inline-flex; align-items: baseline; gap: 4px; height: 24px; padding: 0 9px; box-sizing: border-box; border-width: 1px; border-style: solid; border-radius: 999px; font: 600 12px/22px system-ui, sans-serif; cursor: pointer; }
 .cd-btn .cd-n { min-width: 1.6ch; }
 .cd .cd-arrow { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; position: relative; top: .1em; } /* posée sur la ligne de base : le bas de la boucle sur la base des chiffres, la pointe à hauteur des capitales, quelle que soit la police */
 .cd .cd-n { display: inline-block; min-width: 2ch; text-align: left; }

@@ -554,7 +554,7 @@ input.addEventListener("input", async () => {
 });
 $id("shareCodeInput").addEventListener("input", () => checkShareCode($id("shareCodeInput"), "settings"));
 // Remplacer qui écrase le carnet de cet ordinateur (un autre carnet que celui du fichier) : une seconde étape, comme dans
-// le carnet — titre à l'icône d'alerte, [Exporter d'abord] [Remplacer le carnet] [Retour], Retour sous le focus.
+// le carnet — titre à l'icône d'alerte, [Exporter d'abord] [Remplacer le carnet] [Annuler], Annuler sous le focus.
 const carnetStep = $id("importCarnetStep");
 const replacesCarnet = () => Boolean(importChoice && importChoice.carnet === "replace" && pendingImport && pendingImport.carnet
   && importCurrent[CARNET_KEY] && importCurrent[CARNET_KEY].data !== pendingImport.carnet.envelope.data);
