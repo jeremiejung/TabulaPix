@@ -411,6 +411,7 @@ let importOrigin = "settings"; // "settings" | "editor"
 function hideImportConfirm() {
   pendingImport = null;
   importChoice = null;
+  showCarnetStep(false);
   importConfirm.hidden = true;
   importConfirm.classList.remove("share-mode");
   settingsView.classList.remove("importing");
@@ -552,7 +553,29 @@ input.addEventListener("input", async () => {
   checkShareCode(ed.detUrl, "editor");
 });
 $id("shareCodeInput").addEventListener("input", () => checkShareCode($id("shareCodeInput"), "settings"));
-$id("importOk").addEventListener("click", async () => {
+// Remplacer qui écrase le carnet de cet ordinateur (un autre carnet que celui du fichier) : une seconde étape, comme dans
+// le carnet — titre à l'icône d'alerte, [Exporter d'abord] [Remplacer le carnet] [Retour], Retour sous le focus.
+const carnetStep = $id("importCarnetStep");
+const replacesCarnet = () => Boolean(importChoice && importChoice.carnet === "replace" && pendingImport && pendingImport.carnet
+  && importCurrent[CARNET_KEY] && importCurrent[CARNET_KEY].data !== pendingImport.carnet.envelope.data);
+function showCarnetStep(on) {
+  importConfirm.classList.toggle("carnet-step", on);
+  carnetStep.hidden = !on;
+  if (!on) { if (pendingImport) renderImportChoice(); return; }
+  $id("importTitleText").textContent = t("backup.carnetStep.title");
+  importConfirm.setAttribute("role", "alertdialog");
+  $id("importCarnetBack").focus(); // le choix sans risque d'abord
+}
+$id("importOk").addEventListener("click", () => {
+  if (replacesCarnet() && carnetStep.hidden) return showCarnetStep(true);
+  runImport();
+});
+$id("importCarnetGo").addEventListener("click", () => runImport());
+$id("importCarnetBack").addEventListener("click", () => { showCarnetStep(false); $id("importOk").focus(); });
+$id("importCarnetExport").addEventListener("click", async () => {
+  flash(t("backup.exported", { file: await exportConfig() }), $id("importExportMsg"), "ok");
+});
+async function runImport() {
   if (!pendingImport || !importChoice || (!importChoice.parts.length && !importChoice.carnet)) return;
   const result = pendingImport, choice = importChoice, origin = importOrigin;
   const shownCarnet = importCurrent[CARNET_KEY] && importCurrent[CARNET_KEY].data; // carnet d'ici quand la boîte a été montrée
@@ -647,7 +670,7 @@ $id("importOk").addEventListener("click", async () => {
     await renderTabGroups(); await report();
     if (openBookForMerge) await openCarnetTab().catch(() => flash(t("carnet.openError"), backupMsg, "err"));
   });
-});
+}
 
 // Les autorisations doivent être demandées directement depuis un clic.
 authorizeBtn.addEventListener("click", () => {

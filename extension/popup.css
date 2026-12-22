@@ -535,6 +535,7 @@ label.with-status { display: flex; align-items: baseline; gap: 8px; }
 .share-paste { margin-top: 10px; }
 .replace-box .help:empty, .replace-box .help[hidden] { display: none; }
 .replace-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+#importConfirm.carnet-step > :not(.replace-title, #importCarnetStep, #importExportMsg) { display: none; } /* seconde étape : elle seule */
 .replace-actions button { width: 100%; }
 .replace-box .status:empty { display: none; }
 .factory-list { margin: 0 0 8px; padding-left: 18px; list-style: disc; }

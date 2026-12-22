@@ -95,7 +95,7 @@ const T = { timeout: 15000 };
   await p.click('input[name="importMode"][value="replace"]'); await p.waitForTimeout(150);
   const rep = await p.evaluate(() => ({ title: document.getElementById('importTitleText').textContent, text: document.getElementById('importConfirmText').textContent, ok: document.getElementById('importOk').textContent, cls: document.getElementById('importOk').className, role: document.getElementById('importConfirm').getAttribute('role') }));
   check('(b) carnet seul, Remplacer : titre, texte et bouton rouge « Remplacer le carnet »', rep.title === 'Remplacer le carnet de photographes ?' && /sera remplacé par celui du fichier/.test(rep.text) && rep.ok === 'Remplacer le carnet' && rep.cls === 'danger' && rep.role === 'alertdialog', JSON.stringify(rep));
-  await p.click('#importOk'); await p.waitForTimeout(800);
+  await p.click('#importOk'); await p.click('#importCarnetGo'); await p.waitForTimeout(800);
   check('(b) Remplacer : carnet remplacé par celui du fichier', (await all()).carnet.data === shareFile.data && !('kind' in (await all()).carnet));
   await c.goto(CAR); await c.waitForSelector('#lockView:not([hidden])', T);
   await c.fill('#pass1', FILEPASS); await c.click('#lockGo'); await c.waitForSelector('body:not(.locked)', T);

@@ -307,6 +307,14 @@ dialog { max-width: 420px; width: calc(100% - 32px); padding: 18px 20px; border:
 dialog::backdrop { background: rgb(20 20 20 / .35); }
 @media (prefers-color-scheme: dark) { dialog::backdrop { background: rgb(0 0 0 / .62); } } /* en sombre, le voile se voit */
 
+/* Fenêtres : l'anatomie des boîtes de la fenêtre (popup.css, .replace-box) — une action destructrice a l'icône d'alerte
+   dans son titre, les boutons vont [Exporter d'abord] [action] [Retour / Annuler] ; en ligne, et l'un sous l'autre sur
+   toute la largeur dans une fenêtre étroite (moins de 480 px), comme dans la fenêtre de TabulaPix. */
+.warn-title { display: flex; align-items: center; gap: 7px; color: color-mix(in srgb, var(--err) 75%, var(--ink)); }
+.warn-title svg { flex: none; width: 17px; height: 17px; fill: none; stroke: var(--err); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 479px) { dialog .acts { flex-direction: column; } dialog .acts > button { width: 100%; } }
+#imExportMsg:not(:empty) { margin: 8px 0 0; }
+
 /* Export et import */
 #exForm .acts, #imForm .acts, #erForm .acts { gap: 8px; margin-top: 12px; }
 .summary { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }

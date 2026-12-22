@@ -44,10 +44,12 @@ async function onExport(e) {
   if (!Carnet.isUnlocked()) return lockedOut(); // verrou tombé pendant le chiffrement : pas de fichier
   const name = datedName("carnet");
   downloadFile(name, JSON.stringify(file, null, 2) + "\n", "application/json");
-  const shared = exportIds, opener = shareOpener;
+  const shared = exportIds, opener = exportOpener || (shared ? shareOpener : null);
   $("exportDialog").close();
-  (shared && opener && opener.isConnected ? opener : $("exportBtn")).focus();
-  say(t(shared ? "carnet.share.shDone" : "carnet.share.exDone", { file: name }), "ok");
+  (opener && opener.isConnected && opener.getClientRects().length ? opener : $("exportBtn")).focus();
+  const done = t(shared ? "carnet.share.shDone" : "carnet.share.exDone", { file: name });
+  // « Exporter d'abord » depuis la confirmation de « Remplacer » : dit dans la confirmation, qui reste ouverte.
+  if (opener === $("imExportFirst") && !$("imConfirm").hidden) showStatus($("imExportMsg"), done, "ok"); else say(done, "ok");
 }
 
 /* ---------- Partager des fiches ---------- */
@@ -108,7 +110,7 @@ function pickShareMenu(what) {
   const ids = menuIds, caret = menuCaret;
   closeShareMenu(true); // le focus revient au chevron, puis la fenêtre s'ouvre (et l'y rendra en se fermant)
   if (!ids) return;
-  if (what === "file") { shareOpener = caret; openExport(ids); } else openShare(ids, caret, what);
+  if (what === "file") openExport(ids, caret); else openShare(ids, caret, what);
 }
 
 // Fenêtre « Partager » : code chiffré (step "code") ou fiche contact (step "vcf").
@@ -125,8 +127,9 @@ function openShare(ids, opener, step) {
   $(step === "code" ? "shCodePass" : "shGet").focus();
 }
 
-function openExport(ids) {
-  exportIds = ids;
+let exportOpener = null; // bouton où revient le focus après l'export
+function openExport(ids, opener = null) {
+  exportIds = ids; exportOpener = opener;
   $("exForm").reset();
   $("exMsg").textContent = "";
   $("exTitle").textContent = t(ids ? "carnet.share.shTitle.sealed" : "carnet.share.exTitle");
@@ -286,6 +289,8 @@ function renderPreview(pv) {
 }
 
 function showStep(step) { // "ask" | "preview" | "confirm"
+  if (step !== "confirm") { $("imTitle").textContent = t("carnet.share.imTitle"); $("imTitle").classList.remove("warn-title"); }
+  $("imExportMsg").textContent = "";
   $("imAsk").hidden = step !== "ask";
   $("imPreview").hidden = step !== "preview";
   $("imConfirm").hidden = step !== "confirm";
@@ -348,14 +353,20 @@ function renderReplace(pv) {
   if (pv.lost.length) items.push(line("carnet.share.rep.lost", pv.lost.length, { names: names(pv.lost) }));
   if (pv.reverted.length) items.push(line("carnet.share.rep.reverted", pv.reverted.length, { names: names(pv.reverted) }));
   if (pv.brought) items.push(line("carnet.share.rep.added", pv.brought));
-  const lines = [line("carnet.share.rep.title", pv.total), ...items, t(items.length ? "carnet.share.rep.warn" : "carnet.share.rep.same")];
+  // Titre : l'icône d'alerte et la question, comme les boîtes de remplacement de la fenêtre.
+  const title = document.createElement("span");
+  title.textContent = line("carnet.share.rep.title", pv.total);
+  $("imTitle").replaceChildren(icon("warn"), title);
+  $("imTitle").classList.add("warn-title");
+  const lines = [...items, t(items.length ? "carnet.share.rep.warn" : "carnet.share.rep.same")];
   $("imConfirmText").replaceChildren(...lines.map((text) => { const p = document.createElement("p"); p.textContent = text; return p; }));
+  $("imReplaceGo").disabled = !items.length; // le fichier contient les mêmes fiches : rien à remplacer
 }
 
 function askReplace() {
   renderReplace(share.pv);
   showStep("confirm");
-  $("imBack").focus();
+  $("imBack").focus(); // le choix sans risque d'abord
 }
 
 async function applyShare(mode) {
@@ -418,6 +429,7 @@ function wireShare() {
   $("imAdd").addEventListener("click", () => applyShare("add"));
   $("imReplace").addEventListener("click", askReplace);
   $("imBack").addEventListener("click", () => { showStep("preview"); $("imAdd").focus(); });
+  $("imExportFirst").addEventListener("click", () => openExport(null, $("imExportFirst"))); // la confirmation reste dessous
   $("imReplaceGo").addEventListener("click", () => applyShare("replace"));
   $("importDialog").addEventListener("close", () => { // le contenu déchiffré du fichier ne reste pas
     share = null;

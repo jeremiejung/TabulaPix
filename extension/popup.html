@@ -289,6 +289,15 @@
       <p id="shareEffects" class="share-only"></p>
       <p id="importNotes" class="help"></p>
       <p id="importExportMsg" class="status ok" role="status"></p>
+      <!-- Seconde étape quand « Remplacer » écrase le carnet de cet ordinateur (comme dans le carnet) -->
+      <div id="importCarnetStep" hidden>
+        <p id="importCarnetStepText" data-i18n="backup.carnetStep.text"></p>
+        <div class="replace-actions">
+          <button type="button" id="importCarnetExport" class="secondary" data-i18n="backup.exportFirst">Exporter d'abord</button>
+          <button type="button" id="importCarnetGo" class="danger" data-i18n="carnet.share.replaceGo">Remplacer le carnet</button>
+          <button type="button" id="importCarnetBack" class="secondary" data-i18n="carnet.share.back">Retour</button>
+        </div>
+      </div>
       <div class="replace-actions">
         <button type="button" id="importExport" class="secondary" data-i18n="backup.exportFirst" hidden>Exporter d'abord</button>
         <button type="button" id="importOk" class="danger">Remplacer</button>
