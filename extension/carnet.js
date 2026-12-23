@@ -237,6 +237,7 @@ function onLocked(note) {
   $("people").textContent = "";
   rowCache = new Map();
   for (const id of ["pfPoint", "empty", "listTitle", "originText"]) $(id).textContent = "";
+  delete $("empty").dataset.guide;
   clearPins();
   hotId = null; nearOf.clear(); drawCrow();
   map.setView([50, 10], 4, { animate: false }); // la vue ne garde pas la dernière fiche
@@ -816,25 +817,30 @@ function render(pinsLater = false) {
   $("listTitle").textContent = n === total ? countKey(total) : t("carnet.count.of", { n, total: countKey(total) });
   const empty = $("empty");
   empty.hidden = n > 0;
-  if (total) empty.textContent = t("carnet.empty.filter", { q: $("where").value.trim() });
-  else emptyNone(empty);
+  if (total) { empty.classList.remove("guide"); delete empty.dataset.guide; empty.textContent = t("carnet.empty.filter", { q: $("where").value.trim() }); } else emptyNone(empty);
   $("origin").hidden = !origin;
   if (origin) $("originText").textContent = origin.label ? t("carnet.origin.place", { place: origin.label }) : t("carnet.origin.point");
   clearTimeout(pinsTimer);
   if (pinsLater) pinsTimer = setTimeout(() => { if (isOpen) drawPins(visiblePeople()); }, 200);
   else drawPins(list);
 }
-// Carnet vide : la phrase et ses deux actions (ajouter une fiche, importer des contacts .vcf), en liens.
+// Carnet vide (aucune fiche, pas un filtre sans résultat) : un guide pour importer ses contacts — « Importer des
+// contacts… » (le sélecteur de « Importer… »), le dépôt de fichiers, « + Ajouter une fiche », puis où trouver le
+// .vcf dans les carnets d'adresses courants. Construit une fois par langue : un rendu ne vole pas le focus.
 function emptyNone(el) {
-  const act = (key, onClick) => {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "link inline"; b.textContent = t(key);
-    b.addEventListener("click", onClick);
-    return b;
-  };
-  const parts = t("carnet.empty.none").split(/(\{add\}|\{vcf\})/);
-  el.replaceChildren(...parts.map((x) => (x === "{add}" ? act("carnet.empty.add", () => openForm(null))
-    : x === "{vcf}" ? act("carnet.empty.vcf", () => $("vcardBtn").click()) : x)));
+  if (el.dataset.guide === LANG) return;
+  const make = (tag, cls, key) => { const n = document.createElement(tag); if (cls) n.className = cls; if (key) n.textContent = t(key); return n; };
+  const go = make("button", "primary pix-go", "carnet.import.contacts");
+  go.type = "button"; go.id = "emptyImport";
+  go.addEventListener("click", () => pickImport(go));
+  const add = make("button", "secondary", "carnet.add");
+  add.type = "button";
+  add.addEventListener("click", () => openForm(null));
+  const help = make("ul", "guide-help");
+  help.append(...["carnet.empty.mac", "carnet.empty.google", "carnet.empty.outlook"].map((k) => make("li", "", k)));
+  el.replaceChildren(make("h3", "", "carnet.empty.title"), go, make("p", "guide-drop", "carnet.empty.drop"), add, help);
+  el.classList.add("guide");
+  el.dataset.guide = LANG;
 }
 // Pendant la frappe dans le filtre, les marqueurs sont redessinés une fois la frappe posée (200 ms).
 let pinsTimer = null;

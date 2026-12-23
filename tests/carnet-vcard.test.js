@@ -142,13 +142,12 @@ const files = [
   await unlockUi();
   await p.waitForFunction(() => document.querySelectorAll('#people li[data-id]').length === 2, null, T);
 
-  check('bouton « Importer un contact .vcf… » sous « Importer… », dans le bloc « Sauvegarde et partage » des Réglages', (await p.textContent('#vcardBtn')).trim() === 'Importer un contact .vcf…'
-    && (await ev(() => document.querySelector('#importBtn').closest('.set-block') === document.querySelector('#vcardBtn').closest('.set-block') && document.querySelector('#vcardBtn').closest('#setPanel .set-block').querySelector('h3').textContent === 'Sauvegarde et partage')));
-  check('champ fichier : .vcf, plusieurs fichiers', (await p.getAttribute('#vcardFile', 'accept')) === '.vcf,text/vcard,text/x-vcard' && (await ev(() => document.querySelector('#vcardFile').multiple)));
+  check('plus de bouton « Importer un contact .vcf… » : « Importer… » lit aussi les .vcf', !(await ev(() => document.getElementById('vcardBtn'))) && (await p.textContent('#importBtn')).trim() === 'Importer…');
+  check('champ fichier : export, configuration et .vcf, plusieurs fichiers', (await p.getAttribute('#importFile', 'accept')) === '.json,application/json,.vcf,text/vcard,text/x-vcard' && (await ev(() => document.querySelector('#importFile').multiple)));
 
   // --- aperçu puis Annuler ---
   const before = await stored();
-  await p.setInputFiles('#vcardFile', files);
+  await p.setInputFiles('#importFile', files);
   await p.waitForSelector('#vcardDialog[open]', T);
   const pv = await p.textContent('#vcSummary');
   check('aperçu : à ajouter : 9, trois noms puis « et 6 autres » (règle commune)', /à ajouter : 9 \([^,]+, [^,]+, [^,]+ et 6 autres\)/.test(pv) && /Kadri Tamm/.test(pv), pv);
@@ -165,7 +164,7 @@ const files = [
   check('Annuler : toujours 2 fiches', (await ev(() => Carnet.list())).length === 2);
 
   // --- échec d'écriture : rien n'est écrit, la fenêtre reste ouverte ---
-  await p.setInputFiles('#vcardFile', files);
+  await p.setInputFiles('#importFile', files);
   await p.waitForSelector('#vcardDialog[open]', T);
   await ev(() => { window.__seal = sealCarnetWithKey; window.sealCarnetWithKey = () => Promise.reject(new Error('boom')); });
   await p.click('#vcAdd');
@@ -218,7 +217,7 @@ const files = [
   await unlockUi();
 
   // --- importer deux fois : tout est déjà présent ---
-  await p.setInputFiles('#vcardFile', [files[0]]);
+  await p.setInputFiles('#importFile', [files[0]]);
   await p.waitForSelector('#vcardDialog[open]', T);
   check('réimport : tout est déjà présent (sans email ni téléphone des deux côtés : même nom = doublon)', /à ajouter : 0/.test(await p.textContent('#vcSummary')) && /déjà présentes : 3/.test(await p.textContent('#vcSummary')), await p.textContent('#vcSummary'));
   check('réimport : rien à ajouter, « Ajouter » désactivé', await p.isDisabled('#vcAdd'));
@@ -227,7 +226,7 @@ const files = [
 
   // --- pendant l'écriture : ni Annuler ni Échap ; doublons dans les fichiers ---
   const dupFile = Buffer.from(card0('N:Petit;Marc\nEMAIL:marc@ex.org') + card0('N:Dou;Ble\nEMAIL:d@ex.org') + card0('N:dou;ble\nEMAIL:D@EX.ORG'));
-  await p.setInputFiles('#vcardFile', [{ name: 'double.vcf', mimeType: 'text/vcard', buffer: dupFile }]);
+  await p.setInputFiles('#importFile', [{ name: 'double.vcf', mimeType: 'text/vcard', buffer: dupFile }]);
   await p.waitForSelector('#vcardDialog[open]', T);
   const dupTxt = await p.textContent('#vcSummary');
   check('doublon dans les fichiers : nommé et compté à part', /déjà présentes : 2 \(Marc Petit, ble dou ; dont 1 en double dans les fichiers\)/.test(dupTxt) && /à ajouter : 1 \(Ble Dou\)/.test(dupTxt), dupTxt);
@@ -242,7 +241,7 @@ const files = [
   check('écriture finie : 1 fiche ajoutée', (await ev(() => Carnet.list())).filter((x) => x.lastName === 'Dou').length === 1);
 
   // --- verrou pendant l'aperçu ---
-  await p.setInputFiles('#vcardFile', files);
+  await p.setInputFiles('#importFile', files);
   await p.waitForSelector('#vcardDialog[open]', T);
   const beforeLock = await stored();
   await ev(() => Carnet.lock());
@@ -254,7 +253,7 @@ const files = [
   // verrou pendant l'aperçu en préparation : « Lecture… » ne reste pas
   await unlockUi();
   await ev(() => { window.__pc = Carnet.previewContacts; Carnet.previewContacts = async () => { Carnet.lock(); throw new Error('locked'); }; });
-  await p.setInputFiles('#vcardFile', [files[3]]);
+  await p.setInputFiles('#importFile', [files[3]]);
   await p.waitForSelector('#lockView:not([hidden])', T);
   check('verrou pendant la préparation : message', /verrouill/.test(await p.textContent('#lockMsg')), await p.textContent('#lockMsg'));
   await ev(() => { Carnet.previewContacts = window.__pc; });
@@ -266,29 +265,29 @@ const files = [
 
   // --- limites ---
   const beforeCap = await stored();
-  await p.setInputFiles('#vcardFile', [files[0], { name: 'enorme.vcf', mimeType: 'text/vcard', buffer: Buffer.alloc(5 * 1024 * 1024 + 1, 0x41) }]);
+  await p.setInputFiles('#importFile', [files[0], { name: 'enorme.vcf', mimeType: 'text/vcard', buffer: Buffer.alloc(5 * 1024 * 1024 + 1, 0x41) }]);
   await p.waitForFunction(() => /5 Mo/.test(document.querySelector('#bookMsg').textContent), null, T);
   check('fichier de plus de 5 Mo : message, rien d’importé', /enorme\.vcf/.test(await p.textContent('#bookMsg')) && !(await p.isVisible('#vcardDialog')) && (await stored()) === beforeCap, await p.textContent('#bookMsg'));
   const many = Buffer.from('BEGIN:VCARD\nVERSION:3.0\nN:X;Y\nEND:VCARD\n'.repeat(5001));
-  await p.setInputFiles('#vcardFile', [{ name: 'beaucoup.vcf', mimeType: 'text/vcard', buffer: many }]);
+  await p.setInputFiles('#importFile', [{ name: 'beaucoup.vcf', mimeType: 'text/vcard', buffer: many }]);
   await p.waitForFunction(() => /5\s000/.test(document.querySelector('#bookMsg').textContent), null, T);
   check('plus de 5 000 contacts : message, rien d’importé', !(await p.isVisible('#vcardDialog')) && (await stored()) === beforeCap, await p.textContent('#bookMsg'));
-  await p.setInputFiles('#vcardFile', [{ name: 'vide.vcf', mimeType: 'text/vcard', buffer: Buffer.from('rien ici') }]);
+  await p.setInputFiles('#importFile', [{ name: 'vide.vcf', mimeType: 'text/vcard', buffer: Buffer.from('rien ici') }]);
   await p.waitForFunction(() => /Aucune vCard trouvée dans ce fichier/.test(document.querySelector('#bookMsg').textContent), null, T);
   check('fichier sans vCard : message clair', !(await p.isVisible('#vcardDialog')) && (await stored()) === beforeCap);
 
   // --- plusieurs fichiers sans vCard, ou certains seulement ---
-  await p.setInputFiles('#vcardFile', [{ name: 'a.vcf', mimeType: 'text/vcard', buffer: Buffer.from('x') }, { name: 'b.vcf', mimeType: 'text/vcard', buffer: Buffer.from('y') }]);
+  await p.setInputFiles('#importFile', [{ name: 'a.vcf', mimeType: 'text/vcard', buffer: Buffer.from('x') }, { name: 'b.vcf', mimeType: 'text/vcard', buffer: Buffer.from('y') }]);
   await p.waitForFunction(() => /Aucune vCard trouvée dans ces fichiers/.test(document.querySelector('#bookMsg').textContent), null, T);
   check('plusieurs fichiers sans vCard : message au pluriel', (await stored()) === beforeCap);
-  await p.setInputFiles('#vcardFile', [{ name: 'notes.vcf', mimeType: 'text/vcard', buffer: Buffer.from('rien') }, { name: 'bon.vcf', mimeType: 'text/vcard', buffer: Buffer.from('BEGIN:VCARD\nVERSION:3.0\nN:Neuf;Nils\nEND:VCARD\n') }]);
+  await p.setInputFiles('#importFile', [{ name: 'notes.vcf', mimeType: 'text/vcard', buffer: Buffer.from('rien') }, { name: 'bon.vcf', mimeType: 'text/vcard', buffer: Buffer.from('BEGIN:VCARD\nVERSION:3.0\nN:Neuf;Nils\nEND:VCARD\n') }]);
   await p.waitForSelector('#vcardDialog[open]', T);
   check('fichier sans vCard parmi d’autres : nommé dans l’aperçu', /sans vCard, ignorés : notes\.vcf/.test(await p.textContent('#vcSummary')), await p.textContent('#vcSummary'));
   await p.click('#vcCancel');
   await p.waitForSelector('#vcardDialog', { state: 'hidden', ...T });
   // 15 Mo en tout
   const four = Buffer.alloc(4 * 1024 * 1024, 0x41);
-  await p.setInputFiles('#vcardFile', [1, 2, 3, 4].map((k) => ({ name: `q${k}.vcf`, mimeType: 'text/vcard', buffer: four })));
+  await p.setInputFiles('#importFile', [1, 2, 3, 4].map((k) => ({ name: `q${k}.vcf`, mimeType: 'text/vcard', buffer: four })));
   await p.waitForFunction(() => /15 Mo/.test(document.querySelector('#bookMsg').textContent), null, T);
   check('plus de 15 Mo en tout : message, rien d’importé', !(await p.isVisible('#vcardDialog')) && (await stored()) === beforeCap, await p.textContent('#bookMsg'));
 
@@ -315,7 +314,7 @@ const files = [
 
   // --- verrou juste au choix des fichiers : un message le dit ---
   await ev(() => { const d = Object.getOwnPropertyDescriptor(Blob.prototype, 'size'); Object.defineProperty(File.prototype, 'size', { configurable: true, get() { delete File.prototype.size; Carnet.lock(); return d.get.call(this); } }); });
-  await p.setInputFiles('#vcardFile', [files[3]]);
+  await p.setInputFiles('#importFile', [files[3]]);
   await p.waitForSelector('#lockView:not([hidden])', T);
   check('vCard : verrou au choix des fichiers, message', /verrouill/.test(await p.textContent('#lockMsg')), await p.textContent('#lockMsg'));
   await unlockUi();
@@ -383,9 +382,9 @@ const files = [
   await p.reload();
   await p.waitForSelector('#lockView:not([hidden])', T);
   await unlockUi();
-  check('EN : “Import a .vcf contact…” in the settings panel, “Backup and sharing”', (await p.textContent('#vcardBtn')).trim() === 'Import a .vcf contact…' && await p.evaluate(() => document.getElementById('vcardBtn').closest('.set-block').querySelector('h3').textContent === 'Backup and sharing'));
+  check('EN : “Import…” in the settings panel, “Backup and sharing”', (await p.textContent('#importBtn')).trim() === 'Import…' && await p.evaluate(() => document.getElementById('importBtn').closest('.set-block').querySelector('h3').textContent === 'Backup and sharing'));
   const enFile = Buffer.from(card0('N:Neu;Ny\nADR:;;;Qzxville;;;France') + card0('N:Petit;Marc\nEMAIL:marc@ex.org') + card0('N:Rep;Ra') + card0('N:Rep;Ra') + card0('EMAIL:x@ex.org'));
-  await p.setInputFiles('#vcardFile', [{ name: 'en.vcf', mimeType: 'text/vcard', buffer: enFile }]);
+  await p.setInputFiles('#importFile', [{ name: 'en.vcf', mimeType: 'text/vcard', buffer: enFile }]);
   await p.waitForSelector('#vcardDialog[open]', T);
   const en = await p.textContent('#vcSummary');
   check('EN : preview lines', /to add: 2/.test(en) && /already present: 2 \(Marc Petit, Ra Rep; 1 repeated in the files\)/.test(en) && /city not found: 1 \(Ny Neu\)/.test(en) && /skipped \(no name\): 1/.test(en), en);

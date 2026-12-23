@@ -82,15 +82,12 @@ async function shareNow(ids) {
   } finally { sharing = false; }
 }
 
-// Menu du chevron : un seul pour toute la page, placé sous le chevron qui l'ouvre. Flèches haut et bas, Début, Fin ;
-// Échap ou Tab le ferment (Échap et Maj+Tab rendent le focus au chevron, Tab le passe à la suite) ; un clic ailleurs aussi.
-let menuIds = null, menuCaret = null;
-function openShareMenu(ids, caret) {
-  if (!Carnet.isUnlocked() || !ids.length) return;
-  if (menuCaret === caret) return closeShareMenu(true);
-  closeShareMenu(false);
-  menuIds = ids; menuCaret = caret;
-  const menu = $("shareMenu");
+// Menus des chevrons (« Partager » d'une fiche ou de la sélection ; « + Ajouter une fiche ») : un seul ouvert à la fois,
+// placé sous le chevron qui l'ouvre. Flèches haut et bas, Début, Fin ; Échap ou Tab le ferment (Échap et Maj+Tab
+// rendent le focus au chevron, Tab le passe à la suite) ; un clic ailleurs aussi.
+let menuIds = null, menuCaret = null, menuEl = null;
+function showMenu(menu, caret) {
+  menuEl = menu; menuCaret = caret;
   menu.hidden = false;
   caret.setAttribute("aria-expanded", "true");
   const r = caret.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
@@ -98,10 +95,25 @@ function openShareMenu(ids, caret) {
   menu.style.top = (r.bottom + 4 + h > innerHeight - 8 ? Math.max(8, r.top - 4 - h) : r.bottom + 4) + "px";
   menu.querySelector('[role="menuitem"]').focus();
 }
+function openShareMenu(ids, caret) {
+  if (!Carnet.isUnlocked() || !ids.length) return;
+  if (menuCaret === caret) return closeShareMenu(true);
+  closeShareMenu(false);
+  menuIds = ids;
+  showMenu($("shareMenu"), caret);
+}
+// Chevron de « + Ajouter une fiche » : importer des contacts, coller un code de partage.
+function openAddMenu() {
+  const caret = $("addMore");
+  if (!Carnet.isUnlocked()) return;
+  if (menuCaret === caret) return closeShareMenu(true);
+  closeShareMenu(false);
+  showMenu($("addMenu"), caret);
+}
 function closeShareMenu(focus) {
   const caret = menuCaret;
-  $("shareMenu").hidden = true;
-  menuIds = null; menuCaret = null;
+  if (menuEl) menuEl.hidden = true;
+  menuIds = null; menuCaret = null; menuEl = null;
   if (!caret) return;
   caret.setAttribute("aria-expanded", "false");
   if (focus && caret.isConnected) caret.focus();
@@ -115,6 +127,23 @@ function tabFromMenu(back) {
   const stops = [...document.querySelectorAll("a[href], button, input, select, textarea, [tabindex]")]
     .filter((el) => el.tabIndex >= 0 && !el.disabled && !el.closest("[hidden], dialog:not([open])") && el.getClientRects().length);
   stops[stops.indexOf(caret) + 1]?.focus();
+}
+function menuKeys(e) {
+  const items = [...e.currentTarget.querySelectorAll('[role="menuitem"]')], i = items.indexOf(document.activeElement);
+  const to = { ArrowDown: items[(i + 1) % items.length], ArrowUp: items[(i - 1 + items.length) % items.length], Home: items[0], End: items[items.length - 1] }[e.key];
+  if (to) { e.preventDefault(); to.focus(); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeShareMenu(true); } else if (e.key === "Tab") { e.preventDefault(); tabFromMenu(e.shiftKey); }
+}
+function pickAddMenu(what) {
+  closeShareMenu(true); // le focus revient au chevron (le sélecteur de fichiers ou les Réglages l'y rendront)
+  if (what === "import") pickImport($("addMore"));
+  else pastePrompt();
+}
+// « Coller un code de partage… » : le champ des Réglages, panneau ouvert au besoin.
+function pastePrompt() {
+  if (!$("setPanel").open) openSettings();
+  if (!$("setPanel").open) return;
+  $("pasteCode").focus();
+  $("pasteCode").scrollIntoView({ block: "nearest" });
 }
 function pickShareMenu(what) {
   const ids = menuIds, caret = menuCaret;
@@ -307,9 +336,7 @@ function showStep(step) { // "ask" | "preview" | "confirm"
   $("imMsg").textContent = "";
 }
 
-async function onImportFile() {
-  const input = $("importFile"), f = input.files && input.files[0];
-  input.value = "";
+async function onImportFile(f) {
   if (!f) return;
   const read = await readJsonFile(f); // taille vérifiée avant la lecture : rien ne peut figer l'onglet
   if (read.error === "size") { say(t("backup.err.size"), "err"); return; }
@@ -397,7 +424,7 @@ async function applyShare(mode) {
   people = Carnet.list();
   $("importDialog").close();
   render();
-  if (!fromCode) $("importBtn").focus();
+  if (!fromCode) refocusImport();
   const done = mode === "replace" ? tnFr0("carnet.share.done.replace", people.length, { n: people.length })
     : t("carnet.share.done.add", { added: tnFr0("carnet.share.done.added", pv.added.length, { n: pv.added.length }), upd: tnFr0("carnet.share.done.upd", pv.updated.length, { n: pv.updated.length }) });
   say(config ? done + " " + t("carnet.share.configIgnored") : done, "ok");
@@ -471,12 +498,12 @@ function wireShare() {
   $("smCode").addEventListener("click", () => pickShareMenu("code"));
   $("smFile").addEventListener("click", () => pickShareMenu("file"));
   $("smVcf").addEventListener("click", () => pickShareMenu("vcf"));
-  $("shareMenu").addEventListener("keydown", (e) => {
-    const items = [...$("shareMenu").querySelectorAll('[role="menuitem"]')], i = items.indexOf(document.activeElement);
-    const to = { ArrowDown: items[(i + 1) % items.length], ArrowUp: items[(i - 1 + items.length) % items.length], Home: items[0], End: items[items.length - 1] }[e.key];
-    if (to) { e.preventDefault(); to.focus(); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeShareMenu(true); } else if (e.key === "Tab") { e.preventDefault(); tabFromMenu(e.shiftKey); }
-  });
-  document.addEventListener("pointerdown", (e) => { if (menuCaret && !$("shareMenu").contains(e.target) && !menuCaret.contains(e.target)) closeShareMenu(false); }, true);
+  $("shareMenu").addEventListener("keydown", menuKeys);
+  $("addMenu").addEventListener("keydown", menuKeys);
+  $("addMore").addEventListener("click", openAddMenu);
+  $("amImport").addEventListener("click", () => pickAddMenu("import"));
+  $("amPaste").addEventListener("click", () => pickAddMenu("paste"));
+  document.addEventListener("pointerdown", (e) => { if (menuCaret && !menuEl.contains(e.target) && !menuCaret.contains(e.target)) closeShareMenu(false); }, true);
   addEventListener("resize", () => closeShareMenu(false));
   $("listCol").addEventListener("scroll", () => closeShareMenu(false), { passive: true });
   $("selShareMore").addEventListener("click", () => openShareMenu(selectedIds(), $("selShareMore")));
@@ -492,8 +519,12 @@ function wireShare() {
   $("exCancel").addEventListener("click", () => $("exportDialog").close());
   $("exportDialog").addEventListener("close", () => $("exForm").reset());
 
-  $("importBtn").addEventListener("click", () => $("importFile").click());
-  $("importFile").addEventListener("change", onImportFile);
+  $("importBtn").addEventListener("click", () => pickImport($("importBtn")));
+  $("importFile").addEventListener("change", () => {
+    const input = $("importFile"), files = [...(input.files || [])];
+    input.value = "";
+    importFiles(files, importOpener);
+  });
   $("imForm").addEventListener("submit", onPreview);
   $("imAskCancel").addEventListener("click", () => { dropPending(); $("importDialog").close(); });
   $("imCancel").addEventListener("click", () => { dropPending(); $("importDialog").close(); });

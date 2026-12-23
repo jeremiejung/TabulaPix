@@ -37,10 +37,10 @@ const [EXT] = process.argv.slice(2);
   check('création : l’erreur une seule fois', /au moins 12 caractères/.test(once.msg) && once.hint === '', JSON.stringify(once));
   await p.fill('#pass1', 'phrase de test assez longue'); await p.fill('#pass2', 'phrase de test assez longue'); await p.click('#lockGo');
   await p.waitForSelector('body:not(.locked)');
-  const empty = await p.evaluate(() => ({ text: document.getElementById('empty').textContent, btns: [...document.querySelectorAll('#empty button')].map((b) => b.textContent) }));
-  check('carnet vide : « Aucune fiche. Ajoutez un photographe, ou importez vos contacts (.vcf). », deux actions', empty.text === 'Aucune fiche. Ajoutez un photographe, ou importez vos contacts (.vcf).' && empty.btns.join('|') === 'Ajoutez un photographe|importez vos contacts (.vcf)', JSON.stringify(empty));
-  await p.click('#empty button'); await p.waitForSelector('#personForm:not([hidden])');
-  check('« Ajoutez un photographe » ouvre une fiche neuve', await p.evaluate(() => editing && !editing.id));
+  const empty = await p.evaluate(() => ({ title: document.querySelector('#empty h3')?.textContent, btns: [...document.querySelectorAll('#empty button')].map((b) => b.textContent) }));
+  check('carnet vide : le guide « Importer des contacts », « Importer des contacts… » puis « + Ajouter une fiche »', empty.title === 'Importer des contacts' && empty.btns.join('|') === 'Importer des contacts…|+ Ajouter une fiche', JSON.stringify(empty));
+  await p.click('#empty button.secondary'); await p.waitForSelector('#personForm:not([hidden])');
+  check('« + Ajouter une fiche » du guide ouvre une fiche neuve', await p.evaluate(() => editing && !editing.id));
   await p.click('#pfCancel');
 
   // Une fiche à trois lieux éloignés : la carte du formulaire les cadre tous.

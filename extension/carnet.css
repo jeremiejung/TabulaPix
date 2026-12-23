@@ -54,7 +54,6 @@ dialog.drawer { margin: 0 0 0 auto; width: min(360px, 100vw); max-width: none; h
 /* « Sauvegarde et partage » : comme dans les Options, deux boutons à parts égales, puis un bouton et le champ du code en pleine largeur */
 .set-block .bar { display: flex; gap: 6px; }
 .set-block .bar > button { flex: 1; min-width: 0; }
-.set-block .wide { width: 100%; margin-top: 6px; }
 .share-paste { margin-top: 10px; }
 .share-paste .lbl { margin-top: 0; }
 .paste-agencies .link.inline { min-height: 0; vertical-align: baseline; }
@@ -142,6 +141,14 @@ body.col-dragging { cursor: col-resize; user-select: none; }
    les deux pastilles passent ensemble à la ligne. */
 .list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 12px 0 0; }
 .head-pills { flex: none; display: flex; gap: 6px; }
+/* « + Ajouter une fiche » en deux : la pastille en pointillés et son chevron (26 px, la cible d'un doigt), un seul
+   contour ; les deux moitiés partagent le trait du milieu. */
+.add-split { flex: none; display: inline-flex; }
+.add-split #addBtn { padding-right: 8px; border-radius: 999px 0 0 999px; }
+.add-split .add-more { display: inline-flex; align-items: center; justify-content: center; width: 26px; padding: 0 2px 0 0; margin-left: -1px; border-radius: 0 999px 999px 0; }
+.add-split .add-more svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.add-split .add-more[aria-expanded="true"] { background: color-mix(in srgb, CanvasText 7%, var(--pill-bg)); }
+.add-split > :focus-visible { position: relative; z-index: 1; }
 .count-title { flex: 1 0 auto; font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
 #people { list-style: none; margin: 0; padding: 0; container: people / inline-size; } /* les onglets suivent la largeur de la liste */
 /* Fiche en dossier : les dossiers d'agences de la fenêtre (pix-folder / pix-folder-head de pix.css : même gris neutre,
@@ -248,8 +255,19 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 }
 .mini { display: inline-flex; align-items: center; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--card); font-size: 12px; font-weight: 600; color: inherit; text-decoration: none; cursor: pointer; }
 .mini:hover { background: var(--hover-bg); }
-.empty .link { font-size: inherit; color: var(--ink); }
 .empty { margin: 12px 0 0; padding: 10px; font-size: 13px; color: var(--muted); border: 1px dashed color-mix(in srgb, var(--ink) 28%, transparent); border-radius: var(--r-control); }
+/* Carnet vide : le même cadre en tirets, en guide (titre, « Importer des contacts… », dépôt, ajout, où trouver le .vcf). */
+.empty.guide { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px 14px 12px; border-radius: var(--r-block); }
+.empty.guide h3 { margin: 0; font-size: 14px; font-weight: 750; color: var(--ink); }
+.empty.guide p { margin: 0; }
+.guide-help { margin: 4px 0 0; padding: 8px 0 0 16px; font-size: 12px; border-top: 1px solid var(--line); align-self: stretch; }
+.guide-help li + li { margin-top: 3px; }
+/* Dépôt de fichiers : voile sur toute la page, cadre en tirets à l'encre, sans bloquer le glisser (le document l'écoute). */
+.drop-veil { position: fixed; inset: 10px; z-index: 1400; display: flex; align-items: center; justify-content: center; padding: 24px; pointer-events: none;
+  background: color-mix(in srgb, var(--paper) 88%, transparent); border: 2px dashed color-mix(in srgb, var(--ink) 55%, transparent); border-radius: var(--r-block); animation: veil-in .12s ease-out; }
+.drop-veil p { margin: 0; max-width: 28em; font-size: 16px; font-weight: 650; text-align: center; color: var(--ink); }
+@keyframes veil-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .drop-veil { animation: none; } }
 
 /* Suppression annulable : la ligne laisse place à « supprimée — Annuler » */
 /* La ligne et le bouton de la fenêtre (popup.css, pix.css) : pastille de 24 px, flèche ↶, flash à 32 %. */

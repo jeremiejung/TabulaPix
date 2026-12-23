@@ -549,9 +549,7 @@ function renderGuesses() {
 }
 const guessAllLabel = () => { $("vcGuessAll").textContent = t(vcard.guesses.some((g) => g.on) ? "carnet.vcard.guessNone" : "carnet.vcard.guessAll"); };
 
-async function onVcardFiles() {
-  const input = $("vcardFile"), list = [...(input.files || [])];
-  input.value = "";
+async function onVcardFiles(list) {
   if (!list.length) return;
   const big = list.find((f) => f.size > VCARD_MAX_BYTES);
   if (big) { say(t("carnet.vcard.err.tooBig", { file: big.name }), "err"); return; }
@@ -612,13 +610,11 @@ async function applyVcard() {
   people = Carnet.list();
   $("vcardDialog").close();
   render();
-  $("vcardBtn").focus();
+  refocusImport();
   say(tnFr0("carnet.vcard.done", res.added.length, { n: res.added.length }), "ok");
 }
 
 function wireVcard() {
-  $("vcardBtn").addEventListener("click", () => $("vcardFile").click());
-  $("vcardFile").addEventListener("change", onVcardFiles);
   $("vcAdd").addEventListener("click", applyVcard);
   $("vcGuessAll").addEventListener("click", () => { // « Tout décocher », puis « Tout cocher »
     if (!vcard) return;
@@ -638,3 +634,88 @@ function wireVcard() {
   });
 }
 wireVcard();
+
+/* ---------- « Importer… » : un seul sélecteur, et le dépôt de fichiers sur la page ----------
+   Le contenu dit ce qu'est un fichier (l'extension ne fait que départager) : « BEGIN:VCARD » → contacts, aperçu des
+   vCards (tous les fichiers .vcf ensemble) ; un objet JSON → export du carnet ou fichier de configuration, l'aperçu
+   chiffré habituel. Un export mêlé à des vCards n'est pas deviné : on demande de les importer séparément (rien n'est
+   lu à moitié). Un fichier ni l'un ni l'autre est nommé, rien n'est importé. */
+let importOpener = null; // le bouton qui a lancé l'import : le focus y revient après « Ajouter »
+function pickImport(opener) {
+  if (!isOpen || !Carnet.isUnlocked()) return;
+  importOpener = opener || null;
+  $("importFile").click();
+}
+function refocusImport() {
+  const el = importOpener;
+  importOpener = null;
+  const usable = el && el.isConnected && !el.disabled && el.getClientRects().length && !el.closest("dialog:not([open]), [hidden]");
+  (usable ? el : $("where")).focus();
+}
+const SNIFF_BYTES = 4096;
+async function importKind(f) {
+  let head = "";
+  try { head = fileBinary(await f.slice(0, SNIFF_BYTES).arrayBuffer()).replace(/^[\s\0]+/, ""); } catch { head = ""; }
+  const ext = (re) => re.test(f.name || "");
+  if (head.startsWith("{")) return "json";
+  if (/^BEGIN:VCARD/im.test(head)) return "vcard";
+  if (ext(/\.(vcf|vcard)$/i) || /vcard/i.test(f.type || "")) return "vcard"; // .vcf sans vCard : « Aucune vCard trouvée »
+  if (ext(/\.json$/i) || /json/i.test(f.type || "")) return "json";        // .json illisible : « pas un carnet »
+  return "unknown";
+}
+async function importFiles(files, opener = importOpener) {
+  const list = [...files];
+  if (!list.length || !isOpen) return;
+  const kinds = await Promise.all(list.map(importKind));
+  const of = (k) => list.filter((f, i) => kinds[i] === k);
+  const unknown = of("unknown"), json = of("json"), vcf = of("vcard");
+  if (unknown.length) {
+    const files = unknown.map((f) => f.name).join(", ");
+    say(t(unknown.length > 1 ? "carnet.import.err.unknownMany" : "carnet.import.err.unknown", { file: files, files }), "err");
+    return;
+  }
+  if (json.length && vcf.length) { say(t("carnet.import.err.mixed"), "err"); return; }
+  if (json.length > 1) { say(t("carnet.import.err.severalExports"), "err"); return; }
+  importOpener = opener || null;
+  return json.length ? onImportFile(json[0]) : onVcardFiles(vcf);
+}
+
+// Dépôt : partout sur la page ouverte, sauf pendant une fenêtre ou la modification d'une fiche. Un glisser sans
+// fichier (texte, lien) est laissé au navigateur. Le compteur suit les entrées et sorties des éléments enfants :
+// le voile ne clignote pas. Tout glisser de fichiers est retenu (dragover) : un dépôt à côté n'ouvre jamais le
+// fichier à la place du carnet.
+let dragDepth = 0;
+const dragHasFiles = (e) => Boolean(e.dataTransfer && [...e.dataTransfer.types].includes("Files"));
+const dropAllowed = () => isOpen && Carnet.isUnlocked() && $("personForm").hidden && !document.querySelector("dialog[open]");
+function dropVeil(on) {
+  if (!on) dragDepth = 0;
+  $("dropVeil").hidden = !on;
+}
+function wireDrop() {
+  document.addEventListener("dragenter", (e) => {
+    if (!dragHasFiles(e)) return;
+    e.preventDefault();
+    if (!dropAllowed()) return;
+    dragDepth++;
+    dropVeil(true);
+  });
+  document.addEventListener("dragover", (e) => {
+    if (!dragHasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = dropAllowed() ? "copy" : "none";
+  });
+  document.addEventListener("dragleave", (e) => {
+    if (!dragHasFiles(e) || !dragDepth) return;
+    if (--dragDepth <= 0) dropVeil(false);
+  });
+  document.addEventListener("drop", (e) => {
+    if (!dragHasFiles(e)) return;
+    e.preventDefault();
+    dropVeil(false);
+    if (!dropAllowed()) return;
+    const el = document.activeElement;
+    importFiles(e.dataTransfer.files, el && el !== document.body ? el : null);
+  });
+  addEventListener("blur", () => dropVeil(false));
+}
+wireDrop();

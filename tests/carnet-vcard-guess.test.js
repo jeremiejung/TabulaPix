@@ -23,7 +23,7 @@ const file = Buffer.from([
   await p.goto(`chrome-extension://${id}/carnet.html`);
   await p.waitForSelector('#lockView:not([hidden])', T);
   await p.evaluate(async () => { await Carnet.create('phrase de test assez longue'); openBook(); });
-  await p.setInputFiles('#vcardFile', [{ name: 'contacts.vcf', mimeType: 'text/vcard', buffer: file }]);
+  await p.setInputFiles('#importFile', [{ name: 'contacts.vcf', mimeType: 'text/vcard', buffer: file }]);
   await p.waitForSelector('#vcardDialog[open]', T);
   const g = await p.evaluate(() => ({ shown: !document.getElementById('vcGuess').hidden, title: document.getElementById('vcGuessT').textContent,
     lines: [...document.querySelectorAll('#vcGuessList li')].map((li) => ({ text: li.textContent, on: li.querySelector('input').checked })), all: document.getElementById('vcGuessAll').textContent }));
@@ -49,7 +49,7 @@ const file = Buffer.from([
   await p.evaluate(() => chrome.storage.local.set({ lang: 'en' }));
   await p.reload(); // dans le délai de verrouillage : rouvert sans la phrase secrète
   await p.waitForSelector('body:not(.locked)', T);
-  await p.setInputFiles('#vcardFile', [{ name: 'en.vcf', mimeType: 'text/vcard', buffer: Buffer.from(card('N:Neu;Ny\nNOTE:Based in Lyon')) }]);
+  await p.setInputFiles('#importFile', [{ name: 'en.vcf', mimeType: 'text/vcard', buffer: Buffer.from(card('N:Neu;Ny\nNOTE:Based in Lyon')) }]);
   await p.waitForSelector('#vcardDialog[open]', T);
   const en = await p.evaluate(() => [document.getElementById('vcGuessT').textContent, document.getElementById('vcGuessAll').textContent]);
   check('EN : “Places found in the notes or company: 1”, “Untick all”', en[0] === 'Places found in the notes or company: 1' && en[1] === 'Untick all', JSON.stringify(en));

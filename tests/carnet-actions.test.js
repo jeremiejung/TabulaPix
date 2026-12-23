@@ -55,7 +55,7 @@ const T = { timeout: 15000 };
   const reach = () => p.evaluate(() => [...document.querySelectorAll('#people > li.card')].map((li) => [...li.querySelectorAll('a[href], button, input, [tabindex]')].filter((el) => el.tabIndex >= 0).length));
   const r0 = await reach();
   check('Tab : seule la première fiche a des commandes atteignables, les autres à tabindex -1', r0[0] > 0 && r0.slice(1).every((n) => n === 0), JSON.stringify(r0));
-  await p.focus('#addBtn'); // dernière commande avant la liste
+  await p.focus('#addMore'); // dernière commande avant la liste (le chevron de « + Ajouter une fiche »)
   await p.keyboard.press('Tab');
   const at = () => p.evaluate(() => ({ card: document.activeElement.closest('li.card')?.querySelector('.name').textContent || null, cls: document.activeElement.className, id: document.activeElement.id }));
   const e1 = await at();

@@ -41,7 +41,7 @@ Le carnet est **désactivé par défaut** : tant que vous ne l'activez pas dans 
 - **Export et import** : « Exporter » enregistre un fichier `.json` chiffré, avec sa propre phrase secrète, à transmettre séparément du fichier. « Importer » le lit localement ; TabulaPix ne l'envoie nulle part.
 - **Partage d'une fiche** : une « Fiche contact (.vcf) » est **en clair** ; elle n'est créée que si vous la choisissez, et enregistrée sur votre ordinateur. TabulaPix ne l'envoie nulle part : c'est vous qui la transmettez.
 - **Code à coller** : un code de fiches **non chiffré** (« Chiffrer avec une phrase » décoché) est **lisible par toute personne qui le voit** ; chiffré, il ne s'ouvre qu'avec sa phrase. TabulaPix ne l'envoie nulle part : il n'est pas affiché, et n'est copié dans le presse-papiers que si vous cliquez sur « Copier le code ».
-- **Contacts vCard** : un fichier `.vcf` choisi avec « Importer un contact .vcf… » est lu localement et n'est jamais envoyé.
+- **Contacts vCard** : un fichier `.vcf` choisi avec « Importer… » ou déposé sur la page du carnet est lu localement et n'est jamais envoyé.
 - **Sauvegarde** : l'export complet de la configuration peut inclure le carnet, toujours chiffré (l'enveloppe telle qu'elle est enregistrée, jamais les fiches en clair ni la phrase secrète), avec l'état d'activation du carnet et l'adresse du serveur de cartes ; il se rouvre avec la phrase secrète utilisée lors de l'export. Les codes de partage ne contiennent jamais le carnet.
 - **Effacement** : décocher l'option dans les options masque le carnet mais **le conserve** (chiffré). « Effacer le carnet » le supprime définitivement ; « Rétablir la configuration d'usine » l'efface aussi.
 
@@ -107,7 +107,7 @@ The address book is **off by default**: until you turn it on in the settings, Ta
 - **Export and import**: “Export” saves an encrypted `.json` file, with its own passphrase, to be sent separately from the file. “Import” reads it locally; TabulaPix never sends it anywhere.
 - **Sharing an entry**: a “Contact card (.vcf)” is **plain text**; it is created only when you choose it, and saved on your computer. TabulaPix sends it nowhere: you are the one who passes it on.
 - **Code to paste**: an entries code that is **not encrypted** (“Encrypt with a passphrase” unticked) is **readable by anyone who sees it**; encrypted, it opens only with its passphrase. TabulaPix sends it nowhere: it is not displayed, and is copied to the clipboard only when you click “Copy the code”.
-- **vCard contacts**: a `.vcf` file chosen with “Import a .vcf contact…” is read locally and never sent.
+- **vCard contacts**: a `.vcf` file chosen with “Import…” or dropped on the address book page is read locally and never sent.
 - **Backup**: the full configuration export can include the address book, still encrypted (the envelope as it is stored, never the entries in clear nor the passphrase), along with whether the address book is on and the map server address; it opens again with the passphrase used at export. Share codes never contain the address book.
 - **Erasing**: unticking the option in the settings hides the address book but **keeps it** (encrypted). “Erase the address book” deletes it for good; “Restore factory settings” erases it too.
 

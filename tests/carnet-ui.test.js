@@ -173,7 +173,7 @@ async function addPerson(p, f) {
   for (let i = 0; i < 16 && !reachedWhere; i++) { await p.keyboard.press('Tab'); reachedWhere = await p.evaluate(() => document.activeElement?.id === 'where'); }
   check('Tab atteint #where', reachedWhere);
   let inList = false;
-  for (let i = 0; i < 4 && !inList; i++) { await p.keyboard.press('Tab'); inList = await p.evaluate(() => !!document.activeElement?.closest('#people li[data-id]')); }
+  for (let i = 0; i < 5 && !inList; i++) { await p.keyboard.press('Tab'); inList = await p.evaluate(() => !!document.activeElement?.closest('#people li[data-id]')); }
   check('puis la liste', inList);
   const names = await p.$$eval('#people li[data-id] h3.card-name', (bs) => bs.map((b) => b.textContent));
   check('titres h3 « Prénom Nom, Ville »', names.includes('Martin Durand, Colmar') && names.includes('Claire Petit, Lyon'), JSON.stringify(names));

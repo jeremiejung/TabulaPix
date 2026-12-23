@@ -28,7 +28,7 @@ const T = { timeout: 15000 };
   check('« + Ajouter une fiche » : la pastille de « + Sélection » (sel-pill add, pointillés, 26 px)', /\bsel-pill\b/.test(pills.add) && /\badd\b/.test(pills.add) && pills.border === 'dashed' && pills.radius >= 13 && pills.h === 26, JSON.stringify(pills));
   check('« Sélectionner » : une pastille sur la même ligne', /\bsel-pill\b/.test(pills.sel) && pills.sameRow, JSON.stringify(pills));
   const order = await p.evaluate(() => [...document.querySelectorAll('#listTop button, #listTop input')].filter((e) => e.offsetParent).map((e) => e.id));
-  check('ordre du clavier : champ, Sélectionner, Ajouter', JSON.stringify(order) === JSON.stringify(['where', 'selBtn', 'addBtn']), JSON.stringify(order));
+  check('ordre du clavier : champ, Sélectionner, Ajouter, son chevron', JSON.stringify(order) === JSON.stringify(['where', 'selBtn', 'addBtn', 'addMore']), JSON.stringify(order));
 
   const pos = () => p.evaluate(() => ({ where: document.getElementById('where').getBoundingClientRect().top, add: document.getElementById('addBtn').getBoundingClientRect().top, rule: getComputedStyle(document.getElementById('listTop')).boxShadow, stuck: document.getElementById('listTop').classList.contains('stuck'), firstCard: document.querySelector('#people li[data-id]').getBoundingClientRect().top, side: document.querySelector('.side').scrollTop, y: scrollY }));
   const a0 = await pos();

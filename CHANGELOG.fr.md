@@ -6,6 +6,7 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Carnet de photographes, import : un seul **Importer…** reconnaît le fichier à son contenu (export du carnet, fichier de configuration, ou un ou plusieurs contacts .vcf) ; les fichiers peuvent aussi être déposés partout sur la page. Un carnet vide guide l'import (où trouver le .vcf dans Contacts, Google Contacts, Outlook), et le chevron de **+ Ajouter une fiche** propose **Importer des contacts…** et **Coller un code de partage…**.
 - Carnet de photographes, **Sauvegarde et partage** de ses Réglages présenté comme celui des Options : **Exporter…** et **Importer…** côte à côte, **Importer un contact .vcf…**, et **Coller un code de partage**. Un code de fiches ouvre l'aperçu de l'import ; un code d'agences propose **Ouvrir les agences**, qui ouvre la colonne TabulaPix (ou sa fenêtre dans un onglet) sur l'import de ce code.
 - Carnet de photographes, import de contacts (.vcf) : pour un contact sans ville, une ville citée dans ses notes, sa société ou sa fonction (« basée à Lyon », « Studio Marseille ») est proposée dans l'aperçu, cochée ; seuls les lieux cochés sont ajoutés.
 - Carnet de photographes : **Code à coller** dans **Partager**, pour envoyer des fiches par messagerie (chiffré ou non) ; collé dans un carnet, il n'ajoute que ce qui manque.

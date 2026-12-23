@@ -17,12 +17,12 @@ const T = { timeout: 15000 };
   await p.evaluate(async () => { await Carnet.create('phrase de test assez longue'); openBook(); await Carnet.save({ firstName: 'Ana', lastName: 'Lima', city: 'Lyon', country: 'FR', lat: 45.76, lon: 4.84 }); people = Carnet.list(); render(); });
   await p.click('#setBtn'); await p.waitForSelector('#setPanel[open]', T);
 
-  const lay = await p.evaluate(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(), e = r('exportBtn'), i = r('importBtn'), v = r('vcardBtn'), f = r('pasteCode');
-    return { sameRow: Math.abs(e.top - i.top) < 1, equal: Math.abs(e.width - i.width) < 1, full: Math.abs(v.left - e.left) < 1 && Math.abs(v.right - i.right) < 1, fieldFull: Math.abs(f.left - e.left) < 1 && Math.abs(f.right - i.right) < 1,
-      vcard: document.getElementById('vcardBtn').textContent.trim(), label: document.querySelector('label[for="pasteCode"]').textContent, help: document.querySelector('#setBackupT ~ .help').textContent }; });
+  const lay = await p.evaluate(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(), e = r('exportBtn'), i = r('importBtn'), f = r('pasteCode');
+    return { sameRow: Math.abs(e.top - i.top) < 1, equal: Math.abs(e.width - i.width) < 1, fieldFull: Math.abs(f.left - e.left) < 1 && Math.abs(f.right - i.right) < 1,
+      vcard: Boolean(document.getElementById('vcardBtn')), label: document.querySelector('label[for="pasteCode"]').textContent, help: document.querySelector('#setBackupT ~ .help').textContent }; });
   check('[Exporter…] [Importer…] à parts égales sur une ligne', lay.sameRow && lay.equal, JSON.stringify(lay));
-  check('« Importer un contact .vcf… » et le champ en pleine largeur', lay.vcard === 'Importer un contact .vcf…' && lay.full && lay.fieldFull, JSON.stringify(lay));
-  check('« Coller un code de partage » ; aide aux nouveaux libellés', lay.label === 'Coller un code de partage' && /Un fichier \.vcf ou un code de partage ajoute des fiches/.test(lay.help), JSON.stringify(lay));
+  check('plus de bouton .vcf à part ; le champ en pleine largeur', !lay.vcard && lay.fieldFull, JSON.stringify(lay));
+  check('« Coller un code de partage » ; aide aux nouveaux libellés', lay.label === 'Coller un code de partage' && /Importer relit ce fichier, ou des contacts \.vcf \(plusieurs à la fois\)\. Un code de partage ajoute des fiches/.test(lay.help), JSON.stringify(lay));
 
   // Autre texte : erreur dans le style de la fenêtre (rien pendant la frappe, dit à Entrée).
   await p.fill('#pasteCode', 'bonjour');
@@ -92,8 +92,8 @@ const T = { timeout: 15000 };
   await p.evaluate(() => chrome.storage.local.set({ lang: 'en' }));
   await p.reload(); await p.waitForSelector('body:not(.locked)', T);
   await p.click('#setBtn'); await p.waitForSelector('#setPanel[open]', T);
-  const en = await p.evaluate(() => [document.getElementById('vcardBtn').textContent.trim(), document.querySelector('label[for="pasteCode"]').textContent]);
-  check('EN : “Import a .vcf contact…”, “Paste a share code”', en[0] === 'Import a .vcf contact…' && en[1] === 'Paste a share code', JSON.stringify(en));
+  const en = await p.evaluate(() => [document.querySelector('#setBackupT ~ .help').textContent, document.querySelector('label[for="pasteCode"]').textContent]);
+  check('EN : help says Import reads .vcf contacts, “Paste a share code”', /Import reads that file back, or \.vcf contacts/.test(en[0]) && en[1] === 'Paste a share code', JSON.stringify(en));
 
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
