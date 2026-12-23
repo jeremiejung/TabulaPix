@@ -622,8 +622,9 @@ function fitTabs() {
     const cards = [...$("people").querySelectorAll(":scope > li.card")];
     for (const li of cards) li.classList.add("tabs-labels");
     const tight = cards.filter((li) => {
-      const tabs = li.querySelector(".card-tabs"), box = tabs.getBoundingClientRect();
-      return !box.width || tabs.lastElementChild.getBoundingClientRect().right > box.right + 0.5;
+      // Bord à ne pas dépasser : la tête de la fiche (la rangée elle-même peut s'élargir avec ses mots).
+      const tabs = li.querySelector(".card-tabs"), head = tabs.parentElement.getBoundingClientRect();
+      return !head.width || tabs.lastElementChild.getBoundingClientRect().right > Math.min(head.right, tabs.getBoundingClientRect().right) + 0.5;
     });
     for (const li of tight) li.classList.remove("tabs-labels");
   });

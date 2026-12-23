@@ -182,7 +182,7 @@ body.col-dragging { cursor: col-resize; user-select: none; }
     var(--e) right 3px top 6px / 2px 5px no-repeat border-box, var(--e) right 0 top 9px / 5px 2px no-repeat border-box;
 }
 .card-head { display: flex; align-items: flex-end; gap: 4px; min-height: 34px; padding: 4px 12px 0 4px; }
-.card-tabs { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 2px; } /* une seule ligne : le nom cède la place */
+.card-tabs { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 2px; overflow: hidden; } /* une seule ligne : le nom cède la place ; jamais plus large que la fiche, même une image */
 /* « Partager » d'un clic (code en clair, comme une agence), et à côté le chevron des autres façons de partager :
    deux moitiés d'un même bouton, séparées d'un filet ; le chevron fait 24 px de large, loin d'un clic de travers. */
 .share-split { flex: none; display: inline-flex; align-items: center; }
@@ -219,13 +219,14 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 /* Onglet du nom : le nom reste à l'encre, en gras, ouvert ou non (comme le nom d'un dossier) ; un repère de lieu le suit */
 .tab.who { flex: 0 1 auto; min-width: 0; margin-right: 2px; color: var(--ink); }
 .tab.who .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 750; color: var(--ink); }
-/* Contacts, Réseaux, Notes : une icône (le mot dans l'infobulle et le nom accessible) ; le mot prend la place de l'icône sur les
+/* Contacts, Réseaux, Notes : une icône (le mot dans l'infobulle et le nom accessible) ; le mot s'ajoute à l'icône sur les
    fiches où la rangée le tient sans couper le nom (.tabs-labels, posée par fitTabs de carnet.js) */
 .tab:not(.who) { min-width: 26px; justify-content: center; padding: 3px 5px; } /* cible de 24 px au moins */
 .tab:not(.who) svg { flex: none; width: 15px; height: 15px; stroke-width: 1.5; }
 .card.tabs-labels .tab-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
 .card.tabs-labels .tab.who { flex-shrink: 0; } /* les mots ne coupent jamais le nom */
-.card.tabs-labels .tab:not(.who) svg { display: none; } /* le mot à la place de l'icône : les deux ne tiennent pas à 340 px */
+.card.tabs-labels .tab:not(.who) { gap: 3px; padding: 3px 4px; } /* l'icône reste devant le mot, serrée */
+.card.tabs-labels .tab:not(.who) svg { width: 13px; height: 13px; }
 .tab.who svg { flex: none; width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.6; color: var(--muted); }
 .tab.who[aria-selected="true"] svg { color: var(--ink-2); }
 /* Corps : rangée 1, le lieu (ou le panneau ouvert) et, à droite, la distance en gras et « Itinéraire » ; rangée 2, partager
