@@ -382,6 +382,10 @@ footer .px { color: var(--pix); } /* ♡, point final et points de la version : 
 .faq h3:target { text-decoration: underline; text-decoration-color: var(--pix); text-decoration-thickness: 2px; text-underline-offset: 0.2em; } /* la question ouverte par un lien */
 .faq code { font-size: 0.9em; overflow-wrap: anywhere; }
 .faq-back { margin: 26px 0 30px; }
+.faq ul { max-width: 56ch; margin: 0 0 0.8em; padding-left: 1.25em; color: var(--ink-2); } /* réponses en puces : une idée par ligne */
+.faq li { margin: 0 0 0.35em; text-wrap: pretty; }
+.faq li::marker { color: var(--muted); }
+.faq .faq-tech { font-size: 0.9rem; line-height: 1.5; color: var(--muted); } /* le détail technique, en dernier */
 
 /* Page 404 : un titre à la mesure du message, la version anglaise dessous */
 .h404 { font-size: clamp(2.25rem, 5vw, 3.5rem); max-width: none; }

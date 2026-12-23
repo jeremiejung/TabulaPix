@@ -38,6 +38,9 @@ check('PRIVACY : serveur de cartes, zone affichée, jamais les fiches', /tile\.o
 
 // 3. FAQ : le JSON-LD est valide et dit la même chose que la page.
 const unesc = (s) => s.replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/<[^>]+>/g, '');
+// Une réponse peut tenir en plusieurs blocs (phrase en gras, puces, détail technique) : son texte, sans balises, les
+// blocs séparés par une espace, est celui du JSON-LD.
+const answerText = (s) => unesc(s.replace(/<\/?(?:a|b|code|em|strong|span|abbr)\b[^>]*>/g, '').replace(/<[^>]+>/g, ' ')).replace(/[ \t\n\r]+/g, ' ').trim();
 for (const [f, qCarnet, qDonnees] of [['docs/faq/index.html', /fiches de mes photographes/, /quitte mon ordinateur/], ['docs/en/faq/index.html', /photographers/i, /leaves my computer/]]) {
   const html = read(f);
   let ld = null, err = '';
@@ -45,7 +48,7 @@ for (const [f, qCarnet, qDonnees] of [['docs/faq/index.html', /fiches de mes pho
   check(`FAQ JSON-LD valide : ${f}`, Boolean(ld), err);
   if (!ld) continue;
   const qs = ld.mainEntity.map((q) => [q.name, q.acceptedAnswer.text]);
-  const page = [...html.matchAll(/<h3 id="[^"]+">([\s\S]*?)<\/h3>\s*<p>([\s\S]*?)<\/p>/g)].map((m) => [unesc(m[1]), unesc(m[2])]);
+  const page = [...html.matchAll(/<h3 id="[^"]+">([\s\S]*?)<\/h3>([\s\S]*?)(?=<h3 |<\/section>)/g)].map((m) => [unesc(m[1]), answerText(m[2])]);
   check(`FAQ : mêmes questions et mêmes réponses (${qs.length}) : ${f}`, qs.length === page.length && qs.every(([n, t], i) => n === page[i][0] && t === page[i][1]),
     JSON.stringify(qs.map((q, i) => q[0] === (page[i] || [])[0] && q[1] === (page[i] || [])[1] ? null : q[0]).filter(Boolean)));
   check(`FAQ : question sur la garde des fiches : ${f}`, qs.some(([n, t]) => qCarnet.test(n) && /AES-256/.test(t) && /Argon2id/.test(t) && /(phrase|passphrase)/.test(t)));
