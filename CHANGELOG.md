@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- Photographer address book: each entry shows its place first, with the distance on the right; **Directions**, sharing and **Edit** move below, as quiet buttons that stand out on hover. A click (or Enter) on an entry selects it: it stays highlighted, its point stays red on the map, with the line and distance to the place searched; another click, a click on the map or Esc deselects it. An entry with no place shows “No place”.
+
 ## 4.0.0 — 23 December 2026 (Chrome Web Store)
 
 - New optional **photographer address book**, off by default (tick it in the settings, “Photographers” section). It opens from the **Photographers** button in the header, from **Photographer address book** when right-clicking the icon, from an optional keyboard shortcut or from **Open the address book** in the settings. A world map and a place search that works offline (embedded GeoNames “cities500” list: about 238,000 places with more than 500 inhabitants, CC BY 4.0, about 7 MB) show the nearest photographers first, sorted by distance, in kilometres, miles or nautical miles.
