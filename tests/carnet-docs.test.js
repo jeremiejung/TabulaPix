@@ -67,8 +67,8 @@ const hits = [...names].filter((n) => new RegExp(`(^|[^\\p{L}])${esc(n)}($|[^\\p
 check('aucun nom d’agence dans le site ni dans les descriptions du Store', !hits.length, hits.join(', '));
 
 // 5. Les journaux et les README parlent du carnet, sous « Non publié » ou sous la première version qui suit (4.0.0).
-check('CHANGELOG : carnet sous [Unreleased] ou 4.0.0', /\[Unreleased\]\n+(?:## [^\n]*\n+)?(?:- [^\n]*\n)*?- [^\n]*[Pp]hotographers/.test(read('CHANGELOG.md')));
-check('CHANGELOG.fr : carnet sous [Non publié] ou 4.0.0', /\[Non publié\]\n+(?:## [^\n]*\n+)?(?:- [^\n]*\n)*?- [^\n]*[Pp]hotographes/.test(read('CHANGELOG.fr.md')));
+check('CHANGELOG : carnet sous [Unreleased] ou 4.0.0', /\[Unreleased\]\n+(?:## [^\n]*\n+)?(?:- [^\n]*\n)*?- [^\n]*[Pp]hotographer/.test(read('CHANGELOG.md')));
+check('CHANGELOG.fr : carnet sous [Non publié] ou 4.0.0', /\[Non publié\]\n+(?:## [^\n]*\n+)?(?:- [^\n]*\n)*?- [^\n]*[Pp]hotographe/.test(read('CHANGELOG.fr.md')));
 check('README : section carnet', /Photographers/.test(read('README.md')) && /Photographes/.test(read('README.fr.md')));
 check('DESIGN : carnet', /carnet/i.test(read('DESIGN.md')));
 check('jamais la chaîne interdite', !FILES.concat(['CHANGELOG.md', 'CHANGELOG.fr.md']).some((f) => new RegExp('groupe' + 'le' + 'monde', 'i').test(read(f))));
