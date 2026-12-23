@@ -412,9 +412,24 @@ async function applyShare(mode) {
 let pasteWindowId = null; // lu d'avance : Chrome n'ouvre la colonne que directement dans le clic
 chrome.windows.getCurrent().then((w) => { pasteWindowId = w.id; }, () => {});
 let pastedAgencies = null;
+// Où dire un code d'agences : sous le champ des Réglages, ou dans l'en-tête de la liste (champ de recherche).
+const AGENCY_SPOTS = { paste: ["pasteMsg", "pasteAgencies"], list: ["bookMsg", "bookAgencies"] };
+function hideAgencies() { for (const [, note] of Object.values(AGENCY_SPOTS)) $(note).hidden = true; pastedAgencies = null; }
 function pasteSay(text, kind) {
-  $("pasteAgencies").hidden = true; pastedAgencies = null;
+  hideAgencies();
   showStatus($("pasteMsg"), text, kind);
+}
+// Code d'agences collé dans l'un ou l'autre champ (un seul traitement) : vérifié par parseShareCode, puis
+// « Ce code contient des agences. Ouvrir les agences », ou l'erreur de la fenêtre (code abîmé, version plus récente).
+async function offerAgencies(code, spot) {
+  const [msg, note] = AGENCY_SPOTS[spot];
+  hideAgencies();
+  const r = (await parseShareCode(code)) || { error: "share.err.broken" };
+  if (r.error) { showStatus($(msg), t(r.error), "err"); return; }
+  showStatus($(msg), "");
+  pastedAgencies = code;
+  $(note).hidden = false;
+  dismissLater($(note), () => { $(note).hidden = true; if (pastedAgencies === code) pastedAgencies = null; });
 }
 async function onPasteCode(e) {
   const field = $("pasteCode"), v = field.value.trim();
@@ -431,12 +446,7 @@ async function onPasteCode(e) {
     await importCode(v);
     return;
   }
-  const r = (await parseShareCode(v)) || { error: "share.err.broken" };
-  if (r.error) { pasteSay(t(r.error), "err"); return; }
-  pasteSay("");
-  pastedAgencies = v;
-  $("pasteAgencies").hidden = false;
-  dismissLater($("pasteAgencies"), () => { $("pasteAgencies").hidden = true; pastedAgencies = null; });
+  await offerAgencies(v, "paste");
 }
 function openAgencies() {
   const code = pastedAgencies;
@@ -446,14 +456,16 @@ function openAgencies() {
   const inTab = () => saved.then(() => chrome.tabs.create({ url: chrome.runtime.getURL("popup.html") }));
   let opening = null;
   try { if (chrome.sidePanel && chrome.sidePanel.open && pasteWindowId !== null) opening = chrome.sidePanel.open({ windowId: pasteWindowId }); } catch (_) { opening = null; }
-  (opening ? opening.catch(inTab) : inTab()).catch(() => pasteSay(t("carnet.code.agenciesError"), "err"));
-  $("pasteAgencies").hidden = true; pastedAgencies = null;
+  const spot = $("setPanel").open ? "pasteMsg" : "bookMsg";
+  (opening ? opening.catch(inTab) : inTab()).catch(() => { hideAgencies(); showStatus($(spot), t("carnet.code.agenciesError"), "err"); });
+  hideAgencies();
 }
 
 function wireShare() {
   $("pasteCode").addEventListener("input", onPasteCode);
   $("pasteCode").addEventListener("change", onPasteCode); // Entrée ou sortie du champ : un texte qui n'est pas un code est dit
   $("pasteAgenciesOpen").addEventListener("click", openAgencies);
+  $("bookAgenciesOpen").addEventListener("click", openAgencies);
   $("setPanel").addEventListener("close", () => { $("pasteCode").value = ""; pasteSay(""); });
   $("exportBtn").addEventListener("click", () => openExport(null));
   $("smCode").addEventListener("click", () => pickShareMenu("code"));

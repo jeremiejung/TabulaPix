@@ -43,6 +43,21 @@ const T = { timeout: 15000 };
 
   // Code d'agences → avis, lien, code en session ; la colonne est ouverte dans le clic.
   const agency = await p.evaluate(async () => (await buildShareCode({ agencyIds: [AGENCIES[0].id] })).code);
+
+  // Champ de recherche du carnet : le même avis et le même lien, dans l'en-tête de la liste (même traitement).
+  await p.fill('#where', agency);
+  await p.waitForSelector('#bookAgencies:not([hidden])', T);
+  check('recherche du carnet : « Ce code contient des agences. Ouvrir les agences » dans l’en-tête, champ vidé', (await p.textContent('#bookAgencies')).replace(/\s+/g, ' ').trim() === 'Ce code contient des agences. Ouvrir les agences'
+    && await p.evaluate(() => document.getElementById('listTop').contains(document.getElementById('bookAgencies'))) && (await p.inputValue('#where')) === '');
+  // Vraie colonne : elle s'ouvre, reprend le code, et le mode retenu (fenêtre) ne change pas : ce n'est pas un choix de l'utilisateur.
+  await sw.evaluate(() => chrome.storage.local.set({ preferredMode: 'popup' }));
+  await p.click('#bookAgenciesOpen');
+  await waitStorage(sw, 'agencyPendingCode', (v) => v === undefined, { area: 'session' });
+  const sp = await sw.evaluate(async () => { await new Promise((r) => setTimeout(r, 500)); return { n: (await chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] })).length, mode: (await chrome.storage.local.get('preferredMode')).preferredMode }; });
+  check('« Ouvrir les agences » : la colonne s’ouvre et reprend le code, le mode retenu reste « fenêtre »', sp.n === 1 && sp.mode === 'popup', JSON.stringify(sp));
+  await p.evaluate(async () => { const w = await chrome.windows.getCurrent(); await chrome.sidePanel.close({ windowId: w.id }); });
+  await sw.evaluate(async () => { for (let i = 0; i < 40 && (await chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] })).length; i++) await new Promise((r) => setTimeout(r, 50)); });
+
   await p.click('#setBtn'); await p.waitForSelector('#setPanel[open]', T);
   await p.evaluate(() => { window.__sp = []; const open = (o) => { window.__sp.push(o); return Promise.resolve(); }; try { chrome.sidePanel.open = open; } catch (_) {} if (chrome.sidePanel.open !== open) Object.defineProperty(chrome.sidePanel, 'open', { value: open, configurable: true }); });
   await p.fill('#pasteCode', agency);

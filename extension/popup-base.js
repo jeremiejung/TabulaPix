@@ -55,7 +55,9 @@ if (!isPopup) document.documentElement.classList.add("panel");
 // elle retient elle-même la colonne comme mode de l'icône. Pas la popup : Chrome la ferme
 // dès que la colonne s'ouvre, avant qu'elle ait pu l'enregistrer.
 const isSidePanel = !isPopup && !chrome.extension.getViews({ type: "tab" }).includes(window);
-if (isSidePanel) chrome.storage.local.set({ preferredMode: "panel" }).catch(() => {});
+// Sauf si elle s'ouvre pour reprendre un code d'agences collé dans le carnet (AGENCY_PENDING_KEY, lu avant qu'il soit
+// retiré) : ce n'est pas un choix de mode.
+if (isSidePanel) chrome.storage.session.get(AGENCY_PENDING_KEY).then((d) => { if (d[AGENCY_PENDING_KEY] === undefined) return chrome.storage.local.set({ preferredMode: "panel" }); }).catch(() => {});
 
 // L'identifiant de la fenêtre est lu dès l'ouverture : Chrome n'autorise
 // l'ouverture du panneau que directement dans le clic.

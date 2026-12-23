@@ -156,7 +156,7 @@ async function openCarnet(ctx, id, errs, setup) {
   // Code d'agences collé dans le champ de recherche : où le coller, pas de recherche.
   await b.fill('#where', 'TabulaPix:1:H4sIAAAAAAAAA6tWSs7PS8lMz');
   await b.waitForTimeout(200);
-  check('code d’agences collé dans le carnet : « collez-le dans la recherche de TabulaPix », champ vidé', /Ce code contient des agences : collez-le dans la recherche de TabulaPix \(icône de l'extension\)\./.test(await b.textContent('#bookMsg')) && await b.inputValue('#where') === '' && !(await b.evaluate(() => document.getElementById('importDialog').open)));
+  check('code d’agences tronqué collé dans le carnet : « incomplet ou abîmé » (message de la fenêtre), champ vidé', /Ce code de partage est incomplet ou abîmé/.test(await b.textContent('#bookMsg')) && await b.inputValue('#where') === '' && !(await b.evaluate(() => document.getElementById('importDialog').open)));
 
   // Trop de fiches pour un code : dit, avec le fichier en recours.
   await b.evaluate(async () => {

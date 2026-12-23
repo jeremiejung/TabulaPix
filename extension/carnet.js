@@ -1548,7 +1548,7 @@ function wire() {
     e.stopImmediatePropagation();
     $("where").value = "";
     renderTyping();
-    if (agences) { say(t("carnet.code.agencies"), "err"); return; }
+    if (agences) { offerAgencies(v, "list"); return; } // avis et « Ouvrir les agences », comme dans les Réglages
     importCode(v).then((done) => { if (!done) say(t("carnet.code.broken"), "err"); });
   }, true);
   $("where").addEventListener("input", renderTyping);
