@@ -147,7 +147,7 @@
       "name": "Where are my photographers' entries kept?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "On your computer, in Chrome, encrypted. No entry is sent to a server. The encryption is strong: a widely used standard, with a key derived from your passphrase by a method that makes trying passphrases in bulk slow and costly. This protection is only as good as the passphrase: choose a long one. The passphrase is stored nowhere. If you forget it, there is no recovery (see forgotten passphrase). The address book is optional and off by default. It locks after 1 hour of inactivity (adjustable), when its tab is closed, or with “Lock”. It only leaves if you export it: “Export…” creates an encrypted file, with its own passphrase to send separately. The full configuration export can also include it, still encrypted. Agency share codes never contain it. Technical detail: AES-256-GCM; key derived from the passphrase by Argon2id (64 MiB of memory). Before locking, reloading the page does not ask for the passphrase again: the key stays in Chrome's session memory, never on disk."
+        "text": "On your computer, in Chrome, encrypted. No entry is sent to a server. The encryption is strong: a widely used standard, with a key derived from your passphrase by a method that makes trying passphrases in bulk slow and costly. This protection is only as good as the passphrase: choose a long one. The passphrase is stored nowhere. If you forget it, there is no recovery (see forgotten passphrase). The address book is optional and off by default. It locks after 1 hour of inactivity (adjustable), when its tab is closed, or with “Lock”. It only leaves if you export it: “Export…” creates an encrypted file, with its own passphrase to send separately. The full configuration export can also include it, still encrypted. Agency share codes never contain it. Technical detail: AES-256-GCM encryption, the standard encryption method, the one that also protects https connections; key derived from the passphrase by Argon2id (64 MiB of memory). Before locking, reloading the page does not ask for the passphrase again: the key stays in Chrome's session memory, never on disk."
       }
     },
     {
@@ -155,7 +155,7 @@
       "name": "I'm a photographer: what does the address book keep about me?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "What the picture editor wrote down, encrypted, on their computer. Nothing is sent to TabulaPix, which has no server. The possible fields: last name, first name, email, phone, places, website, links and notes. There is no field for a postal address. A place is a city and its country, or a whole country; the point on the map is the city's. It is more precise in only two cases: the picture editor places the point by hand (“Place on the map”), or an imported contact card already held coordinates. Notes are free text: they hold whatever the picture editor writes there. It is the same kind of information as in their phone contacts, which often say more, such as a full address. Here, everything is encrypted with a passphrase: it is not less protected. Your entry only leaves if that person shares it, with a code, a file or a contact card. Otherwise, only the location of your place can leave, roughly and without your name: the map server sees the area shown when your entry is opened, and “Directions” sends that point to openstreetmap.org, only on click. Technical detail: the encryption is described in “Where are my photographers' entries kept”."
+        "text": "What the picture editor wrote down, encrypted, on their computer. Nothing is sent to TabulaPix, which has no server. The possible fields: last name, first name, email, phone, places, website, links and notes. There is no field for a postal address. A place is a city and its country, or a whole country; the point on the map is the city's. It is more precise in only two cases: the picture editor places the point by hand (“Place on the map”), or an imported contact card already held coordinates. Notes are free text: they hold whatever the picture editor writes there. It is the same kind of information as in their phone contacts. Here, everything is encrypted with a passphrase. Your entry only leaves if that person shares it, with a code, a file or a contact card. Otherwise, only the location of your place can leave, roughly and without your name: the map server sees the area shown when your entry is opened, and “Directions” sends that point to openstreetmap.org, only on click. Technical detail: the encryption is described in “Where are my photographers' entries kept”."
       }
     },
     {
@@ -188,6 +188,14 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Yes, but it does not sync by itself. On the first computer, “Export…”, in the address book settings, creates an encrypted file. On the second, “Import…” reads it, with the export's passphrase, and shows what will change. “Add” keeps your entries and brings in what is missing. For an entry found on both sides, the most recently modified one wins. “Add” removes nothing: an entry deleted on one side stays on the other. Do it again whenever you want to bring both up to date."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How is the distance worked out?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "As the crow flies: in a straight line, from the place searched to the entry's place. It is the red dashed line drawn on the map when you hover over an entry. For a whole country, the distance starts from its capital and shows with “≈”. For the real road trip, with its duration, click “Directions”: car directions open on openstreetmap.org, in a tab."
       }
     },
     {
@@ -332,14 +340,14 @@
         <li>The address book is optional and off by default. It locks after 1 hour of inactivity (adjustable), when its tab is closed, or with “Lock”.</li>
         <li>It only leaves if you export it: “Export…” creates an encrypted file, with its own passphrase to send separately. The full configuration export can also include it, still encrypted. Agency share codes never contain it.</li>
       </ul>
-      <p class="faq-tech">Technical detail: AES-256-GCM; key derived from the passphrase by Argon2id (64 MiB of memory). Before locking, reloading the page does not ask for the passphrase again: the key stays in Chrome's session memory, never on disk.</p>
+      <p class="faq-tech">Technical detail: AES-256-GCM encryption, the standard encryption method, the one that also protects https connections; key derived from the passphrase by Argon2id (64 MiB of memory). Before locking, reloading the page does not ask for the passphrase again: the key stays in Chrome's session memory, never on disk.</p>
       <h3 id="photographe">I&#x27;m a photographer: what does the address book keep about me?</h3>
       <p><b>What the picture editor wrote down, encrypted, on their computer. Nothing is sent to TabulaPix, which has no server.</b></p>
       <ul>
         <li>The possible fields: last name, first name, email, phone, places, website, links and notes. There is no field for a postal address.</li>
         <li>A place is a city and its country, or a whole country; the point on the map is the city's. It is more precise in only two cases: the picture editor places the point by hand (“Place on the map”), or an imported contact card already held coordinates.</li>
         <li>Notes are free text: they hold whatever the picture editor writes there.</li>
-        <li>It is the same kind of information as in their phone contacts, which often say more, such as a full address. Here, everything is encrypted with a passphrase: it is not less protected.</li>
+        <li>It is the same kind of information as in their phone contacts. Here, everything is encrypted with a passphrase.</li>
         <li>Your entry only leaves if that person shares it, with a code, a file or a contact card. Otherwise, only the location of your place can leave, roughly and without your name: the map server sees the area shown when your entry is opened, and “Directions” sends that point to openstreetmap.org, only on click.</li>
       </ul>
       <p class="faq-tech">Technical detail: the encryption is described in “<a href="#carnet">Where are my photographers' entries kept</a>”.</p>
@@ -374,6 +382,13 @@
         <li>On the second, “Import…” reads it, with the export's passphrase, and shows what will change.</li>
         <li>“Add” keeps your entries and brings in what is missing. For an entry found on both sides, the most recently modified one wins.</li>
         <li>“Add” removes nothing: an entry deleted on one side stays on the other. Do it again whenever you want to bring both up to date.</li>
+      </ul>
+      <h3 id="distance">How is the distance worked out?</h3>
+      <p><b>As the crow flies: in a straight line, from the place searched to the entry's place.</b></p>
+      <ul>
+        <li>It is the red dashed line drawn on the map when you hover over an entry.</li>
+        <li>For a whole country, the distance starts from its capital and shows with “≈”.</li>
+        <li>For the real road trip, with its duration, click “Directions”: car directions open on openstreetmap.org, in a tab.</li>
       </ul>
       <h3 id="hors-connexion">Does the address book work offline?</h3>
       <p><b>Yes, except for the map tiles.</b></p>
