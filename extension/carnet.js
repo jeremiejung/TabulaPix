@@ -612,6 +612,22 @@ function paintReach() {
   const cur = cards.find((li) => li.dataset.id === currentCard) || cards[0];
   for (const li of cards) setReach(li, li === cur);
 }
+// Mots des onglets : sur chaque fiche dont la rangée les tient, nom entier ; sinon icônes seules. Une image après la
+// demande : tout est écrit (mots montrés), puis lu en une passe, puis les fiches trop justes repassent en icônes.
+let tabsFrame = 0;
+function fitTabs() {
+  if (tabsFrame) return;
+  tabsFrame = requestAnimationFrame(() => {
+    tabsFrame = 0;
+    const cards = [...$("people").querySelectorAll(":scope > li.card")];
+    for (const li of cards) li.classList.add("tabs-labels");
+    const tight = cards.filter((li) => {
+      const tabs = li.querySelector(".card-tabs"), box = tabs.getBoundingClientRect();
+      return !box.width || tabs.lastElementChild.getBoundingClientRect().right > box.right + 0.5;
+    });
+    for (const li of tight) li.classList.remove("tabs-labels");
+  });
+}
 
 function row(p) {
   const li = document.createElement("li");
@@ -646,7 +662,7 @@ function row(p) {
       tab.setAttribute("aria-label", t("carnet.tab.places"));
       tab.title = n;
     } else {
-      // Contacts, Réseaux, Notes : une icône ; le mot (nom accessible) ne se montre que si la colonne est assez large.
+      // Contacts, Réseaux, Notes : une icône ; le mot (nom accessible) ne se montre que si la rangée le tient (fitTabs).
       const label = document.createElement("span");
       label.className = "tab-label"; label.textContent = t("carnet.tab." + id);
       tab.append(tabIcon(id), label);
@@ -844,6 +860,7 @@ function render(pinsLater = false) {
   if (!people.length) { selecting = false; selected.clear(); }
   paintSelection();
   paintReach();
+  fitTabs();
   if (undo) ul.insertBefore(undoRow(), ul.children[Math.min(undo.index, ul.children.length)] || null);
   const total = people.length, n = list.length;
   const countKey = (k) => (k === 0 ? t("carnet.count.zero") : k === 1 ? t("carnet.count.one") : t("carnet.count.many", { n: k }));
@@ -1667,6 +1684,7 @@ function wire() {
   });
   $("addBtn").addEventListener("click", () => openForm(null));
   wireListKeys();
+  new ResizeObserver(fitTabs).observe($("people")); // largeur de la liste (poignée, fenêtre, formulaire refermé)
   $("selBtn").addEventListener("click", () => setSelecting(!selecting));
   // Hauteur de l'en-tête collant de la liste : ce qui prend le focus défile sous lui, pas dessous (scroll-padding, carnet.css).
   new ResizeObserver(([e]) => document.documentElement.style.setProperty("--list-top-h", `${Math.round(e.borderBoxSize[0].blockSize)}px`)).observe($("listTop"));
