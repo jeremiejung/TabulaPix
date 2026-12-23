@@ -125,10 +125,11 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 .origin .link::after { content: ""; position: absolute; inset: -4px -4px; } /* « Retirer » : 17 px de haut à l'œil, 25 px au clic */
 
 /* En-tête de la liste : comme celui de la fenêtre, il reste en haut pendant que les fiches défilent (dans la colonne ;
-   sous 860 px, en haut de la page), sur le fond de la page, fermé par le filet épais. Pendant la modification d'une
+   sous 860 px, en haut de la page), sur le fond de la page ; dès que les fiches passent dessous, le filet et l'ombre de
+   l'en-tête de la fenêtre le ferment (pix-sticky). Pendant la modification d'une
    fiche (#listBar caché), il redevient un simple champ, et le titre du formulaire colle à sa place. */
-.list-top { position: sticky; top: -12px; z-index: 5; margin: -12px 0 0; padding: 12px 0 8px; background: var(--paper); border-bottom: 2px solid var(--ink); box-shadow: -16px 0 0 var(--paper), 16px 0 0 var(--paper); } /* côtés couverts jusqu'au bord de la colonne ; le filet garde la largeur du contenu */
-.list-top:has(> #listBar[hidden]) { position: static; padding-bottom: 0; border-bottom: 0; }
+.list-top { position: sticky; top: -12px; z-index: 5; margin: -12px -16px 0; padding: 12px 16px 8px; background: var(--paper); } /* de bord à bord de la colonne, comme l'en-tête de la fenêtre ; filet et ombre une fois collé : pix-sticky (pix.css) */
+.list-top:has(> #listBar[hidden]) { position: static; padding-bottom: 0; box-shadow: none; }
 .side:has(> #listPane:not([hidden])):not(:has(.list-top :focus)) { scroll-padding-top: calc(var(--list-top-h, 120px) + 8px); } /* une fiche qui prend le focus n'est pas cachée sous l'en-tête */
 /* Compte à gauche, puis les pastilles « Sélectionner » et « + Ajouter une fiche » (celles de la fenêtre) ; trop étroit :
    les deux pastilles passent ensemble à la ligne. */
@@ -139,7 +140,7 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 /* Fiche en dossier : les dossiers d'agences de la fenêtre (pix-folder / pix-folder-head de pix.css : même gris neutre,
    mêmes teintes 7 % / 20 %, même escalier au coin haut-droit, sans rouge). Rangée d'onglets dans l'en-tête ; l'onglet
    ouvert prend la teinte du corps, comme rattaché. La rangée sert à lire ; les actions sont dans la colonne de droite du corps. */
-#people > li.card { margin: 10px 0 0; }
+#people > li.card { margin: var(--pix-fold-gap) 0 0; } /* l'écart des dossiers de la fenêtre (pix.css) */
 #people > li.card { cursor: pointer; } /* un clic montre ses lieux sur la carte */
 /* Survol ou focus d'une fiche, ou survol de son marqueur : les deux pixels rouges s'allument au coin de l'en-tête,
    comme au survol d'un dossier d'agences dans la fenêtre (#list .group:hover > .group-head de popup.css). */

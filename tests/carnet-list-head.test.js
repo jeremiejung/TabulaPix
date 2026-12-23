@@ -30,11 +30,12 @@ const T = { timeout: 15000 };
   const order = await p.evaluate(() => [...document.querySelectorAll('#listTop button, #listTop input')].filter((e) => e.offsetParent).map((e) => e.id));
   check('ordre du clavier : champ, Sélectionner, Ajouter', JSON.stringify(order) === JSON.stringify(['where', 'selBtn', 'addBtn']), JSON.stringify(order));
 
-  const pos = () => p.evaluate(() => ({ where: document.getElementById('where').getBoundingClientRect().top, add: document.getElementById('addBtn').getBoundingClientRect().top, rule: getComputedStyle(document.getElementById('listTop')).borderBottomWidth, firstCard: document.querySelector('#people li[data-id]').getBoundingClientRect().top, side: document.querySelector('.side').scrollTop, y: scrollY }));
+  const pos = () => p.evaluate(() => ({ where: document.getElementById('where').getBoundingClientRect().top, add: document.getElementById('addBtn').getBoundingClientRect().top, rule: getComputedStyle(document.getElementById('listTop')).boxShadow, stuck: document.getElementById('listTop').classList.contains('stuck'), firstCard: document.querySelector('#people li[data-id]').getBoundingClientRect().top, side: document.querySelector('.side').scrollTop, y: scrollY }));
   const a0 = await pos();
   await p.evaluate(() => { document.querySelector('.side').scrollTop = 500; }); await p.waitForTimeout(100);
   const a1 = await pos();
-  check('côte à côte : la liste défile dans sa colonne, l’en-tête reste en place (sans saut), filet épais dessous', a1.side > 0 && a1.where === a0.where && a1.add === a0.add && a1.firstCard < a0.firstCard && a0.rule === '2px', JSON.stringify({ a0, a1 }));
+  check('côte à côte : la liste défile dans sa colonne, l’en-tête reste en place (sans saut), filet épais dessous', a1.side > 0 && a1.where === a0.where && a1.add === a0.add && a1.firstCard < a0.firstCard, JSON.stringify({ a0, a1 }));
+  check('côte à côte : au repos pas de filet ; une fois les fiches dessous, le filet et l’ombre de l’en-tête de la fenêtre (pix-sticky)', !a0.stuck && a0.rule === 'none' && a1.stuck && /0px 1px 0px.*0px 6px 10px -8px/.test(a1.rule), JSON.stringify({ r0: a0.rule, r1: a1.rule }));
   const covered = await p.evaluate(() => { const r = document.getElementById('addBtn').getBoundingClientRect(); return document.elementFromPoint(r.left + 5, r.top + r.height / 2)?.id; });
   check('côte à côte : l’en-tête passe devant les fiches', covered === 'addBtn', covered);
 
@@ -52,7 +53,7 @@ const T = { timeout: 15000 };
   const b0 = await pos();
   await p.evaluate(() => window.scrollTo(0, 600)); await p.waitForTimeout(100);
   const b1 = await pos();
-  check('360 px : la page défile, l’en-tête reste en haut de l’écran', b1.y > 0 && b1.where >= 0 && b1.where <= 16 && b1.add > b1.where && b1.add < 120 && b0.where > b1.where, JSON.stringify({ b0, b1 }));
+  check('360 px : la page défile, l’en-tête reste en haut de l’écran', b1.y > 0 && b1.where >= 0 && b1.where <= 16 && b1.add > b1.where && b1.add < 120 && b0.where > b1.where && b1.stuck, JSON.stringify({ b0, b1 }));
   const covered2 = await p.evaluate(() => { const r = document.getElementById('where').getBoundingClientRect(); return document.elementFromPoint(r.left + 20, r.top + r.height / 2)?.id; });
   check('360 px : le champ reste visible devant les fiches', covered2 === 'where', covered2);
 

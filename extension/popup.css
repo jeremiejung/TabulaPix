@@ -101,7 +101,7 @@ li .hint { margin-left: auto; padding: 1px 7px; font-size: 12px; color: var(--mu
 /* Dossiers : un bloc teinté de la couleur du dossier */
 #list > li.group { display: block; }
 #list .group { --fc: var(--c-gray); }
-#list .group:not(.root) { margin: 0 0 6px; } /* teinte, coins et escalier : pix-folder (pix.css) */
+#list .group:not(.root) { margin: 0 0 var(--pix-fold-gap); } /* teinte, coins et escalier : pix-folder (pix.css) */
 #list .group:not(.root) input[type=checkbox] { accent-color: var(--fc); }
 .group-head { display: flex; align-items: center; gap: 2px; min-height: 32px; padding: 0 8px 0 2px; } /* teinte et coins : pix-folder-head (pix.css) */
 .group.collapsed > .group-head { border-radius: var(--r-block) 0 0 var(--r-block); } /* replié : l'en-tête est tout le dossier */
@@ -271,7 +271,7 @@ html.organizing #go > .go-paused { display: inline; }
    haut quand la liste défile. Il couvre la marge du haut du corps de page ;
    un filet apparaît dessous dès que la liste passe derrière. */
 .masthead { position: sticky; top: 0; z-index: 5; margin: -12px -12px 0; padding: 12px 12px 8px; background: Canvas; }
-.masthead.stuck { box-shadow: 0 1px 0 var(--line), 0 6px 10px -8px color-mix(in srgb, CanvasText 35%, transparent); }
+/* Filet et ombre de l'en-tête collé (.stuck) : pix-sticky (pix.css), le même que celui de la liste du carnet. */
 /* Ce qui reçoit le focus ou est mis en avant n'est pas caché sous l'en-tête. */
 /* Pas quand le focus est dans l'en-tête lui-même (toujours visible) : sinon Chrome croit le
    champ des mots-clés caché sous l'en-tête et fait remonter la liste à chaque frappe. */

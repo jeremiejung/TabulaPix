@@ -1563,6 +1563,13 @@ function wire() {
   $("selBtn").addEventListener("click", () => setSelecting(!selecting));
   // Hauteur de l'en-tête collant de la liste : ce qui prend le focus défile sous lui, pas dessous (scroll-padding, carnet.css).
   new ResizeObserver(([e]) => document.documentElement.style.setProperty("--list-top-h", `${Math.round(e.borderBoxSize[0].blockSize)}px`)).observe($("listTop"));
+  // Filet et ombre sous l'en-tête dès que les fiches passent dessous (pix-sticky, pix.css), comme dans la fenêtre :
+  // côte à côte, la colonne a défilé ; sous 860 px, la page a défilé jusqu'à coller l'en-tête en haut.
+  const markStuck = () => $("listTop").classList.toggle("stuck", narrowMq.matches ? scrollY > 0 && $("listTop").getBoundingClientRect().top < 1 : $("listCol").scrollTop > 0);
+  $("listCol").addEventListener("scroll", markStuck, { passive: true });
+  addEventListener("scroll", markStuck, { passive: true });
+  narrowMq.addEventListener("change", markStuck);
+  markStuck();
   $("selShare").addEventListener("click", () => shareNow(selectedIds()));
   $("personForm").addEventListener("submit", onSave);
   $("pfCancel").addEventListener("click", () => closeForm());

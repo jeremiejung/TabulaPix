@@ -21,6 +21,7 @@
   --pix-line: color-mix(in srgb, CanvasText 28%, Canvas); /* bord du champ principal */
   --pix-focus: CanvasText;     /* focus : le bord passe à l'encre (un contour serait coupé par l'escalier) */
   --pix-fc: #7b8089;           /* gris neutre des dossiers (--c-gray de la fenêtre) */
+  --pix-fold-gap: 6px;         /* écart entre deux dossiers (fenêtre) ou deux fiches (carnet) */
   --pix-grow: 180ms;           /* hauteur d'un dossier qui s'ouvre ou change d'onglet (animateHeight, shared.js) */
   --pix-ease: cubic-bezier(.2, .7, .2, 1); /* la courbe du chevron d'un dossier */
   /* Jetons communs à la fenêtre et au carnet : arrondis, couleurs d'état (≥ 4,5:1 sur les deux fonds), icône d'erreur. */
@@ -69,6 +70,10 @@ input.pix-field:focus, input.pix-field:focus-visible { outline: none; border-col
 .sel-pill { flex: none; display: block; align-items: center; gap: 4px; max-width: 100%; height: 26px; padding: 0 10px; box-sizing: border-box; font: 600 12px/24px system-ui, sans-serif; color: inherit; background: var(--pill-bg, Canvas); border: 1px solid color-mix(in srgb, CanvasText 28%, transparent); border-radius: 999px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sel-pill:not([aria-pressed="true"], :disabled):hover { background: color-mix(in srgb, CanvasText 7%, var(--pill-bg, Canvas)); }
 .sel-pill.add { border-style: dashed; color: var(--muted, color-mix(in srgb, CanvasText 64%, Canvas)); }
+
+/* En-tête collant (fenêtre : la recherche ; carnet : l'en-tête de la liste) : sur le fond de la page ; dès que le contenu
+   passe dessous (.stuck, posé par la page), un filet d'encre à 16 % et une ombre courte le séparent, dans les deux thèmes. */
+.pix-sticky.stuck { box-shadow: 0 1px 0 color-mix(in srgb, CanvasText 16%, transparent), 0 6px 10px -8px color-mix(in srgb, CanvasText 35%, transparent); }
 
 /* Boîte (fenêtre de dialogue, écran de verrou) : coins droits, le coin haut-droit découpé en escalier,
    sans rouge ; ses marches sont redessinées dans la couleur du bord (--pix-edge-c, bord de 1 px).
