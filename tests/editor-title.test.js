@@ -1,12 +1,9 @@
 // Titre de l'éditeur d'agence : le nom de l'agence modifiée se lit en entier (le titre
 // passe à la ligne au lieu d'être coupé par « … »), en popup comme dans une colonne étroite.
-const { chromium } = require('playwright');
+const { check, launch } = require('./helpers');
 const [EXT, OUT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT);
   await sw.evaluate(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done' }));
   for (const [w, panel, zoom] of [[360, false, 1], [240, true, 1]]) {
     const p = await ctx.newPage(); await p.setViewportSize({ width: w, height: 600 });

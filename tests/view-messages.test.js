@@ -1,12 +1,9 @@
 // Changer de vue (recherche ↔ options ↔ ajout) : les messages de la vue quittée sont
 // tenus pour lus et ne reviennent pas au retour, même si leur délai n'était pas écoulé.
-const { chromium } = require('playwright');
+const { check, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT);
   await sw.evaluate(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done' }));
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li');

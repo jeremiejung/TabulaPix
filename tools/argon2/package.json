@@ -1,0 +1,13 @@
+{
+  "name": "tabulapix-argon2-tools",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Copie le module argon2 de hash-wasm (MIT) dans extension/vendor/hash-wasm/ (hors extension, jamais livré).",
+  "scripts": {
+    "vendor": "node vendor-argon2.js"
+  },
+  "devDependencies": {
+    "hash-wasm": "4.13.0"
+  },
+  "license": "ISC"
+}

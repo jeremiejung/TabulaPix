@@ -1,13 +1,10 @@
 // Dossier livré ajouté par une mise à jour (Services presse, Moteurs de recherche) :
 // créé chez l'utilisateur existant avec ses nouvelles agences, ou ses agences vont
 // dans son dossier du même nom ; jamais recréé s'il l'a supprimé ensuite.
-const { chromium } = require('playwright');
+const { check, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT);
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li');
   // Utilisateur de la 3.11.3 : ses dossiers (un renommé, un supprimé), agences d'alors vues.

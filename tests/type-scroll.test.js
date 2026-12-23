@@ -1,13 +1,10 @@
 // Taper des mots-clés en bas de la liste : la liste ne remonte pas à chaque frappe
 // (la marge sous l'en-tête collant ne s'applique pas au champ, qui est dans l'en-tête).
 // Une case de la liste qui reçoit le focus n'est toujours pas cachée sous l'en-tête.
-const { chromium } = require('playwright');
+const { check, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT);
   await sw.evaluate(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done' }));
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.setViewportSize({ width: 360, height: 500 });

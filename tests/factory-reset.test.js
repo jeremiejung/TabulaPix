@@ -1,11 +1,8 @@
 // Configuration d'usine : ce qui sera effacé d'abord, export possible, annulation ; import Remplacer : « Exporter d'abord ».
-const { chromium } = require('playwright');
+const { check, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, acceptDownloads: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT, { acceptDownloads: true });
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done',
     customAgencies: [{ id: 'custom-abcd', name: 'Photothèque', url: 'https://photos.example.net/s?q={q}' }],
     selections: [{ id: 's-1', name: 'Forfait', agencies: ['reuters', 'afp'] }, { id: 's-2', name: 'Sport', agencies: ['afp'] }] })));
@@ -39,6 +36,18 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   check('import annulé : les options reviennent', await p.evaluate(() => !settingsView.classList.contains('importing') && getComputedStyle(document.getElementById('backupTitle')).display !== 'none'));
   // Tout effacer
   await p.click('#factoryBtn'); await p.waitForTimeout(200);
+  // Un carnet apparaît pendant que la boîte est ouverte (autre onglet) : le clic demande d'abord le mot.
+  await sw.evaluate(() => chrome.storage.local.set({ carnet: { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAAAAAAAAAAAAAAAAAAAAA==' }, cipher: { name: 'AES-GCM', iv: 'AAAAAAAAAAAAAAAA' }, data: 'AAAAAAAAAAAAAAAAAAAAAA==' } }));
+  await p.click('#factoryOk'); await p.waitForTimeout(300);
+  check('carnet apparu entre-temps : rien d’effacé, le mot est demandé', await p.evaluate(() => !document.getElementById('factoryWordLine').hidden && document.getElementById('factoryOk').disabled) && (await sw.evaluate(async () => 'carnet' in await chrome.storage.local.get(null))));
+  // Changement de langue pendant que la boîte est ouverte : consigne et mot attendu suivent.
+  await p.evaluate(() => { LANG = 'en'; applyI18n(); });
+  check('changement de langue : « To confirm, type DELETE: », DELETE accepté', (await p.textContent('#factoryWordLabel')) === 'To confirm, type DELETE:' && await (async () => { await p.fill('#factoryWord', 'delete'); return !(await p.isDisabled('#factoryOk')); })());
+  await p.evaluate(() => { LANG = 'fr'; applyI18n(); });
+  await sw.evaluate(() => chrome.storage.local.remove('carnet'));
+  await p.click('#factoryCancel'); await p.waitForTimeout(100);
+  await p.click('#factoryBtn'); await p.waitForTimeout(200);
+  check('usine sans carnet : pas de mot à taper, « Tout effacer » actif', !(await p.isVisible('#factoryWord')) && !(await p.isDisabled('#factoryOk')));
   await Promise.all([p.waitForEvent('load').catch(() => {}), p.click('#factoryOk')]);
   await p.waitForTimeout(800);
   const after = await sw.evaluate(async () => Object.keys(await chrome.storage.local.get(null)));

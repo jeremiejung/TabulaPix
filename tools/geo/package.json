@@ -1,0 +1,10 @@
+{
+  "name": "tabulapix-geo-tools",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Génère extension/data/places.js depuis GeoNames cities500 (hors extension, jamais livré). Aucune dépendance.",
+  "scripts": {
+    "build": "node build-places.js"
+  },
+  "license": "ISC"
+}

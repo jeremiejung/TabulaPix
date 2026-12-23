@@ -10,6 +10,7 @@ TabulaPix est une extension Chrome (Manifest V3) en HTML/JavaScript simple : auc
 
 - `extension/manifest.json` : nom, version, autorisations.
 - `extension/config.js` : agences fournies (`AGENCIES`), dossiers livrés (`FOLDERS`) et options propres à une rédaction (`OPTIONS`) ; les champs sont décrits dans les commentaires en tête du fichier.
+- `extension/pix.css` : le coin en pixels (escalier, pixels rouges, boîtes découpées), la sélection de texte et la croix de recherche neutres, partagés par `popup.html` et `carnet.html` et chargés après leur propre feuille.
 - `extension/popup.html`, `popup.css` et les scripts `popup-*.js` : l'interface (popup et colonne latérale), éditeur et options compris. Les scripts se partagent les mêmes variables globales et sont chargés dans l'ordre de `popup.html` : `popup-base.js` (éléments communs, langue, vue Options, messages, suppression annulable), `popup-editor.js` (éditeur d'agence), `popup-folders.js` (dossiers), `popup-backup.js` (sauvegarde, import et sa confirmation, codes de partage, configuration d'usine), `popup-status.js` (lignes sous la recherche, groupes d'onglets), `popup-urls.js` (adresses de recherche, ordre, icônes), `popup-rows.js` (mode Modifier, ligne d'une agence), `popup-permissions.js` (autorisations de sites), `popup-list.js` (dossiers, rendu de la liste, glisser-déposer, cases), `popup-selections.js` (sélections enregistrées), `popup-main.js` (recherche et démarrage, en dernier). Un fichier ne doit rien exécuter au chargement qui dépende d'un fichier chargé après lui.
 - `extension/background.js` : ouverture des onglets, remplissage des champs de recherche, bandeau de repérage, connexion aux agences, groupes d'onglets.
 - `extension/shared.js` : partagé par les deux (vérification des agences, modifications appliquées aux agences fournies, fichier de configuration).
@@ -19,6 +20,8 @@ TabulaPix est une extension Chrome (Manifest V3) en HTML/JavaScript simple : auc
 - `store/` : éléments de la fiche du Chrome Web Store.
 - `docs/` : le site [tabulapix.com](https://tabulapix.com), en HTML/CSS statique servi par GitHub Pages (français à `/`, anglais à `/en/`, polices hébergées avec le site, ni statistiques ni cookies). Son système visuel est décrit dans `DESIGN.md`, les faits produit dans `PRODUCT.md`. On y trouve aussi `robots.txt`, `sitemap.xml` (les deux pages, avec leurs équivalents dans l'autre langue) et `404.html`.
 - `tests/` : tests Playwright de l'extension (voir « Tests » plus bas).
+- `tools/geo/` : construit `extension/data/places.js` (lieux du carnet) depuis GeoNames « cities500 » (CC BY 4.0) : `cd tools/geo && node build-places.js`. Le fichier source est épinglé par son SHA-256 dans `tools/geo/cities500.sha256` et téléchargé dans `tools/geo/.cache/` (ignoré par git). GeoNames régénère ce fichier chaque jour : reconstruire à partir d'un nouveau téléchargement demande de mettre à jour le hash (le script indique la marche à suivre), puis de relire le diff et de lancer `node tests/run.js carnet-geo`. Pour forcer un nouveau téléchargement, supprimez `tools/geo/.cache/cities500.zip` et relancez. Le zip épinglé ne peut pas être téléchargé une seconde fois (GeoNames ne garde que la version du jour) : gardez une copie du cache pour reconstruire exactement le même `places.js`. Les exonymes FR/EN sont dans `tools/geo/exonyms.js`.
+- `tools/phone/` : copie `libphonenumber-js` (MIT ; ses données de numéros viennent de libphonenumber de Google, Apache 2.0), version épinglée exactement dans `tools/phone/package.json`, dans `extension/vendor/libphonenumber/` (`libphonenumber-min.js`, le paquet « min » pour navigateur qui expose le global `libphonenumber`, environ 175 Ko, avec `LICENSE` et `VERSION`), chargé seulement par la page du carnet : `cd tools/phone && npm ci --ignore-scripts && node vendor-phone.js`. Le fichier copié est épinglé par son SHA-256 dans `tools/phone/libphonenumber-min.sha256` ; pour changer de version, modifiez `package.json`, lancez `npm install --ignore-scripts`, puis `node vendor-phone.js --update-hash`, relisez le diff et lancez `node tests/run.js carnet-phone`.
 - `tools/og-image.html` : gabarit des images d'aperçu de lien `docs/assets/og-fr.png` et `og-en.png` (1200 × 630). Il n'est pas publié. Pour les refaire, ouvrez-le dans Chrome en 1200 × 630 (ajoutez `?lang=en` pour l'anglais) et faites une capture d'écran, par exemple avec Playwright.
 - Documentation, en anglais et en français : `README`, `CHANGELOG` (toujours un titre **[Non publié]** en tête), `ROADMAP`, ce fichier ; politique de confidentialité dans `PRIVACY.md`.
 
@@ -35,7 +38,7 @@ Le fichier créé par **Exporter** est du JSON lisible et modifiable :
   "minReaderVersion": 1,
   "contains": ["settings", "agencies", "folders", "selections"],
   "exportedAt": "2026-11-06T10:00:00.000Z",
-  "app": { "name": "TabulaPix", "version": "3.11.20" },
+  "app": { "name": "TabulaPix", "version": "4.0.0" },
   "settings": { "language": "auto", "options": { "pixpalaceSubdomain": "www" }, "tabGroups": { "enabled": false, "collapsed": false } },
   "folders": [{ "id": "f-wire", "name": "Agences filaires", "color": "blue" }],
   "agencies": [
@@ -98,6 +101,7 @@ Les tests chargent l'extension (dossier `extension/`) dans Chromium avec [Playwr
 ```bash
 node tests/run.js              # tous les tests
 node tests/run.js selections   # seulement les fichiers dont le nom contient « selections »
+node tests/run.js --serial     # un fichier après l'autre (par défaut, jusqu'à 4 fichiers en parallèle)
 ```
 
 Il faut Node.js et Playwright avec son Chromium (`npm i -g playwright && npx playwright install chromium`). Un test échoue s'il affiche une ligne « ÉCHEC » ou si la page a des erreurs. Les plus anciens (premier lancement, réouverture, import…) servent surtout de non-régression : ils rejouent un parcours et vérifient qu'aucune erreur n'apparaît. À lancer avant chaque version.
@@ -122,11 +126,11 @@ Les éléments de la fiche (descriptions, justifications des autorisations, inst
 
 1. Choisissez le numéro (voir « Numéros de version ») et inscrivez-le dans `extension/manifest.json`.
 2. Dans `CHANGELOG.md` et `CHANGELOG.fr.md`, ajoutez le titre de la version (numéro, date, « Chrome Web Store ») sous **[Non publié]**, qui reste en tête, vide.
-3. Mettez à jour la version dans l'exemple de fichier de configuration (« Fichier de configuration » plus haut), le nom du paquet dans `store/fiche-chrome-web-store.md`, et, dans `docs/index.html` et `docs/en/index.html`, la version affichée en pied de page et `softwareVersion` dans les données structurées (`application/ld+json`) à la fin du `<head>`.
-4. Fabriquez le paquet depuis le dossier `extension`, sans les sources SVG (25 fichiers) :
+3. Mettez à jour la version dans l'exemple de fichier de configuration (« Fichier de configuration » plus haut), le nom du paquet dans `store/fiche-chrome-web-store.md`, et, dans `docs/index.html` et `docs/en/index.html`, la version affichée en pied de page et `softwareVersion` dans les données structurées (`application/ld+json`) à la fin du `<head>`, et la version en pied de page de `docs/faq/index.html` et `docs/en/faq/index.html`.
+4. Fabriquez le paquet depuis le dossier `extension`, sans les sources SVG ni les images par défaut de Leaflet (marqueurs, calques), que le carnet n'utilise pas (49 fichiers) :
 
    ```bash
-   cd extension && zip -q -X -D -r ../TabulaPix-X.Y.Z.zip . -x '*.svg'
+   cd extension && zip -q -X -D -r ../TabulaPix-X.Y.Z.zip . -x '*.svg' 'vendor/leaflet/images/*'
    ```
 
    Les fichiers `.zip` sont ignorés par git (`.gitignore`).

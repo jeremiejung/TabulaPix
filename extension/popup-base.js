@@ -55,7 +55,9 @@ if (!isPopup) document.documentElement.classList.add("panel");
 // elle retient elle-même la colonne comme mode de l'icône. Pas la popup : Chrome la ferme
 // dès que la colonne s'ouvre, avant qu'elle ait pu l'enregistrer.
 const isSidePanel = !isPopup && !chrome.extension.getViews({ type: "tab" }).includes(window);
-if (isSidePanel) chrome.storage.local.set({ preferredMode: "panel" }).catch(() => {});
+// Sauf si elle s'ouvre pour reprendre un code d'agences collé dans le carnet (AGENCY_PENDING_KEY, lu avant qu'il soit
+// retiré) : ce n'est pas un choix de mode.
+if (isSidePanel) chrome.storage.session.get(AGENCY_PENDING_KEY).then((d) => { if (d[AGENCY_PENDING_KEY] === undefined) return chrome.storage.local.set({ preferredMode: "panel" }); }).catch(() => {});
 
 // L'identifiant de la fenêtre est lu dès l'ouverture : Chrome n'autorise
 // l'ouverture du panneau que directement dans le clic.
@@ -123,17 +125,10 @@ const addMsg = document.getElementById("addMsg");
    erreur (rouge, .err), action réussie (vert, .ok), information (gris).
    Un message bref se déroule en arrivant et se replie après 15 s ; une erreur
    de champ reste jusqu'à la correction, un bilan d'import jusqu'à l'action suivante. */
-const MSG_MS = 15000;
 function flash(text, el, kind) {
   if (el === msg) return showMsg(text, kind || "err"); // sous le bouton de recherche : par défaut, une erreur
-  if (kind && !el.classList.contains("field-err")) el.className = "status" + (kind === "info" ? "" : " " + kind);
-  el.textContent = text;
-  if (el.classList.contains("field-err")) return; // reste jusqu'à la correction
-  clearTimeout(el._msgTimer);
-  unfold(el);
-  // Replié seulement s'il n'a pas été remplacé entre-temps (un bilan écrit après ne disparaît pas).
-  // Un long bilan (ex. import) reste un peu plus, le temps d'être lu.
-  el._msgTimer = setTimeout(() => { if (el.textContent === text) fold(el, () => { if (el.textContent === text) el.textContent = ""; }); }, Math.max(MSG_MS, text.length * 70));
+  if (el.classList.contains("field-err")) { el.textContent = text; return; } // reste jusqu'à la correction
+  showStatus(el, text, kind || undefined);
 }
 
 // Supprime une agence (mode Organiser). Une agence fournie est seulement
@@ -169,67 +164,16 @@ async function deleteAgency(a) {
 let undoMs = UNDO_DEFAULT * 1000; // le temps de remarquer une suppression par mégarde (réglable dans les options)
 const undoSelect = document.getElementById("undoSelect");
 function applyUndoDelay(v) { undoMs = undoDelay(v) * 1000; undoSelect.value = String(undoDelay(v)); }
-chrome.storage.local.get(UNDO_DELAY_KEY).then((d) => applyUndoDelay(d[UNDO_DELAY_KEY]));
-chrome.storage.local.onChanged.addListener((c) => { if (c[UNDO_DELAY_KEY]) applyUndoDelay(c[UNDO_DELAY_KEY].newValue); }); // autre fenêtre, import, configuration d'usine
+watchSetting(UNDO_DELAY_KEY, applyUndoDelay); // autre fenêtre, import, configuration d'usine
 undoSelect.addEventListener("change", () => chrome.storage.local.set({ [UNDO_DELAY_KEY]: Number(undoSelect.value) }));
 
-/* Compte à rebours des annulations (10 s par défaut), montré dans le bouton : « ↶ 10 » sur une
-   jauge qui se vide (la flèche seule si le bouton est réduit à une icône). L'état vit ici, hors de
-   la page (la ligne ou le bouton peut être redessiné). En pause tant que la souris est dessus ou
-   qu'il a le focus clavier. */
-const countdowns = new Map(); // clé → { left, total (ms), onEnd }
-function startCountdown(key, onEnd, ms = undoMs) {
-  countdowns.set(key, { left: ms, total: ms, onEnd });
-  paintCountdowns();
-  if (!cdTimer) { cdLast = performance.now(); cdTimer = setInterval(tickCountdowns, 200); }
-}
-function stopCountdown(key) { countdowns.delete(key); }
-const countdownActive = (key) => countdowns.has(key);
-let cdTimer = null, cdLast = 0;
-function tickCountdowns() {
-  const now = performance.now(), dt = now - cdLast;
-  cdLast = now;
-  for (const [key, c] of [...countdowns]) {
-    const zone = document.querySelector(`[data-cd="${key}"]`)?.closest(".cd-zone, [data-cd]");
-    if (zone && zone.matches(":hover, :focus-visible, :has(:focus-visible)")) continue; // souris dessus ou focus clavier : on attend
-    c.left -= dt;
-    if (c.left <= 0) { countdowns.delete(key); c.onEnd(); }
-  }
-  paintCountdowns();
-  if (!countdowns.size) { clearInterval(cdTimer); cdTimer = null; }
-}
-// Chiffre (secondes restantes) et couleur (du gris foncé du bouton de recherche à l'aspect normal).
-function paintCountdowns() {
-  for (const el of document.querySelectorAll("[data-cd]")) {
-    const c = countdowns.get(el.dataset.cd);
-    if (!c) continue;
-    el.style.setProperty("--cd-p", String(Math.max(0, Math.min(1, c.left / c.total)))); // jauge
-    const n = el.querySelector(".cd-n");
-    if (n) n.textContent = String(Math.max(1, Math.ceil(c.left / 1000)));
-  }
-}
-// Contenu d'un bouton en compte à rebours : « ↶ 10 » ou « ↶ Annuler · 10 ».
-function countdownContent(el, key, label) {
-  el.textContent = "";
-  el.dataset.cd = key;
-  el.classList.add("cd");
-  const arrow = icon("undo"); // flèche dessinée (le caractère ↶ change d'un système à l'autre)
-  arrow.classList.add("cd-arrow");
-  const n = document.createElement("span");
-  n.className = "cd-n";
-  n.setAttribute("aria-hidden", "true");
-  el.append(arrow);
-  if (el.classList.contains("icon")) return paintCountdowns(); // bouton réduit à une icône : la flèche seule, la jauge dit le temps
-  if (label) { const l = document.createElement("span"); l.textContent = label; el.append(l, Object.assign(document.createElement("span"), { className: "cd-sep", textContent: "·", ariaHidden: "true" })); }
-  el.append(n);
-  paintCountdowns();
-}
+/* Compte à rebours des annulations : startCountdown, countdownContent, paintCountdowns… (shared.js). */
 const UNDO_KEYS = ["customAgencies", "checkedAgencies", "agencyOrder", "hiddenAgencies", "agencyFolderOf", "agencyFolders", "removedAgencies", "agencyOverrides"];
 let undo = null; // { label, snapshot, place, restored, timer }
 function offerUndo(label, snapshot, place, restored) {
   if (undo) finishUndo();
   undo = { label, snapshot, place, restored };
-  startCountdown("undo", finishUndo);
+  startCountdown("undo", finishUndo, undoMs);
   applyUndo();
   announce(`${label} ${t("undo.hint", { n: undoMs / 1000 })}`); // délai réglé dans les options
 }
@@ -413,10 +357,18 @@ async function checkedAgencies() {
 }
 
 // Accès rapide : le raccourci réellement défini dans Chrome.
+// Raccourci de TabulaPix ; carnet activé, celui du carnet aussi (aucune touche proposée : « non défini » d'abord).
 async function renderShortcut() {
-  let key = "";
-  try { key = ((await chrome.commands.getAll()).find((c) => c.name === "_execute_action") || {}).shortcut || ""; } catch (_) { /* rien */ }
-  document.getElementById("shortcutText").textContent = t("access.shortcut", { key: key || t("access.none") });
+  let cmds = [];
+  try { cmds = await chrome.commands.getAll(); } catch (_) { /* rien */ }
+  const keyOf = (name) => (cmds.find((c) => c.name === name) || {}).shortcut || "";
+  document.getElementById("shortcutText").textContent = t("access.shortcut", { key: keyOf("_execute_action") || t("access.none") });
+  const on = (await chrome.storage.local.get(CARNET_ON_KEY))[CARNET_ON_KEY] === true;
+  const line = document.getElementById("carnetKeyText");
+  line.hidden = !on;
+  line.textContent = on ? t("access.carnet", { key: keyOf("open-carnet") || t("access.unset") }) : "";
+  titleCarnetBtn(keyOf("open-carnet"));
+  document.getElementById("shortcutBtn").textContent = t(on ? "access.changeMany" : "access.change");
 }
 document.getElementById("shortcutBtn").addEventListener("click", () => {
   chrome.tabs.create({ url: "chrome://extensions/shortcuts" });
@@ -500,11 +452,125 @@ tabGroupsOn.addEventListener("change", async () => {
 });
 tabGroupsCollapse.addEventListener("change", async () => { await saveTabGroups(); showTabGroupsStatus(t("opt.saved")); });
 
+/* ---------- Carnet de photographes ---------- */
+
+// Désactivé par défaut. Activé dans les Options : le bouton « Photographes » de l'en-tête et « Ouvrir le
+// carnet » sous la case ouvrent carnet.html (ou ramènent à son onglet) ; l'arrière-plan ajoute le clic droit sur l'icône et
+// un raccourci facultatif. Décocher masque bouton et page, sans effacer le carnet chiffré.
+// « Effacer le carnet » ne retire que la clé du carnet.
+const carnetBtn = document.getElementById("carnetBtn"), carnetOn = document.getElementById("carnetOn");
+const carnetOpen = document.getElementById("carnetOpenLine");
+mountCarnetSettings(document.getElementById("carnetSet")); // verrouillage, unité, serveur de cartes : le bloc du carnet (shared.js)
+const carnetErase = document.getElementById("carnetErase"), carnetEraseBox = document.getElementById("carnetEraseConfirm");
+let carnetAsking = false; // demande d'autorisation du serveur de tuiles en cours
+const showCarnetEntry = (on) => { carnetBtn.hidden = !on; };
+chrome.storage.local.get(CARNET_ON_KEY).then((d) => showCarnetEntry(d[CARNET_ON_KEY] === true));
+// Infobulle du bouton « Photographes » de l'en-tête : avec son raccourci quand il est défini dans Chrome.
+function titleCarnetBtn(key) { carnetBtn.title = key ? t("carnet.btn.key", { key }) : t("carnet.btn"); }
+(async () => {
+  try { await langReady; const c = (await chrome.commands.getAll()).find((x) => x.name === "open-carnet"); if (c && c.shortcut) titleCarnetBtn(c.shortcut); } catch (_) { /* rien */ }
+})();
+// Réglé ailleurs (autre fenêtre, colonne, configuration d'usine) : bouton et options suivent.
+chrome.storage.local.onChanged.addListener((c) => {
+  if (c[CARNET_ON_KEY]) showCarnetEntry(c[CARNET_ON_KEY].newValue === true);
+  if ((c[CARNET_ON_KEY] || c[CARNET_KEY] || c[CARNET_TILES_KEY]) && !settingsView.hidden) renderCarnet();
+  if (c[CARNET_ON_KEY] && !settingsView.hidden) renderShortcut();
+});
+
+// fill : remet aussi le champ des fonds de carte (en arrivant dans les options, pas pendant la saisie).
+async function renderCarnet(fill = false) {
+  const d = await chrome.storage.local.get([CARNET_ON_KEY, CARNET_TILES_KEY, CARNET_KEY]);
+  carnetOn.checked = d[CARNET_ON_KEY] === true;
+  document.getElementById("carnetSet").hidden = !carnetOn.checked;
+  carnetOpen.hidden = !carnetOn.checked;
+  document.getElementById("carnetKeep").hidden = !carnetOn.checked;
+  // Ce que voit OpenStreetMap, sous ce qui concerne la carte ; autre serveur : dit dans le réglage avancé.
+  document.getElementById("carnetPrivacy").hidden = !carnetOn.checked || carnetTileUrl(d[CARNET_TILES_KEY]) !== CARNET_TILES_DEFAULT;
+  if (fill) await refreshCarnetSettings(true);
+  // Fonds OpenStreetMap sans l'autorisation (refusée) : une phrase sous la case.
+  // Pendant la demande, rien : la réponse n'est pas encore connue.
+  const needsPerm = carnetOn.checked && carnetTileUrl(d[CARNET_TILES_KEY]) === CARNET_TILES_DEFAULT;
+  const granted = !needsPerm || carnetAsking || await chrome.permissions.contains({ origins: [CARNET_TILES_ORIGIN] }).catch(() => true);
+  document.getElementById("carnetPermNote").hidden = granted;
+  const exists = d[CARNET_KEY] !== undefined;
+  if (!exists) carnetEraseBox.hidden = true;
+  carnetErase.hidden = !exists || !carnetEraseBox.hidden; // rien à effacer : pas de bouton
+}
+// En cochant, avec les fonds OpenStreetMap : l'autorisation de tile.openstreetmap.org est demandée
+// directement depuis le clic (elle permet d'envoyer le Referer de TabulaPix, voir shared.js).
+// Refusée, le carnet est activé quand même (liste, recherche et distances marchent sans fond).
+// La popup peut se fermer pendant la demande : le carnet est déjà enregistré comme activé, et
+// une autorisation accordée est prise en compte par l'arrière-plan (permissions.onAdded).
+carnetOn.addEventListener("change", async () => {
+  const on = carnetOn.checked;
+  const ask = on && carnetTileUrl(document.getElementById("carnetTiles").value.trim()) === CARNET_TILES_DEFAULT;
+  const asked = ask ? chrome.permissions.request({ origins: [CARNET_TILES_ORIGIN] }).catch(() => false) : null;
+  // Décoché : l'accès au serveur de tuiles est rendu (redemandé en cochant de nouveau).
+  if (!on) chrome.permissions.remove({ origins: [CARNET_TILES_ORIGIN] }).catch(() => {});
+  carnetAsking = Boolean(asked);
+  await chrome.storage.local.set({ [CARNET_ON_KEY]: on });
+  await renderCarnet();
+  showSaved(document.getElementById("carnetSaved"));
+  // Juste après l'activation, une fois : où retrouver le carnet ensuite.
+  document.getElementById("carnetWhere").textContent = on ? t("carnet.opt.where") : "";
+  await renderShortcut();
+  if (!asked) return;
+  const granted = await asked;
+  carnetAsking = false;
+  // Décoché pendant la demande : l'accès accordé entre-temps est rendu.
+  if (granted && !carnetOn.checked) await chrome.permissions.remove({ origins: [CARNET_TILES_ORIGIN] }).catch(() => {});
+  await renderCarnet();
+});
+
+// « Autoriser » dans la phrase sous la case : la même demande, depuis son propre clic.
+document.getElementById("carnetPermAsk").addEventListener("click", () => {
+  chrome.permissions.request({ origins: [CARNET_TILES_ORIGIN] }).catch(() => false).then(() => renderCarnet());
+});
+
+function closeCarnetErase(focus = true) {
+  carnetEraseBox.hidden = true;
+  carnetErase.hidden = false;
+  if (focus) carnetErase.focus();
+}
+carnetErase.addEventListener("click", () => {
+  carnetErase.hidden = true;
+  armEraseWord(document.getElementById("carnetEraseWordLabel"), document.getElementById("carnetEraseWord"), document.getElementById("carnetEraseOk"));
+  carnetEraseBox.hidden = false;
+  carnetEraseBox.scrollIntoView({ block: "nearest" });
+  document.getElementById("carnetEraseCancel").focus(); // le choix sans risque d'abord
+});
+document.getElementById("carnetEraseCancel").addEventListener("click", () => closeCarnetErase());
+document.getElementById("carnetEraseOpen").addEventListener("click", () => openCarnetPage()); // l'export se fait dans le carnet ouvert
+carnetEraseBox.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); closeCarnetErase(); } });
+document.getElementById("carnetEraseOk").addEventListener("click", async () => {
+  if (!eraseWordMatches(document.getElementById("carnetEraseWord").value)) return;
+  await chrome.storage.local.remove(CARNET_KEY); // le carnet seul : réglages et agences ne changent pas
+  carnetEraseBox.hidden = true;
+  await renderCarnet();
+  flash(t("carnet.erase.done"), document.getElementById("carnetMsg"), "ok");
+  carnetOn.focus();
+});
+
+// Bouton d'en-tête, bouton des Options : l'onglet du carnet (openCarnetTab, shared.js).
+async function openCarnetPage() {
+  try { await openCarnetTab(); } catch (_) {
+    flash(t("carnet.openError"), headMsg, "err");
+    return;
+  }
+  if (isPopup) window.close();
+}
+carnetBtn.addEventListener("click", openCarnetPage);
+document.getElementById("carnetOpen").addEventListener("click", openCarnetPage);
+
 async function showSettings() {
   await renderRemoved();
   await renderAttention(); // sites encore à autoriser (import, refus…)
   await renderShortcut();
   await renderTabGroups();
+  carnetEraseBox.hidden = true; // confirmation laissée ouverte : refermée en revenant aux options
+  document.getElementById("carnetMsg").textContent = "";
+  document.getElementById("carnetWhere").textContent = ""; // l'indication ne revient pas
+  await renderCarnet(true);
   renderOptionFields(await loadOptions());
   document.getElementById("restoreMsg").textContent = "";
   hideImportConfirm();

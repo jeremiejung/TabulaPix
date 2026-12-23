@@ -21,7 +21,7 @@ TabulaPix lets them type their keywords once and opens one tab per agency with t
 
 ## Positioning
 
-- Runs entirely in the user's Chrome: no server, no account, no network request from the extension, no data collected, no scraping, no API keys, no password stored.
+- Runs entirely in the user's Chrome: no server, no account, no network request from the extension (except map tiles when the optional photographer address book is used), no data collected, no scraping, no API keys, no password stored.
 - Agencies are added from the extension itself, with automatic detection of the search address, or by locating a site's search field; organised in coloured folders; shared with colleagues by a copy/paste code or a configuration file.
 - Independent, free, open source (MIT).
 
@@ -53,7 +53,7 @@ TabulaPix lets them type their keywords once and opens one tab per agency with t
 
 ## Product Principles
 
-1. The user's own accounts and computer: nothing leaves the machine.
+1. The user's own accounts and computer: nothing leaves the machine (the optional address book's map tiles are the only request, and never carry its entries).
 2. One action for the daily job: type once, search everywhere.
 3. Explain before acting: show what will change (import preview, permissions on demand).
 4. Respect what the user arranged (order, folders, collapsed groups).

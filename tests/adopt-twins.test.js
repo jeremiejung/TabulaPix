@@ -1,13 +1,10 @@
 // Agence ajoutée à la main qui est aussi une agence fournie : rattachée à celle-ci
 // (réglages en modification, « Rétablir l'original »), à l'arrivée de l'agence fournie
 // et, une fois, pour celles mises de côté par la 3.11.4.
-const { chromium } = require('playwright');
+const { check, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT);
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li');
   const QW = { id: 'custom-qwant0001', name: 'Qwant Image 🇫🇷', url: 'https://www.qwant.com/?client=x&t=images&q={q}' };

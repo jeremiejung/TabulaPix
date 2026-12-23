@@ -2,7 +2,7 @@
 
 Tout ce qu'il faut pour remplir le tableau de bord du Chrome Web Store (https://chrome.google.com/webstore/devconsole), dans l'ordre des onglets. Chaque texte est dans un bloc à copier-coller.
 
-Paquet à envoyer : `TabulaPix-3.11.20.zip` (ou plus récent).
+Paquet à envoyer : `TabulaPix-4.0.0.zip` (ou plus récent).
 
 ---
 
@@ -33,7 +33,9 @@ Vos agences peuvent aussi être regroupées en sélections, par exemple selon le
 
 Une agence ou un dossier se partage par un code court ; la configuration entière s'exporte dans un fichier.
 
-TabulaPix travaille uniquement en local, sans serveur ni compte : vos réglages restent dans Chrome. L'accès à l'« historique de navigation » sert seulement à retrouver l'onglet d'une agence déjà ouvert.
+Un carnet de photographes facultatif, désactivé par défaut, garde vos contacts (nom, e-mail, téléphone, jusqu'à 5 lieux, site web et liens, notes) chiffrés sur votre ordinateur, avec une carte et une recherche de lieu qui trie par distance. Le bouton « Itinéraire » d'une fiche ouvre openstreetmap.org dans un onglet, avec le point de départ et le lieu de la fiche le plus proche ; rien n'est envoyé sans ce clic. Les contacts d'un carnet d'adresses peuvent y être importés depuis des fichiers vCard (.vcf), lus sur l'ordinateur. Sans la phrase secrète, aucune récupération n'est possible. L'export complet de la configuration peut inclure le carnet, toujours chiffré ; les codes de partage ne le contiennent jamais.
+
+TabulaPix travaille uniquement en local, sans serveur ni compte : vos réglages restent dans Chrome. Aucune requête réseau, sauf les fonds de carte quand vous utilisez le carnet de photographes. L'accès à l'« historique de navigation » sert seulement à retrouver l'onglet d'une agence déjà ouvert.
 
 Gratuit et open source (licence MIT). Vos abonnements aux agences restent nécessaires.
 ```
@@ -51,7 +53,9 @@ Your agencies can also be grouped into selections, for example matching the plan
 
 An agency or a folder is shared with a short code; the whole configuration exports to a file.
 
-TabulaPix works only locally, with no server or account: your settings stay in Chrome. Access to your “browsing history” is only used to find an agency tab that is already open.
+An optional photographer address book, off by default, keeps your contacts (name, email, phone, up to 5 places, website and links, notes) encrypted on your computer, with a map and a place search that sorts by distance. The “Directions” button of an entry opens openstreetmap.org in a tab, with the starting point and the entry's nearest place; nothing is sent without that click. Contacts from an address book can be imported from vCard (.vcf) files, read on the computer. Without the passphrase, there is no recovery. The full configuration export can include the address book, still encrypted; share codes never contain it.
+
+TabulaPix works only locally, with no server or account: your settings stay in Chrome. No network request, except for map tiles when you use the photographer address book. Access to your “browsing history” is only used to find an agency tab that is already open.
 
 Free and open source (MIT licence). You still need your agency subscriptions.
 ```
@@ -90,7 +94,7 @@ TabulaPix lets picture editors run the same keyword search on several news pictu
 **storage**
 
 ```text
-Stores the user's settings locally (chrome.storage.local): ticked agencies and their order, saved selections, hidden, added or edited agencies, the last search, the interface language and the Pixpalace subdomain. Nothing is transmitted.
+Stores the user's settings locally (chrome.storage.local): ticked agencies and their order, saved selections, hidden, added or edited agencies, the last search, the interface language and the Pixpalace subdomain. If the user turns on the optional photographer address book, also stores its entries, encrypted (AES-256-GCM) with a key derived from the user's passphrase by Argon2id; the passphrase is never stored. Nothing is transmitted by the extension.
 ```
 
 **tabs**
@@ -111,17 +115,32 @@ On agency sites the extension is allowed to access, injects a small function tha
 Lets the user keep TabulaPix open in Chrome's side panel ("Keep open" button) to chain several searches.
 ```
 
+**contextMenus**
+
+```text
+Adds one item, "Photographer address book", to the menu shown when the user right-clicks the TabulaPix toolbar icon, only while the optional address book is turned on. It opens the address book page. Nothing is read.
+```
+
+**declarativeNetRequestWithHostAccess**
+
+```text
+Installs one dynamic rule that sets the header "Referer: https://tabulapix.com/" on image requests to tile.openstreetmap.org made by the extension's own pages (initiatorDomains: the extension's ID), so that OpenStreetMap can identify TabulaPix, as its tile usage policy asks (extension pages send no Referer, and OSM refuses such requests). It acts only with the optional host permission for tile.openstreetmap.org. Web pages are never touched; nothing else is changed or read.
+```
+
 **tabGroups**
 
 ```text
 Optional permission, never requested at install. Optional feature, off by default: only when the user turns on "Open tabs in groups, one per folder", the tabs opened by a search are placed in Chrome tab groups named and coloured after the user's agency folders (and optionally collapsed). Nothing is read or transmitted.
 ```
 
-**Justification de l'autorisation d'accès à l'hôte** (566 caractères sur 1000)
+**Justification de l'autorisation d'accès à l'hôte** (899 caractères sur 1000)
 
 ```text
 https://*/* (optional host permissions only; no host permission is requested at install)
 Requested at runtime, for one single site at a time, only for agencies whose search cannot be passed in their URL, so TabulaPix types the keywords into the site's search field and clicks its search button (see "scripting"): when the user ticks such a built-in agency, or adds such a custom agency. Chrome shows its permission prompt for that exact site. Used only on that site, only after the user launches a search. The permission is removed when the user deletes that agency.
+
+https://tile.openstreetmap.org/* (optional host permission)
+Requested only when the user turns on the optional photographer address book, so the declarativeNetRequest rule can add "Referer: https://tabulapix.com/" to the map tiles the extension's own map page loads from this server. Given back when the address book is turned off.
 ```
 
 ### Code distant (*Remote code*)
@@ -129,12 +148,12 @@ Requested at runtime, for one single site at a time, only for agencies whose sea
 Réponse : **Non, je n'utilise pas de code distant.**
 
 ```text
-All JavaScript is included in the package. The extension's content security policy forbids remote scripts and network requests (script-src 'self'; connect-src 'none').
+All JavaScript is included in the package. The extension's content security policy (script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'none') forbids remote scripts and script network requests. The only network traffic the extension makes is map tiles (images), loaded from tile.openstreetmap.org (address changeable) when the user turns on the optional photographer address book and opens it; no script fetches anything, and the extension sends no address book entry, except the entry's point (no name, no other field), placed with the starting point in the address of the openstreetmap.org tab opened when the user clicks an entry's "Directions" button (shown only once a starting place is chosen). An entry's website and links (https only) are plain links: nothing is loaded before the user clicks one, and it opens in a tab with rel="noopener noreferrer". Opening an entry zooms the map on its place, so the tile server can see roughly which places are looked at. These tile requests carry "Referer: https://tabulapix.com/" (set by a declarativeNetRequest rule) so OpenStreetMap can identify the extension. 'wasm-unsafe-eval' is only there for the bundled Argon2id (hash-wasm, in vendor/hash-wasm/argon2.umd.min.js), which runs as WebAssembly; no remote code is loaded.
 ```
 
 ### Utilisation des données (*Data usage*)
 
-- Ne cochez **aucune** catégorie de données collectées (informations personnelles, santé, finances, authentification, communications personnelles, localisation, historique web, activité de l'utilisateur, contenu des sites) : TabulaPix n'en collecte aucune.
+- Ne cochez **aucune** catégorie de données collectées (informations personnelles, santé, finances, authentification, communications personnelles, localisation, historique web, activité de l'utilisateur, contenu des sites) : TabulaPix n'en collecte aucune. Les fiches du carnet de photographes facultatif restent chiffrées sur l'ordinateur de la personne et l'extension n'en transmet aucune. Seule exception : quand la personne clique sur « Itinéraire », le point de la fiche (ni nom ni autre champ) figure, avec le point de départ, dans l'adresse openstreetmap.org ouverte dans un onglet. Il ne s'agit pas d'une collecte.
 - Cochez les trois certifications :
   - je ne vends ni ne transfère les données des utilisateurs à des tiers, en dehors des cas d'utilisation approuvés ;
   - je n'utilise ni ne transfère les données des utilisateurs à des fins sans rapport avec la fonctionnalité principale de mon article ;

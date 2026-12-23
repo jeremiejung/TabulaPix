@@ -60,7 +60,7 @@ function announce(text) {
 // en mode Organiser : nom modifiable, couleur, suppression, poignée.
 function folderHead(f, color, group) {
   const head = document.createElement("div");
-  head.className = "group-head";
+  head.className = "group-head pix-folder-head";
   const toggle = document.createElement("button");
   toggle.type = "button";
   toggle.className = "toggle";
@@ -138,7 +138,7 @@ function render(agencies, checked, folders, folderOf, hidden = new Set(), missin
     if (g.folder && !organizing && (g.folder.hidden || (withAgencies.has(g.folder.id) && !g.items.length))) return;
     if (g.folder || g.items.length) shownGroups++;
     const group = document.createElement("li");
-    group.className = "group" + (g.folder ? "" : " root") + (g.folder && g.folder.collapsed ? " collapsed" : "") + (g.folder && g.folder.hidden ? " is-hidden" : "");
+    group.className = "group" + (g.folder ? " pix-folder" : " root") + (g.folder && g.folder.collapsed ? " collapsed" : "") + (g.folder && g.folder.hidden ? " is-hidden" : "");
     group.dataset.folder = g.folder ? g.folder.id : "";
     if (g.folder) {
       const color = folderColor(g.folder, i);
@@ -262,7 +262,12 @@ function updateGoCount() {
 const goCount = document.getElementById("goCount");
 
 async function setCollapsed(group, collapsed, persist = true) {
-  group.classList.toggle("collapsed", collapsed);
+  group.classList.remove("shutting");
+  const anim = animateHeight(group, () => group.classList.toggle("collapsed", collapsed)); // le dossier s'ouvre en grandissant
+  if (anim && collapsed) { // il se referme sur son contenu, encore montré le temps de l'animation
+    group.classList.add("shutting");
+    anim.onfinish = () => group.classList.remove("shutting");
+  }
   group.querySelector(".toggle").setAttribute("aria-expanded", String(!collapsed));
   if (persist) await updateFolder(group.dataset.folder, { collapsed });
 }

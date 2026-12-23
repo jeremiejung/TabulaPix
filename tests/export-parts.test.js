@@ -1,12 +1,9 @@
 // Export : on choisit ce qu'on met dans le fichier (Options, Agences, Dossiers, Sélections),
 // et l'import ne prend jamais une partie absente du fichier.
-const { chromium } = require('playwright');
+const { check, launch } = require('./helpers');
 const [EXT, OUT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, acceptDownloads: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT, { acceptDownloads: true });
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr' })));
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li');
@@ -83,7 +80,7 @@ const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? '
   // Écran : « Exporter » ouvre le choix ; avertissement ; dernier choix gardé.
   await p.click('#settings'); await p.waitForSelector('#settingsView:not([hidden])');
   await p.click('#exportBtn');
-  const ui = () => p.evaluate(() => ({ open: !exportBox.hidden, expanded: document.getElementById('exportBtn').getAttribute('aria-expanded'), on: [...exportBox.querySelectorAll('input')].filter((b) => b.checked).map((b) => b.value).join(), ok: !document.getElementById('exportOk').disabled, labels: [...exportBox.querySelectorAll('strong')].map((s) => s.textContent).join() }));
+  const ui = () => p.evaluate(() => ({ open: !exportBox.hidden, expanded: document.getElementById('exportBtn').getAttribute('aria-expanded'), on: exportBoxes().filter((b) => b.checked).map((b) => b.value).join(), ok: !document.getElementById('exportOk').disabled, labels: [...exportBox.querySelectorAll('.import-part:not([hidden]) strong')].map((s) => s.textContent).join() })); // sans carnet : pas de ligne « Carnet »
   const u1 = await ui();
   check('Exporter ouvre le choix, tout coché, quatre noms seuls', u1.open && u1.expanded === 'true' && u1.on === 'settings,agencies,folders,selections' && u1.ok && u1.labels === 'Options,Agences,Dossiers,Sélections', JSON.stringify(u1));
   for (const v of ['settings', 'agencies', 'folders', 'selections']) await p.click(`#exportBox input[value="${v}"]`);

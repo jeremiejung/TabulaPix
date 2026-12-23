@@ -2,28 +2,6 @@
 // TabulaPix — fenêtre (popup ou colonne). Lignes qui se déroulent sous la recherche, proposition des groupes d'onglets.
 // Les fichiers popup-*.js se partagent les mêmes variables globales ; ils sont chargés dans l'ordre de popup.html.
 
-/* ---------- Lignes qui se déroulent ----------
-   La confirmation de recherche et la proposition des groupes arrivent en se
-   déroulant et partent en se repliant (sans effet si le système réduit les animations). */
-const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-function unfold(el) {
-  // Un repli encore en cours est annulé : sa fin ne doit pas cacher la ligne qui revient.
-  if (el._foldEnd) { el.removeEventListener("animationend", el._foldEnd); el._foldEnd = null; }
-  el.classList.remove("folding");
-  el.classList.remove("unfold");
-  void el.offsetWidth; // relance l'animation
-  el.classList.add("unfold");
-}
-function fold(el, done) {
-  if (el._foldEnd) { el.removeEventListener("animationend", el._foldEnd); el._foldEnd = null; }
-  const finish = () => { el._foldEnd = null; el.classList.remove("folding", "unfold"); done(); };
-  // Pas d'animation possible (élément vide, masqué, ou dans une vue cachée) : fini tout de suite.
-  if (reduceMotion.matches || el.hidden || !el.textContent || !el.getClientRects().length) return finish();
-  el.classList.remove("unfold");
-  el.classList.add("folding");
-  el._foldEnd = (e) => { if (e.animationName === "fold") { el.removeEventListener("animationend", el._foldEnd); finish(); } };
-  el.addEventListener("animationend", el._foldEnd);
-}
 let sweepMsgTimer = null;
 // Message sous le bouton de recherche : kind = "err" (rouge), "ok" (vert) ou "info" (gris).
 // Il se déroule en arrivant, reste 15 secondes, puis se replie (lu aussi par les lecteurs d'écran).
