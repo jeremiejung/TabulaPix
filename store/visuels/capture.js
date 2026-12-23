@@ -12,14 +12,14 @@ const sels = (lang) => lang === 'fr'
   : [{ id: 's-f', name: 'Plan', agencies: ['reuters', 'afp', 'sipa', 'rea', 'agencesonline', 'bestimage', 'alamy'] }, { id: 's-p', name: 'Portrait', agencies: ['sipa', 'bestimage', 'starface', 'divergence'] }, { id: 's-e', name: 'Business', agencies: ['reuters', 'bloomberg', 'afp', 'rea'] }];
 // Carnet de photographes : fiches fictives (noms inventés, adresses example.org, numéros réservés à la fiction).
 const PEOPLE = (lang) => [
-  ['Camille', 'Verdier', 'camille.verdier@example.org', '06 39 98 00 12', [['Villeurbanne', 'FR', 45.7719, 4.8902]]],
-  ['Alex', 'Rouvière', 'alex.rouviere@example.org', '06 39 98 00 27', [['Grenoble', 'FR', 45.1885, 5.7245]]],
-  ['Sacha', 'Lindgren', 'sacha.lindgren@example.org', '', [[lang === 'fr' ? 'Genève' : 'Geneva', 'CH', 46.2044, 6.1432]]],
-  ['Inès', 'Marchetti', 'ines.marchetti@example.org', '06 39 98 00 45', [['Marseille', 'FR', 43.2965, 5.3698]]],
-  ['Théo', 'Castagné', 'theo.castagne@example.org', '06 39 98 00 53', [['Clermont-Ferrand', 'FR', 45.7772, 3.087]]],
-  ['Noémie', 'Aubertin', 'noemie.aubertin@example.org', '06 39 98 00 68', [['Dijon', 'FR', 47.322, 5.0415], ['Strasbourg', 'FR', 48.5734, 7.7521]]],
-  ['Karim', 'Bensaïd', 'karim.bensaid@example.org', '', [['Turin', 'IT', 45.0703, 7.6869]]],
-  ['Lou', 'Kerbrat', 'lou.kerbrat@example.org', '06 39 98 00 91', [['Bordeaux', 'FR', 44.8378, -0.5792]]],
+  ['Camille', 'Verdier', 'camille.verdier@example.org', '06 39 98 00 12', [['Colmar', 'FR', 48.0794, 7.3585]]],
+  ['Alex', 'Rouvière', 'alex.rouviere@example.org', '06 39 98 00 27', [[lang === 'fr' ? 'Fribourg-en-Brisgau' : 'Freiburg', 'DE', 47.999, 7.8421]]],
+  ['Karim', 'Bensaïd', 'karim.bensaid@example.org', '', [['Karlsruhe', 'DE', 49.0069, 8.4037]]],
+  ['Théo', 'Castagné', 'theo.castagne@example.org', '06 39 98 00 53', [['Mulhouse', 'FR', 47.7508, 7.3359]]],
+  ['Inès', 'Marchetti', 'ines.marchetti@example.org', '06 39 98 00 45', [['Stuttgart', 'DE', 48.7758, 9.1829]]],
+  ['Sacha', 'Lindgren', 'sacha.lindgren@example.org', '', [[lang === 'fr' ? 'Bâle' : 'Basel', 'CH', 47.5596, 7.5886]]],
+  ['Noémie', 'Aubertin', 'noemie.aubertin@example.org', '06 39 98 00 68', [['Nancy', 'FR', 48.6921, 6.1844], ['Metz', 'FR', 49.1193, 6.1757]]],
+  ['Lou', 'Kerbrat', 'lou.kerbrat@example.org', '06 39 98 00 91', [['Lyon', 'FR', 45.764, 4.8357]]],
 ].map(([firstName, lastName, email, phone, pl]) => ({ firstName, lastName, email, phone, places: pl.map(([city, country, lat, lon]) => ({ city, country, lat, lon })) }));
 // Tuiles OpenStreetMap : gardées sur le disque d'un lancement à l'autre (TABULAPIX_TILES), demandées une fois sinon,
 // avec le Referer que pose la règle de l'extension et un User-Agent qui dit qui demande.
@@ -39,7 +39,8 @@ async function osmTiles(ctx) {
     return r.fulfill({ status: 200, contentType: 'image/png', body: fs.readFileSync(file) });
   });
 }
-(async () => {
+module.exports = { PEOPLE, osmTiles }; // repris par site.js (captures du carnet pour le site)
+if (require.main === module) (async () => {
   for (const lang of ['fr', 'en']) {
     const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, deviceScaleFactor: 2, viewport: { width: 1280, height: 800 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
     await ctx.route('https://photos.example.net/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: SITE.replace('LANG_TITLE', lang === 'fr' ? 'Photothèque exemple' : 'Example photo library').replace('LANG_PH', lang === 'fr' ? 'Rechercher des images…' : 'Search images…').replace('LANG_BTN', lang === 'fr' ? 'Rechercher' : 'Search') }));
@@ -81,7 +82,7 @@ async function osmTiles(ctx) {
     await site.setViewportSize({ width: 1100, height: 470 }); await site.waitForTimeout(1500);
     await site.hover('input'); await site.waitForTimeout(400);
     await site.screenshot({ path: `${OUT}/pick-${lang}.png`, clip: { x: 0, y: 0, width: 1100, height: 330 } });
-    // carnet : créé, rempli de fiches fictives, départ « Lyon », une fiche survolée (trait et distance sur la carte)
+    // carnet : créé, rempli de fiches fictives, départ « Strasbourg », une fiche survolée (Stuttgart : trait et distance sur la carte)
     await osmTiles(ctx);
     await sw.evaluate(() => chrome.storage.local.set({ carnetEnabled: true, carnetUnit: 'km' }));
     const c = await ctx.newPage();
@@ -90,9 +91,9 @@ async function osmTiles(ctx) {
     await c.fill('#pass1', 'visuels du store, carnet fictif'); await c.fill('#pass2', 'visuels du store, carnet fictif');
     await c.click('#lockGo'); await c.waitForSelector('body:not(.locked)', { timeout: 30000 });
     await c.evaluate(async (list) => { for (const p of list) await Carnet.save(p); people = Carnet.list(); render(); }, PEOPLE(lang));
-    await c.fill('#where', 'Lyon'); await c.waitForSelector('#placeList:not([hidden]) li'); await c.click('#placeList li');
+    await c.fill('#where', 'Strasbourg'); await c.waitForSelector('#placeList:not([hidden]) li'); await c.click('#placeList li');
     await c.waitForSelector('#origin:not([hidden])'); await c.evaluate(() => document.activeElement.blur()); await c.waitForTimeout(500);
-    await c.hover('#people li:nth-child(3)'); await c.waitForLoadState('networkidle'); await c.waitForTimeout(1500);
+    await c.hover('#people li:nth-child(5)'); await c.waitForLoadState('networkidle'); await c.waitForTimeout(1500);
     await c.screenshot({ path: `${OUT}/carnet-${lang}.png` });
     await ctx.close();
   }
