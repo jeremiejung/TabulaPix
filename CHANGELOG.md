@@ -6,7 +6,7 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
-- Photographer address book: each entry shows its place first, with the distance and **Directions** on the right; sharing and **Edit** move below. These buttons are quiet and stand out on hover. A click (or Enter) on an entry selects it: it stays highlighted, its point stays red on the map, with the line and distance to the place searched; another click, a click on the map or Esc deselects it. An entry with no place shows “No place”.
+- Photographer address book: each entry shows its place first, with the distance and **Directions** on the right; sharing and **Edit** move below. These buttons are quiet and stand out on hover. A click (or Enter) on an entry or its point selects it: it stays clearly highlighted, outlined, its point stays red on the map, with the line and distance to the place searched, and the map frames the entry and that place together; another click, a click on the map or Esc deselects it. A double-click on an entry or its point (or Enter on a selected entry) zooms in on its city. An entry with no place shows “No place”.
 
 ## 4.0.0 — 23 December 2026 (Chrome Web Store)
 

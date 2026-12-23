@@ -198,8 +198,8 @@ async function addPerson(p, f) {
   // Carte repliée : un clic sur une fiche la déplie, la ramène dans la vue et montre la fiche.
   await p.click(`#people li[data-id="${claire.id}"] .panel-places`);
   await p.waitForTimeout(700);
-  const shown = await p.evaluate(() => { const r = document.getElementById('map').getBoundingClientRect(); return { vis: r.height > 0, inView: r.top < innerHeight && r.bottom > 0, btn: document.getElementById('mapToggle').textContent, c: map.getCenter() }; });
-  check('carte repliée, clic sur une fiche : la carte se déplie, dans la vue, sur Lyon', shown.vis && shown.inView && shown.btn === 'Masquer la carte' && Math.abs(shown.c.lat - 45.76) < 0.5, JSON.stringify(shown));
+  const shown = await p.evaluate(() => { const r = document.getElementById('map').getBoundingClientRect(), b = map.getBounds(); return { vis: r.height > 0, inView: r.top < innerHeight && r.bottom > 0, btn: document.getElementById('mapToggle').textContent, lyon: b.contains([45.76, 4.84]), origin: b.contains([48.58, 7.75]) }; });
+  check('carte repliée, clic sur une fiche : la carte se déplie, dans la vue, sur Lyon et le départ (Strasbourg)', shown.vis && shown.inView && shown.btn === 'Masquer la carte' && shown.lyon && shown.origin, JSON.stringify(shown));
   // Largeur d'une colonne latérale : la carte commence repliée.
   await p.setViewportSize({ width: 360, height: 800 }); await p.reload(); await p.waitForSelector('body:not(.locked)', T);
   const side = await p.evaluate(() => ({ off: !document.getElementById('map').getClientRects().length, btn: document.getElementById('mapToggle').textContent, after: document.getElementById('listPane').compareDocumentPosition(document.getElementById('mapCol')) & Node.DOCUMENT_POSITION_FOLLOWING }));

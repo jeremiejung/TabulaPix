@@ -788,13 +788,19 @@ function row(p) {
   // Clic sur la fiche (hors onglets, boutons et liens ; l'onglet du nom compte comme la fiche, au clavier Entrée ou
   // Espace) : la fiche est choisie et ses lieux montrés sur la carte ; un second clic la relâche.
   // Jamais de modification : « Modifier » reste la seule entrée.
+  // Double-clic (hors boutons, liens et onglets) : la fiche choisie, la carte zoomée sur son lieu (zoomTo) ; le second
+  // clic d'un double-clic ne fait rien (la fiche n'est pas relâchée), et ne sélectionne pas de mot hors des panneaux à copier.
+  // Clavier : Entrée ou Espace sur l'onglet du nom d'une fiche déjà choisie zoome aussi (au lieu de la relâcher).
+  const notCard = (e) => e.target.closest('a, input, textarea, button:not(.who), [role="tab"]:not(.who)');
   li.addEventListener("click", (e) => {
-    if (e.target.closest('a, input, textarea, button:not(.who), [role="tab"]:not(.who)')) return;
+    if (notCard(e) || e.detail > 1) return;
     if (String(getSelection()).trim()) return; // texte sélectionné (pour le copier) : la carte ne bouge pas
-    if (chosenId === p.id) { choose(null); return; }
+    if (chosenId === p.id) { if (e.detail === 0 && e.target.closest(".who")) zoomTo(p.id); else choose(null); return; }
     choose(p.id);
     showOnMap(p.id);
   });
+  li.addEventListener("mousedown", (e) => { if (e.detail > 1 && !notCard(e) && !e.target.closest(".panel-contacts, .panel-social, .panel-notes")) e.preventDefault(); });
+  li.addEventListener("dblclick", (e) => { if (!notCard(e)) zoomTo(p.id); });
   // Survol ou focus d'une fiche : ses marqueurs passent au rouge sur la carte.
   li.addEventListener("mouseenter", () => highlight(p.id, true));
   li.addEventListener("mouseleave", () => highlight(p.id, false));
@@ -971,8 +977,19 @@ function drawCrow() {
   crow.addLayer(L.marker(line.getCenter(), { icon: L.divIcon({ className: "crow-km", html: tag, iconSize: null }), interactive: false, keyboard: false }));
 }
 
-// Montre les lieux d'une fiche : un lieu → vue de ville (pays entier : vue de pays) ; plusieurs → tous dans le cadre.
-// Les marqueurs restent rouges un instant. Sous 860 px, la carte (sous la liste) se déplie et revient dans la vue.
+// Montre les lieux d'une fiche. Sans départ : un lieu → vue de ville (pays entier : vue de pays) ; plusieurs → tous
+// dans le cadre. Avec un départ : le lieu de la distance (pays entier : sa capitale) et le départ dans le cadre, avec
+// le trait et son étiquette, jamais plus près que la vue de ville. Les marqueurs restent rouges un instant.
+// Sous 860 px, la carte (sous la liste) se déplie et revient dans la vue. Mouvement réduit : la carte saute, sans glisser.
+const ZOOM_CITY = 10, ZOOM_COUNTRY = 5, ZOOM_CLOSE = 12, ZOOM_CLOSE_COUNTRY = 6;
+const PAD_TL = [48, 48], PAD_BR = [48, 64]; // en bas, la place de l'attribution
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Leaflet ignore une vue demandée pendant l'animation d'un zoom : elle attend la fin de ce zoom. Le zoom d'un
+// double-clic attend aussi une image : l'animation lancée par le premier clic ne part qu'à l'image suivante.
+const afterZoomAnim = (fn, nextFrame) => {
+  const go = () => { if (map._animatingZoom) map.once("zoomend", fn); else fn(); };
+  if (nextFrame) requestAnimationFrame(go); else go();
+};
 let pulseTimer = 0;
 function showOnMap(id) {
   const p = people.find((x) => x.id === id);
@@ -980,22 +997,51 @@ function showOnMap(id) {
   const pls = placesOf(p).filter(hasCoords);
   if (!pls.length) return;
   if (mapHidden()) { mapOff = false; placeMap(); } // petit écran, carte repliée : elle se déplie pour montrer la fiche
-  if (pls.length === 1) map.setView([pls[0].lat, pls[0].lon], pls[0].whole ? 5 : 10);
-  else map.fitBounds(L.latLngBounds(pls.map((pl) => [pl.lat, pl.lon])), { paddingTopLeft: [48, 48], paddingBottomRight: [48, 64], maxZoom: pls.every((pl) => pl.whole) ? 5 : 10 });
+  const near = origin && nearOf.get(id), animate = !still();
+  afterZoomAnim(() => frame(pls, near, animate));
   clearTimeout(pulseTimer);
   for (const el of document.querySelectorAll("#map .pin.pulse")) el.classList.remove("pulse");
   for (const m of pinsOf.get(id) || []) { const el = m.getElement(); if (el) { void el.offsetWidth; el.classList.add("pulse"); } }
   pulseTimer = setTimeout(() => { for (const el of document.querySelectorAll("#map .pin.pulse")) el.classList.remove("pulse"); }, 1600);
-  if (narrowMq.matches) $("map").scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  if (narrowMq.matches) $("map").scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" });
+}
+function frame(pls, near, animate) {
+  if (near && origin) {
+    // Marge : au moins la moitié de l'étiquette de distance (au milieu du trait) et le marqueur, en plus des 48 px.
+    const tag = document.querySelector("#map .crow-km span");
+    const w = tag ? tag.offsetWidth : 80, h = tag ? tag.offsetHeight : 20;
+    const px = Math.max(48, Math.ceil(w / 2) + 16), py = Math.max(48, Math.ceil(h / 2) + 16);
+    map.fitBounds(L.latLngBounds([[origin.lat, origin.lon], [near.lat, near.lon]]), { paddingTopLeft: [px, py], paddingBottomRight: [px, py + 16], maxZoom: near.whole ? ZOOM_COUNTRY : ZOOM_CITY, animate });
+  } else if (pls.length === 1) map.setView([pls[0].lat, pls[0].lon], pls[0].whole ? ZOOM_COUNTRY : ZOOM_CITY, { animate });
+  else map.fitBounds(L.latLngBounds(pls.map((pl) => [pl.lat, pl.lon])), { paddingTopLeft: PAD_TL, paddingBottomRight: PAD_BR, maxZoom: pls.every((pl) => pl.whole) ? ZOOM_COUNTRY : ZOOM_CITY, animate });
+}
+// Zoom sur un lieu de la fiche (double-clic sur la fiche ou un marqueur, Entrée sur une fiche choisie) : vue rapprochée
+// de ville (pays entier : de pays), la fiche choisie. Le lieu : celui du marqueur, sinon le plus proche du départ,
+// sinon le principal.
+function zoomTo(id, pl) {
+  const p = people.find((x) => x.id === id);
+  if (!p || editing || !map) return;
+  pl = pl || (origin && nearOf.get(id)) || placesOf(p).find(hasCoords);
+  choose(id);
+  if (!pl) return;
+  if (mapHidden()) { mapOff = false; placeMap(); }
+  const animate = !still();
+  afterZoomAnim(() => map.setView([pl.lat, pl.lon], pl.whole ? ZOOM_CLOSE_COUNTRY : ZOOM_CLOSE, { animate }), animate);
+  if (narrowMq.matches) $("map").scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" });
 }
 
 // Marqueurs gardés d'un dessin à l'autre : clé « fiche|lat|lon|classes|nom » → marqueur. Seuls ceux qui changent sont
 // recréés ; les autres sont remis dans l'ordre de la liste (l'ordre du clavier, comme s'ils étaient tous neufs).
 let pinCache = new Map(), originPin = null;
 function clearPins() { pins.clearLayers(); pinCache = new Map(); originPin = null; }
-function newPin(p, pl, name, inert, cls) {
-  const m = L.marker([pl.lat, pl.lon], { icon: pinIcon(cls), keyboard: !inert, interactive: !inert, title: inert ? "" : name }).addTo(pins);
-  if (!inert) m.on("click", () => { choose(p.id); focusRow(p.id); }); // la fiche est choisie et montrée, jamais ouverte en modification
+function newPin(p, pl, name, inert, cls, title) {
+  const m = L.marker([pl.lat, pl.lon], { icon: pinIcon(cls), keyboard: !inert, interactive: !inert, title: inert ? "" : title }).addTo(pins);
+  if (!inert) {
+    // Clic : la fiche est choisie, montrée dans la liste et cadrée sur la carte, jamais ouverte en modification ; le
+    // second clic d'un double-clic ne refait rien. Double-clic : zoom sur ce lieu (pas le zoom de la carte).
+    m.on("click", (e) => { if (e.originalEvent && e.originalEvent.detail > 1) return; choose(p.id); focusRow(p.id); showOnMap(p.id); });
+    m.on("dblclick", (e) => { if (e.originalEvent) L.DomEvent.stop(e.originalEvent); zoomTo(p.id, pl); });
+  }
   const el = m.getElement();
   if (el && inert) el.setAttribute("aria-hidden", "true");
   else if (el) {
@@ -1024,10 +1070,11 @@ function drawPins(list) {
       // carte, qui ne place un point que si « Placer sur la carte » a été demandé. Sinon, un clic montre la fiche.
       const inert = Boolean(editing);
       const cls = (inert ? "inert" : "") + (pl.whole ? " country" : "");
-      let key = [p.id, pl.lat, pl.lon, cls, name].join("|");
+      const title = `${name}\n${t("carnet.pin.zoom")}`; // infobulle : le nom et le double-clic (nom accessible : le nom seul)
+      let key = [p.id, pl.lat, pl.lon, cls, title].join("|");
       while (kept.has(key)) key += "+"; // même lieu deux fois : deux marqueurs, comme avant
       let m = pinCache.get(key);
-      if (m) pinCache.delete(key); else m = newPin(p, pl, name, inert, cls);
+      if (m) pinCache.delete(key); else m = newPin(p, pl, name, inert, cls, title);
       kept.set(key, m);
       order.push(m);
       if (!pinsOf.has(p.id)) pinsOf.set(p.id, []);

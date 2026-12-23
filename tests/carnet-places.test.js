@@ -78,7 +78,7 @@ const RIGA = { city: 'Riga', country: 'LV', lat: 56.946, lon: 24.1059 };
   await ev(() => { people = Carnet.list(); render(); });
   check('un marqueur par lieu avec un point', (await pins()) === 3, await pins());
   const marks = await p.$$eval('#map .leaflet-marker-pane .pin', (l) => l.map((m) => m.getAttribute('aria-label') + '|' + m.title));
-  check('marqueur : nom accessible avec la personne et le lieu', marks.includes('Mari Kask, Tallinn|Mari Kask, Tallinn') && marks.includes('Mari Kask, Tartu|Mari Kask, Tartu'), marks.join(' / '));
+  check('marqueur : nom accessible avec la personne et le lieu ; infobulle : le même, puis le double-clic', marks.includes('Mari Kask, Tallinn|Mari Kask, Tallinn\nDouble-clic pour zoomer') && marks.includes('Mari Kask, Tartu|Mari Kask, Tartu\nDouble-clic pour zoomer'), marks.join(' / '));
   const row = await p.textContent(`#people li[data-id="${kask.id}"]`);
   check('sans origine : lieu principal, et « aussi : Tartu »', /Tallinn · Estonie/.test(row) && /aussi : Tartu/.test(row), row);
 
