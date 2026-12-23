@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32.png">
 <link rel="apple-touch-icon" href="../../assets/icon-128.png">
 <link rel="preload" href="../../assets/fonts/libre-franklin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../../assets/site.css?v=20261223-7">
+<link rel="stylesheet" href="../../assets/site.css?v=20261223-9">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -99,7 +99,7 @@
       "name": "Window or column: what is the difference?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "The window opens from the extension icon or with Alt + Shift + Y, and closes when you click elsewhere. The column stays open on the right while you go from tab to tab: the “column” button, at the top, switches between them. The last mode chosen is remembered on each computer."
+        "text": "The window opens from the extension icon or with Alt + Shift + Y, and closes when you click elsewhere. The column stays open on the right while you go from tab to tab: the column-shaped button, at the top of TabulaPix, switches between them. The last mode chosen is remembered on each computer."
       }
     },
     {
@@ -147,7 +147,7 @@
       "name": "Where are my photographers' entries kept?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "In Chrome, on your computer, encrypted with AES-256-GCM using a key derived from your passphrase by Argon2id (a deliberately slow, memory-hungry computation); the passphrase is stored nowhere. Without it there is no recovery: “Erase the address book” lets you start again from zero. The address book is optional (off by default) and locks after 1 hour of inactivity by default (adjustable). Within this delay, reloading the page does not ask for the passphrase again: the key stays in Chrome's session memory, never on disk, until locking, the delay expires or the browser closes. The full configuration export can include it, still encrypted; share codes never contain it. To pass it on, “Export…” in the address book creates an encrypted file, with its own passphrase to send separately. AES-256 is symmetric encryption: its security margin stays large, even against a quantum computer; the passphrase is the real limit, so choose a long one."
+        "text": "On your computer, in Chrome, encrypted. No entry is sent to a server. The encryption is strong: a widely used standard, with a key derived from your passphrase by a method that makes trying passphrases in bulk slow and costly. This protection is only as good as the passphrase: choose a long one. The passphrase is stored nowhere. If you forget it, there is no recovery (see forgotten passphrase). The address book is optional and off by default. It locks after 1 hour of inactivity (adjustable), when its tab is closed, or with “Lock”. It only leaves if you export it: “Export…” creates an encrypted file, with its own passphrase to send separately. The full configuration export can also include it, still encrypted. Agency share codes never contain it. Technical detail: AES-256-GCM; key derived from the passphrase by Argon2id (64 MiB of memory). Before locking, reloading the page does not ask for the passphrase again: the key stays in Chrome's session memory, never on disk."
       }
     },
     {
@@ -155,7 +155,23 @@
       "name": "I'm a photographer: what does the address book keep about me?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "What the picture editor wrote down, for example your name, email, phone, city and notes. It stays on their computer, in Chrome, encrypted; nothing is sent to TabulaPix or to any server. It is passed on only if that person shares your entry, with a code or a file. Only the location of your place can leave, roughly and without your name: the map server sees the area shown when your entry is opened, and “Directions” opens openstreetmap.org with that point. How the entries are encrypted is explained in the previous answer."
+        "text": "What the picture editor wrote down, encrypted, on their computer. Nothing is sent to TabulaPix, which has no server. The possible fields: last name, first name, email, phone, places, website, links and notes. There is no field for a postal address. A place is a city and its country, or a whole country; the point on the map is the city's. It is more precise in only two cases: the picture editor places the point by hand (“Place on the map”), or an imported contact card already held coordinates. Notes are free text: they hold whatever the picture editor writes there. It is the same kind of information as in their phone contacts, which often say more, such as a full address. Here, everything is encrypted with a passphrase: it is not less protected. Your entry only leaves if that person shares it, with a code, a file or a contact card. Otherwise, only the location of your place can leave, roughly and without your name: the map server sees the area shown when your entry is opened, and “Directions” sends that point to openstreetmap.org, only on click. Technical detail: the encryption is described in “Where are my photographers' entries kept”."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "I forgot my passphrase. What can I do?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The entries cannot be recovered: the passphrase is stored nowhere, neither by TabulaPix nor anywhere else. If you have an export of the address book, it opens with the passphrase chosen for that export. Otherwise, the unlock screen offers “Forgot the passphrase? Erase the address book”. You start again with an empty address book."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can a colleague see my address book?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No, unless you share it. The address book belongs to your Chrome profile, on this computer. Locked, it opens only with the passphrase. Unlocked, anyone using your session can read it: lock it (“Lock”) before leaving your desk. To pass entries on, use an entry's share button, or “Select” for several: a code, an encrypted file or a contact card."
       }
     },
     {
@@ -163,7 +179,39 @@
       "name": "Can I import the contacts from my address book?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes, if your address book can export vCard files (.vcf), as Contacts on Mac, Google Contacts or Outlook can. In the photographer address book, “Import…” (in the address book settings) recognises these files by their content and reads them on your computer; you can also drop them on the page, or choose “Import contacts…” when the address book is empty or in the menu of “+ Add an entry”. Nothing is sent: a preview shows what will be added. Entries already there are not changed, and a city missing from the list of places is kept with no point on the map. Common formats should come through well, but some exports may not: check the preview before adding."
+        "text": "Yes, from contact cards (.vcf). They are read on your computer: nothing is sent. Contacts on Mac, Google Contacts or Outlook can export these cards. Open the photographer address book with the “Photographers” button, at the top of TabulaPix. Choose “Import…” in its settings, or “Import contacts…” in the menu of “+ Add an entry”. You can also drop the files on the page. The address book takes the name, email, phone, website and links. The company, job title and note go into the notes. From each address it keeps only the city and the country: the street and the postcode are left out. A preview shows what will be added, and entries already there do not change. Common exports come through well, but check the preview before adding. Technical detail: a city missing from the list of places is kept, with no point on the map. If the contact holds coordinates, they become the point of its main place."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I use the address book on two computers?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes, but it does not sync by itself. On the first computer, “Export…”, in the address book settings, creates an encrypted file. On the second, “Import…” reads it, with the export's passphrase, and shows what will change. “Add” keeps your entries and brings in what is missing. For an entry found on both sides, the most recently modified one wins. “Add” removes nothing: an entry deleted on one side stays on the other. Do it again whenever you want to bring both up to date."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does the address book work offline?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes, except for the map tiles. The list, place search and sorting by distance work without a network, thanks to a built-in list of places. Searching for a place therefore sends nothing. Offline, the map has no background and shows “Map unavailable”."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I delete a photographer, or the whole address book?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "One entry: “Edit”, then “Delete the entry”. The whole address book: “Erase the address book”. “Delete the entry” is at the bottom of the form. For a few seconds, “Undo”, in the list, brings the entry back. “Erase the address book” is in the address book settings and in TabulaPix's settings. You have to type DELETE to confirm. Erasing is permanent: export first if you want to keep a copy."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does Chrome ask for a permission for the map?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "To show the map: OpenStreetMap asks applications to identify themselves when they load its map tiles. Chrome asks for it when you turn the address book on. It covers tile.openstreetmap.org only. It is used to add TabulaPix's address (the Referer header) to map tile requests. It gives no access to any page you visit. If you refuse, the map shows its tiles as blocked. “Allow the map”, under the map or in the settings, asks again. The list and the distances still work. Unticking the address book gives this access back."
       }
     },
     {
@@ -171,7 +219,7 @@
       "name": "How do I share an agency with a colleague? What is in the code?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "When you hover an added or edited agency, or a folder, the paper plane copies a code to paste into a message. Your colleague pastes it into their keyword field: TabulaPix shows what it holds and offers to add it. The code holds the agency's settings (address, located field, sign-in page), never your ticked boxes, your searches or a password."
+        "text": "When you hover an added or edited agency, or a folder, the paper plane copies a code to paste into a message. Your colleague pastes it into their keyword field: TabulaPix shows what it holds and offers to add it. The code holds the agency's settings (address, located field, sign-in page), never your ticked boxes, your searches or a password. A code of photographer entries pasted in the same place is not searched: TabulaPix offers “Open the address book”. The other way round, an agency code pasted into the address book offers “Open the agencies”."
       }
     },
     {
@@ -179,7 +227,7 @@
       "name": "How do I get my setup on another computer?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Your settings do not move from one computer to another by themselves. In the settings, “Export” saves them to a file; “Import…” loads it on the other computer, adding what is missing or replacing, as you choose."
+        "text": "Your settings do not move from one computer to another by themselves. In the settings, “Export” saves them to a file; you tick what it holds, the photographer address book included, still encrypted. “Import…” loads it on the other computer, adding what is missing or replacing, as you choose. The address book opens there with the passphrase used at export."
       }
     },
     {
@@ -195,7 +243,7 @@
       "name": "Chrome asks me to allow a site: is that normal?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes, for agencies whose search field TabulaPix has to fill in: Chrome asks once for access to that site, and that site only. A “to allow” pill and the “Allow” button point it out; deleting the agency removes that access. Turning on the photographer address book also asks for access to tile.openstreetmap.org, so that the map tiles carry TabulaPix's Referer header, as OpenStreetMap asks; unticking the address book gives that access back."
+        "text": "Yes, for agencies whose search field TabulaPix has to fill in: Chrome asks once for access to that site, and that site only. A “to allow” pill and the “Allow” button point it out; deleting the agency removes that access. The photographer address book also asks for an access, for the map: see “Why does Chrome ask for a permission for the map?”."
       }
     },
     {
@@ -219,7 +267,7 @@
       "name": "How do I uninstall TabulaPix? Who maintains it?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Right-click its icon, then “Remove from Chrome”: your settings are deleted with it (export them first if you plan to come back). TabulaPix is made by Jérémie; its code, its changelog and bug reports are on GitHub."
+        "text": "Right-click its icon, then “Remove from Chrome”: your settings and your photographer address book are deleted with it (export them first if you plan to come back). TabulaPix is made by Jérémie; its code, its changelog and bug reports are on GitHub."
       }
     }
   ]
@@ -264,7 +312,7 @@
     <section class="block" aria-labelledby="quotidien">
       <h2 id="quotidien">Day to day</h2>
       <h3 id="fenetre-colonne">Window or column: what is the difference?</h3>
-      <p>The window opens from the extension icon or with Alt + Shift + Y, and closes when you click elsewhere. The column stays open on the right while you go from tab to tab: the “column” button, at the top, switches between them. The last mode chosen is remembered on each computer.</p>
+      <p>The window opens from the extension icon or with Alt + Shift + Y, and closes when you click elsewhere. The column stays open on the right while you go from tab to tab: the column-shaped button, at the top of TabulaPix, switches between them. The last mode chosen is remembered on each computer.</p>
       <h3 id="forfait">Can I tick the agencies of my plan in one go?</h3>
       <p>Yes, with a selection: tick the agencies, choose “+ Selection” and give it a name. A click on its pill ticks exactly those agencies. “All” and “None” tick or untick the whole list, with a few seconds to undo.</p>
       <h3 id="onglets">How many tabs open? Can they be grouped?</h3>
@@ -276,19 +324,86 @@
       <h3 id="ajouter">An agency is missing: how do I add it?</h3>
       <p>“+ Add an agency”, at the bottom of the list: run a search on its site, paste the results address and your keywords, then “Detect”. If the keywords are not in the address, show TabulaPix the site's search field and button. The “First steps” video shows how.</p>
       <h3 id="carnet">Where are my photographers&#x27; entries kept?</h3>
-      <p>In Chrome, on your computer, encrypted with AES-256-GCM using a key derived from your passphrase by Argon2id (a deliberately slow, memory-hungry computation); the passphrase is stored nowhere. Without it there is no recovery: “Erase the address book” lets you start again from zero. The address book is optional (off by default) and locks after 1 hour of inactivity by default (adjustable). Within this delay, reloading the page does not ask for the passphrase again: the key stays in Chrome's session memory, never on disk, until locking, the delay expires or the browser closes. The full configuration export can include it, still encrypted; share codes never contain it. To pass it on, “Export…” in the address book creates an encrypted file, with its own passphrase to send separately. AES-256 is symmetric encryption: its security margin stays large, even against a quantum computer; the passphrase is the real limit, so choose a long one.</p>
+      <p><b>On your computer, in Chrome, encrypted. No entry is sent to a server.</b></p>
+      <ul>
+        <li>The encryption is strong: a widely used standard, with a key derived from your passphrase by a method that makes trying passphrases in bulk slow and costly.</li>
+        <li>This protection is only as good as the passphrase: choose a long one.</li>
+        <li>The passphrase is stored nowhere. If you forget it, there is no recovery (see <a href="#phrase-oubliee">forgotten passphrase</a>).</li>
+        <li>The address book is optional and off by default. It locks after 1 hour of inactivity (adjustable), when its tab is closed, or with “Lock”.</li>
+        <li>It only leaves if you export it: “Export…” creates an encrypted file, with its own passphrase to send separately. The full configuration export can also include it, still encrypted. Agency share codes never contain it.</li>
+      </ul>
+      <p class="faq-tech">Technical detail: AES-256-GCM; key derived from the passphrase by Argon2id (64 MiB of memory). Before locking, reloading the page does not ask for the passphrase again: the key stays in Chrome's session memory, never on disk.</p>
       <h3 id="photographe">I&#x27;m a photographer: what does the address book keep about me?</h3>
-      <p>What the picture editor wrote down, for example your name, email, phone, city and notes. It stays on their computer, in Chrome, encrypted; nothing is sent to TabulaPix or to any server. It is passed on only if that person shares your entry, with a code or a file. Only the location of your place can leave, roughly and without your name: the map server sees the area shown when your entry is opened, and “Directions” opens openstreetmap.org with that point. How the entries are encrypted is explained in the <a href="#carnet">previous answer</a>.</p>
+      <p><b>What the picture editor wrote down, encrypted, on their computer. Nothing is sent to TabulaPix, which has no server.</b></p>
+      <ul>
+        <li>The possible fields: last name, first name, email, phone, places, website, links and notes. There is no field for a postal address.</li>
+        <li>A place is a city and its country, or a whole country; the point on the map is the city's. It is more precise in only two cases: the picture editor places the point by hand (“Place on the map”), or an imported contact card already held coordinates.</li>
+        <li>Notes are free text: they hold whatever the picture editor writes there.</li>
+        <li>It is the same kind of information as in their phone contacts, which often say more, such as a full address. Here, everything is encrypted with a passphrase: it is not less protected.</li>
+        <li>Your entry only leaves if that person shares it, with a code, a file or a contact card. Otherwise, only the location of your place can leave, roughly and without your name: the map server sees the area shown when your entry is opened, and “Directions” sends that point to openstreetmap.org, only on click.</li>
+      </ul>
+      <p class="faq-tech">Technical detail: the encryption is described in “<a href="#carnet">Where are my photographers' entries kept</a>”.</p>
+      <h3 id="phrase-oubliee">I forgot my passphrase. What can I do?</h3>
+      <p><b>The entries cannot be recovered: the passphrase is stored nowhere, neither by TabulaPix nor anywhere else.</b></p>
+      <ul>
+        <li>If you have an export of the address book, it opens with the passphrase chosen for that export.</li>
+        <li>Otherwise, the unlock screen offers “Forgot the passphrase? Erase the address book”. You start again with an empty address book.</li>
+      </ul>
+      <h3 id="collegue-carnet">Can a colleague see my address book?</h3>
+      <p><b>No, unless you share it.</b></p>
+      <ul>
+        <li>The address book belongs to your Chrome profile, on this computer.</li>
+        <li>Locked, it opens only with the passphrase.</li>
+        <li>Unlocked, anyone using your session can read it: lock it (“Lock”) before leaving your desk.</li>
+        <li>To pass entries on, use an entry's share button, or “Select” for several: a code, an encrypted file or a contact card.</li>
+      </ul>
       <h3 id="importer-contacts">Can I import the contacts from my address book?</h3>
-      <p>Yes, if your address book can export vCard files (.vcf), as Contacts on Mac, Google Contacts or Outlook can. In the photographer address book, “Import…” (in the address book settings) recognises these files by their content and reads them on your computer; you can also drop them on the page, or choose “Import contacts…” when the address book is empty or in the menu of “+ Add an entry”. Nothing is sent: a preview shows what will be added. Entries already there are not changed, and a city missing from the list of places is kept with no point on the map. Common formats should come through well, but some exports may not: check the preview before adding.</p>
+      <p><b>Yes, from contact cards (.vcf). They are read on your computer: nothing is sent.</b></p>
+      <ul>
+        <li>Contacts on Mac, Google Contacts or Outlook can export these cards.</li>
+        <li>Open the photographer address book with the “Photographers” button, at the top of TabulaPix. Choose “Import…” in its settings, or “Import contacts…” in the menu of “+ Add an entry”. You can also drop the files on the page.</li>
+        <li>The address book takes the name, email, phone, website and links. The company, job title and note go into the notes.</li>
+        <li>From each address it keeps only the city and the country: the street and the postcode are left out.</li>
+        <li>A preview shows what will be added, and entries already there do not change. Common exports come through well, but check the preview before adding.</li>
+      </ul>
+      <p class="faq-tech">Technical detail: a city missing from the list of places is kept, with no point on the map. If the contact holds coordinates, they become the point of its main place.</p>
+      <h3 id="deux-ordinateurs">Can I use the address book on two computers?</h3>
+      <p><b>Yes, but it does not sync by itself.</b></p>
+      <ul>
+        <li>On the first computer, “Export…”, in the address book settings, creates an encrypted file.</li>
+        <li>On the second, “Import…” reads it, with the export's passphrase, and shows what will change.</li>
+        <li>“Add” keeps your entries and brings in what is missing. For an entry found on both sides, the most recently modified one wins.</li>
+        <li>“Add” removes nothing: an entry deleted on one side stays on the other. Do it again whenever you want to bring both up to date.</li>
+      </ul>
+      <h3 id="hors-connexion">Does the address book work offline?</h3>
+      <p><b>Yes, except for the map tiles.</b></p>
+      <ul>
+        <li>The list, place search and sorting by distance work without a network, thanks to a built-in list of places. Searching for a place therefore sends nothing.</li>
+        <li>Offline, the map has no background and shows “Map unavailable”.</li>
+      </ul>
+      <h3 id="supprimer-fiche">How do I delete a photographer, or the whole address book?</h3>
+      <p><b>One entry: “Edit”, then “Delete the entry”. The whole address book: “Erase the address book”.</b></p>
+      <ul>
+        <li>“Delete the entry” is at the bottom of the form. For a few seconds, “Undo”, in the list, brings the entry back.</li>
+        <li>“Erase the address book” is in the address book settings and in TabulaPix's settings. You have to type DELETE to confirm.</li>
+        <li>Erasing is permanent: export first if you want to keep a copy.</li>
+      </ul>
+      <h3 id="autorisation-carte">Why does Chrome ask for a permission for the map?</h3>
+      <p><b>To show the map: OpenStreetMap asks applications to identify themselves when they load its map tiles.</b></p>
+      <ul>
+        <li>Chrome asks for it when you turn the address book on. It covers tile.openstreetmap.org only.</li>
+        <li>It is used to add TabulaPix's address (the Referer header) to map tile requests. It gives no access to any page you visit.</li>
+        <li>If you refuse, the map shows its tiles as blocked. “Allow the map”, under the map or in the settings, asks again. The list and the distances still work.</li>
+        <li>Unticking the address book gives this access back.</li>
+      </ul>
     </section>
 
     <section class="block" aria-labelledby="partage">
       <h2 id="partage">Sharing</h2>
       <h3 id="partager">How do I share an agency with a colleague? What is in the code?</h3>
-      <p>When you hover an added or edited agency, or a folder, the paper plane copies a code to paste into a message. Your colleague pastes it into their keyword field: TabulaPix shows what it holds and offers to add it. The code holds the agency's settings (address, located field, sign-in page), never your ticked boxes, your searches or a password.</p>
+      <p>When you hover an added or edited agency, or a folder, the paper plane copies a code to paste into a message. Your colleague pastes it into their keyword field: TabulaPix shows what it holds and offers to add it. The code holds the agency's settings (address, located field, sign-in page), never your ticked boxes, your searches or a password. A code of photographer entries pasted in the same place is not searched: TabulaPix offers “Open the address book”. The other way round, an agency code pasted into the address book offers “Open the agencies”.</p>
       <h3 id="autre-ordinateur">How do I get my setup on another computer?</h3>
-      <p>Your settings do not move from one computer to another by themselves. In the settings, “Export” saves them to a file; “Import…” loads it on the other computer, adding what is missing or replacing, as you choose.</p>
+      <p>Your settings do not move from one computer to another by themselves. In the settings, “Export” saves them to a file; you tick what it holds, the photographer address book included, still encrypted. “Import…” loads it on the other computer, adding what is missing or replacing, as you choose. The address book opens there with the passphrase used at export.</p>
       <h3 id="collegues">Can my colleagues see my searches?</h3>
       <p>No. Nothing is shared, except a code or a file that you send yourself, and neither holds your searches.</p>
     </section>
@@ -296,13 +411,13 @@
     <section class="block" aria-labelledby="depannage">
       <h2 id="depannage">Troubleshooting</h2>
       <h3 id="autoriser">Chrome asks me to allow a site: is that normal?</h3>
-      <p>Yes, for agencies whose search field TabulaPix has to fill in: Chrome asks once for access to that site, and that site only. A “to allow” pill and the “Allow” button point it out; deleting the agency removes that access. Turning on the photographer address book also asks for access to tile.openstreetmap.org, so that the map tiles carry TabulaPix's Referer header, as OpenStreetMap asks; unticking the address book gives that access back.</p>
+      <p>Yes, for agencies whose search field TabulaPix has to fill in: Chrome asks once for access to that site, and that site only. A “to allow” pill and the “Allow” button point it out; deleting the agency removes that access. The photographer address book also asks for an access, for the map: see “<a href="#autorisation-carte">Why does Chrome ask for a permission for the map?</a>”.</p>
       <h3 id="deconnexion">An agency often signs me out.</h3>
       <p>In the agency's settings (its pencil), give its sign-in page. When you hover the agency, the “Sign in” icon then opens that page, and runs your search again after you sign in.</p>
       <h3 id="recherche-ne-part-pas">The search does not start, or the agency opens on an error or its home page.</h3>
       <p>Open the agency's settings and click “Try”. If its site has changed, “Detect the address again from the site” or “Locate again” puts it right. Some agencies need the address of your own space (your subdomain): it is set in the settings.</p>
       <h3 id="desinstaller">How do I uninstall TabulaPix? Who maintains it?</h3>
-      <p>Right-click its icon, then “Remove from Chrome”: your settings are deleted with it (export them first if you plan to come back). TabulaPix is made by <a href="https://www.jeremie.eu/">Jérémie</a>; its code, its <a href="https://github.com/jeremiejung/TabulaPix/blob/main/CHANGELOG.md">changelog</a> and bug reports are on <a href="https://github.com/jeremiejung/TabulaPix">GitHub</a>.</p>
+      <p>Right-click its icon, then “Remove from Chrome”: your settings and your photographer address book are deleted with it (export them first if you plan to come back). TabulaPix is made by <a href="https://www.jeremie.eu/">Jérémie</a>; its code, its <a href="https://github.com/jeremiejung/TabulaPix/blob/main/CHANGELOG.md">changelog</a> and bug reports are on <a href="https://github.com/jeremiejung/TabulaPix">GitHub</a>.</p>
     </section>
 
     <p class="more faq-back"><a href="../">Back to the home page</a></p>

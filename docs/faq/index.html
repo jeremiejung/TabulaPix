@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
 <link rel="apple-touch-icon" href="../assets/icon-128.png">
 <link rel="preload" href="../assets/fonts/libre-franklin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../assets/site.css?v=20261223-7">
+<link rel="stylesheet" href="../assets/site.css?v=20261223-9">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -99,7 +99,7 @@
       "name": "Fenêtre ou colonne : quelle différence ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "La fenêtre s'ouvre par l'icône de l'extension ou par Alt + Maj + Y, et se ferme quand vous cliquez ailleurs. La colonne reste ouverte à droite pendant que vous passez d'un onglet à l'autre : le bouton « colonne », en haut, passe de l'une à l'autre. Le dernier mode choisi est retenu sur chaque ordinateur."
+        "text": "La fenêtre s'ouvre par l'icône de l'extension ou par Alt + Maj + Y, et se ferme quand vous cliquez ailleurs. La colonne reste ouverte à droite pendant que vous passez d'un onglet à l'autre : le bouton en forme de colonne, en haut de TabulaPix, passe de l'une à l'autre. Le dernier mode choisi est retenu sur chaque ordinateur."
       }
     },
     {
@@ -144,18 +144,34 @@
     },
     {
       "@type": "Question",
-      "name": "Où sont gardées les fiches de mes photographes ?",
+      "name": "Où sont gardées les fiches de mes photographes ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Dans Chrome, sur votre ordinateur, chiffrées en AES-256-GCM avec une clé tirée de votre phrase secrète par Argon2id (un calcul volontairement lent et gourmand en mémoire), phrase qui n'est enregistrée nulle part. Sans elle, aucune récupération n'est possible : « Effacer le carnet » permet de repartir de zéro. Le carnet est facultatif (désactivé par défaut) et se verrouille après 1 heure d'inactivité par défaut (réglable). Pendant ce délai, recharger la page ne redemande pas la phrase : la clé reste dans la mémoire de session de Chrome, jamais sur le disque, jusqu'au verrouillage, à l'expiration du délai ou à la fermeture du navigateur. L'export complet de la configuration peut l'inclure, toujours chiffré ; les codes de partage ne le contiennent jamais. Pour le transmettre, « Exporter… » dans le carnet crée un fichier chiffré, avec sa propre phrase secrète à envoyer à part. AES-256 est un chiffrement symétrique : sa marge de sécurité reste large, même face à un ordinateur quantique ; la phrase secrète est la vraie limite, d'où une phrase longue."
+        "text": "Sur votre ordinateur, dans Chrome, chiffrées. Aucune fiche n'est envoyée sur un serveur. Le chiffrement est solide : un standard très répandu, avec une clé tirée de votre phrase secrète par une méthode qui rend lent et coûteux l'essai de phrases en masse. Cette protection vaut ce que vaut la phrase : choisissez-la longue. La phrase n'est enregistrée nulle part. Si vous l'oubliez, aucune récupération n'est possible (voir phrase secrète oubliée). Le carnet est facultatif et désactivé par défaut. Il se verrouille après 1 heure sans activité (réglable), à la fermeture de son onglet, ou avec « Verrouiller ». Il ne sort que si vous l'exportez : « Exporter… » crée un fichier chiffré, avec sa propre phrase à envoyer à part. L'export complet de la configuration peut aussi l'inclure, toujours chiffré. Les codes de partage d'agences ne le contiennent jamais. Détail technique : AES-256-GCM ; clé tirée de la phrase par Argon2id (64 Mio de mémoire). Avant le verrouillage, recharger la page ne redemande pas la phrase : la clé reste dans la mémoire de session de Chrome, jamais sur le disque."
       }
     },
     {
       "@type": "Question",
-      "name": "Je suis photographe : que garde le carnet sur moi ?",
+      "name": "Je suis photographe : que garde le carnet sur moi ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Ce que l'iconographe y a noté, par exemple vos nom, email, téléphone, ville et notes. Ces informations restent sur son ordinateur, dans Chrome, chiffrées ; rien n'est envoyé ni à TabulaPix ni à un serveur. Elles ne sont transmises que si cette personne partage votre fiche, par un code ou un fichier. Seul l'emplacement de votre lieu peut sortir, à peu près et sans votre nom : le serveur de cartes voit la zone affichée quand votre fiche est ouverte, et « Itinéraire » ouvre openstreetmap.org avec ce point. Le chiffrement est détaillé dans la réponse précédente."
+        "text": "Ce que l'iconographe y a noté, chiffré, sur son ordinateur. Rien n'est envoyé à TabulaPix, qui n'a pas de serveur. Les champs possibles : nom, prénom, email, téléphone, lieux, site, liens et notes. Il n'y a pas de champ pour l'adresse postale. Un lieu, c'est une ville et son pays, ou un pays entier ; le point sur la carte est celui de la ville. Il n'est plus précis que dans deux cas : l'iconographe place le point à la main (« Placer sur la carte »), ou une fiche contact importée contenait déjà des coordonnées. Les notes sont du texte libre : elles contiennent ce que l'iconographe y écrit. C'est le même genre d'informations que dans les contacts de son téléphone, qui en disent souvent plus, comme une adresse complète. Ici, tout est chiffré par une phrase secrète : ce n'est pas moins protégé. Votre fiche ne sort que si cette personne la partage, par un code, un fichier ou une fiche contact. Sinon, seul l'emplacement de votre lieu peut sortir, à peu près et sans votre nom : le serveur de cartes voit la zone affichée quand votre fiche est ouverte, et « Itinéraire » envoie ce point à openstreetmap.org, seulement au clic. Détail technique : le chiffrement est décrit dans « Où sont gardées les fiches »."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "J'ai oublié ma phrase secrète. Que faire ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Les fiches ne peuvent pas être récupérées : la phrase n'est enregistrée nulle part, ni par TabulaPix ni ailleurs. Si vous avez un export du carnet, il s'ouvre avec la phrase choisie pour cet export. Sinon, l'écran de déverrouillage propose « Phrase secrète oubliée ? Effacer le carnet ». Vous repartez d'un carnet vide."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Un collègue peut-il voir mon carnet ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Non, sauf si vous le partagez. Le carnet est propre à votre profil Chrome, sur cet ordinateur. Verrouillé, il ne s'ouvre qu'avec la phrase secrète. Déverrouillé, il est lisible par qui utilise votre session : verrouillez-le (« Verrouiller ») avant de quitter votre poste. Pour transmettre des fiches, utilisez le bouton de partage d'une fiche, ou « Sélectionner » pour plusieurs : un code, un fichier chiffré ou une fiche contact."
       }
     },
     {
@@ -163,7 +179,39 @@
       "name": "Puis-je importer les contacts de mon carnet d'adresses ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Oui, si votre carnet d'adresses sait exporter des fichiers vCard (.vcf), comme Contacts sur Mac, Google Contacts ou Outlook. Dans le carnet, « Importer… » (dans les Réglages du carnet) reconnaît ces fichiers à leur contenu et les lit sur votre ordinateur ; vous pouvez aussi les déposer sur la page, ou choisir « Importer des contacts… » quand le carnet est vide ou dans le menu de « + Ajouter une fiche ». Rien n'est envoyé : un aperçu montre ce qui va être ajouté. Les fiches déjà présentes ne sont pas modifiées, et une ville absente de la liste de lieux est gardée sans point sur la carte. Les formats courants devraient bien passer, mais certains exports peuvent poser problème : vérifiez l'aperçu avant d'ajouter."
+        "text": "Oui, depuis des fiches contact (.vcf). Elles sont lues sur votre ordinateur : rien n'est envoyé. Contacts sur Mac, Google Contacts ou Outlook savent exporter ces fiches. Ouvrez le carnet avec le bouton « Photographes », en haut de TabulaPix. Choisissez « Importer… » dans ses Réglages, ou « Importer des contacts… » dans le menu de « + Ajouter une fiche ». Vous pouvez aussi déposer les fichiers sur la page. Le carnet reprend le nom, l'email, le téléphone, le site et les liens. La société, la fonction et la note vont dans les notes. De chaque adresse, il ne garde que la ville et le pays : la rue et le code postal sont laissés de côté. Un aperçu montre ce qui va être ajouté, et les fiches déjà présentes ne changent pas. Les exports courants passent bien, mais vérifiez l'aperçu avant d'ajouter. Détail technique : une ville absente de la liste de lieux est gardée, sans point sur la carte. Si le contact contient des coordonnées, elles deviennent le point de son lieu principal."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Puis-je utiliser le carnet sur deux ordinateurs ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui, mais il ne se synchronise pas tout seul. Sur le premier ordinateur, « Exporter… », dans les Réglages du carnet, crée un fichier chiffré. Sur le second, « Importer… » le lit, avec la phrase de l'export, et montre ce qui va changer. « Ajouter » garde vos fiches et fait arriver ce qui manque. Pour une fiche présente des deux côtés, la plus récemment modifiée l'emporte. « Ajouter » ne retire rien : une fiche supprimée d'un côté reste de l'autre. Refaites l'opération quand vous voulez remettre les deux à jour."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Le carnet fonctionne-t-il sans connexion ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui, sauf les fonds de carte. La liste, la recherche d'un lieu et le tri par distance marchent sans réseau, grâce à une liste de lieux intégrée. Chercher un lieu n'envoie donc rien. Sans connexion, la carte n'a plus de fond et indique « Carte indisponible »."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Comment supprimer un photographe, ou tout le carnet ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Une fiche : « Modifier », puis « Supprimer la fiche ». Tout le carnet : « Effacer le carnet ». « Supprimer la fiche » est en bas du formulaire. Pendant quelques secondes, « Annuler », dans la liste, rétablit la fiche. « Effacer le carnet » est dans les Réglages du carnet et dans les options de TabulaPix. Il faut taper EFFACER pour confirmer. L'effacement est définitif : exportez d'abord si vous voulez garder une copie."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Pourquoi Chrome demande-t-il une autorisation pour la carte ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Pour afficher la carte : OpenStreetMap demande aux applications de s'identifier quand elles chargent ses fonds de carte. Chrome la demande quand vous activez le carnet. Elle porte sur tile.openstreetmap.org seulement. Elle sert à ajouter l'adresse de TabulaPix (l'en-tête Referer) aux demandes de fonds de carte. Elle ne donne accès à aucune page que vous visitez. Si vous refusez, la carte montre ses fonds comme bloqués. « Autoriser la carte », sous la carte ou dans les options, la redemande. La liste et les distances fonctionnent quand même. Décocher le carnet rend cet accès."
       }
     },
     {
@@ -171,7 +219,7 @@
       "name": "Comment partager une agence avec un collègue ? Que contient le code ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Au survol d'une agence ajoutée ou modifiée, ou d'un dossier, l'avion en papier copie un code à coller dans un message. Votre collègue le colle dans son champ des mots-clés : TabulaPix montre ce qu'il contient et propose de l'ajouter. Le code contient les réglages de l'agence (adresse, champ repéré, page de connexion), jamais vos cases cochées, vos recherches ni un mot de passe."
+        "text": "Au survol d'une agence ajoutée ou modifiée, ou d'un dossier, l'avion en papier copie un code à coller dans un message. Votre collègue le colle dans son champ des mots-clés : TabulaPix montre ce qu'il contient et propose de l'ajouter. Le code contient les réglages de l'agence (adresse, champ repéré, page de connexion), jamais vos cases cochées, vos recherches ni un mot de passe. Un code de fiches de photographes collé au même endroit n'est pas cherché : TabulaPix propose « Ouvrir le carnet ». À l'inverse, un code d'agences collé dans le carnet propose « Ouvrir les agences »."
       }
     },
     {
@@ -179,7 +227,7 @@
       "name": "Comment retrouver ma configuration sur un autre ordinateur ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Vos réglages ne passent pas d'un ordinateur à l'autre tout seuls. Dans les options, « Exporter » les enregistre dans un fichier ; « Importer… » le charge sur l'autre ordinateur, en ajoutant ce qui manque ou en remplaçant, au choix."
+        "text": "Vos réglages ne passent pas d'un ordinateur à l'autre tout seuls. Dans les options, « Exporter » les enregistre dans un fichier ; vous cochez ce qu'il contient, y compris le carnet de photographes, toujours chiffré. « Importer… » le charge sur l'autre ordinateur, en ajoutant ce qui manque ou en remplaçant, au choix. Le carnet s'y rouvre avec la phrase secrète utilisée lors de l'export."
       }
     },
     {
@@ -195,7 +243,7 @@
       "name": "Chrome me demande d'autoriser un site : est-ce normal ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Oui, pour les agences dont TabulaPix doit remplir le champ de recherche : Chrome demande une fois l'accès à ce site, et à lui seul. Une pastille « à autoriser » et le bouton « Autoriser » le signalent ; supprimer l'agence retire cet accès. Activer le carnet de photographes demande aussi l'accès à tile.openstreetmap.org, pour que les fonds de carte portent l'en-tête Referer de TabulaPix, comme le demande OpenStreetMap ; décocher le carnet rend cet accès."
+        "text": "Oui, pour les agences dont TabulaPix doit remplir le champ de recherche : Chrome demande une fois l'accès à ce site, et à lui seul. Une pastille « à autoriser » et le bouton « Autoriser » le signalent ; supprimer l'agence retire cet accès. Le carnet de photographes demande aussi un accès, pour la carte : voir « Pourquoi Chrome demande-t-il une autorisation pour la carte ? »."
       }
     },
     {
@@ -219,7 +267,7 @@
       "name": "Comment désinstaller TabulaPix ? Qui le maintient ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Clic droit sur son icône, puis « Supprimer de Chrome » : vos réglages sont effacés avec lui (exportez-les d'abord si vous comptez revenir). TabulaPix est fait par Jérémie ; son code, ses nouveautés et les signalements de problèmes sont sur GitHub."
+        "text": "Clic droit sur son icône, puis « Supprimer de Chrome » : vos réglages et votre carnet de photographes sont effacés avec lui (exportez-les d'abord si vous comptez revenir). TabulaPix est fait par Jérémie ; son code, ses nouveautés et les signalements de problèmes sont sur GitHub."
       }
     }
   ]
@@ -264,7 +312,7 @@
     <section class="block" aria-labelledby="quotidien">
       <h2 id="quotidien">Au quotidien</h2>
       <h3 id="fenetre-colonne">Fenêtre ou colonne : quelle différence ?</h3>
-      <p>La fenêtre s'ouvre par l'icône de l'extension ou par Alt + Maj + Y, et se ferme quand vous cliquez ailleurs. La colonne reste ouverte à droite pendant que vous passez d'un onglet à l'autre : le bouton « colonne », en haut, passe de l'une à l'autre. Le dernier mode choisi est retenu sur chaque ordinateur.</p>
+      <p>La fenêtre s'ouvre par l'icône de l'extension ou par Alt + Maj + Y, et se ferme quand vous cliquez ailleurs. La colonne reste ouverte à droite pendant que vous passez d'un onglet à l'autre : le bouton en forme de colonne, en haut de TabulaPix, passe de l'une à l'autre. Le dernier mode choisi est retenu sur chaque ordinateur.</p>
       <h3 id="forfait">Puis-je cocher d&#x27;un coup les agences de mon forfait ?</h3>
       <p>Oui, avec une sélection : cochez les agences, choisissez « + Sélection » et donnez-lui un nom. Un clic sur sa pastille coche exactement ces agences. « Tout » et « Aucune » cochent ou décochent toute la liste, avec quelques secondes pour annuler.</p>
       <h3 id="onglets">Combien d&#x27;onglets s&#x27;ouvrent ? Peut-on les regrouper ?</h3>
@@ -275,20 +323,87 @@
       <p>Non, c'est une limite : les mêmes mots-clés partent vers toutes les agences cochées, et TabulaPix ne les traduit pas. Pour chercher dans une autre langue, lancez une seconde recherche avec une sélection de ces agences.</p>
       <h3 id="ajouter">Une agence me manque : comment l&#x27;ajouter ?</h3>
       <p>« + Ajouter une agence », en bas de la liste : faites une recherche sur son site, collez l'adresse des résultats et vos mots-clés, puis « Détecter ». Si les mots-clés ne sont pas dans l'adresse, montrez à TabulaPix le champ et le bouton de recherche du site. La vidéo « Mise en route » le montre.</p>
-      <h3 id="carnet">Où sont gardées les fiches de mes photographes ?</h3>
-      <p>Dans Chrome, sur votre ordinateur, chiffrées en AES-256-GCM avec une clé tirée de votre phrase secrète par Argon2id (un calcul volontairement lent et gourmand en mémoire), phrase qui n'est enregistrée nulle part. Sans elle, aucune récupération n'est possible : « Effacer le carnet » permet de repartir de zéro. Le carnet est facultatif (désactivé par défaut) et se verrouille après 1 heure d'inactivité par défaut (réglable). Pendant ce délai, recharger la page ne redemande pas la phrase : la clé reste dans la mémoire de session de Chrome, jamais sur le disque, jusqu'au verrouillage, à l'expiration du délai ou à la fermeture du navigateur. L'export complet de la configuration peut l'inclure, toujours chiffré ; les codes de partage ne le contiennent jamais. Pour le transmettre, « Exporter… » dans le carnet crée un fichier chiffré, avec sa propre phrase secrète à envoyer à part. AES-256 est un chiffrement symétrique : sa marge de sécurité reste large, même face à un ordinateur quantique ; la phrase secrète est la vraie limite, d'où une phrase longue.</p>
-      <h3 id="photographe">Je suis photographe : que garde le carnet sur moi ?</h3>
-      <p>Ce que l'iconographe y a noté, par exemple vos nom, email, téléphone, ville et notes. Ces informations restent sur son ordinateur, dans Chrome, chiffrées ; rien n'est envoyé ni à TabulaPix ni à un serveur. Elles ne sont transmises que si cette personne partage votre fiche, par un code ou un fichier. Seul l'emplacement de votre lieu peut sortir, à peu près et sans votre nom : le serveur de cartes voit la zone affichée quand votre fiche est ouverte, et « Itinéraire » ouvre openstreetmap.org avec ce point. Le chiffrement est détaillé dans la <a href="#carnet">réponse précédente</a>.</p>
+      <h3 id="carnet">Où sont gardées les fiches de mes photographes ?</h3>
+      <p><b>Sur votre ordinateur, dans Chrome, chiffrées. Aucune fiche n'est envoyée sur un serveur.</b></p>
+      <ul>
+        <li>Le chiffrement est solide : un standard très répandu, avec une clé tirée de votre phrase secrète par une méthode qui rend lent et coûteux l'essai de phrases en masse.</li>
+        <li>Cette protection vaut ce que vaut la phrase : choisissez-la longue.</li>
+        <li>La phrase n'est enregistrée nulle part. Si vous l'oubliez, aucune récupération n'est possible (voir <a href="#phrase-oubliee">phrase secrète oubliée</a>).</li>
+        <li>Le carnet est facultatif et désactivé par défaut. Il se verrouille après 1 heure sans activité (réglable), à la fermeture de son onglet, ou avec « Verrouiller ».</li>
+        <li>Il ne sort que si vous l'exportez : « Exporter… » crée un fichier chiffré, avec sa propre phrase à envoyer à part. L'export complet de la configuration peut aussi l'inclure, toujours chiffré. Les codes de partage d'agences ne le contiennent jamais.</li>
+      </ul>
+      <p class="faq-tech">Détail technique : AES-256-GCM ; clé tirée de la phrase par Argon2id (64 Mio de mémoire). Avant le verrouillage, recharger la page ne redemande pas la phrase : la clé reste dans la mémoire de session de Chrome, jamais sur le disque.</p>
+      <h3 id="photographe">Je suis photographe : que garde le carnet sur moi ?</h3>
+      <p><b>Ce que l'iconographe y a noté, chiffré, sur son ordinateur. Rien n'est envoyé à TabulaPix, qui n'a pas de serveur.</b></p>
+      <ul>
+        <li>Les champs possibles : nom, prénom, email, téléphone, lieux, site, liens et notes. Il n'y a pas de champ pour l'adresse postale.</li>
+        <li>Un lieu, c'est une ville et son pays, ou un pays entier ; le point sur la carte est celui de la ville. Il n'est plus précis que dans deux cas : l'iconographe place le point à la main (« Placer sur la carte »), ou une fiche contact importée contenait déjà des coordonnées.</li>
+        <li>Les notes sont du texte libre : elles contiennent ce que l'iconographe y écrit.</li>
+        <li>C'est le même genre d'informations que dans les contacts de son téléphone, qui en disent souvent plus, comme une adresse complète. Ici, tout est chiffré par une phrase secrète : ce n'est pas moins protégé.</li>
+        <li>Votre fiche ne sort que si cette personne la partage, par un code, un fichier ou une fiche contact. Sinon, seul l'emplacement de votre lieu peut sortir, à peu près et sans votre nom : le serveur de cartes voit la zone affichée quand votre fiche est ouverte, et « Itinéraire » envoie ce point à openstreetmap.org, seulement au clic.</li>
+      </ul>
+      <p class="faq-tech">Détail technique : le chiffrement est décrit dans « <a href="#carnet">Où sont gardées les fiches</a> ».</p>
+      <h3 id="phrase-oubliee">J&#x27;ai oublié ma phrase secrète. Que faire ?</h3>
+      <p><b>Les fiches ne peuvent pas être récupérées : la phrase n'est enregistrée nulle part, ni par TabulaPix ni ailleurs.</b></p>
+      <ul>
+        <li>Si vous avez un export du carnet, il s'ouvre avec la phrase choisie pour cet export.</li>
+        <li>Sinon, l'écran de déverrouillage propose « Phrase secrète oubliée ? Effacer le carnet ». Vous repartez d'un carnet vide.</li>
+      </ul>
+      <h3 id="collegue-carnet">Un collègue peut-il voir mon carnet ?</h3>
+      <p><b>Non, sauf si vous le partagez.</b></p>
+      <ul>
+        <li>Le carnet est propre à votre profil Chrome, sur cet ordinateur.</li>
+        <li>Verrouillé, il ne s'ouvre qu'avec la phrase secrète.</li>
+        <li>Déverrouillé, il est lisible par qui utilise votre session : verrouillez-le (« Verrouiller ») avant de quitter votre poste.</li>
+        <li>Pour transmettre des fiches, utilisez le bouton de partage d'une fiche, ou « Sélectionner » pour plusieurs : un code, un fichier chiffré ou une fiche contact.</li>
+      </ul>
       <h3 id="importer-contacts">Puis-je importer les contacts de mon carnet d&#x27;adresses ?</h3>
-      <p>Oui, si votre carnet d'adresses sait exporter des fichiers vCard (.vcf), comme Contacts sur Mac, Google Contacts ou Outlook. Dans le carnet, « Importer… » (dans les Réglages du carnet) reconnaît ces fichiers à leur contenu et les lit sur votre ordinateur ; vous pouvez aussi les déposer sur la page, ou choisir « Importer des contacts… » quand le carnet est vide ou dans le menu de « + Ajouter une fiche ». Rien n'est envoyé : un aperçu montre ce qui va être ajouté. Les fiches déjà présentes ne sont pas modifiées, et une ville absente de la liste de lieux est gardée sans point sur la carte. Les formats courants devraient bien passer, mais certains exports peuvent poser problème : vérifiez l'aperçu avant d'ajouter.</p>
+      <p><b>Oui, depuis des fiches contact (.vcf). Elles sont lues sur votre ordinateur : rien n'est envoyé.</b></p>
+      <ul>
+        <li>Contacts sur Mac, Google Contacts ou Outlook savent exporter ces fiches.</li>
+        <li>Ouvrez le carnet avec le bouton « Photographes », en haut de TabulaPix. Choisissez « Importer… » dans ses Réglages, ou « Importer des contacts… » dans le menu de « + Ajouter une fiche ». Vous pouvez aussi déposer les fichiers sur la page.</li>
+        <li>Le carnet reprend le nom, l'email, le téléphone, le site et les liens. La société, la fonction et la note vont dans les notes.</li>
+        <li>De chaque adresse, il ne garde que la ville et le pays : la rue et le code postal sont laissés de côté.</li>
+        <li>Un aperçu montre ce qui va être ajouté, et les fiches déjà présentes ne changent pas. Les exports courants passent bien, mais vérifiez l'aperçu avant d'ajouter.</li>
+      </ul>
+      <p class="faq-tech">Détail technique : une ville absente de la liste de lieux est gardée, sans point sur la carte. Si le contact contient des coordonnées, elles deviennent le point de son lieu principal.</p>
+      <h3 id="deux-ordinateurs">Puis-je utiliser le carnet sur deux ordinateurs ?</h3>
+      <p><b>Oui, mais il ne se synchronise pas tout seul.</b></p>
+      <ul>
+        <li>Sur le premier ordinateur, « Exporter… », dans les Réglages du carnet, crée un fichier chiffré.</li>
+        <li>Sur le second, « Importer… » le lit, avec la phrase de l'export, et montre ce qui va changer.</li>
+        <li>« Ajouter » garde vos fiches et fait arriver ce qui manque. Pour une fiche présente des deux côtés, la plus récemment modifiée l'emporte.</li>
+        <li>« Ajouter » ne retire rien : une fiche supprimée d'un côté reste de l'autre. Refaites l'opération quand vous voulez remettre les deux à jour.</li>
+      </ul>
+      <h3 id="hors-connexion">Le carnet fonctionne-t-il sans connexion ?</h3>
+      <p><b>Oui, sauf les fonds de carte.</b></p>
+      <ul>
+        <li>La liste, la recherche d'un lieu et le tri par distance marchent sans réseau, grâce à une liste de lieux intégrée. Chercher un lieu n'envoie donc rien.</li>
+        <li>Sans connexion, la carte n'a plus de fond et indique « Carte indisponible ».</li>
+      </ul>
+      <h3 id="supprimer-fiche">Comment supprimer un photographe, ou tout le carnet ?</h3>
+      <p><b>Une fiche : « Modifier », puis « Supprimer la fiche ». Tout le carnet : « Effacer le carnet ».</b></p>
+      <ul>
+        <li>« Supprimer la fiche » est en bas du formulaire. Pendant quelques secondes, « Annuler », dans la liste, rétablit la fiche.</li>
+        <li>« Effacer le carnet » est dans les Réglages du carnet et dans les options de TabulaPix. Il faut taper EFFACER pour confirmer.</li>
+        <li>L'effacement est définitif : exportez d'abord si vous voulez garder une copie.</li>
+      </ul>
+      <h3 id="autorisation-carte">Pourquoi Chrome demande-t-il une autorisation pour la carte ?</h3>
+      <p><b>Pour afficher la carte : OpenStreetMap demande aux applications de s'identifier quand elles chargent ses fonds de carte.</b></p>
+      <ul>
+        <li>Chrome la demande quand vous activez le carnet. Elle porte sur tile.openstreetmap.org seulement.</li>
+        <li>Elle sert à ajouter l'adresse de TabulaPix (l'en-tête Referer) aux demandes de fonds de carte. Elle ne donne accès à aucune page que vous visitez.</li>
+        <li>Si vous refusez, la carte montre ses fonds comme bloqués. « Autoriser la carte », sous la carte ou dans les options, la redemande. La liste et les distances fonctionnent quand même.</li>
+        <li>Décocher le carnet rend cet accès.</li>
+      </ul>
     </section>
 
     <section class="block" aria-labelledby="partage">
       <h2 id="partage">Partage</h2>
       <h3 id="partager">Comment partager une agence avec un collègue ? Que contient le code ?</h3>
-      <p>Au survol d'une agence ajoutée ou modifiée, ou d'un dossier, l'avion en papier copie un code à coller dans un message. Votre collègue le colle dans son champ des mots-clés : TabulaPix montre ce qu'il contient et propose de l'ajouter. Le code contient les réglages de l'agence (adresse, champ repéré, page de connexion), jamais vos cases cochées, vos recherches ni un mot de passe.</p>
+      <p>Au survol d'une agence ajoutée ou modifiée, ou d'un dossier, l'avion en papier copie un code à coller dans un message. Votre collègue le colle dans son champ des mots-clés : TabulaPix montre ce qu'il contient et propose de l'ajouter. Le code contient les réglages de l'agence (adresse, champ repéré, page de connexion), jamais vos cases cochées, vos recherches ni un mot de passe. Un code de fiches de photographes collé au même endroit n'est pas cherché : TabulaPix propose « Ouvrir le carnet ». À l'inverse, un code d'agences collé dans le carnet propose « Ouvrir les agences ».</p>
       <h3 id="autre-ordinateur">Comment retrouver ma configuration sur un autre ordinateur ?</h3>
-      <p>Vos réglages ne passent pas d'un ordinateur à l'autre tout seuls. Dans les options, « Exporter » les enregistre dans un fichier ; « Importer… » le charge sur l'autre ordinateur, en ajoutant ce qui manque ou en remplaçant, au choix.</p>
+      <p>Vos réglages ne passent pas d'un ordinateur à l'autre tout seuls. Dans les options, « Exporter » les enregistre dans un fichier ; vous cochez ce qu'il contient, y compris le carnet de photographes, toujours chiffré. « Importer… » le charge sur l'autre ordinateur, en ajoutant ce qui manque ou en remplaçant, au choix. Le carnet s'y rouvre avec la phrase secrète utilisée lors de l'export.</p>
       <h3 id="collegues">Mes collègues voient-ils mes recherches ?</h3>
       <p>Non. Rien n'est partagé, sauf un code ou un fichier que vous envoyez vous-même, et ni l'un ni l'autre ne contient vos recherches.</p>
     </section>
@@ -296,13 +411,13 @@
     <section class="block" aria-labelledby="depannage">
       <h2 id="depannage">Dépannage</h2>
       <h3 id="autoriser">Chrome me demande d&#x27;autoriser un site : est-ce normal ?</h3>
-      <p>Oui, pour les agences dont TabulaPix doit remplir le champ de recherche : Chrome demande une fois l'accès à ce site, et à lui seul. Une pastille « à autoriser » et le bouton « Autoriser » le signalent ; supprimer l'agence retire cet accès. Activer le carnet de photographes demande aussi l'accès à tile.openstreetmap.org, pour que les fonds de carte portent l'en-tête Referer de TabulaPix, comme le demande OpenStreetMap ; décocher le carnet rend cet accès.</p>
+      <p>Oui, pour les agences dont TabulaPix doit remplir le champ de recherche : Chrome demande une fois l'accès à ce site, et à lui seul. Une pastille « à autoriser » et le bouton « Autoriser » le signalent ; supprimer l'agence retire cet accès. Le carnet de photographes demande aussi un accès, pour la carte : voir « <a href="#autorisation-carte">Pourquoi Chrome demande-t-il une autorisation pour la carte ?</a> ».</p>
       <h3 id="deconnexion">Une agence me déconnecte souvent.</h3>
       <p>Dans les réglages de l'agence (son crayon), indiquez sa page de connexion. Au survol de l'agence, l'icône « Se connecter » ouvre alors cette page, puis relance votre recherche après la connexion.</p>
       <h3 id="recherche-ne-part-pas">La recherche ne part pas, ou l&#x27;agence s&#x27;ouvre sur une erreur ou sur son accueil.</h3>
       <p>Ouvrez les réglages de l'agence et cliquez sur « Essayer ». Si son site a changé, « Re-détecter l'adresse depuis le site » ou « Refaire le repérage » le remet d'aplomb. Certaines agences demandent l'adresse de votre espace (votre sous-domaine) : elle se règle dans les options.</p>
       <h3 id="desinstaller">Comment désinstaller TabulaPix ? Qui le maintient ?</h3>
-      <p>Clic droit sur son icône, puis « Supprimer de Chrome » : vos réglages sont effacés avec lui (exportez-les d'abord si vous comptez revenir). TabulaPix est fait par <a href="https://www.jeremie.eu/">Jérémie</a> ; son code, ses <a href="https://github.com/jeremiejung/TabulaPix/blob/main/CHANGELOG.fr.md">nouveautés</a> et les signalements de problèmes sont sur <a href="https://github.com/jeremiejung/TabulaPix">GitHub</a>.</p>
+      <p>Clic droit sur son icône, puis « Supprimer de Chrome » : vos réglages et votre carnet de photographes sont effacés avec lui (exportez-les d'abord si vous comptez revenir). TabulaPix est fait par <a href="https://www.jeremie.eu/">Jérémie</a> ; son code, ses <a href="https://github.com/jeremiejung/TabulaPix/blob/main/CHANGELOG.fr.md">nouveautés</a> et les signalements de problèmes sont sur <a href="https://github.com/jeremiejung/TabulaPix">GitHub</a>.</p>
     </section>
 
     <p class="more faq-back"><a href="../">Retour à l'accueil</a></p>

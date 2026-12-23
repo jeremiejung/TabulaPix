@@ -2,7 +2,7 @@
 
 *English version below.*
 
-Dernière mise à jour : 15 décembre 2026
+Dernière mise à jour : 23 décembre 2026
 
 TabulaPix est une extension Chrome qui lance une même recherche sur plusieurs sites d'agences photo, en ouvrant un onglet par agence.
 
@@ -31,7 +31,7 @@ Désinstaller TabulaPix efface toutes ces données.
 
 Le carnet est **désactivé par défaut** : tant que vous ne l'activez pas dans les options, TabulaPix n'affiche pas son bouton et ne charge aucun fond de carte.
 
-- **Contenu** : pour chaque photographe, nom, prénom, email, téléphone, ville, notes, et le point choisi sur la carte.
+- **Contenu** : pour chaque photographe, nom, prénom, email, téléphone, jusqu'à 5 lieux, un site web, jusqu'à 5 liens et des notes (texte libre). Un lieu est une ville et son pays, ou un pays entier ; son point sur la carte est celui de la ville, sauf s'il a été placé à la main ou importé d'une fiche contact qui contenait des coordonnées. Il n'y a pas de champ pour l'adresse postale.
 - **Chiffrement** : les fiches sont chiffrées sur votre ordinateur en **AES-256-GCM**, avec une clé tirée de votre phrase secrète par **Argon2id** (64 Mio de mémoire, 3 passes, sel aléatoire), un calcul volontairement lent et gourmand en mémoire qui rend coûteux l'essai de phrases en masse. Un carnet plus ancien (clé tirée par PBKDF2-SHA-256) reste lisible et passe à Argon2id au premier déverrouillage. Seule l'enveloppe chiffrée est enregistrée, dans `chrome.storage.local` ; les fiches ne sont jamais enregistrées en clair, ni envoyées nulle part.
 - **Phrase secrète** : elle n'est enregistrée nulle part. **Il n'existe aucune récupération** : sans la phrase secrète, les fiches sont perdues. « Effacer le carnet » permet de repartir de zéro.
 - **Verrouillage** : le carnet se verrouille après 1 heure d'inactivité (réglable : 15 minutes, 1 heure, 4 heures, ou seulement à la fermeture de l'onglet, dans les Options et dans les Réglages du carnet) et à la fermeture de son onglet. Les fiches en clair ne vivent qu'en mémoire, dans la page du carnet. Pendant ce délai, recharger la page ne redemande pas la phrase : la clé tirée (jamais la phrase) reste dans la mémoire de session de Chrome (`chrome.storage.session`, réservée aux pages de l'extension), jamais sur le disque, jusqu'au verrouillage, à l'expiration du délai ou à la fermeture du navigateur ; avec « À la fermeture de l'onglet », rien n'y est gardé. Un code de fiches collé dans les Options y attend seulement le temps d'ouvrir le carnet : il est oublié au bout de 10 minutes, ou dès que le carnet est désactivé ou effacé. De même, le carnet chiffré d'un fichier de configuration importé en « Ajouter » y attend d'être ouvert dans le carnet (retiré après l'ajout ou l'annulation), et un code d'agences collé dans le carnet y attend d'être repris par TabulaPix (oublié au bout de 10 minutes) ; tous deux sont retirés quand le carnet est désactivé ou effacé.
@@ -68,7 +68,7 @@ Jérémie Jung — https://www.jeremie.eu/ — code source et signalements : htt
 
 # Privacy policy — TabulaPix
 
-Last updated: 15 December 2026
+Last updated: 23 December 2026
 
 TabulaPix is a Chrome extension that runs the same search on several picture agency websites, opening one tab per agency.
 
@@ -97,7 +97,7 @@ Uninstalling TabulaPix deletes all of this data.
 
 The address book is **off by default**: until you turn it on in the settings, TabulaPix shows no button for it and loads no map tiles.
 
-- **Content**: for each photographer, name, first name, email, phone, city, notes, and the point chosen on the map.
+- **Content**: for each photographer, last name, first name, email, phone, up to 5 places, a website, up to 5 links and notes (free text). A place is a city and its country, or a whole country; its point on the map is the city's, unless it was placed by hand or imported from a contact card that held coordinates. There is no field for a postal address.
 - **Encryption**: entries are encrypted on your computer with **AES-256-GCM**, using a key derived from your passphrase by **Argon2id** (64 MiB of memory, 3 passes, random salt), a deliberately slow, memory-hungry computation that makes trying passphrases in bulk costly. An older address book (key derived by PBKDF2-SHA-256) can still be read and switches to Argon2id on its first unlock. Only the encrypted envelope is stored, in `chrome.storage.local`; entries are never stored in clear or sent anywhere.
 - **Passphrase**: it is stored nowhere. **There is no recovery**: without the passphrase, the entries are lost. “Erase the address book” lets you start again from zero.
 - **Locking**: the address book locks after 1 hour of inactivity (adjustable: 15 minutes, 1 hour, 4 hours, or only when the tab is closed, in Settings and in the address book settings) and when its tab is closed. Entries in clear live only in memory, in the address book page. Within this delay, reloading the page does not ask for the passphrase again: the derived key (never the passphrase) stays in Chrome's session memory (`chrome.storage.session`, reserved to the extension's pages), never on disk, until locking, the delay expires or the browser closes; with “When the tab closes”, nothing is kept there. An entries code pasted in Settings waits there only for the time it takes to open the address book: it is dropped after 10 minutes, or as soon as the address book is turned off or erased. Likewise, the encrypted address book of a configuration file imported with “Add” waits there to be opened in the address book (removed after adding or cancelling), and an agency code pasted into the address book waits there to be picked up by TabulaPix (dropped after 10 minutes); both are removed when the address book is turned off or erased.
