@@ -809,6 +809,9 @@ function render(pinsLater = false) {
   while (ul.children.length > list.length) ul.lastElementChild.remove(); // fiches filtrées ou supprimées
   for (const q of people) if (!next.has(q.id) && rowCache.has(q.id)) next.set(q.id, rowCache.get(q.id)); // filtrée : gardée pour plus tard
   rowCache = next;
+  // Carnet sans aucune fiche : rien à sélectionner (un filtre sans résultat garde « Sélectionner »).
+  $("selBtn").hidden = !people.length;
+  if (!people.length) { selecting = false; selected.clear(); }
   paintSelection();
   paintReach();
   if (undo) ul.insertBefore(undoRow(), ul.children[Math.min(undo.index, ul.children.length)] || null);
@@ -817,7 +820,7 @@ function render(pinsLater = false) {
   $("listTitle").textContent = n === total ? countKey(total) : t("carnet.count.of", { n, total: countKey(total) });
   const empty = $("empty");
   empty.hidden = n > 0;
-  if (total) { empty.classList.remove("guide"); delete empty.dataset.guide; empty.textContent = t("carnet.empty.filter", { q: $("where").value.trim() }); } else emptyNone(empty);
+  if (total) { empty.classList.remove("guide"); delete empty.dataset.guide; empty.removeAttribute("role"); empty.removeAttribute("aria-label"); empty.textContent = t("carnet.empty.filter", { q: $("where").value.trim() }); } else emptyNone(empty);
   $("origin").hidden = !origin;
   if (origin) $("originText").textContent = origin.label ? t("carnet.origin.place", { place: origin.label }) : t("carnet.origin.point");
   clearTimeout(pinsTimer);
@@ -825,7 +828,7 @@ function render(pinsLater = false) {
   else drawPins(list);
 }
 // Carnet vide (aucune fiche, pas un filtre sans résultat) : un guide pour importer ses contacts — « Importer des
-// contacts… » (le sélecteur de « Importer… »), le dépôt de fichiers, « + Ajouter une fiche », puis où trouver le
+// contacts… » (le sélecteur de « Importer… »), le dépôt de fichiers, puis où trouver le
 // .vcf dans les carnets d'adresses courants. Construit une fois par langue : un rendu ne vole pas le focus.
 function emptyNone(el) {
   if (el.dataset.guide === LANG) return;
@@ -833,12 +836,11 @@ function emptyNone(el) {
   const go = make("button", "primary pix-go", "carnet.import.contacts");
   go.type = "button"; go.id = "emptyImport";
   go.addEventListener("click", () => pickImport(go));
-  const add = make("button", "secondary", "carnet.add");
-  add.type = "button";
-  add.addEventListener("click", () => openForm(null));
   const help = make("ul", "guide-help");
   help.append(...["carnet.empty.mac", "carnet.empty.google", "carnet.empty.outlook"].map((k) => make("li", "", k)));
-  el.replaceChildren(make("h3", "", "carnet.empty.title"), go, make("p", "guide-drop", "carnet.empty.drop"), add, help);
+  el.replaceChildren(go, make("p", "guide-drop", "carnet.empty.drop"), help);
+  el.setAttribute("role", "region");
+  el.setAttribute("aria-label", t("carnet.empty.title"));
   el.classList.add("guide");
   el.dataset.guide = LANG;
 }

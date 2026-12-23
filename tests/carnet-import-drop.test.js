@@ -19,11 +19,12 @@ const vcf = (name, body) => ({ name, mimeType: 'text/vcard', buffer: Buffer.from
   const msg = () => p.textContent('#bookMsg');
 
   // --- Carnet vide : le guide ---
-  const g = await ev(() => { const e = document.getElementById('empty'); return { shown: !e.hidden, guide: e.classList.contains('guide'), title: e.querySelector('h3')?.textContent,
-    go: e.querySelector('button.primary')?.textContent, drop: e.querySelector('.guide-drop')?.textContent, add: e.querySelector('button.secondary')?.textContent,
+  const g = await ev(() => { const e = document.getElementById('empty'); return { shown: !e.hidden, guide: e.classList.contains('guide'), headings: e.querySelectorAll('h3').length, role: e.getAttribute('role'), label: e.getAttribute('aria-label'), buttons: e.querySelectorAll('button').length, sel: document.getElementById('selBtn').getClientRects().length,
+    go: e.querySelector('button.primary')?.textContent, drop: e.querySelector('.guide-drop')?.textContent,
     help: [...e.querySelectorAll('.guide-help li')].map((li) => li.textContent), dashed: getComputedStyle(e).borderTopStyle }; });
-  check('carnet vide : titre, « Importer des contacts… », « ou déposez vos fichiers .vcf ici », « + Ajouter une fiche »', g.shown && g.guide && g.title === 'Importer des contacts' && g.go === 'Importer des contacts…'
-    && g.drop === 'ou déposez vos fichiers .vcf ici' && g.add === '+ Ajouter une fiche' && g.dashed === 'dashed', JSON.stringify(g));
+  check('carnet vide : « Importer des contacts… », « ou déposez vos fichiers .vcf ici », région nommée', g.shown && g.guide && g.role === 'region' && g.label === 'Importer des contacts' && g.go === 'Importer des contacts…'
+    && g.drop === 'ou déposez vos fichiers .vcf ici' && g.dashed === 'dashed', JSON.stringify(g));
+  check('carnet vide : ni titre ni second « + Ajouter une fiche », « Sélectionner » caché', g.headings === 0 && g.buttons === 1 && g.sel === 0, JSON.stringify(g));
   check('carnet vide : trois aides (Contacts Mac, Google Contacts, Outlook)', g.help.length === 3 && /^Contacts \(Mac\).*Fichier › Exporter › Exporter une vCard/.test(g.help[0]) && /^Google Contacts : Exporter › vCard/.test(g.help[1]) && /^Outlook/.test(g.help[2]), JSON.stringify(g.help));
   const picked = await ev(() => new Promise((res) => { const f = document.getElementById('importFile'); const on = (e) => { e.preventDefault(); f.removeEventListener('click', on); res(true); }; f.addEventListener('click', on); document.querySelector('#empty button.primary').click(); setTimeout(() => res(false), 500); }));
   check('« Importer des contacts… » du guide ouvre le sélecteur de « Importer… »', picked);
@@ -31,13 +32,23 @@ const vcf = (name, body) => ({ name, mimeType: 'text/vcard', buffer: Buffer.from
   check('carnet vide filtré : toujours le guide (aucune fiche du tout)', await ev(() => document.getElementById('empty').classList.contains('guide')));
   await ev(() => { document.getElementById('where').value = ''; render(); });
 
+  // Une fiche ajoutée : « Sélectionner » revient (et reste sous un filtre sans résultat) ; retirée, il repart ; « Annuler » le ramène.
+  const sel = () => p.isVisible('#selBtn');
+  await ev(async () => { await Carnet.save({ lastName: 'Seule' }); people = Carnet.list(); render(); });
+  const one = await sel();
+  await ev(() => { document.getElementById('where').value = 'zzz'; render(); });
+  check('une fiche : « Sélectionner » visible, même sous un filtre sans résultat', one && await sel() && await ev(() => !document.getElementById('empty').hasAttribute('role')));
+  await ev(() => { document.getElementById('where').value = ''; render(); });
+  await ev(async () => { for (const q of Carnet.list()) await Carnet.remove(q.id); people = Carnet.list(); render(); });
+  check('plus de fiche : « Sélectionner » de nouveau caché', !(await sel()));
+
   // --- « Importer… » : des .vcf, plusieurs à la fois ---
   await p.setInputFiles('#importFile', [vcf('a.vcf', card('N:Alpha;Ana')), vcf('b.vcf', card('N:Beta;Bo') + card('N:Gamma;Gil'))]);
   await p.waitForSelector('#vcardDialog[open]', T);
   check('deux .vcf d’un coup : l’aperçu des contacts, les deux fichiers lus ensemble', /à ajouter : 3/.test(await p.textContent('#vcSummary')) && /a\.vcf, b\.vcf/.test(await p.textContent('#vcFiles')), await p.textContent('#vcSummary'));
   await p.click('#vcAdd');
   await p.waitForSelector('#vcardDialog', { state: 'hidden', ...T });
-  check('ajout : trois fiches', (await ev(() => Carnet.list().length)) === 3);
+  check('ajout : trois fiches, « Sélectionner » visible après l’import', (await ev(() => Carnet.list().length)) === 3 && await sel());
   // Reconnu au contenu : un .txt qui contient des vCards.
   await p.setInputFiles('#importFile', [{ name: 'export.txt', mimeType: 'text/plain', buffer: Buffer.from('\ufeff' + card('N:Delta;Dan')) }]);
   await p.waitForSelector('#vcardDialog[open]', T);
@@ -148,8 +159,8 @@ const vcf = (name, body) => ({ name, mimeType: 'text/vcard', buffer: Buffer.from
   await p.waitForFunction(() => /photo\.jpg/.test(document.getElementById('bookMsg').textContent), null, T);
   check('EN : unknown file message', (await msg()) === '“photo.jpg” is neither a .vcf contact nor a TabulaPix export: nothing was imported.', await msg());
   await ev(async () => { for (const q of Carnet.list()) await Carnet.remove(q.id); people = Carnet.list(); render(); });
-  const gen = await ev(() => ({ title: document.querySelector('#empty h3')?.textContent, go: document.querySelector('#empty .primary')?.textContent }));
-  check('EN : empty guide', gen.title === 'Import contacts' && gen.go === 'Import contacts…', JSON.stringify(gen));
+  const gen = await ev(() => ({ title: document.getElementById('empty').getAttribute('aria-label'), n: document.querySelectorAll('#empty h3, #empty button.secondary').length, sel: document.getElementById('selBtn').hidden, go: document.querySelector('#empty .primary')?.textContent }));
+  check('EN : empty guide', gen.title === 'Import contacts' && gen.n === 0 && gen.sel && gen.go === 'Import contacts…', JSON.stringify(gen));
 
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
