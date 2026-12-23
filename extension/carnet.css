@@ -1,0 +1,388 @@
+/* Carnet de photographes : l'identité de TabulaPix (DESIGN.md) — papier, encre, filets fins,
+   gris sombre pour l'action, rouge seulement pour les erreurs et les suppressions.
+   Coin en pixels (pix.css, chargé après) : l'action principale de chaque écran (pix-go), le champ
+   de recherche (pix-field), l'escalier sans rouge des fenêtres et du verrou (pix-box). */
+:root {
+  color-scheme: light dark;
+  --paper: #f6f5f1; --card: #ffffff; --ink: #141414; --ink-2: #3d3d3d; --muted: #5f5f5f; --hair: #cfcdc6;
+  --line: color-mix(in srgb, var(--ink) 16%, transparent);
+  --btn: var(--pix-btn); --btn-hover: var(--pix-btn-hover); --on-btn: #fff; /* gris de l'action : pix.css */
+  --focus: var(--ink); /* --ok, --err, --err-muted (7:1 sur le papier), --r-control, --r-block : pix.css */
+  --pix-bg: var(--paper); --pix-box-bg: var(--card); --pix-edge-c: var(--hair); /* coin en pixels : fond de la page, des boîtes, trait des marches */
+  --pill-bg: var(--paper); /* pastilles (.sel-pill, pix.css) : le fond de la page, comme dans la fenêtre */
+  --pin-ink: #141414; --pin-halo: #fff; /* marqueurs : encre et halo blanc dans les deux thèmes (fonds de carte clairs) */
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #141516; --card: #1d1e20; --ink: #ecebe7; --ink-2: #c9c8c3; --muted: #a3a29d; --hair: #3a3b3d;
+ }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.4 system-ui, sans-serif; display: flex; flex-direction: column; }
+button, input, textarea { font: inherit; color: inherit; }
+/* Bandeau, comme celui de la fenêtre et du site : filet épais, logo 16 px, nom, filet fin ; « Verrouiller » à droite. */
+.mast { display: flex; align-items: center; gap: 12px; margin: 10px 16px 0; padding: 7px 0; border-top: 4px solid var(--ink); border-bottom: 1px solid var(--ink); }
+.brand { flex: none; min-width: 0; display: flex; align-items: center; gap: 7px; margin: 0; font-size: 16px; font-weight: 750; letter-spacing: -.01em; }
+.brand picture { display: flex; flex: none; }
+.brand img { width: 16px; height: 16px; }
+.mast-sep { color: var(--muted); font-weight: 400; }
+.mast-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 28px; min-height: 28px; padding: 0 10px 0 8px; font-size: 12px; }
+/* Icônes dessinées (trait, bouts ronds) ; chaque règle donne sa taille et l'épaisseur du trait */
+.mast-btn svg, .icon-btn svg, .card-acts .share svg, .share-more svg, .card-acts .edit svg, .tab:not(.who) svg, .links svg:not(.brand-icon) { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.mast-btn svg { flex: none; width: 15px; height: 15px; stroke-width: 1.6; }
+body.locked .mast-lock { visibility: hidden; } /* rien à verrouiller (verrou, carnet désactivé) ; sa place reste : le bandeau ne bouge pas */
+.mast-lock { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+/* « Réglages » : bouton à icône comme celui de la fenêtre (#settings, .icon-btn de popup.css), le mot à côté */
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 28px; height: 28px; padding: 0 9px 0 7px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--card); color: inherit; font: 600 12px system-ui, sans-serif; cursor: pointer; }
+.icon-btn:hover { background: var(--hover-bg); }
+.icon-btn:disabled { opacity: .45; cursor: default; }
+.icon-btn svg { flex: none; width: 16px; height: 16px; stroke-width: 1.6; }
+.icon-btn.bare { border-color: transparent; background: none; min-width: 28px; padding: 0; }
+/* Bandeau étroit : « Réglages » et « Verrouiller » en icônes (le mot reste dans l'infobulle et le nom accessible) ;
+   plus étroit encore, le nom de la page seul après l'icône de TabulaPix. Aucune largeur ne fait déborder la page. */
+@media (max-width: 499px) { .mast .btn-lbl { display: none; } #setBtn, #lockNow { padding: 0 6px; } }
+@media (max-width: 349px) { .brand .brand-name, .mast-sep { display: none; } }
+/* Panneau « Réglages » : fenêtre modale collée à droite, sous un voile ; les réglages des Options, puis les actions du
+   carnet ouvert, en blocs séparés de filets fins, titrés comme les sections des Options */
+dialog.drawer { margin: 0 0 0 auto; width: min(360px, 100vw); max-width: none; height: 100%; max-height: none; padding: 14px 18px 20px; border: 0; border-left: 1px solid var(--hair); background: var(--paper); overflow: auto; }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
+.set-block { padding: 12px 0 14px; border-bottom: 1px solid var(--hair); }
+.set-block:last-child { border-bottom: 0; }
+.set-block h3 { margin: 0 0 8px; font-size: 13.5px; font-weight: 750; color: var(--ink); } /* comme les titres des Options */
+#setShared { --cset-bg: var(--card); --cset-muted: var(--muted); padding-bottom: 4px; } /* bloc des Options (pix.css) */
+.set-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+/* « Sauvegarde et partage » : comme dans les Options, deux boutons à parts égales, puis un bouton et le champ du code en pleine largeur */
+.set-block .bar { display: flex; gap: 6px; }
+.set-block .bar > button { flex: 1; min-width: 0; }
+.share-paste { margin-top: 10px; }
+.share-paste .lbl { margin-top: 0; }
+.paste-agencies .link.inline { min-height: 0; vertical-align: baseline; }
+.set-block .help.small { margin-top: 8px; }
+#setMsg:not(:empty) { margin: 10px 0 0; }
+h2 { margin: 0; font-size: 16px; font-weight: 750; }
+
+/* Champs et boutons, comme dans la fenêtre de TabulaPix. Tailles de texte : celles de la fenêtre (11, 12, 13, 14, 16 px),
+   et 20 px pour le titre de l'écran de verrou. Arrondis : 7 px pour les contrôles ; boîtes et marqueurs à angles droits. */
+.lbl { display: block; margin: 10px 0 3px; font-size: 12px; font-weight: 650; color: var(--ink-2); }
+input:not([type=checkbox]), textarea { width: 100%; padding: 7px 9px; border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); border-radius: var(--r-control); background: var(--card); }
+input:focus-visible, textarea:focus-visible { outline-offset: 0; }
+textarea { resize: vertical; }
+.primary, .secondary, .danger { min-height: 32px; padding: 0 14px; border-radius: var(--r-control); font-weight: 650; font-size: 13px; cursor: pointer; }
+.primary { color: var(--on-btn); background: var(--btn); border: 1px solid var(--btn); }
+.primary:hover { background: var(--btn-hover); border-color: var(--btn-hover); }
+.primary:disabled { color: var(--muted); background: var(--hover-bg); border-color: transparent; cursor: default; }
+.secondary { background: var(--card); border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); }
+.secondary:hover { background: var(--hover-bg); }
+.danger { color: var(--err); background: none; border: 1px solid var(--err); }
+.danger:not(:disabled):hover { color: var(--paper); background: var(--err); }
+.danger:disabled { color: var(--muted); background: none; border-color: var(--hair); cursor: default; }
+.link { padding: 0; border: 0; background: none; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; opacity: .85; }
+.link.inline { display: inline-flex; align-items: center; min-height: 24px; }
+.link:hover { opacity: 1; }
+.help { margin: 6px 0 0; color: var(--ink-2); }
+.help.small { font-size: 12px; color: var(--muted); }
+.status { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+.status:empty { margin: 0; }
+/* Texte pour les lecteurs d'écran seulement (le titre d'une fiche, le mot d'un onglet en icône, une précision) */
+.sr, .card-name, .tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#lockMsg, #formMsg, #cpMsg { color: var(--err); } /* .status.err et l'icône d'erreur : pix.css */
+
+/* Scène : le verrou recouvre le carnet ; la carte reste dessous (ses tuiles se chargent). */
+.stage { position: relative; flex: 1; min-height: 0; display: flex; }
+body.locked #bookView { visibility: hidden; }
+.lock { position: absolute; inset: 0; z-index: 1100; overflow: auto; background: var(--paper); padding: 40px 16px; }
+.lock-box { max-width: 420px; margin: 0 auto; padding: 22px 24px 20px; border: 1px solid var(--hair); --pix-edge-c: var(--hair); } /* marches du coin dans la couleur du bord, dans les deux thèmes */
+.lock-box h2 { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
+#lockHelp, #offView .help { padding-bottom: 12px; border-bottom: 1px solid var(--hair); }
+.lock-erase { margin: 18px 0 0; font-size: 12px; } /* phrase oubliée : discret, sous le bouton */
+#lockGo { margin-top: 14px; width: 100%; min-height: 38px; }
+.primary.pix-go:disabled { color: var(--muted); background: var(--fold-corner), var(--hover-bg); box-shadow: none; }
+#where { padding: 5px 7px; line-height: normal; background: var(--q-pix), var(--card); } /* bord, escalier et pixel rouge : pix-field */
+
+/* Carnet : liste à gauche, carte à droite ; la liste passe au-dessus sous 860 px. */
+#bookView { flex: 1; min-height: 0; display: flex; }
+.side { position: relative; width: clamp(300px, 28vw, 380px); flex: none; display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 12px 16px 16px; border-right: 1px solid var(--hair); scroll-padding: 56px 0 72px; } /* position: relative : les textes cachés en position absolue (noms des fiches, libellés des onglets) restent dans la colonne qui défile au lieu d’allonger la page ; un champ qui prend le focus n'est pas caché sous le titre ou les boutons collants */
+.mapcol { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 12px 16px 0; }
+/* Poignée entre la liste et la carte : glisser, flèches, Début / Fin ; double-clic : largeur d'origine. */
+.col-resize { flex: none; width: 9px; margin: 0 -5px 0 -4px; position: relative; z-index: 2; cursor: col-resize; touch-action: none; }
+.col-resize::after { content: ""; position: absolute; inset: 0 4px 0 4px; background: transparent; }
+.col-resize:hover::after, .col-resize.dragging::after { background: var(--ink); }
+.col-resize:focus-visible { outline: none; }
+.col-resize:focus-visible::after { background: var(--ink); box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); }
+body.col-dragging { cursor: col-resize; user-select: none; }
+#map { isolation: isolate; flex: 1; min-height: 360px; border: 1px solid var(--hair); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
+.leaflet-container { font: inherit; }
+#mapStatus { min-height: 0; }
+.map-bar { display: none; margin: 0 0 4px; }
+.map-slot:empty { display: none; }
+.map-slot { margin: 12px 0 0; }
+.map-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.map-status #tilesAllow { margin-top: 6px; }
+.credits { margin: 0; padding: 6px 0 10px; color: var(--muted); font-size: 12px; }
+
+.where-box { position: relative; }
+.where-box .lbl:first-child { margin-top: 0; }
+.suggest { position: absolute; z-index: 1200; left: 0; right: 0; top: 100%; margin: 2px 0 0; padding: 4px 0; list-style: none; max-height: 280px; overflow: auto; background: var(--card); border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); border-radius: var(--r-control); }
+.suggest li { padding: 6px 10px; cursor: pointer; }
+.suggest li:hover, .suggest li[aria-selected=true] { background: color-mix(in srgb, var(--ink) 9%, var(--card)); }
+.suggest .country { color: var(--muted); font-size: 12px; }
+.origin { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); }
+.origin .link { position: relative; margin-left: 4px; vertical-align: baseline; min-height: 0; }
+.origin .link::after { content: ""; position: absolute; inset: -4px -4px; } /* « Retirer » : 17 px de haut à l'œil, 25 px au clic */
+
+/* En-tête de la liste : comme celui de la fenêtre, il reste en haut pendant que les fiches défilent (dans la colonne ;
+   sous 860 px, en haut de la page), sur le fond de la page ; dès que les fiches passent dessous, le filet et l'ombre de
+   l'en-tête de la fenêtre le ferment (pix-sticky). Pendant la modification d'une
+   fiche (#listBar caché), il redevient un simple champ, et le titre du formulaire colle à sa place. */
+.list-top { position: sticky; top: -12px; z-index: 5; margin: -12px -16px 0; padding: 12px 16px 8px; background: var(--paper); } /* de bord à bord de la colonne, comme l'en-tête de la fenêtre ; filet et ombre une fois collé : pix-sticky (pix.css) */
+.list-top:has(> #listBar[hidden]) { position: static; padding-bottom: 0; box-shadow: none; }
+.side:has(> #listPane:not([hidden])):not(:has(.list-top :focus)) { scroll-padding-top: calc(var(--list-top-h, 120px) + 8px); } /* une fiche qui prend le focus n'est pas cachée sous l'en-tête */
+/* Compte à gauche, puis les pastilles « Sélectionner » et « + Ajouter une fiche » (celles de la fenêtre) ; trop étroit :
+   les deux pastilles passent ensemble à la ligne. */
+.list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 12px 0 0; }
+.head-pills { flex: none; display: flex; gap: 6px; }
+/* « + Ajouter une fiche » en deux : la pastille en pointillés et son chevron (26 px, la cible d'un doigt), un seul
+   contour ; les deux moitiés partagent le trait du milieu. */
+.add-split { flex: none; display: inline-flex; }
+.add-split #addBtn { padding-right: 8px; border-radius: 999px 0 0 999px; }
+.add-split .add-more { display: inline-flex; align-items: center; justify-content: center; width: 26px; padding: 0 2px 0 0; margin-left: -1px; border-radius: 0 999px 999px 0; }
+.add-split .add-more svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.add-split .add-more[aria-expanded="true"] { background: color-mix(in srgb, CanvasText 7%, var(--pill-bg)); }
+.add-split > :focus-visible { position: relative; z-index: 1; }
+.count-title { flex: 1 0 auto; font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+#people { list-style: none; margin: 0; padding: 0; container: people / inline-size; } /* les onglets suivent la largeur de la liste */
+/* Fiche en dossier : les dossiers d'agences de la fenêtre (pix-folder / pix-folder-head de pix.css : même gris neutre,
+   mêmes teintes 7 % / 20 %, même escalier au coin haut-droit, sans rouge). Rangée d'onglets dans l'en-tête ; l'onglet
+   ouvert prend la teinte du corps, comme rattaché. La rangée sert à lire ; les actions sont dans la colonne de droite du corps. */
+#people > li.card { margin: var(--pix-fold-gap) 0 0; cursor: pointer; } /* l'écart des dossiers de la fenêtre (pix.css) ; un clic montre ses lieux sur la carte */
+/* Survol ou focus d'une fiche, ou survol de son marqueur : les deux pixels rouges s'allument au coin de l'en-tête,
+   comme au survol d'un dossier d'agences dans la fenêtre (#list .group:hover > .group-head de popup.css). */
+#people > li.card:is(:hover, :focus-within, .hot) > .card-head { --head-corner: var(--fold-corner-hot); }
+.card-head { display: flex; align-items: flex-end; gap: 4px; min-height: 34px; padding: 4px 12px 0 4px; }
+.card-tabs { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 2px; } /* une seule ligne : le nom cède la place */
+/* « Partager » d'un clic (code en clair, comme une agence), et à côté le chevron des autres façons de partager :
+   deux moitiés d'un même bouton, séparées d'un filet ; le chevron fait 24 px de large, loin d'un clic de travers. */
+.share-split { flex: none; display: inline-flex; align-items: center; }
+.card-acts .share { justify-content: center; width: 30px; padding: 0; border-radius: var(--r-control) 0 0 var(--r-control); }
+.card-acts .share svg { width: 15px; height: 15px; stroke-width: 1.5; }
+.card-acts .share-more { justify-content: center; width: 24px; padding: 0; border-left-color: color-mix(in srgb, var(--ink) 28%, transparent); margin-left: -1px; border-radius: 0 var(--r-control) var(--r-control) 0; }
+.card-acts .share-more[aria-expanded="true"] { background: var(--hover-bg); }
+.card-acts .share-split > :focus-visible { position: relative; z-index: 1; }
+.share-more svg { width: 11px; height: 11px; stroke-width: 1.8; }
+.sel-bar .share-split #selShare { border-radius: var(--r-control) 0 0 var(--r-control); }
+.sel-bar .share-more { display: inline-flex; align-items: center; justify-content: center; width: 30px; padding: 0; border-left: 0; border-radius: 0 var(--r-control) var(--r-control) 0; }
+.sel-bar .share-more:disabled, #selShare:disabled { color: var(--muted); cursor: default; }
+/* Menu du chevron : celui des sélections de la fenêtre (.sel-menu de popup.css) */
+.share-menu { position: fixed; z-index: 1300; min-width: 190px; } /* boîte et boutons : pix-menu (pix.css) */
+.share-menu button { font-size: 13px; }
+/* Case du mode « Sélectionner » : 16 px à l'œil, une cible de 24 px, à 6 px des onglets */
+.card-head .pick-hit { flex: none; align-self: center; display: inline-grid; place-items: center; width: 24px; height: 24px; margin: 0 6px 0 4px; cursor: pointer; }
+.card-head .pick { width: 16px; height: 16px; margin: 0; padding: 0; accent-color: var(--ink); cursor: pointer; }
+#selBtn[aria-pressed="true"] { color: var(--on-btn); background: var(--btn); border-color: var(--btn); } /* allumée : comme une sélection allumée de la fenêtre */
+.sel-bar { display: flex; margin-top: 8px; }
+.sh-warn { font-weight: 650; }
+/* « Modifier » : le crayon et le mot (le crayon seul si la colonne est trop étroite ; nom accessible toujours) */
+.card-acts .edit { gap: 5px; white-space: nowrap; padding: 0 8px 0 7px; }
+.card-acts .edit svg { flex: none; width: 14px; height: 14px; stroke-width: 1.5; }
+.card-name { margin: 0; } /* titre pour la navigation par titres ; le nom visible est dans l'onglet */
+.tab { min-height: 28px; padding: 3px 8px; border: 0; border-radius: 6px 6px 0 0; background: none; font-size: 12px; font-weight: 600; color: color-mix(in srgb, var(--fc) 45%, var(--ink)); cursor: pointer; flex: none; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.tab:hover:not([aria-disabled="true"]) { color: var(--ink); background: color-mix(in srgb, var(--fc) 12%, var(--pix-bg)); }
+.tab[aria-selected="true"] { color: var(--ink); background: color-mix(in srgb, var(--fc) 7%, var(--pix-bg)); }
+.tab[aria-disabled="true"] { opacity: .45; cursor: default; }
+.tab:focus-visible { outline-offset: -2px; }
+/* Onglet du nom : le nom reste à l'encre, en gras, ouvert ou non (comme le nom d'un dossier) ; un repère de lieu le suit */
+.tab.who { flex: 0 1 auto; min-width: 0; margin-right: 2px; color: var(--ink); }
+.tab.who .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 750; color: var(--ink); }
+/* Contacts, Réseaux, Notes : une icône (le mot dans l'infobulle et le nom accessible) ; liste assez large : le mot revient */
+.tab:not(.who) { min-width: 26px; justify-content: center; padding: 3px 5px; } /* cible de 24 px au moins */
+.tab:not(.who) svg { flex: none; width: 15px; height: 15px; stroke-width: 1.5; }
+@container people (min-width: 470px) { .tab-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; } }
+.tab.who svg { flex: none; width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.6; color: var(--muted); }
+.tab.who[aria-selected="true"] svg { color: var(--ink-2); }
+.card-main { display: flex; align-items: flex-start; gap: 10px; padding: 7px 10px 9px 13px; }
+.card-body { flex: 1; min-width: 0; }
+.card-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.card-go, .card-acts { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.card-acts { gap: 6px; }
+.panel-places .place, .panel-places .also { display: block; }
+.panel-places .place { font-size: 13px; color: var(--ink-2); }
+.panel-places .place.none { color: var(--muted); font-style: italic; }
+.notes { margin: 0; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Site et liens : comme l'e-mail et le téléphone de « Contacts » (encre, soulignés) ; chacun précédé du pictogramme
+   de son réseau (Simple Icons) ou d'une icône de lien. Tous montrés. */
+.links { display: flex; flex-direction: column; flex-wrap: wrap; gap: 4px; font-size: 13px; }
+.links a { position: relative; display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; max-width: 100%; color: var(--ink); text-underline-offset: 2px; overflow-wrap: break-word; min-width: 0; } /* coupée seulement faute de place */
+.links a::after { content: ""; position: absolute; inset: -3px -2px; }
+.links svg { flex: none; width: 14px; height: 14px; color: var(--ink-2); }
+.links svg:not(.brand-icon) { stroke-width: 1.5; }
+.links svg.brand-icon { fill: currentColor; }
+.doubt { align-self: center; font-size: 11px; color: var(--muted); border-bottom: 1px dotted currentColor; }
+.lbl-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.doubt-hint { font-size: 12px; color: var(--muted); } /* à côté de l'étiquette : rien ne bouge quand elle paraît */
+.also { font-size: 12px; color: var(--muted); font-style: italic; }
+.km { flex: none; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dist { display: inline-flex; flex: none; align-items: center; gap: 4px; }
+.crow-line { stroke: var(--pix); }
+.crow-case { stroke: #fff; } /* liseré sous le tireté (drawCrow) */
+/* Distance au milieu du trait : petite étiquette, encre sur papier, filet, coins droits, sans flèche. */
+.crow-km { width: 0; height: 0; pointer-events: none; }
+.crow-km span { position: absolute; transform: translate(-50%, -50%); padding: 1px 5px; border: 1px solid var(--hair); border-radius: 0; background: var(--paper); color: var(--ink); font: 600 11px/1.3 system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.km.none { font-weight: 400; font-size: 12px; color: var(--muted); }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+/* Ligne d'une fiche : email et téléphone en liens texte, chacun suivi d'un bouton « copier » (icône, cible de 24 px) */
+.contact { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; } /* sur deux lignes : les cibles de 24 px ne se chevauchent pas */
+.contact-item { display: inline-flex; align-items: center; gap: 2px; min-width: 0; max-width: 100%; }
+.contact a { position: relative; color: var(--ink); text-underline-offset: 2px; overflow-wrap: break-word; min-width: 0; } /* coupée seulement faute de place */
+.contact a::after { content: ""; position: absolute; inset: -3px -2px; } /* 18 px de texte, 24 px au clic */
+.contact .tel { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.copy { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r-control); background: none; color: var(--muted); cursor: pointer; }
+.copy:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.copy svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.contact .doubt { margin-left: 6px; }
+.card-side .mini { height: 26px; }
+/* Liste étroite (colonne latérale, petite fenêtre) : la colonne d'actions passe sur sa propre ligne, au-dessus du
+   contenu (distance, « Itinéraire », partager, « Modifier », à droite) : lieu, contacts et liens ont toute la largeur.
+   Très étroite : « Modifier » se réduit au crayon. */
+@container people (max-width: 420px) {
+  .card-main { flex-direction: column; align-items: stretch; gap: 4px; }
+  .card-side { order: -1; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: 6px 8px; }
+}
+/* Liste très large (sous 860 px, la liste prend la page) : la colonne d'actions tient sur une ligne. */
+@container people (min-width: 600px) { .card-side { flex-direction: row; gap: 8px; } }
+@container people (max-width: 300px) {
+  .card-acts .edit { justify-content: center; width: 28px; padding: 0; }
+  .card-acts .edit-label { display: none; }
+}
+.mini { display: inline-flex; align-items: center; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--card); font-size: 12px; font-weight: 600; color: inherit; text-decoration: none; cursor: pointer; }
+.mini:hover { background: var(--hover-bg); }
+.empty { margin: 12px 0 0; padding: 10px; font-size: 13px; color: var(--muted); border: 1px dashed color-mix(in srgb, var(--ink) 28%, transparent); border-radius: var(--r-control); }
+/* Carnet vide : le même cadre en tirets, en guide (« Importer des contacts… », dépôt, où trouver le .vcf). */
+.empty.guide { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px 14px 12px; border-radius: var(--r-block); }
+.empty.guide p { margin: 0; }
+.guide-help { margin: 4px 0 0; padding: 8px 0 0 16px; font-size: 12px; border-top: 1px solid var(--line); align-self: stretch; }
+.guide-help li + li { margin-top: 3px; }
+/* Dépôt de fichiers : voile sur toute la page, cadre en tirets à l'encre, sans bloquer le glisser (le document l'écoute). */
+.drop-veil { position: fixed; inset: 10px; z-index: 1400; display: flex; align-items: center; justify-content: center; padding: 24px; pointer-events: none;
+  background: color-mix(in srgb, var(--paper) 88%, transparent); border: 2px dashed color-mix(in srgb, var(--ink) 55%, transparent); border-radius: var(--r-block); animation: veil-in .12s ease-out; }
+.drop-veil p { margin: 0; max-width: 28em; font-size: 16px; font-weight: 650; text-align: center; color: var(--ink); }
+@keyframes veil-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .drop-veil { animation: none; } }
+
+/* Suppression annulable : la ligne laisse place à « supprimée — Annuler » */
+/* La ligne et le bouton de la fenêtre (popup.css, pix.css) : pastille de 24 px, flèche ↶, flash à 32 %. */
+.undo-row { margin: 10px 0 0; } /* ligne, bouton à rebours, flashs vert et rouge : pix.css */
+
+/* Fiche */
+.person { margin-top: 14px; }
+/* Le titre et Enregistrer / Annuler restent visibles pendant le défilement du formulaire */
+.person h2 { position: sticky; top: -12px; z-index: 2; margin-top: -12px; padding: 20px 0 8px; border-bottom: 2px solid var(--ink); background: var(--paper); box-shadow: -16px 0 0 var(--paper), 16px 0 0 var(--paper); }
+.person > .acts { position: sticky; bottom: -16px; z-index: 2; margin: 12px 0 0; padding: 10px 0 26px; margin-bottom: -16px; border-top: 1px solid var(--hair); background: var(--paper); box-shadow: -16px 0 0 var(--paper), 16px 0 0 var(--paper); }
+/* (les ombres pleines couvrent la marge de la colonne : le filet du lieu actif, à 8 px du bord, ne dépasse pas sous le titre) */
+.del-line { margin: 4px 0 0; padding-top: 12px; border-top: 1px solid var(--hair); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.place-line { display: flex; gap: 8px; align-items: center; }
+.place-row { position: relative; }
+.leaflet-marker-icon.pin:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.place-line .where-box { flex: 1; min-width: 0; }
+.remove-place { flex: none; min-height: 30px; padding: 0 10px; font-size: 12px; }
+.add-place { margin: 8px 0 0; }
+.person .acts, #cpForm .acts { gap: 8px; }
+#cpForm .acts { margin-top: 12px; }
+
+/* Marqueurs dessinés en CSS (aucune image) : des pixels, carrés d'encre au halo blanc, lisibles sur les fonds de carte
+   clairs dans les deux thèmes. La boîte du marqueur (24 px, transparente) reste la cible du clic. */
+.pin { background: none; border: 0; }
+.pin::before { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; box-sizing: border-box; transform: translate(-50%, -50%); background: var(--pin-ink); box-shadow: 0 0 0 2px var(--pin-halo); }
+/* Fiche survolée ou sous le focus (ou montrée d'un clic) : le marqueur passe au rouge des pixels, toujours carré */
+.pin:is(.hot, .pulse)::before { width: 14px; height: 14px; background: var(--pix); box-shadow: 0 0 0 2px var(--pin-halo); }
+.pin.country:is(.hot, .pulse)::before { background: var(--pin-halo); border-color: var(--pix); }
+@keyframes pin-pulse { 0%, 100% { box-shadow: 0 0 0 2px var(--pin-halo); } 50% { box-shadow: 0 0 0 2px var(--pin-halo), 0 0 0 7px color-mix(in srgb, var(--pix) 35%, transparent); } }
+.pin.pulse::before { animation: pin-pulse .8s ease-in-out 2; }
+@media (prefers-reduced-motion: reduce) { .pin.pulse::before { animation: none; } }
+.pin.editing { cursor: move; }
+.pin.country::before { width: 12px; height: 12px; background: var(--pin-halo); border: 2px dashed var(--pin-ink); } /* pays entier : carré creux en tirets, point indicatif (distinct des points en cours de modification) */
+.pin.inert { pointer-events: none; } /* fiche ouverte : les marqueurs des autres ne réagissent plus */
+/* Placement sur demande : le lieu armé est marqué, la carte prend un curseur en croix, une ligne dit quoi faire */
+.arm-line { margin: 0; }
+.arm-line .place-arm[aria-pressed="true"] { font-weight: 700; text-decoration-thickness: 2px; opacity: 1; }
+.arm-line.arming::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: var(--ink); vertical-align: middle; }
+#map.placing, #map.placing .leaflet-interactive { cursor: crosshair; }
+.map-hint:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; padding: 0; border: 0; } /* vide au repos, mais rendue : la consigne est annoncée */
+.map-hint { margin: 0 0 6px; padding: 5px 8px; font-size: 12px; font-weight: 650; color: var(--ink); border: 1px solid var(--ink); background: var(--card); }
+.pin.editing::before { width: 16px; height: 16px; background: var(--pin-halo); border: 4px solid var(--pin-ink); }
+.pin.editing.extra::before { width: 14px; height: 14px; border-width: 3px; }
+/* Lieu de départ : une croix d'encre au halo blanc, un pixel creux au centre */
+.pin.origin::before, .pin.origin::after { width: 2px; height: 26px; border: 0; background: var(--pin-ink); box-shadow: 0 0 0 1.5px var(--pin-halo); }
+.pin.origin::after { content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 26px; height: 2px; }
+.pin.origin i { position: absolute; z-index: 1; left: 50%; top: 50%; width: 10px; height: 10px; box-sizing: border-box; transform: translate(-50%, -50%); background: var(--pin-halo); border: 2px solid var(--pin-ink); box-shadow: 0 0 0 1.5px var(--pin-halo); }
+.leaflet-popup-content { margin: 10px 12px; }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--card); color: var(--ink); }
+/* Fonds de carte en couleurs, sans filtre (lisibles tels que le serveur les dessine, dans les deux thèmes). Les marqueurs
+   gardent leur encre, leur halo blanc et une ombre courte qui les détache des routes et des parcs colorés. */
+.leaflet-marker-icon.pin::before { filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .45)); }
+/* Zoom + / − : deux cases carrées, bord d'encre, filet fin entre elles (comme les boîtes du carnet) */
+#map .leaflet-bar { border: 1px solid var(--ink); border-radius: 0; box-shadow: none; background: var(--card); }
+#map .leaflet-bar a { width: 28px; height: 28px; line-height: 27px; border-radius: 0; border-bottom: 1px solid var(--hair); background: var(--card); color: var(--ink); font: 500 18px/27px system-ui, sans-serif; }
+#map .leaflet-bar a:last-child { border-bottom: 0; }
+#map .leaflet-bar a:hover { background: var(--press-bg); }
+#map .leaflet-bar a:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; position: relative; z-index: 1; }
+#map .leaflet-bar a.leaflet-disabled { color: var(--muted); background: var(--card); cursor: default; }
+.leaflet-container .leaflet-control-attribution { background: color-mix(in srgb, var(--card) 85%, transparent); color: var(--ink-2); }
+.leaflet-container .leaflet-control-attribution a, .leaflet-container a.leaflet-popup-close-button { color: inherit; }
+
+dialog { max-width: 420px; width: calc(100% - 32px); padding: 18px 20px; border: 1px solid var(--hair); color: var(--ink); } /* coins et fond : pix-box */
+dialog::backdrop { background: rgb(20 20 20 / .35); }
+@media (prefers-color-scheme: dark) { dialog::backdrop { background: rgb(0 0 0 / .62); } } /* en sombre, le voile se voit */
+
+/* Fenêtres : l'anatomie des boîtes de la fenêtre (popup.css, .replace-box) — une action destructrice a l'icône d'alerte
+   dans son titre, les boutons vont [Exporter d'abord] [action] [Annuler] ; en ligne, et l'un sous l'autre sur
+   toute la largeur dans une fenêtre étroite (moins de 480 px), comme dans la fenêtre de TabulaPix. */
+.warn-title { display: flex; align-items: center; gap: 7px; color: color-mix(in srgb, var(--err) 75%, var(--ink)); }
+.warn-title svg { flex: none; width: 17px; height: 17px; fill: none; stroke: var(--err); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* Effacer et Remplacer : même largeur de fenêtre (460 px), pour que leurs trois boutons tiennent sur une ligne dans les
+   deux langues ; même ordre, même forme. */
+#importDialog, #eraseDialog { max-width: 460px; }
+@media (max-width: 479px) { dialog .acts { flex-direction: column; } dialog .acts > button { width: 100%; } }
+#imExportMsg:not(:empty) { margin: 8px 0 0; }
+
+/* Export et import */
+#exForm .acts, #imForm .acts, #erForm .acts { gap: 8px; margin-top: 12px; }
+.summary { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.summary li { margin: 4px 0; overflow-wrap: anywhere; }
+.summary .note { font-size: 12px; color: var(--muted); }
+/* Lieux trouvés dans les notes (import de contacts) : une case par fiche, cochée ; longue liste : elle défile */
+.guess { margin: 10px 0 0; padding: 0; border: 0; min-width: 0; font-size: 13px; }
+.guess legend { padding: 0; font-weight: 650; }
+.guess-list { max-height: 180px; overflow: auto; margin: 4px 0 2px; padding: 0; list-style: none; }
+.guess-list label { display: flex; align-items: baseline; gap: 6px; padding: 2px 0; overflow-wrap: anywhere; cursor: pointer; }
+.guess-list input { flex: none; margin: 0; accent-color: var(--ink); transform: translateY(2px); }
+#imConfirmText p { margin: 0 0 6px; overflow-wrap: anywhere; }
+#imMsg { color: var(--err); }
+
+/* Sous 860 px : la liste d'abord, puis la carte, à hauteur fixe, repliable (« Masquer la carte » ; repliée d'office sous
+   600 px) ; dans le formulaire, elle vient sous les lieux (#pfMapSlot) et reste affichée. La page défile d'un bloc. */
+@media (max-width: 859px) {
+  html, body { height: auto; }
+  .stage { display: block; }
+  #bookView { display: flex; flex-direction: column; }
+  .mapcol { padding: 10px 16px 0; }
+  .side { width: auto !important; overflow: visible; border-right: 0; } /* la largeur choisie ne vaut que côte à côte */
+  .col-resize { display: none; }
+  html:has(#personForm:not([hidden])) { scroll-padding: 56px 0 72px; }
+  .list-top { top: 0; } /* collé au haut de la page */
+  html:has(#listPane:not([hidden])):not(:has(.list-top :focus)) { scroll-padding-top: calc(var(--list-top-h, 120px) + 8px); }
+  #map { height: 40vh; min-height: 220px; flex: none; }
+  .map-bar { display: block; }
+  body.map-off #map, body.map-off .map-status, body.map-off .credits { display: none; }
+  .map-slot .mapcol, .side > .mapcol { order: 0; padding: 0; }
+  .map-slot #map { height: 40vh; }
+  .side > .mapcol { margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--hair); } /* sous la liste, séparée d'un filet */
+  .side > .credits { padding: 10px 0 0; } /* « Lieux : GeoNames » en bas de la page (voir placeMap), sous la carte */
+}
+/* Lieu du formulaire : un mot d'état en pastille, puis un lien au plus (« Tout le pays » ou « Revenir à… ») */
+.place-row .help.small:empty, #pfPoint:empty { display: none; }
+#pfPoint, .place-row .help.small, .arm-line { display: inline-block; margin: 6px 12px 0 0; vertical-align: baseline; } /* état, lien éventuel et « Placer sur la carte » sur une ligne */
+.place-state { display: inline-block; margin-right: 4px; padding: 0 6px; border: 1px solid var(--line); border-radius: 999px; font-size: 11px; font-weight: 650; line-height: 17px; color: var(--ink-2); background: var(--card); }
+/* Mot à taper avant d'effacer le carnet (« EFFACER ») */
+.erase-word { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 0; }
+.erase-word input { width: 100%; box-sizing: border-box; letter-spacing: .04em; }

@@ -42,7 +42,7 @@ function tabCloseButton(a) {
   b.className = "tab-close";
   b.dataset.key = "tc:" + a.id;
   b.title = b.ariaLabel = tabCloseLabel(a);
-  b.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>';
+  b.append(icon("close"));
   b.addEventListener("click", async () => {
     const ids = openTabs.get(a.id) || [];
     try { await chrome.tabs.remove(ids); } catch (_) { /* déjà fermé */ }
@@ -216,17 +216,16 @@ async function renameAgency(a, input) {
   if (plain) await markOverrideSeen(a.id, false); else if (fresh) await markOverrideSeen(a.id);
 }
 
-// Partage : le code est copié, à coller dans la messagerie de la rédaction.
+// Partage : le code est copié, à coller dans la messagerie de la rédaction. Presse-papiers sans réponse (fenêtre
+// sans focus…) : au bout d'une seconde, comme un refus, plutôt qu'un bouton qui ne répond jamais.
 async function copyShareCode(what, msgEl) {
   let share = null;
   try { share = await buildShareCode(what); } catch (_) { /* rien */ }
   let text, err = false;
   if (!share) text = t("share.nothing");
   else {
-    try {
-      await navigator.clipboard.writeText(share.code);
-      text = t(what.folderId ? "share.copied.folder" : "share.copied", { name: share.name, agencies: selCount(share.agencies) });
-    } catch (_) { text = t("share.copyFailed"); err = true; }
+    if (await copyText(share.code, { timeout: 1000 })) text = t(what.folderId ? "share.copied.folder" : "share.copied", { name: share.name, agencies: selCount(share.agencies) });
+    else { text = t("share.copyFailed"); err = true; }
   }
   if (msgEl === msg) return showMsg(text, err ? "err" : share ? "ok" : "info"); // sous le bouton de recherche : 15 s, puis replié
   flash(text, msgEl, err ? "err" : share ? "ok" : "info");

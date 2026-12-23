@@ -1,12 +1,9 @@
 // Réouverture après le repérage sur le site : l'éditeur revient directement, et le menu
 // « Dossier » doit garder tous les dossiers (et le choix fait avant le repérage).
-const { chromium } = require('playwright');
+const { check, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT);
   await sw.evaluate(async () => { await chrome.storage.local.clear(); await chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done' }); });
   const p0 = await ctx.newPage(); await p0.goto(`chrome-extension://${id}/popup.html`); await p0.waitForSelector('#list li'); await p0.waitForTimeout(500); await p0.close(); // dossiers fournis en place
   await sw.evaluate(async () => {

@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Photographes</title>
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="carnet.css">
+  <link rel="stylesheet" href="pix.css">
+</head>
+<body class="locked">
+  <header class="mast">
+    <h1 class="brand"><picture><source media="(prefers-color-scheme: dark)" srcset="icons/icon-16-dark.png 1x, icons/icon-32-dark.png 2x"><img src="icons/icon-16.png" srcset="icons/icon-16.png 1x, icons/icon-32.png 2x" width="16" height="16" alt=""></picture><span class="brand-name">TabulaPix</span><span class="mast-sep" aria-hidden="true">·</span><span data-i18n="carnet.title">Photographes</span></h1>
+    <!-- À droite : « Réglages » (sauvegarde, sécurité, effacement : panneau #setPanel) et la seule action globale, « Verrouiller » -->
+    <div class="mast-lock">
+      <button id="setBtn" type="button" class="icon-btn" aria-haspopup="dialog" aria-controls="setPanel" data-i18n-title="carnet.settings" title="Réglages"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M12.51 7.09 L14.25 7.18 L14.25 8.82 L12.51 8.91 L11.83 10.54 L12.99 11.84 L11.84 12.99 L10.54 11.83 L8.91 12.51 L8.82 14.25 L7.18 14.25 L7.09 12.51 L5.46 11.83 L4.16 12.99 L3.01 11.84 L4.17 10.54 L3.49 8.91 L1.75 8.82 L1.75 7.18 L3.49 7.09 L4.17 5.46 L3.01 4.16 L4.16 3.01 L5.46 4.17 L7.09 3.49 L7.18 1.75 L8.82 1.75 L8.91 3.49 L10.54 4.17 L11.84 3.01 L12.99 4.16 L11.83 5.46Z"/><circle cx="8" cy="8" r="2"/></svg><span class="btn-lbl" data-i18n="carnet.settings">Réglages</span></button>
+      <button id="lockNow" type="button" class="secondary mast-btn" data-i18n-title="carnet.lockNow" title="Verrouiller"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3" y="7.2" width="10" height="6.8" rx="1.4"/><path d="M5.4 7.2V5.1a2.6 2.6 0 0 1 5.2 0v2.1"/></svg><span class="btn-lbl" data-i18n="carnet.lockNow">Verrouiller</span></button>
+    </div>
+  </header>
+
+  <div class="stage">
+  <!-- Verrou : créer le carnet (première fois) ou le déverrouiller -->
+  <section id="lockView" class="lock" aria-labelledby="lockTitle" hidden>
+    <form id="lockForm" class="lock-box pix-box" novalidate>
+      <h2 id="lockTitle"></h2>
+      <p id="lockHelp" class="help"></p>
+      <label for="pass1" class="lbl" data-i18n="carnet.lock.pass">Phrase secrète</label>
+      <input id="pass1" type="password" autocomplete="off" spellcheck="false" aria-describedby="lockExample">
+      <p id="lockExample" class="help small" data-i18n="carnet.lock.example">Une courte phrase facile à retenir suffit.</p>
+      <div id="pass2Row">
+        <label for="pass2" class="lbl" data-i18n="carnet.lock.confirm">Confirmer la phrase secrète</label>
+        <input id="pass2" type="password" autocomplete="off" spellcheck="false">
+        <p id="strength" class="help small" aria-live="polite"></p>
+      </div>
+      <p id="lockWhen" class="help small"></p>
+      <p id="lockMsg" class="status" role="alert"></p>
+      <button id="lockGo" class="primary pix-go" type="submit"></button>
+      <p class="lock-erase"><button id="lockErase" type="button" class="link inline" data-i18n="carnet.erase.forgot" hidden>Phrase secrète oubliée ? Effacer le carnet</button></p>
+    </form>
+  </section>
+
+  <!-- Carnet désactivé dans les Options : ni verrou, ni carte (aucune tuile chargée) -->
+  <section id="offView" class="lock" aria-labelledby="offTitle" hidden>
+    <div class="lock-box pix-box">
+      <h2 id="offTitle" data-i18n="carnet.off.title">Carnet désactivé</h2>
+      <p class="help" data-i18n="carnet.off.text">Le carnet de photographes est désactivé. Pour l'utiliser, activez-le dans les Options de TabulaPix (section « Photographes »).</p>
+    </div>
+  </section>
+
+  <main id="bookView">
+    <section class="side" id="listCol" aria-labelledby="listTitle">
+      <!-- En-tête de la liste, comme celui de la fenêtre : il reste en haut quand les fiches défilent (champ de recherche,
+           point de départ, compte, « Sélectionner » et « + Ajouter une fiche » en pastilles) ; le filet et l'ombre de la fenêtre le ferment une fois collé. -->
+      <div id="listTop" class="list-top pix-sticky">
+      <div class="where-box">
+        <input id="where" class="pix-field" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="placeList" data-i18n-aria="carnet.where.aria" aria-label="Chercher dans le carnet : lieu, nom, mot des notes ou code de partage" data-i18n-placeholder="carnet.where.ph" placeholder="Une ville, un nom, un mot des notes…">
+        <ul id="placeList" class="suggest" role="listbox" data-i18n-aria="carnet.places" aria-label="Lieux" hidden></ul>
+      </div>
+      <p id="origin" class="origin" hidden><span id="originText"></span> <button id="originClear" type="button" class="link inline" data-i18n="carnet.origin.clear">Retirer</button></p>
+      <div id="listBar">
+        <div class="list-head">
+          <h2 id="listTitle" class="count-title"></h2>
+          <div class="head-pills">
+            <button id="selBtn" type="button" class="sel-pill" aria-pressed="false" data-i18n="carnet.select">Sélectionner</button>
+            <!-- Pastille en deux : « + Ajouter une fiche », et son chevron (importer des contacts, coller un code de partage) -->
+            <span class="add-split"><button id="addBtn" type="button" class="sel-pill add" data-i18n="carnet.add">+ Ajouter une fiche</button><button id="addMore" type="button" class="sel-pill add add-more" aria-haspopup="menu" aria-expanded="false" aria-controls="addMenu" data-i18n-aria="carnet.add.more" aria-label="Autres façons d'ajouter"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg></button></span>
+          </div>
+        </div>
+        <div id="selBar" class="sel-bar" hidden><span class="share-split"><button id="selShare" type="button" class="secondary"></button><button id="selShareMore" type="button" class="secondary share-more" aria-haspopup="menu" aria-expanded="false" aria-controls="shareMenu" data-i18n-aria="carnet.share.more" aria-label="Autres façons de partager"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg></button></span></div>
+        <!-- Messages de la liste (import, partage copié, erreurs) : dans l'en-tête collé, sous les pastilles, comme sous « + Sélection » dans la fenêtre -->
+        <p id="bookMsg" class="status" role="status"></p>
+        <p id="bookAgencies" class="status paste-agencies" role="status" hidden><span data-i18n="carnet.code.agenciesHere">Ce code contient des agences.</span> <button id="bookAgenciesOpen" type="button" class="link inline" data-i18n="carnet.code.openAgencies">Ouvrir les agences</button></p>
+      </div>
+      </div>
+
+      <div id="listPane">
+        <ul id="people" data-i18n-aria="carnet.list" aria-label="Fiches"></ul>
+        <div id="empty" class="empty" hidden></div>
+      </div>
+
+      <form id="personForm" class="person" novalidate hidden aria-labelledby="pfTitle">
+        <h2 id="pfTitle"></h2>
+        <div class="row2">
+          <div><label for="pfFirst" class="lbl" data-i18n="carnet.f.first">Prénom</label><input id="pfFirst" autocomplete="off"></div>
+          <div><label for="pfLast" class="lbl" data-i18n="carnet.f.last">Nom (obligatoire)</label><input id="pfLast" autocomplete="off" required aria-required="true"></div>
+        </div>
+        <label for="pfEmail" class="lbl" data-i18n="carnet.f.email">E-mail</label><input id="pfEmail" type="email" autocomplete="off">
+        <div class="lbl-row"><label for="pfPhone" class="lbl" data-i18n="carnet.f.phone">Téléphone</label><span id="pfPhoneHint" class="doubt-hint" aria-live="polite"></span></div><input id="pfPhone" type="tel" autocomplete="off" aria-describedby="pfPhoneHint">
+        <label for="pfCity" class="lbl" data-i18n="carnet.f.city">Ville (lieu principal)</label>
+        <div class="where-box">
+          <input id="pfCity" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pfCityList" aria-describedby="pfPoint">
+          <ul id="pfCityList" class="suggest" role="listbox" data-i18n-aria="carnet.places" aria-label="Lieux" hidden></ul>
+        </div>
+        <p id="pfPoint" class="help small"></p>
+        <p id="pfArmLine" class="arm-line"></p>
+        <div id="pfPlaces"></div>
+        <p class="add-place"><button id="pfAddPlace" type="button" class="link inline" data-i18n="carnet.f.addPlace">+ Ajouter un lieu</button></p>
+        <div id="pfMapSlot" class="map-slot"></div> <!-- sous 860 px, la carte vient ici, près des lieux -->
+        <label for="pfWebsite" class="lbl" data-i18n="carnet.f.website">Site web</label><input id="pfWebsite" inputmode="url" autocomplete="off" spellcheck="false" data-i18n-placeholder="carnet.f.website.ph" placeholder="www.exemple.fr">
+        <label for="pfLinks" class="lbl" data-i18n="carnet.f.links">Autres liens (un par ligne, 5 au plus)</label><textarea id="pfLinks" rows="3" spellcheck="false" aria-describedby="pfLinksHelp" data-i18n-placeholder="carnet.f.links.ph" placeholder="instagram.com/nom"></textarea>
+        <p id="pfLinksHelp" class="help small" data-i18n="carnet.f.links.help">Adresses en https. Rien n'est chargé : un lien s'ouvre seulement quand vous cliquez dessus.</p>
+        <label for="pfNotes" class="lbl" data-i18n="carnet.f.notes">Notes</label><textarea id="pfNotes" rows="4"></textarea>
+        <p id="formMsg" class="status err" role="alert"></p>
+        <div class="acts">
+          <button id="pfSave" type="submit" class="primary pix-go" data-i18n="carnet.f.save">Enregistrer</button>
+          <button id="pfCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
+        </div>
+        <p class="del-line"><button id="pfDelete" type="button" class="danger" data-i18n="carnet.f.delete">Supprimer la fiche</button></p>
+      </form>
+    </section>
+
+    <div id="colResize" class="col-resize" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="listCol" aria-valuemin="300" aria-valuemax="600" aria-valuenow="380" data-i18n-aria="carnet.resize" aria-label="Largeur de la liste"></div>
+
+    <section class="mapcol" id="mapCol">
+      <p class="map-bar"><button id="mapToggle" type="button" class="link inline" aria-controls="map" aria-expanded="true" data-i18n="carnet.map.hide">Masquer la carte</button></p>
+      <p id="mapHint" class="map-hint" role="status"></p>
+      <div id="map" role="region" aria-label="Carte" data-i18n-aria="carnet.map"></div>
+      <div class="map-status"><p id="mapStatus" class="status" role="status"></p> <button id="tilesAllow" type="button" class="link inline" data-i18n="carnet.tiles.allow" hidden>Autoriser la carte</button></div>
+      <p class="credits"><span data-i18n="carnet.placesCredit">Lieux : GeoNames (CC BY 4.0)</span></p>
+    </section>
+  </main>
+  </div>
+
+  <!-- Réglages du carnet : panneau latéral (fenêtre modale) ; les réglages partagés avec les Options, puis les actions du carnet ouvert -->
+  <dialog id="setPanel" class="drawer" aria-labelledby="setTitle">
+    <div class="drawer-head">
+      <h2 id="setTitle" data-i18n="carnet.settings.title">Réglages du carnet</h2>
+      <button id="setClose" type="button" class="icon-btn bare" data-i18n-aria="carnet.settings.close" aria-label="Fermer les réglages"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+    </div>
+    <p id="setMsg" class="status" role="status"></p>
+    <!-- Les réglages des Options (section « Photographes »), construits par mountCarnetSettings (shared.js) -->
+    <section id="setShared" class="set-block" aria-labelledby="setTitle"></section>
+    <section class="set-block" aria-labelledby="setBackupT">
+      <h3 id="setBackupT" data-i18n="carnet.settings.backup">Sauvegarde et partage</h3>
+      <!-- Comme « Sauvegarde et partage » des Options : [Exporter…] [Importer…] à parts égales, puis le champ du code -->
+      <div class="bar">
+        <button id="exportBtn" type="button" class="secondary" data-i18n="carnet.share.export">Exporter…</button>
+        <button id="importBtn" type="button" class="secondary" data-i18n="carnet.share.import">Importer…</button>
+      </div>
+      <div class="share-paste">
+        <label for="pasteCode" class="lbl" data-i18n="share.paste.label">Coller un code de partage</label>
+        <input id="pasteCode" autocomplete="off" spellcheck="false" placeholder="TabulaPix-carnet:1:…" aria-describedby="pasteMsg">
+        <p id="pasteMsg" class="status" role="status"></p>
+        <p id="pasteAgencies" class="status paste-agencies" role="status" hidden><span data-i18n="carnet.code.agenciesHere">Ce code contient des agences.</span> <button id="pasteAgenciesOpen" type="button" class="link inline" data-i18n="carnet.code.openAgencies">Ouvrir les agences</button></p>
+      </div>
+      <p class="help small" data-i18n="carnet.settings.backupHelp">Exporter crée un fichier chiffré par sa propre phrase secrète. Importer relit ce fichier, ou des contacts .vcf (plusieurs à la fois). Un code de partage ajoute des fiches.</p>
+      <!-- « Importer… » : un export du carnet, un fichier de configuration ou des contacts .vcf (plusieurs), reconnus au contenu -->
+      <input id="importFile" type="file" accept=".json,application/json,.vcf,text/vcard,text/x-vcard" multiple hidden>
+    </section>
+    <section class="set-block" aria-labelledby="setSecT">
+      <h3 id="setSecT" data-i18n="carnet.settings.security">Sécurité</h3>
+      <div class="set-acts"><button id="changePass" type="button" class="secondary" data-i18n="carnet.changePass.short">Phrase secrète…</button></div>
+    </section>
+    <section class="set-block danger-zone" aria-labelledby="setDangerT">
+      <h3 id="setDangerT" data-i18n="carnet.settings.danger">Zone sensible</h3>
+      <div class="set-acts"><button id="eraseBtn" type="button" class="danger" data-i18n="carnet.erase">Effacer le carnet</button></div>
+    </section>
+  </dialog>
+
+  <dialog id="passDialog" class="pix-box" aria-labelledby="cpTitle">
+    <form id="cpForm" method="dialog" novalidate>
+      <h2 id="cpTitle" data-i18n="carnet.changePass">Changer la phrase secrète</h2>
+      <label for="cpOld" class="lbl" data-i18n="carnet.cp.old">Phrase secrète actuelle</label><input id="cpOld" type="password" autocomplete="off">
+      <label for="cpNew" class="lbl" data-i18n="carnet.cp.new">Nouvelle phrase secrète</label><input id="cpNew" type="password" autocomplete="off">
+      <label for="cpNew2" class="lbl" data-i18n="carnet.lock.confirm">Confirmer la phrase secrète</label><input id="cpNew2" type="password" autocomplete="off">
+      <p class="help small" data-i18n="carnet.cp.help"></p>
+      <p id="cpMsg" class="status err" role="alert"></p>
+      <div class="acts">
+        <button id="cpGo" type="submit" class="primary pix-go" data-i18n="carnet.cp.go">Changer</button>
+        <button id="cpCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- « Partager » copie un code en clair d'un clic ; le chevron à côté ouvre les autres façons de partager -->
+  <div id="shareMenu" class="share-menu pix-menu" role="menu" data-i18n-aria="carnet.share.more" aria-label="Autres façons de partager" hidden>
+    <button id="smCode" type="button" role="menuitem" tabindex="-1" data-i18n="carnet.share.menu.code">Code chiffré…</button>
+    <button id="smFile" type="button" role="menuitem" tabindex="-1" data-i18n="carnet.share.menu.file">Fichier chiffré…</button>
+    <button id="smVcf" type="button" role="menuitem" tabindex="-1" data-i18n="carnet.share.menu.vcf">Fiche contact (.vcf)…</button>
+  </div>
+
+  <div id="addMenu" class="share-menu pix-menu" role="menu" data-i18n-aria="carnet.add.more" aria-label="Autres façons d'ajouter" hidden>
+    <button id="amImport" type="button" role="menuitem" tabindex="-1" data-i18n="carnet.import.contacts">Importer des contacts…</button>
+    <button id="amPaste" type="button" role="menuitem" tabindex="-1" data-i18n="carnet.add.paste">Coller un code de partage…</button>
+  </div>
+
+  <!-- Dépôt de fichiers : voile sur toute la page pendant un glisser de fichiers (carnet ouvert, aucune fenêtre) -->
+  <div id="dropVeil" class="drop-veil" aria-hidden="true" hidden><p data-i18n="carnet.drop">Déposez vos contacts .vcf ou un export TabulaPix</p></div>
+
+  <dialog id="shareDialog" class="pix-box" aria-labelledby="shTitle">
+    <h2 id="shTitle" data-i18n="carnet.share.shTitle">Partager</h2>
+    <p id="shWho" class="help"></p>
+    <form id="shCodeBox" novalidate hidden>
+      <p class="help small" data-i18n="carnet.code.sealedHelp"></p>
+      <label for="shCodePass" class="lbl" data-i18n="carnet.code.pass">Phrase secrète du code (12 caractères au moins)</label><input id="shCodePass" type="password" autocomplete="off" spellcheck="false">
+      <label for="shCodePass2" class="lbl" data-i18n="carnet.lock.confirm">Confirmer la phrase secrète</label><input id="shCodePass2" type="password" autocomplete="off" spellcheck="false">
+      <p id="shCodeMsg" class="status err" role="alert"></p>
+      <div class="acts">
+        <button id="shCodeGo" type="submit" class="primary pix-go" data-i18n="carnet.code.make">Copier le code</button>
+        <button id="shCodeCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
+      </div>
+    </form>
+    <div id="shVcf" hidden>
+      <p id="shWarn" class="sh-warn" data-i18n="carnet.share.vcfWarn">Ce fichier n'est pas chiffré : toute personne qui le reçoit peut le lire.</p>
+      <div class="acts">
+        <button id="shGet" type="button" class="primary pix-go" aria-describedby="shWarn" data-i18n="carnet.share.vcfGet">Télécharger</button>
+        <button id="shVcfCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="exportDialog" class="pix-box" aria-labelledby="exTitle">
+    <form id="exForm" method="dialog" novalidate>
+      <h2 id="exTitle" data-i18n="carnet.share.exTitle">Exporter le carnet</h2>
+      <p class="help small" data-i18n="carnet.share.exHelp"></p>
+      <label for="exPass" class="lbl" data-i18n="carnet.share.exPass">Phrase secrète du fichier</label><input id="exPass" type="password" autocomplete="off" spellcheck="false">
+      <label for="exPass2" class="lbl" data-i18n="carnet.lock.confirm">Confirmer la phrase secrète</label><input id="exPass2" type="password" autocomplete="off" spellcheck="false">
+      <p id="exMsg" class="status err" role="alert"></p>
+      <div class="acts">
+        <button id="exGo" type="submit" class="primary pix-go" data-i18n="carnet.share.exGo">Exporter</button>
+        <button id="exCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="importDialog" class="pix-box" aria-labelledby="imTitle">
+    <form id="imForm" method="dialog" novalidate>
+      <h2 id="imTitle" data-i18n="carnet.share.imTitle">Importer un carnet</h2>
+      <p id="imMsg" class="status err" role="alert"></p>
+      <div id="imAsk">
+        <p id="imHelp" class="help small"></p>
+        <p id="imFileName" class="help small"></p>
+        <label for="imPass" id="imPassLabel" class="lbl">Phrase secrète du fichier</label><input id="imPass" type="password" autocomplete="off" spellcheck="false">
+        <div class="acts">
+          <button id="imGo" type="submit" class="primary pix-go" data-i18n="carnet.share.imGo">Voir ce qui va changer</button>
+          <button id="imAskCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
+        </div>
+      </div>
+      <div id="imPreview" hidden>
+        <ul id="imSummary" class="summary"></ul>
+        <p id="imAddHelp" class="help small"></p>
+        <div class="acts">
+          <button id="imAdd" type="button" class="primary pix-go" aria-describedby="imSummary" data-i18n="carnet.share.add">Ajouter</button>
+          <button id="imReplace" type="button" class="secondary" data-i18n="carnet.share.replace">Remplacer</button>
+          <button id="imCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
+        </div>
+      </div>
+      <!-- Seconde étape de « Remplacer » : l'anatomie des boîtes de remplacement de la fenêtre (titre à l'icône
+           d'alerte, [Exporter d'abord] [Remplacer le carnet] [Annuler], Annuler sous le focus) -->
+      <div id="imConfirm" hidden>
+        <div id="imConfirmText" class="help"></div>
+        <p id="imExportMsg" class="status ok" role="status"></p>
+        <div class="acts">
+          <button id="imExportFirst" type="button" class="secondary" data-i18n="backup.exportFirst">Exporter d'abord</button>
+          <button id="imReplaceGo" type="button" class="danger" aria-describedby="imConfirmText" data-i18n="carnet.share.replaceGo">Remplacer le carnet</button>
+          <button id="imBack" type="button" class="secondary" aria-describedby="imConfirmText" data-i18n="carnet.f.cancel">Annuler</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="vcardDialog" class="pix-box" aria-labelledby="vcTitle">
+    <form id="vcForm" method="dialog" novalidate>
+      <h2 id="vcTitle" data-i18n="carnet.vcard.title">Importer des contacts</h2>
+      <p id="vcMsg" class="status err" role="alert"></p>
+      <p id="vcFiles" class="help small"></p>
+      <ul id="vcSummary" class="summary"></ul>
+      <!-- Fiches sans ville dont les notes ou la société citent une ville : proposée (cochée), jamais imposée -->
+      <fieldset id="vcGuess" class="guess" hidden>
+        <legend id="vcGuessT"></legend>
+        <ul id="vcGuessList" class="guess-list"></ul>
+        <button id="vcGuessAll" type="button" class="link inline"></button>
+      </fieldset>
+      <p class="help small" data-i18n="carnet.vcard.help"></p>
+      <div class="acts">
+        <button id="vcAdd" type="button" class="primary pix-go" aria-describedby="vcSummary" data-i18n="carnet.share.add">Ajouter</button>
+        <button id="vcCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="eraseDialog" class="pix-box" aria-labelledby="erTitle" aria-describedby="erText">
+    <form id="erForm" method="dialog" novalidate>
+      <h2 id="erTitle" class="warn-title"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.5l6 11H2z"/><path d="M8 6.5v3.2M8 11.6v.1"/></svg><span data-i18n="carnet.erase.title">Effacer le carnet de photographes ?</span></h2>
+      <p id="erText" class="help"><span data-i18n="carnet.erase.text">L'effacement est définitif : les fiches ne pourront pas être récupérées, même avec la phrase secrète. Gardez d'abord une copie (fichier chiffré).</span> <span id="erHint"></span></p>
+      <p class="erase-word"><label for="erWord" id="erWordLabel"></label> <input id="erWord" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters"></p>
+      <p id="erMsg" class="status err" role="alert"></p>
+      <div class="acts">
+        <button id="eraseExport" type="button" class="secondary" data-i18n="backup.exportFirst">Exporter d'abord</button>
+        <button id="eraseGo" type="submit" class="danger" data-i18n="carnet.erase.go">Effacer le carnet</button>
+        <button id="eraseCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="config.js"></script>
+  <script src="i18n.js"></script>
+  <script src="shared.js"></script>
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="vendor/hash-wasm/argon2.umd.min.js"></script>
+  <script src="carnet-crypto.js"></script>
+  <script src="vendor/libphonenumber/libphonenumber-min.js"></script>
+  <script src="carnet-fields.js"></script>
+  <script src="carnet-store.js"></script>
+  <script src="data/countries.js"></script>
+  <script src="carnet-geo.js"></script>
+  <script src="carnet-icons.js"></script>
+  <script src="carnet.js"></script>
+  <script src="carnet-share.js"></script>
+  <script src="carnet-vcard.js"></script>
+</body>
+</html>

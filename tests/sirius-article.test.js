@@ -1,9 +1,9 @@
 // Sirius : recherche normale dans la page d'images, ou, si l'onglet affiché est un article
 // Sirius, dans le panneau de cet article, sans recharger la page (comme le bouton de Sirius).
 const { chromium } = require('playwright');
+const { check } = require('./helpers');
 const fs = require('fs'), os = require('os'), path = require('path');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 // Fausse application Sirius : l'écran suit l'adresse (pushState / popstate), compte ses chargements.
 // Comme le vrai Sirius (constaté) : le panneau de recherche, monté par un changement d'adresse,
 // réécrit l'adresse sans la recherche et ne la lance pas ; déjà monté, il suit l'adresse.

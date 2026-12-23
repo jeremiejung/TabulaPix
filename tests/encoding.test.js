@@ -1,8 +1,8 @@
 // Adresses « emballées » : construction (buildUrl) puis détection (detectSearchUrl) donnent
 // les mêmes étapes et le même modèle ; codes de partage : aller-retour gzip + base64 URL.
 const { chromium } = require('playwright');
+const { check } = require('./helpers');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 (async () => {
   const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');

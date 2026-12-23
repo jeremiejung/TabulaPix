@@ -2,14 +2,14 @@
 
 *English version below.*
 
-Dernière mise à jour : 5 novembre 2026
+Dernière mise à jour : 15 décembre 2026
 
 TabulaPix est une extension Chrome qui lance une même recherche sur plusieurs sites d'agences photo, en ouvrant un onglet par agence.
 
 ## Aucune collecte de données
 
 - TabulaPix **ne collecte, ne transmet et ne vend aucune donnée**. L'extension n'a ni serveur, ni compte, ni outil de mesure d'audience.
-- L'extension **ne fait aucune requête réseau** : sa politique de sécurité l'interdit (`connect-src 'none'`). Elle se contente d'ouvrir des onglets vers les sites des agences que vous avez choisies, comme si vous tapiez leur adresse vous-même.
+- L'extension **ne fait aucune requête réseau, sauf les fonds de carte quand vous utilisez le carnet de photographes** (voir « Carnet de photographes » ci-dessous) : sa politique de sécurité interdit toute requête de script (`connect-src 'none'`). Elle se contente d'ouvrir des onglets vers les sites des agences que vous avez choisies, comme si vous tapiez leur adresse vous-même.
 - TabulaPix **ne lit pas le contenu des pages** que vous visitez, ni vos mots de passe, ni vos cookies.
 
 ## Ce qui est enregistré, et où
@@ -27,6 +27,26 @@ Désinstaller TabulaPix efface toutes ces données.
 
 **Fichier de configuration** : le bouton « Exporter » enregistre ces réglages (sans vos recherches) dans un fichier, à l'endroit que vous choisissez sur votre ordinateur. TabulaPix ne l'envoie nulle part ; c'est vous qui décidez de le conserver ou de le partager. « Importer » lit un tel fichier localement.
 
+## Carnet de photographes (facultatif)
+
+Le carnet est **désactivé par défaut** : tant que vous ne l'activez pas dans les options, TabulaPix n'affiche pas son bouton et ne charge aucun fond de carte.
+
+- **Contenu** : pour chaque photographe, nom, prénom, email, téléphone, ville, notes, et le point choisi sur la carte.
+- **Chiffrement** : les fiches sont chiffrées sur votre ordinateur en **AES-256-GCM**, avec une clé tirée de votre phrase secrète par **Argon2id** (64 Mio de mémoire, 3 passes, sel aléatoire), un calcul volontairement lent et gourmand en mémoire qui rend coûteux l'essai de phrases en masse. Un carnet plus ancien (clé tirée par PBKDF2-SHA-256) reste lisible et passe à Argon2id au premier déverrouillage. Seule l'enveloppe chiffrée est enregistrée, dans `chrome.storage.local` ; les fiches ne sont jamais enregistrées en clair, ni envoyées nulle part.
+- **Phrase secrète** : elle n'est enregistrée nulle part. **Il n'existe aucune récupération** : sans la phrase secrète, les fiches sont perdues. « Effacer le carnet » permet de repartir de zéro.
+- **Verrouillage** : le carnet se verrouille après 1 heure d'inactivité (réglable : 15 minutes, 1 heure, 4 heures, ou seulement à la fermeture de l'onglet, dans les Options et dans les Réglages du carnet) et à la fermeture de son onglet. Les fiches en clair ne vivent qu'en mémoire, dans la page du carnet. Pendant ce délai, recharger la page ne redemande pas la phrase : la clé tirée (jamais la phrase) reste dans la mémoire de session de Chrome (`chrome.storage.session`, réservée aux pages de l'extension), jamais sur le disque, jusqu'au verrouillage, à l'expiration du délai ou à la fermeture du navigateur ; avec « À la fermeture de l'onglet », rien n'y est gardé. Un code de fiches collé dans les Options y attend seulement le temps d'ouvrir le carnet : il est oublié au bout de 10 minutes, ou dès que le carnet est désactivé ou effacé. De même, le carnet chiffré d'un fichier de configuration importé en « Ajouter » y attend d'être ouvert dans le carnet (retiré après l'ajout ou l'annulation), et un code d'agences collé dans le carnet y attend d'être repris par TabulaPix (oublié au bout de 10 minutes) ; tous deux sont retirés quand le carnet est désactivé ou effacé.
+- **Fonds de carte** : c'est la seule requête réseau de TabulaPix. La carte charge des images depuis `tile.openstreetmap.org` par défaut (l'adresse se change dans les options). Les images peuvent se charger dès l'ouverture de la page du carnet, avant même le déverrouillage ; seule la vue par défaut (monde ou Europe) est alors demandée. Le serveur reçoit les images demandées, donc la zone affichée, ainsi que l'adresse IP et les informations habituelles d'une requête ; il ne reçoit jamais les fiches. Ouvrir une fiche centre la carte sur son lieu : le serveur peut donc voir à peu près quels lieux vous consultez. La carte affiche la mention « © contributeurs OpenStreetMap ». Les requêtes de tuiles vers `tile.openstreetmap.org` portent l'en-tête `Referer: https://tabulapix.com/`, pour qu'OpenStreetMap puisse reconnaître TabulaPix, comme le demande sa politique d'usage des tuiles ; rien d'autre n'est ajouté. Cela demande une autorisation facultative, proposée seulement quand vous activez le carnet (voir « Autorisations »). Le serveur de fonds de carte (OpenStreetMap par défaut, ou celui réglé dans les options) applique ses propres conditions d'usage et sa propre politique de confidentialité. Tout le reste (la liste, la recherche d'un lieu, le tri par distance) fonctionne sans réseau : les lieux viennent d'une liste embarquée, GeoNames « cities500 » (lieux de plus de 500 habitants, CC BY 4.0).
+- **Itinéraire** : quand un lieu de départ est choisi, chaque fiche placée sur la carte a un bouton « Itinéraire ». Il ouvre openstreetmap.org dans un onglet, avec le point de départ et le point le plus proche de la fiche ; rien n'est envoyé sans ce clic. L'adresse ne porte que ces deux points, ni nom ni autre champ de la fiche. C'est une page web ouverte à votre demande, comme un lien : elle relève de la politique de confidentialité d'OpenStreetMap, et l'extension elle-même ne fait aucune requête.
+- **Site web et liens d'une fiche** : ils s'affichent comme de simples liens, en https seulement. Rien n'est chargé ni vérifié en ligne : un lien s'ouvre dans un onglet seulement quand vous cliquez dessus, sans indiquer de quelle page il vient (`rel="noopener noreferrer"`). Le site ouvert relève alors de sa propre politique de confidentialité.
+- **Export et import** : « Exporter » enregistre un fichier `.json` chiffré, avec sa propre phrase secrète, à transmettre séparément du fichier. « Importer » le lit localement ; TabulaPix ne l'envoie nulle part.
+- **Partage d'une fiche** : une « Fiche contact (.vcf) » est **en clair** ; elle n'est créée que si vous la choisissez, et enregistrée sur votre ordinateur. TabulaPix ne l'envoie nulle part : c'est vous qui la transmettez.
+- **Code à coller** : un code de fiches **non chiffré** (« Chiffrer avec une phrase » décoché) est **lisible par toute personne qui le voit** ; chiffré, il ne s'ouvre qu'avec sa phrase. TabulaPix ne l'envoie nulle part : il n'est pas affiché, et n'est copié dans le presse-papiers que si vous cliquez sur « Copier le code ».
+- **Contacts vCard** : un fichier `.vcf` choisi avec « Importer… » ou déposé sur la page du carnet est lu localement et n'est jamais envoyé.
+- **Sauvegarde** : l'export complet de la configuration peut inclure le carnet, toujours chiffré (l'enveloppe telle qu'elle est enregistrée, jamais les fiches en clair ni la phrase secrète), avec l'état d'activation du carnet et l'adresse du serveur de cartes ; il se rouvre avec la phrase secrète utilisée lors de l'export. Les codes de partage ne contiennent jamais le carnet.
+- **Effacement** : décocher l'option dans les options masque le carnet mais **le conserve** (chiffré). « Effacer le carnet » le supprime définitivement ; « Rétablir la configuration d'usine » l'efface aussi.
+
+AES-256 est un chiffrement symétrique : on estime que les ordinateurs quantiques connus ou prévisibles en réduisent la sécurité sans la ruiner (de l'ordre de 128 bits). Cela ne dispense pas de choisir une phrase secrète longue, qui reste le point faible.
+
 ## Sites des agences
 
 Les recherches s'ouvrent sur les sites des agences, avec vos propres comptes : ces sites reçoivent vos mots-clés comme pour toute recherche faite à la main, et appliquent leur propre politique de confidentialité.
@@ -36,6 +56,8 @@ Les recherches s'ouvrent sur les sites des agences, avec vos propres comptes : c
 - **Onglets** (`tabs`) : ouvrir les recherches et réutiliser l'onglet d'une agence déjà ouverte. Les adresses des onglets sont lues au moment de la recherche, jamais enregistrées ni transmises. Pour les agences qui le prévoient (Sipa), le titre de l'onglet de l'agence est lu à la fin du chargement de la recherche, pour reconnaître une page affichée sans session et ouvrir la page de connexion ; il n'est ni enregistré ni transmis.
 - **Groupes d'onglets** (`tabGroups`, facultative) : demandée seulement quand vous activez l'option, pour ranger les onglets de chaque dossier dans un groupe d'onglets nommé. Rien n'est lu ni transmis.
 - **Accès à certains sites** (`scripting` et accès facultatif, demandé site par site) : uniquement pour les agences dont il faut remplir le champ de recherche (Bloomberg, Abacapress, Pixpalace… ou une agence que vous ajoutez), pour y taper les mots-clés et cliquer sur leur bouton. Retiré quand vous supprimez l'agence.
+- **Fonds de carte du carnet** (`declarativeNetRequestWithHostAccess` et accès facultatif à `tile.openstreetmap.org`) : l'accès est demandé seulement quand vous activez le carnet de photographes. Il sert uniquement à ajouter l'en-tête `Referer: https://tabulapix.com/` aux images de carte que les pages de TabulaPix demandent à `tile.openstreetmap.org` ; les pages que vous visitez ne sont jamais modifiées, et rien d'autre n'est ajouté ni lu. Sans cet accès, OpenStreetMap refuse les fonds de carte et la carte les affiche comme bloqués ; la liste, la recherche et les distances fonctionnent quand même. Décocher le carnet rend cet accès ; « Rétablir la configuration d'usine » le retire aussi.
+- **Menu de l'icône** (`contextMenus`) : ajouter « Carnet de photographes » au clic droit sur l'icône de TabulaPix, seulement quand le carnet est activé. Rien n'est lu.
 - **Stockage** (`storage`), **panneau latéral** (`sidePanel`) : vos réglages, afficher TabulaPix dans la colonne latérale. La copie des mots-clés pour les sites où il faut les coller se fait au clic, sans autorisation particulière.
 
 ## Contact
@@ -46,14 +68,14 @@ Jérémie Jung — https://www.jeremie.eu/ — code source et signalements : htt
 
 # Privacy policy — TabulaPix
 
-Last updated: 5 November 2026
+Last updated: 15 December 2026
 
 TabulaPix is a Chrome extension that runs the same search on several picture agency websites, opening one tab per agency.
 
 ## No data collection
 
 - TabulaPix **does not collect, transmit or sell any data**. The extension has no server, no account and no analytics.
-- The extension **makes no network requests**: its security policy forbids them (`connect-src 'none'`). It only opens tabs to the agency websites you selected, as if you typed their address yourself.
+- The extension **makes no network requests, except for map tiles when you use the photographer address book** (see “Photographer address book” below): its security policy forbids any script request (`connect-src 'none'`). It only opens tabs to the agency websites you selected, as if you typed their address yourself.
 - TabulaPix **does not read the content of the pages** you visit, nor your passwords or cookies.
 
 ## What is stored, and where
@@ -71,6 +93,26 @@ Uninstalling TabulaPix deletes all of this data.
 
 **Configuration file**: the “Export” button saves these settings (without your searches) to a file, wherever you choose on your computer. TabulaPix never sends it anywhere; you decide whether to keep or share it. “Import” reads such a file locally.
 
+## Photographer address book (optional)
+
+The address book is **off by default**: until you turn it on in the settings, TabulaPix shows no button for it and loads no map tiles.
+
+- **Content**: for each photographer, name, first name, email, phone, city, notes, and the point chosen on the map.
+- **Encryption**: entries are encrypted on your computer with **AES-256-GCM**, using a key derived from your passphrase by **Argon2id** (64 MiB of memory, 3 passes, random salt), a deliberately slow, memory-hungry computation that makes trying passphrases in bulk costly. An older address book (key derived by PBKDF2-SHA-256) can still be read and switches to Argon2id on its first unlock. Only the encrypted envelope is stored, in `chrome.storage.local`; entries are never stored in clear or sent anywhere.
+- **Passphrase**: it is stored nowhere. **There is no recovery**: without the passphrase, the entries are lost. “Erase the address book” lets you start again from zero.
+- **Locking**: the address book locks after 1 hour of inactivity (adjustable: 15 minutes, 1 hour, 4 hours, or only when the tab is closed, in Settings and in the address book settings) and when its tab is closed. Entries in clear live only in memory, in the address book page. Within this delay, reloading the page does not ask for the passphrase again: the derived key (never the passphrase) stays in Chrome's session memory (`chrome.storage.session`, reserved to the extension's pages), never on disk, until locking, the delay expires or the browser closes; with “When the tab closes”, nothing is kept there. An entries code pasted in Settings waits there only for the time it takes to open the address book: it is dropped after 10 minutes, or as soon as the address book is turned off or erased. Likewise, the encrypted address book of a configuration file imported with “Add” waits there to be opened in the address book (removed after adding or cancelling), and an agency code pasted into the address book waits there to be picked up by TabulaPix (dropped after 10 minutes); both are removed when the address book is turned off or erased.
+- **Map tiles**: this is TabulaPix's only network request. The map loads images from `tile.openstreetmap.org` by default (the address can be changed in the settings). Tiles may load as soon as the address book page opens, even before it is unlocked; only the default view (world or Europe) is requested then. The server receives the images requested, so the area displayed, along with the IP address and the usual details of a request; it never receives the entries. Opening an entry zooms the map on its place, so the tile server can see roughly which places you look at. The map shows the “© OpenStreetMap contributors” attribution. Tile requests to `tile.openstreetmap.org` carry the header `Referer: https://tabulapix.com/`, so that OpenStreetMap can identify TabulaPix, as its tile usage policy asks; nothing else is added. This needs an optional permission, offered only when you turn the address book on (see “Permissions”). The tile server (OpenStreetMap by default, or the one set in the settings) applies its own usage and privacy rules. Everything else (the list, place search, sorting by distance) works offline: places come from an embedded list, GeoNames “cities500” (places with more than 500 inhabitants, CC BY 4.0).
+- **Directions**: when a starting place is chosen, each entry placed on the map has a “Directions” button. It opens openstreetmap.org in a tab, with the starting point and the entry's nearest point; nothing is sent without that click. The address holds only these two points, no name or other field of the entry. It is a web page opened at your request, like a link: OpenStreetMap's privacy policy applies to it, and the extension itself makes no request.
+- **An entry's website and links**: they are shown as plain links, https only. Nothing is loaded or checked online: a link opens in a tab only when you click it, without telling the site which page it came from (`rel="noopener noreferrer"`). The site opened is then covered by its own privacy policy.
+- **Export and import**: “Export” saves an encrypted `.json` file, with its own passphrase, to be sent separately from the file. “Import” reads it locally; TabulaPix never sends it anywhere.
+- **Sharing an entry**: a “Contact card (.vcf)” is **plain text**; it is created only when you choose it, and saved on your computer. TabulaPix sends it nowhere: you are the one who passes it on.
+- **Code to paste**: an entries code that is **not encrypted** (“Encrypt with a passphrase” unticked) is **readable by anyone who sees it**; encrypted, it opens only with its passphrase. TabulaPix sends it nowhere: it is not displayed, and is copied to the clipboard only when you click “Copy the code”.
+- **vCard contacts**: a `.vcf` file chosen with “Import…” or dropped on the address book page is read locally and never sent.
+- **Backup**: the full configuration export can include the address book, still encrypted (the envelope as it is stored, never the entries in clear nor the passphrase), along with whether the address book is on and the map server address; it opens again with the passphrase used at export. Share codes never contain the address book.
+- **Erasing**: unticking the option in the settings hides the address book but **keeps it** (encrypted). “Erase the address book” deletes it for good; “Restore factory settings” erases it too.
+
+AES-256 is symmetric encryption: known or foreseeable quantum computers are estimated to reduce its security without destroying it (around 128 bits). That does not replace choosing a long passphrase, which remains the weak point.
+
 ## Agency websites
 
 Searches open on the agencies' websites, with your own accounts: these sites receive your keywords as for any search typed by hand, and apply their own privacy policies.
@@ -80,6 +122,8 @@ Searches open on the agencies' websites, with your own accounts: these sites rec
 - **Tabs** (`tabs`): open the searches and reuse an agency's tab that is already open. Tab addresses are read at search time, never stored or transmitted. For agencies that provide for it (Sipa), the title of the agency's tab is read when the search finishes loading, to recognise a page shown without a session and open the sign-in page; it is neither stored nor transmitted.
 - **Tab groups** (`tabGroups`, optional): requested only when you turn the option on, to put each folder's tabs in a named tab group. Nothing is read or transmitted.
 - **Access to some sites** (`scripting` and optional access, requested one site at a time): only for agencies whose search field must be filled in (Bloomberg, Abacapress, Pixpalace… or an agency you add), to type the keywords there and click their button. Removed when you delete the agency.
+- **Address book map tiles** (`declarativeNetRequestWithHostAccess` and optional access to `tile.openstreetmap.org`): the access is requested only when you turn the photographer address book on. It is used only to add the header `Referer: https://tabulapix.com/` to the map images that TabulaPix's own pages request from `tile.openstreetmap.org`; the pages you visit are never changed, and nothing else is added or read. Without this access, OpenStreetMap refuses the map tiles and the map shows them as blocked; the list, the search and the distances still work. Unticking the address book gives this access back; “Restore factory settings” removes it too.
+- **Icon menu** (`contextMenus`): add “Photographer address book” to the right-click menu of the TabulaPix icon, only while the address book is on. Nothing is read.
 - **Storage** (`storage`), **side panel** (`sidePanel`): your settings, showing TabulaPix in the side panel. Copying the keywords for sites where they must be pasted happens on your click, with no specific permission.
 
 ## Contact

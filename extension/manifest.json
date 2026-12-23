@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_appName__",
-  "version": "3.11.20",
+  "version": "4.0.0",
   "description": "__MSG_appDesc__",
   "default_locale": "en",
   "icons": {
@@ -21,6 +21,9 @@
   "commands": {
     "_execute_action": {
       "suggested_key": { "default": "Alt+Shift+Y" }
+    },
+    "open-carnet": {
+      "description": "__MSG_cmdOpenCarnet__"
     }
   },
   "side_panel": {
@@ -33,15 +36,18 @@
     "storage",
     "scripting",
     "tabs",
-    "sidePanel"
+    "contextMenus",
+    "sidePanel",
+    "declarativeNetRequestWithHostAccess"
   ],
   "optional_permissions": [
     "tabGroups"
   ],
   "optional_host_permissions": [
-    "https://*/*"
+    "https://*/*",
+    "https://tile.openstreetmap.org/*"
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'none'"
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'none'"
   }
 }

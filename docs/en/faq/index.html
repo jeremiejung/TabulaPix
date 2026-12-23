@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32.png">
 <link rel="apple-touch-icon" href="../../assets/icon-128.png">
 <link rel="preload" href="../../assets/fonts/libre-franklin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../../assets/site.css?v=20261215-5">
+<link rel="stylesheet" href="../../assets/site.css?v=20261223-5">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -51,7 +51,7 @@
       "name": "What leaves my computer?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Nothing. TabulaPix has no server, makes no network request (its security policy forbids it) and measures no audience. Your settings stay in Chrome, on your computer. The details are in the privacy policy."
+        "text": "Almost nothing. TabulaPix has no server and measures no audience. It makes no network request, except for map tiles when you use the photographer address book, which is optional and off by default: the map server (OpenStreetMap by default) sees the area shown, never the entries; opening an entry zooms the map on its place, so it can see roughly which places you look at. The “Directions” button of an entry opens openstreetmap.org in a tab, with the starting point and the entry's point; nothing is sent without that click. Your settings stay in Chrome, on your computer. The details are in the privacy policy."
       }
     },
     {
@@ -144,6 +144,22 @@
     },
     {
       "@type": "Question",
+      "name": "Where are my photographers' entries kept?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "In Chrome, on your computer, encrypted with AES-256-GCM using a key derived from your passphrase by Argon2id (a deliberately slow, memory-hungry computation); the passphrase is stored nowhere. Without it there is no recovery: “Erase the address book” lets you start again from zero. The address book is optional (off by default) and locks after 1 hour of inactivity by default (adjustable). Within this delay, reloading the page does not ask for the passphrase again: the key stays in Chrome's session memory, never on disk, until locking, the delay expires or the browser closes. The full configuration export can include it, still encrypted; share codes never contain it. To pass it on, “Export…” in the address book creates an encrypted file, with its own passphrase to send separately. AES-256 is symmetric encryption: its security margin stays large, even against a quantum computer; the passphrase is the real limit, so choose a long one."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I import the contacts from my address book?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes, if your address book can export vCard files (.vcf), as Contacts on Mac, Google Contacts or Outlook can. In the photographer address book, “Import…” (in the address book settings) recognises these files by their content and reads them on your computer; you can also drop them on the page, or choose “Import contacts…” when the address book is empty or in the menu of “+ Add an entry”. Nothing is sent: a preview shows what will be added. Entries already there are not changed, and a city missing from the list of places is kept with no point on the map. Common formats should come through well, but some exports may not: check the preview before adding."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "How do I share an agency with a colleague? What is in the code?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -171,7 +187,7 @@
       "name": "Chrome asks me to allow a site: is that normal?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes, for agencies whose search field TabulaPix has to fill in: Chrome asks once for access to that site, and that site only. A “to allow” pill and the “Allow” button point it out; deleting the agency removes that access."
+        "text": "Yes, for agencies whose search field TabulaPix has to fill in: Chrome asks once for access to that site, and that site only. A “to allow” pill and the “Allow” button point it out; deleting the agency removes that access. Turning on the photographer address book also asks for access to tile.openstreetmap.org, so that the map tiles carry TabulaPix's Referer header, as OpenStreetMap asks; unticking the address book gives that access back."
       }
     },
     {
@@ -224,7 +240,7 @@
       <h3 id="historique">Why does Chrome say “Read your browsing history”?</h3>
       <p>That is how Chrome names access to the open tabs. TabulaPix only uses it to recognise an agency's tab that is already open and show the new search there instead of opening another one. Nothing is kept once Chrome closes, nothing is sent.</p>
       <h3 id="donnees">What leaves my computer?</h3>
-      <p>Nothing. TabulaPix has no server, makes no network request (its security policy forbids it) and measures no audience. Your settings stay in Chrome, on your computer. The details are in the <a href="https://github.com/jeremiejung/TabulaPix/blob/main/PRIVACY.md">privacy policy</a>.</p>
+      <p>Almost nothing. TabulaPix has no server and measures no audience. It makes no network request, except for map tiles when you use the photographer address book, which is optional and off by default: the map server (OpenStreetMap by default) sees the area shown, never the entries; opening an entry zooms the map on its place, so it can see roughly which places you look at. The “Directions” button of an entry opens openstreetmap.org in a tab, with the starting point and the entry's point; nothing is sent without that click. Your settings stay in Chrome, on your computer. The details are in the <a href="https://github.com/jeremiejung/TabulaPix/blob/main/PRIVACY.md">privacy policy</a>.</p>
       <h3 id="agences">Are my agencies already in it? And my newspaper&#x27;s photo library?</h3>
       <p>About fifty agencies, press services and search engines come ready, sorted into eight folders. Any other site with a search can be added from the extension, an in-house photo library included, as long as its address is https.</p>
       <h3 id="resultats">Does TabulaPix gather the results on one page?</h3>
@@ -251,6 +267,10 @@
       <p>No, that is a limit: the same keywords go to all ticked agencies, and TabulaPix does not translate them. To search in another language, run a second search with a selection of those agencies.</p>
       <h3 id="ajouter">An agency is missing: how do I add it?</h3>
       <p>“+ Add an agency”, at the bottom of the list: run a search on its site, paste the results address and your keywords, then “Detect”. If the keywords are not in the address, show TabulaPix the site's search field and button. The “First steps” video shows how.</p>
+      <h3 id="carnet">Where are my photographers&#x27; entries kept?</h3>
+      <p>In Chrome, on your computer, encrypted with AES-256-GCM using a key derived from your passphrase by Argon2id (a deliberately slow, memory-hungry computation); the passphrase is stored nowhere. Without it there is no recovery: “Erase the address book” lets you start again from zero. The address book is optional (off by default) and locks after 1 hour of inactivity by default (adjustable). Within this delay, reloading the page does not ask for the passphrase again: the key stays in Chrome's session memory, never on disk, until locking, the delay expires or the browser closes. The full configuration export can include it, still encrypted; share codes never contain it. To pass it on, “Export…” in the address book creates an encrypted file, with its own passphrase to send separately. AES-256 is symmetric encryption: its security margin stays large, even against a quantum computer; the passphrase is the real limit, so choose a long one.</p>
+      <h3 id="importer-contacts">Can I import the contacts from my address book?</h3>
+      <p>Yes, if your address book can export vCard files (.vcf), as Contacts on Mac, Google Contacts or Outlook can. In the photographer address book, “Import…” (in the address book settings) recognises these files by their content and reads them on your computer; you can also drop them on the page, or choose “Import contacts…” when the address book is empty or in the menu of “+ Add an entry”. Nothing is sent: a preview shows what will be added. Entries already there are not changed, and a city missing from the list of places is kept with no point on the map. Common formats should come through well, but some exports may not: check the preview before adding.</p>
     </section>
 
     <section class="block" aria-labelledby="partage">
@@ -266,7 +286,7 @@
     <section class="block" aria-labelledby="depannage">
       <h2 id="depannage">Troubleshooting</h2>
       <h3 id="autoriser">Chrome asks me to allow a site: is that normal?</h3>
-      <p>Yes, for agencies whose search field TabulaPix has to fill in: Chrome asks once for access to that site, and that site only. A “to allow” pill and the “Allow” button point it out; deleting the agency removes that access.</p>
+      <p>Yes, for agencies whose search field TabulaPix has to fill in: Chrome asks once for access to that site, and that site only. A “to allow” pill and the “Allow” button point it out; deleting the agency removes that access. Turning on the photographer address book also asks for access to tile.openstreetmap.org, so that the map tiles carry TabulaPix's Referer header, as OpenStreetMap asks; unticking the address book gives that access back.</p>
       <h3 id="deconnexion">An agency often signs me out.</h3>
       <p>In the agency's settings (its pencil), give its sign-in page. When you hover the agency, the “Sign in” icon then opens that page, and runs your search again after you sign in.</p>
       <h3 id="recherche-ne-part-pas">The search does not start, or the agency opens on an error or its home page.</h3>
@@ -281,7 +301,7 @@
 
 <footer>
   <div class="wrap">
-    <span>TabulaPix · version <span class="ver">3.11.20</span></span>
+    <span>TabulaPix · version <span class="ver">4.0.0</span></span>
     <nav aria-label="Links">
       <a href="https://github.com/jeremiejung/TabulaPix">Source code</a>
       <a href="https://github.com/jeremiejung/TabulaPix/blob/main/CHANGELOG.md">What's new</a>
@@ -292,6 +312,6 @@
     <span class="sig">Made with <span class="px">♡</span> and a bit of AI shame by <a href="https://www.jeremie.eu/">Jérémie</a><span class="px">.</span></span>
   </div>
 </footer>
-<script src="../../assets/demo.js?v=20261215-5" defer></script>
+<script src="../../assets/demo.js?v=20261223-5" defer></script>
 </body>
 </html>

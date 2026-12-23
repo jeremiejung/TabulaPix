@@ -1,8 +1,8 @@
 // Remplissage d'une agence (fillAndSubmit) : frappe simulée et touche Entrée « comme au clavier ».
 const { chromium } = require('playwright');
+const { check } = require('./helpers');
 const fs = require('fs'), path = require('path');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 const src = fs.readFileSync(path.join(EXT, 'background.js'), 'utf8');
 const start = src.indexOf('async function fillAndSubmit(');
 const code = src.slice(start, src.indexOf('\n}\n', start) + 3);

@@ -1,7 +1,7 @@
 // Ouverture des onglets : www / sans www, « Essayer » dans son propre onglet, validation du formulaire.
 const { chromium } = require('playwright');
+const { check } = require('./helpers');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 (async () => {
   const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
   // Faux site (aucune requête réelle)

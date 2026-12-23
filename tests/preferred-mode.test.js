@@ -1,13 +1,10 @@
 // Mode retenu : le dernier choix (fenêtre ou colonne) décide de ce qu'ouvre l'icône de
 // l'extension ; dans la colonne, le bouton « colonne » est enfoncé et ramène la fenêtre. La
 // colonne s'enregistre elle-même en s'ouvrant (la popup, fermée par Chrome, n'en a pas le temps).
-const { chromium } = require('playwright');
+const { check, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT);
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done' })));
   const popupOf = () => sw.evaluate(async () => { await new Promise((r) => setTimeout(r, 300)); return chrome.action.getPopup({}); });
   check('par défaut : l’icône ouvre la fenêtre', (await popupOf()).endsWith('popup.html'), await popupOf());

@@ -1,9 +1,9 @@
 // Test d'intrusion : l'extension face à une page web hostile, des codes de partage piégés
 // et un site d'agence hostile pendant le remplissage. Sites factices, rien sur le réseau.
 const { chromium } = require('playwright');
+const { check } = require('./helpers');
 const fs = require('fs'), os = require('os'), path = require('path');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 
 // Site d'agence hostile : un champ de recherche, un lien de déconnexion repéré comme
 // « bouton », le bouton d'un autre formulaire, et une page qui redirige ailleurs.

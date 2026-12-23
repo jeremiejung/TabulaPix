@@ -1,10 +1,8 @@
 // 3.8.0 : sélections enregistrées dans la vraie extension.
-const { chromium } = require('playwright');
+const { launch } = require('./helpers');
 const [EXT, OUT] = process.argv.slice(2);
 (async () => {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, deviceScaleFactor: 2, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const id = sw.url().split('/')[2];
+  const { ctx, sw, id } = await launch(EXT, { deviceScaleFactor: 2 });
   const errs = [];
   let ok = 0, ko = 0;
   const check = (l, c, extra) => { c ? ok++ : ko++; console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (extra ?? '')); };
@@ -286,7 +284,9 @@ const [EXT, OUT] = process.argv.slice(2);
   check('Annuler une suppression garde les autres changements', await p.evaluate((v) => selections.some((x) => x.id === 's2') && selections.find((x) => x.id === 's1').agencies.includes(v), add11));
   await p.fill('.sel-row[data-id=s1] .sel-input', 'Gens');
   await p.click('.sel-row[data-id=s0] .sel-open');
-  check('renommer puis cliquer une autre ligne : renommée et l’autre s’ouvre du premier coup', await p.evaluate(() => selections.find((x) => x.id === 's1').name === 'Gens' && selOpen && selOpen.id === 's0'));
+  const renamed = () => selections.find((x) => x.id === 's1').name === 'Gens' && selOpen && selOpen.id === 's0';
+  await p.waitForFunction(renamed, null, { timeout: 3000 }).catch(() => {}); // l'écriture du nom est asynchrone (machine chargée)
+  check('renommer puis cliquer une autre ligne : renommée et l’autre s’ouvre du premier coup', await p.evaluate(renamed));
   const dupFile = await p.evaluate(() => { const f = buildConfigExport(); return f; });
   const remap = await p.evaluate((f) => { f.agencies.push({ id: 'custom-aaaa', builtin: false, name: 'One', url: 'https://one.example/?q={q}' }, { id: 'custom-aaaa', builtin: false, name: 'Two', url: 'https://two.example/?q={q}' }); f.selections = [{ id: 'sx', name: 'OnlyOne', agencies: ['custom-aaaa'] }]; const r = parseConfigImport(f); return r.storage.selections[0].agencies; }, await dupFile);
   check('import : id en double, la sélection garde la première agence', remap.length === 1 && remap[0] === 'custom-aaaa', JSON.stringify(remap));

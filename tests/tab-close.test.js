@@ -1,8 +1,8 @@
 // × sur une agence dont l'onglet (ouvert par TabulaPix) est encore ouvert : il le ferme.
 // Jamais un onglet ouvert à la main, ni un onglet emmené sur un autre site.
 const { chromium } = require('playwright');
+const { check } = require('./helpers');
 const [EXT, OUT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 (async () => {
   const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
   // Faux sites (aucune requête réelle)

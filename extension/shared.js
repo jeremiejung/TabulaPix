@@ -5,6 +5,76 @@
  */
 
 const OPTIONS_KEY = "options";
+const CARNET_KEY = "carnet"; // enveloppe chiffrée du carnet de photographes
+const CARNET_ON_KEY = "carnetEnabled";
+const CARNET_TILES_KEY = "carnetTiles"; // adresse des fonds de carte choisie dans les Options (absente : la valeur par défaut)
+// Délai du verrou d'inactivité du carnet, en minutes (0 : seulement à la fermeture de l'onglet). Absent ou inconnu : 60.
+const CARNET_LOCK_KEY = "carnetLockMinutes";
+const CARNET_LOCK_CHOICES = [15, 60, 240, 0];
+const CARNET_LOCK_DEFAULT = 60;
+const carnetLockMinutes = (v) => (CARNET_LOCK_CHOICES.includes(v) ? v : CARNET_LOCK_DEFAULT);
+// Unité des distances du carnet. Absente ou inconnue : « auto », les miles pour un navigateur réglé sur une région
+// qui les emploie (États-Unis, Royaume-Uni, Liberia, Birmanie), les kilomètres sinon.
+const CARNET_UNIT_KEY = "carnetUnit";
+const CARNET_UNIT_CHOICES = ["auto", "km", "mi", "nm"];
+const carnetUnit = (v) => (CARNET_UNIT_CHOICES.includes(v) ? v : "auto");
+function carnetUnitFor(v, lang) { // unité à afficher : "km", "mi" ou "nm"
+  if (carnetUnit(v) !== "auto") return v;
+  try { return ["US", "GB", "LR", "MM"].includes(new Intl.Locale(lang).maximize().region) ? "mi" : "km"; } catch (_) { return "km"; }
+}
+const CARNET_TILES_DEFAULT = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+// Adresse de fonds de carte acceptée : en https, avec {z}, {x} et {y}, et seulement les repères
+// connus de Leaflet entre accolades. Renvoie le code d'erreur ("https", "invalid", "placeholder",
+// "xyz"), ou "".
+const CARNET_TILES_PLACEHOLDERS = ["{s}", "{r}", "{z}", "{x}", "{y}", "{-y}"];
+function carnetTilesError(url) {
+  if (!/^https:\/\//i.test(url)) return "https";
+  if (/\s/.test(url) || !/^https:\/\/[^/?#]/i.test(url)) return "invalid";
+  try { if (!new URL(url.replace(/\{[^}]*\}/g, "0")).hostname) return "invalid"; } catch (_) { return "invalid"; }
+  const marks = url.match(/\{[^}]*\}/g) || [];
+  if (marks.some((m) => !CARNET_TILES_PLACEHOLDERS.includes(m)) || /[{}]/.test(url.replace(/\{[^}]*\}/g, ""))) return "placeholder";
+  return url.includes("{z}") && url.includes("{x}") && /\{-?y\}/.test(url) ? "" : "xyz"; // {-y} : numérotation TMS
+}
+// Adresse des fonds de carte à utiliser : celle des Options si elle est valable, sinon la valeur par défaut.
+const carnetTileUrl = (v) => (typeof v === "string" && v && !carnetTilesError(v) ? v : CARNET_TILES_DEFAULT);
+// Serveur de tuiles par défaut (OpenStreetMap) : sa règle d'usage demande un Referer qui
+// identifie l'application. Une page chrome-extension:// n'en envoie aucun (réponse 403
+// « No referer sent ») : une règle declarativeNetRequest ajoute celui du site de TabulaPix,
+// sur les seules requêtes d'images faites par les pages de l'extension vers ce serveur.
+// Elle n'agit qu'avec l'autorisation facultative CARNET_TILES_ORIGIN, demandée en activant le carnet.
+const CARNET_TILES_HOST = "tile.openstreetmap.org";
+const CARNET_TILES_ORIGIN = "https://" + CARNET_TILES_HOST + "/*";
+const CARNET_REFERER = "https://tabulapix.com/";
+const CARNET_REFERER_RULE_ID = 1; // seule règle dynamique de l'extension
+function carnetRefererRule(extId) {
+  return {
+    id: CARNET_REFERER_RULE_ID,
+    priority: 1,
+    condition: { requestDomains: [CARNET_TILES_HOST], initiatorDomains: [extId], resourceTypes: ["image"] },
+    action: { type: "modifyHeaders", requestHeaders: [{ header: "Referer", operation: "set", value: CARNET_REFERER }] },
+  };
+}
+// Pose (ou remet) la règle : remplace toute règle précédente de même numéro.
+async function installCarnetRefererRule() {
+  if (!chrome.declarativeNetRequest) return;
+  await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [CARNET_REFERER_RULE_ID], addRules: [carnetRefererRule(chrome.runtime.id)] });
+}
+// Ouvre le carnet : son onglet s'il est déjà ouvert (onglet et fenêtre mis devant), sinon un nouvel onglet.
+// Pour la fenêtre (bouton, lien, Options) et l'arrière-plan (menu de l'icône, raccourci). Lève en cas d'échec.
+async function openCarnetTab() {
+  const url = chrome.runtime.getURL("carnet.html");
+  let [tab] = await chrome.tabs.query({ url }).catch(() => []);
+  if (!tab && chrome.runtime.getContexts) {
+    const [c] = await chrome.runtime.getContexts({ contextTypes: ["TAB"], documentUrls: [url] }).catch(() => []);
+    if (c && c.tabId >= 0) tab = await chrome.tabs.get(c.tabId).catch(() => undefined);
+  }
+  if (tab) {
+    await chrome.tabs.update(tab.id, { active: true });
+    await chrome.windows.update(tab.windowId, { focused: true });
+  } else {
+    await chrome.tabs.create({ url });
+  }
+}
 const OPTION_BY_ID = new Map(OPTIONS.map((o) => [o.id, o]));
 
 // Valeur effective d'une option : celle de l'utilisateur si elle est valide,
@@ -16,6 +86,9 @@ function optionValue(id, values) {
   if (raw === "") return def.default;
   return new RegExp(def.pattern).test(raw) ? raw : def.default;
 }
+
+// Texte sans ses accents latins (diacritiques combinants U+0300-U+036F) : noms comparés, lieux du carnet.
+const foldMarks = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 // Mots-clés sans accents ni caractères spéciaux (agences « ascii ») : accents retirés,
 // ligatures et ponctuation typographique remplacées, tout autre caractère non ASCII
@@ -447,7 +520,7 @@ async function applyNewAgencyDefaults() {
     // s'il a déjà un dossier du même nom, ses nouvelles agences y vont.
     const lang = typeof LANG === "string" ? LANG : "fr";
     // Nom comparé sans casse, accents ni pluriels : « Service Presse » = « Services presse ».
-    const norm = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map((w) => w.replace(/s$/, "")).join(" ");
+    const norm = (s) => foldMarks(s).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map((w) => w.replace(/s$/, "")).join(" ");
     const sameName = new Map(); // dossier livré → dossier de l'utilisateur du même nom
     for (const f of FOLDERS) {
       if (knownFolders.includes(f.id) || folders.some((x) => x.id === f.id)) continue;
@@ -502,7 +575,7 @@ function siteOf(url, options) {
 // accents, pluriels, drapeaux ni précision entre parenthèses (« Qwant Image 🇫🇷 » = « Qwant Images (FR) »).
 function sameAgencyBrand(builtin, custom, options) {
   const brand = (url) => { const h = hostOf(url, options); return h ? siteOfHost(h).split(".")[0] : null; };
-  const name = (s) => String(s || "").replace(/\([^)]*\)/g, " ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  const name = (s) => foldMarks(String(s || "").replace(/\([^)]*\)/g, " ")).toLowerCase()
     .split(/[^a-z0-9]+/).filter(Boolean).map((w) => w.replace(/s$/, "")).join(" ");
   const b = brand(builtin.url);
   return Boolean(b) && b === brand(custom.url) && Boolean(name(builtin.name)) && name(builtin.name) === name(custom.name);
@@ -547,14 +620,114 @@ function sameAgencySite(builtin, custom, options) {
  * { id, builtin, folder? } pour ranger les dossiers et relire les
  * sélections. Un fichier partiel exige un lecteur qui comprend contains
  * (minReaderVersion 2) ; un fichier complet reste lisible par tous.
+ *
+ * Carnet de photographes (format 9, facultatif) : file.carnet = { envelope, enabled, tiles,
+ * lockMinutes, unit },
+ * l'enveloppe chiffrée telle qu'elle est enregistrée (jamais les fiches en clair ni la phrase
+ * secrète), avec l'activation et le serveur de cartes ; "carnet" figure alors dans contains.
+ * Un lecteur plus ancien l'ignore. Les codes de partage ne le portent jamais.
  */
 const CONFIG_FORMAT = "tabulapix-config";
-const CONFIG_FORMAT_VERSION = 8; // version du format écrit par cette extension (2 : dossiers repliés ; 3 : dossiers masqués ; 4 : page de connexion ; 5 : groupes d'onglets ; 6 : sélections ; 7 : sélections masquées ; 8 : contenu choisi, contains)
+const CONFIG_FORMAT_VERSION = 9; // version du format écrit par cette extension (2 : dossiers repliés ; 3 : dossiers masqués ; 4 : page de connexion ; 5 : groupes d'onglets ; 6 : sélections ; 7 : sélections masquées ; 8 : contenu choisi, contains ; 9 : carnet chiffré)
 const CONFIG_READER_VERSION = 2; // plus haut minReaderVersion que cette extension sait lire (2 : fichier partiel, contains)
 // Parties d'un fichier, dans l'ordre affiché à l'export comme à l'import.
 const EXPORT_PARTS = ["settings", "agencies", "folders", "selections"];
 const EXPORT_PARTS_KEY = "exportParts"; // dernier choix fait à l'export
-const CONFIG_MAX_BYTES = 1024 * 1024;
+const CARNET_PART = "carnet"; // partie facultative : le carnet de photographes, chiffré (seulement s'il existe)
+const CONFIG_MAX_BYTES = 1024 * 1024; // code de partage
+const CONFIG_FILE_MAX_BYTES = 10 * 1024 * 1024; // fichier de configuration : chrome.storage.local tient 10 Mo en tout
+// Fichier choisi (configuration, carnet) : { data } (JSON lu), ou { error: "size" | "json" }. Taille vérifiée avant
+// la lecture : un fichier énorme ne fige pas la page.
+async function readJsonFile(file) {
+  if (file.size > CONFIG_FILE_MAX_BYTES) return { error: "size" };
+  try { return { data: JSON.parse(await file.text()) }; } catch (_) { return { error: "json" }; }
+}
+// Liste de noms raccourcie : les `max` premiers, séparés par des virgules, puis tail(nombre restant) s'il en reste
+// (chaque liste garde sa façon de dire la suite).
+const shortList = (names, max, tail) => names.slice(0, max).join(", ") + (names.length > max ? tail(names.length - max) : "");
+// Noms cités dans un aperçu ou un bilan (fenêtre et carnet) : une seule règle, trois noms puis « et n autres ».
+const NAMES_SHOWN = 3;
+const nameList = (names) => shortList(names, NAMES_SHOWN, (rest) => " " + tn("names.more", rest, { n: rest }));
+// Nom daté d'un fichier exporté : « tabulapix-config-AAAA-MM-JJ.json », « tabulapix-carnet-… ».
+const datedName = (kind) => `tabulapix-${kind}-${new Date().toISOString().slice(0, 10)}.json`;
+// Téléchargement d'un texte (aucun envoi nulle part).
+function downloadFile(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+// Copie dans le presse-papiers : vrai si c'est fait. timeout (ms) : sans réponse dans ce délai, compté comme un refus.
+async function copyText(text, { timeout = 0 } = {}) {
+  try {
+    const write = navigator.clipboard.writeText(text);
+    await (timeout ? Promise.race([write, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), timeout))]) : write);
+    return true;
+  } catch (_) { return false; }
+}
+const CARNET_ENVELOPE_MAX_B64 = 8 * 1024 * 1024; // données chiffrées d'un carnet importé (base64) : au-delà, l'écriture échouerait
+const CONFIG_FORMAT_VERSION_BASE = 8; // format écrit sans carnet : lisible tel quel par les versions publiées
+
+// Enveloppe du carnet : vérifie sa forme seulement, sans la déchiffrer (version, dérivation, chiffrement,
+// longueurs du sel et du vecteur, plafonds de la dérivation). v1 : PBKDF2-SHA-256, 2 000 000 itérations au plus ;
+// v2 : Argon2id, mémoire m (Kio) de 8 à 131 072, passes t de 1 à 4, une seule voie (p = 1). Plafonds proches de ce
+// qu'écrit TabulaPix (65 536 / 3 / 1) : un fichier ou un code reçu ne peut pas imposer un calcul démesuré. Renvoie { salt, iv, data } en octets, ou lève
+// Error("bad-envelope"). Sert à la page du carnet (avant de déchiffrer) et à l'import de configuration.
+function carnetEnvelopeParts(env) {
+  const bad = () => new Error("bad-envelope");
+  if (!env || typeof env !== "object" || (env.v !== 1 && env.v !== 2)) throw bad();
+  const { kdf, cipher } = env;
+  if (!kdf || !cipher || typeof kdf !== "object" || typeof cipher !== "object" || cipher.name !== "AES-GCM") throw bad();
+  const int = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
+  if (env.v === 1 && (kdf.name !== "PBKDF2" || kdf.hash !== "SHA-256" || !int(kdf.iterations, 1, 2000000))) throw bad();
+  if (env.v === 2 && (kdf.name !== "Argon2id" || !int(kdf.p, 1, 1) || !int(kdf.t, 1, 4) || !int(kdf.m, 8 * kdf.p, 131072))) throw bad();
+  if (typeof env.data !== "string" || env.data.length > CARNET_ENVELOPE_MAX_B64) throw bad(); // avant atob : trop gros pour le stockage
+  const salt = base64ToBytes(kdf.salt), iv = base64ToBytes(cipher.iv), data = base64ToBytes(env.data);
+  if (salt.length !== 16 || iv.length !== 12 || data.length < 16) throw bad();
+  return { salt, iv, data };
+}
+// Serveur de cartes autre que celui par défaut : son nom d'hôte (pour le dire), sinon "".
+function carnetTilesHost(url) {
+  if (typeof url !== "string" || !url || url === CARNET_TILES_DEFAULT) return "";
+  try { return new URL(url.replace(/\{[^}]*\}/g, "a")).hostname; } catch (_) { return ""; }
+}
+// Copie propre d'une enveloppe valable (seulement ses champs connus), ou null.
+function cleanCarnetEnvelope(env) {
+  try { carnetEnvelopeParts(env); } catch (_) { return null; }
+  const kdf = env.v === 1 ? { name: "PBKDF2", hash: "SHA-256", iterations: env.kdf.iterations, salt: env.kdf.salt }
+    : { name: "Argon2id", m: env.kdf.m, t: env.kdf.t, p: env.kdf.p, salt: env.kdf.salt };
+  return { v: env.v, kdf, cipher: { name: "AES-GCM", iv: env.cipher.iv }, data: env.data };
+}
+// Fichier exporté depuis la page du carnet (kind "tabulapix-carnet") : importable aussi par les Options, comme un
+// fichier de configuration qui ne contiendrait que le carnet. L'enveloppe est gardée telle quelle : elle s'ouvre avec
+// la phrase de ce fichier. Le serveur de cartes d'ici ne change pas (tiles: undefined), le carnet est activé.
+const CARNET_FILE_KIND = "tabulapix-carnet";
+const CARNET_PLAIN_KIND = "tabulapix-carnet-plain"; // fiches d'un code en clair, en mémoire seulement (jamais lu d'un fichier)
+function parseCarnetFileImport(file) {
+  const envelope = cleanCarnetEnvelope(file);
+  if (!envelope) return { error: "backup.carnet.fileBad" };
+  const r = parseConfigImport({ format: CONFIG_FORMAT, formatVersion: CONFIG_FORMAT_VERSION, minReaderVersion: 2, contains: [CARNET_PART], agencies: [], folders: [], carnet: { envelope, enabled: true } });
+  if (r.error || !r.carnet) return { error: "backup.carnet.fileBad" };
+  return { ...r, carnet: { ...r.carnet, tiles: undefined }, carnetFile: true };
+}
+// Effacement définitif (carnet, configuration d'usine avec un carnet) : un mot à taper d'abord, « EFFACER » ou
+// "DELETE" selon la langue de l'interface, sans tenir compte de la casse ni des espaces autour.
+const eraseWordMatches = (v) => String(v || "").trim().toLowerCase() === t("erase.word").toLowerCase();
+// Prépare le champ (vide, consigne dans la langue du moment) ; le bouton reste grisé tant que le mot ne correspond pas.
+function armEraseWord(label, input, button) {
+  label.textContent = t("erase.word.label", { word: t("erase.word") });
+  label.dataset.eraseWord = "1"; // retraduit par applyI18n (changement de langue), avec le mot attendu
+  input.value = "";
+  button.disabled = true;
+  if (!input.dataset.wired) {
+    input.dataset.wired = "1";
+    input.addEventListener("input", () => { button.disabled = !eraseWordMatches(input.value); });
+  }
+}
 const FOLDERS_KEY = "agencyFolders";     // [ { id, name, color?, collapsed?, hidden? } ]
 const FOLDER_OF_KEY = "agencyFolderOf";  // { idAgence: idDossier }
 const STORAGE_KEYS = {
@@ -602,9 +775,11 @@ function cleanSelections(list, known) {
 }
 const newSelectionId = () => "s-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
-async function buildConfigExport(parts = EXPORT_PARTS) {
+// parts : EXPORT_PARTS, et CARNET_PART pour le carnet chiffré (pris seulement s'il existe et que son enveloppe est saine).
+async function buildConfigExport(parts = [...EXPORT_PARTS, CARNET_PART]) {
   const want = new Set(EXPORT_PARTS.filter((p) => parts.includes(p)));
   const data = await chrome.storage.local.get({
+    [CARNET_KEY]: null, [CARNET_ON_KEY]: false, [CARNET_TILES_KEY]: null, [CARNET_LOCK_KEY]: null, [CARNET_UNIT_KEY]: null,
     [STORAGE_KEYS.checked]: null, [STORAGE_KEYS.order]: [], [CUSTOM_KEY]: [], [OVERRIDES_KEY]: {},
     [HIDDEN_KEY]: [], [REMOVED_KEY]: [], [OPTIONS_KEY]: {}, [LANG_KEY]: "auto",
     [FOLDERS_KEY]: [], [FOLDER_OF_KEY]: {}, [TAB_GROUPS_KEY]: {}, [SELECTIONS_KEY]: [], [UNDO_DELAY_KEY]: UNDO_DEFAULT
@@ -657,6 +832,14 @@ async function buildConfigExport(parts = EXPORT_PARTS) {
   file.agencies = agencies;
   if (want.has("selections")) file.selections = cleanSelections(data[SELECTIONS_KEY], kept);
   file.removedBuiltins = want.has("agencies") ? AGENCIES.filter((a) => removed.has(a.id)).map((a) => a.id) : [];
+  // Carnet : l'enveloppe chiffrée telle qu'enregistrée, jamais les fiches en clair ni la phrase secrète.
+  const envelope = parts.includes(CARNET_PART) ? cleanCarnetEnvelope(data[CARNET_KEY]) : null;
+  if (envelope) {
+    file.contains.push(CARNET_PART);
+    file.carnet = { envelope, enabled: data[CARNET_ON_KEY] === true, ...(typeof data[CARNET_TILES_KEY] === "string" && data[CARNET_TILES_KEY] ? { tiles: data[CARNET_TILES_KEY] } : {}), lockMinutes: carnetLockMinutes(data[CARNET_LOCK_KEY]), unit: carnetUnit(data[CARNET_UNIT_KEY]) };
+  }
+  // Format 9 seulement avec le carnet : sans lui, le fichier reste au format 8 des versions publiées.
+  file.formatVersion = file.carnet ? CONFIG_FORMAT_VERSION : CONFIG_FORMAT_VERSION_BASE;
   return file;
 }
 
@@ -767,7 +950,20 @@ function readConfigImport(file) {
     ? cleanSelections(file.selections.map((s) => (s && typeof s === "object" && Array.isArray(s.agencies)
       ? { ...s, agencies: s.agencies.map((id) => renamed.get(String(id)) || id) } : s)), new Set(order))
     : null;
+  // Carnet chiffré (format 9) : forme vérifiée sans déchiffrer ; abîmé, il est écarté et dit, le reste s'importe.
+  // Trop volumineux pour le stockage de Chrome (CARNET_ENVELOPE_MAX_B64) : dit à part (« trop volumineux »).
+  let carnet = null, carnetBad = false, carnetBig = false;
+  if (file.carnet !== undefined) {
+    const c = file.carnet && typeof file.carnet === "object" ? file.carnet : {};
+    const envelope = cleanCarnetEnvelope(c.envelope);
+    const data = c.envelope && typeof c.envelope === "object" ? c.envelope.data : null;
+    if (!envelope && typeof data === "string" && data.length > CARNET_ENVELOPE_MAX_B64) carnetBig = true;
+    else if (!envelope) carnetBad = true;
+    else carnet = { envelope, enabled: c.enabled === true, tiles: typeof c.tiles === "string" && c.tiles && !carnetTilesError(c.tiles) ? c.tiles : null,
+      lockMinutes: CARNET_LOCK_CHOICES.includes(c.lockMinutes) ? c.lockMinutes : null, unit: CARNET_UNIT_CHOICES.includes(c.unit) ? c.unit : null }; // null : absent ou inconnu, le réglage d'ici reste
+  }
   return {
+    carnet,
     storage: {
       [STORAGE_KEYS.checked]: checked, [STORAGE_KEYS.order]: order, [HIDDEN_KEY]: hidden,
       [REMOVED_KEY]: [...removed], [CUSTOM_KEY]: custom, [OVERRIDES_KEY]: overrides,
@@ -778,7 +974,7 @@ function readConfigImport(file) {
     },
     // Retirées « pour de vrai » : sans compter les doublons d'une agence ajoutée du fichier.
     contains,
-    summary: { agencies: order.length, custom: custom.length, folders: folders.length, removed: AGENCIES.filter((a) => removed.has(a.id) && !custom.some((c) => sameAgencySite(a, c, options))).length, modified: Object.keys(overrides).length, checked: checked.length, hidden: hidden.length, skipped, unknown, newer },
+    summary: { agencies: order.length, custom: custom.length, folders: folders.length, removed: AGENCIES.filter((a) => removed.has(a.id) && !custom.some((c) => sameAgencySite(a, c, options))).length, modified: Object.keys(overrides).length, checked: checked.length, hidden: hidden.length, skipped, unknown, newer, carnetBad, carnetBig },
     hosts
   };
 }
@@ -1135,6 +1331,157 @@ const SHARE_VERSION = 1; // version du code ; une version plus récente est refu
 // premier caractère qui n'est pas du base64 « URL » (espace, ponctuation…).
 const SHARE_RE = /TabulaPix:(\d+):([A-Za-z0-9_-]{8,})/;
 
+// Code de fiches du carnet de photographes (carnet-share.js) : « TabulaPix-carnet:1:… » (en clair, lisible par qui
+// le voit) ou « TabulaPix-carnet:2:… » (chiffré avec une phrase). Reconnu ici pour ne pas le chercher : dans la
+// recherche de la fenêtre (renvoi au carnet), et dans le carnet (aperçu de l'import).
+const CARNET_CODE_PREFIX = "TabulaPix-carnet";
+const CARNET_CODE_RE = /TabulaPix-carnet:(\d+):([A-Za-z0-9_-]{8,})/;
+// Début d'un code, même tronqué : reconnu partout de la même façon (un code abîmé est dit, jamais cherché).
+const SHARE_HINT_RE = /TabulaPix:\d+:/;
+const CARNET_CODE_HINT_RE = /TabulaPix-carnet:\d+:/;
+const CARNET_PENDING_KEY = "carnetPendingCode"; // code collé dans les Options, en session, jusqu'à son aperçu dans le carnet
+// { code, at } : un code de fiches en clair n'attend pas plus que le temps d'ouvrir le carnet ; plus vieux, il est oublié.
+const CARNET_PENDING_MS = 10 * 60 * 1000;
+// Carnet d'un fichier importé en mode « Ajouter » quand il y en a un ici : son enveloppe chiffrée, en session,
+// jusqu'à ce que le carnet ouvert ait ajouté ses fiches (ou que l'aperçu soit annulé).
+const CARNET_PENDING_ENV_KEY = "carnetPendingEnvelope";
+// Code d'agences collé dans le carnet (« Ouvrir les agences ») : { code, at } en session, jusqu'à ce que la fenêtre ou la
+// colonne le reprenne comme s'il avait été collé dans sa recherche ; plus vieux que CARNET_PENDING_MS, il est oublié.
+const AGENCY_PENDING_KEY = "agencyPendingCode";
+
+// Réglage lu une fois puis suivi (autre fenêtre, import, configuration d'usine) : apply(valeur) à chaque fois.
+function watchSetting(key, apply) {
+  chrome.storage.local.get(key).then((d) => apply(d[key]));
+  chrome.storage.local.onChanged.addListener((c) => { if (c[key]) apply(c[key].newValue); });
+}
+
+/* ---------- Messages qui se déroulent (fenêtre et carnet) ----------
+   Un message arrive en se déroulant et part en se repliant (sans effet si le système réduit les animations). */
+const MSG_MS = 15000;
+function unfold(el) {
+  // Un repli encore en cours est annulé : sa fin ne doit pas cacher la ligne qui revient.
+  if (el._foldEnd) { el.removeEventListener("animationend", el._foldEnd); el._foldEnd = null; }
+  el.classList.remove("folding", "unfold");
+  void el.offsetWidth; // relance l'animation
+  el.classList.add("unfold");
+}
+function fold(el, done) {
+  if (el._foldEnd) { el.removeEventListener("animationend", el._foldEnd); el._foldEnd = null; }
+  const finish = () => { el._foldEnd = null; el.classList.remove("folding", "unfold"); done(); };
+  // Pas d'animation possible (élément vide, masqué, ou dans une vue cachée) : fini tout de suite.
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || el.hidden || !el.textContent || !el.getClientRects().length) return finish();
+  el.classList.remove("unfold");
+  el.classList.add("folding");
+  el._foldEnd = (e) => { if (e.animationName === "fold") { el.removeEventListener("animationend", el._foldEnd); finish(); } };
+  el.addEventListener("animationend", el._foldEnd);
+}
+// Ligne d'état (fenêtre et carnet) : texte et sorte (kind "err", "ok", "info" ou "" : gris ; "sr" : pour les lecteurs
+// d'écran seulement ; absent : la classe ne change pas), puis il se déroule et se replie (dismissLater).
+function showStatus(el, text, kind) {
+  clearTimeout(el._msgTimer);
+  if (kind !== undefined) el.className = "status" + (kind && kind !== "info" ? " " + kind : "");
+  el.textContent = text;
+  if (text && kind !== "sr") dismissLater(el, () => { el.textContent = ""; });
+}
+// Message bref : il se déroule, reste 15 s (un long bilan un peu plus, le temps d'être lu), puis se replie ; `done`
+// le retire alors. Remplacé entre-temps, il ne fait rien.
+function dismissLater(el, done) {
+  clearTimeout(el._msgTimer);
+  unfold(el);
+  const text = el.textContent;
+  el._msgTimer = setTimeout(() => { if (el.textContent === text) fold(el, () => { if (el.textContent === text) done(); }); }, Math.max(MSG_MS, text.length * 70));
+}
+/* ---------- Icônes (SVG dessinés, même trait partout : fenêtre et carnet) ----------
+   Tracés fixes (aucune donnée) en 16 × 16, trait de la page. Les pictogrammes des réseaux (Simple Icons, 24 × 24)
+   et le repère de lieu du carnet (12 × 12) restent dans carnet-icons.js et carnet.js. */
+const ICONS = {
+  undo: '<path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.8 6.5h6.7a3.5 3.5 0 0 1 0 7H7"/>', // annuler : dessinée ici, identique sur tous les systèmes
+  chevron: '<path d="M4 6l4 4 4-4"/>',
+  grip: '<g fill="currentColor" stroke="none"><circle cx="6" cy="3.5" r="1.1"/><circle cx="10" cy="3.5" r="1.1"/><circle cx="6" cy="8" r="1.1"/><circle cx="10" cy="8" r="1.1"/><circle cx="6" cy="12.5" r="1.1"/><circle cx="10" cy="12.5" r="1.1"/></g>',
+  trash: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5"/>',
+  plus: '<path d="M8 3.5v9M3.5 8h9"/>',
+  check: '<path d="M3.5 8.5l3 3 6-7"/>',
+  warn: '<path d="M8 2.5l6 11H2z"/><path d="M8 6.5v3.2M8 11.6v.1"/>',
+  dot: '<circle cx="8" cy="8" r="4.5"/>',
+  pencil: '<path d="M10.5 2.8l2.7 2.7L6 12.7l-3.3.6.6-3.3z"/><path d="M9 4.3l2.7 2.7"/>',
+  eye: '<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
+  login: '<path d="M9.5 2.5h3.5v11H9.5"/><path d="M2.5 8h7.5M7 5l3 3-3 3"/>',
+  share: '<path d="M14.2 1.8 1.8 6.9l5 2.3 2.3 5z"/><path d="M14.2 1.8 6.8 9.2"/>', // avion en papier : envoyer
+  boxOn: '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5 8.2l2 2 4-4.5"/>', // Tout cocher
+  boxOff: '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/>', // Tout décocher
+  eyeOff: '<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><path d="M2.5 13.5l11-11"/>',
+  close: '<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>', // fermer (onglet d'une agence)
+  copy: '<rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M3.5 10.5h-1v-8h8v1"/>', // copier (carnet)
+  // Modifier : celle du bouton « Modifier la liste » de la fenêtre (popup.html), sur chaque fiche du carnet.
+  organize: '<path d="M7 4h6.5M7 8h6.5M7 12h6.5"/><g fill="currentColor" stroke="none"><circle cx="3" cy="3" r=".9"/><circle cx="5" cy="3" r=".9"/><circle cx="3" cy="5" r=".9"/><circle cx="5" cy="5" r=".9"/><circle cx="3" cy="11" r=".9"/><circle cx="5" cy="11" r=".9"/><circle cx="3" cy="13" r=".9"/><circle cx="5" cy="13" r=".9"/></g>',
+  // Onglets d'une fiche du carnet (enveloppe, maillon, note) ; le maillon sert aussi aux liens sans réseau connu.
+  contacts: '<path d="M2.5 4.5h11v7h-11z"/><path d="M2.5 4.5 8 9l5.5-4.5"/>',
+  link: '<path d="M7 9.2a2.6 2.6 0 0 0 3.7 0l2-2a2.6 2.6 0 0 0-3.7-3.7l-.8.8"/><path d="M9 6.8a2.6 2.6 0 0 0-3.7 0l-2 2a2.6 2.6 0 0 0 3.7 3.7l.8-.8"/>',
+  notes: '<path d="M3.5 2.5h6l3 3v8h-9z"/><path d="M9.5 2.5v3h3"/><path d="M5.5 8.5h5M5.5 11h3.5"/>',
+};
+function icon(name) {
+  const tpl = document.createElement("template");
+  tpl.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
+  return tpl.content.firstChild;
+}
+
+/* ---------- Compte à rebours des annulations (fenêtre et carnet) ----------
+   Montré dans le bouton (data-cd="clé") : chiffre .cd-n et jauge --cd-p qui se vide. L'état vit ici, hors de la page
+   (la ligne ou le bouton peut être redessiné : paintCountdowns le repeint). En pause tant que la souris est sur la zone
+   (.cd-zone, sinon le bouton) ou qu'elle a le focus clavier. Chaque page construit son propre bouton. */
+const countdowns = new Map(); // clé → { left, total (ms), onEnd }
+function startCountdown(key, onEnd, ms) {
+  countdowns.set(key, { left: ms, total: ms, onEnd });
+  paintCountdowns();
+  if (!cdTimer) { cdLast = performance.now(); cdTimer = setInterval(tickCountdowns, 200); }
+}
+function stopCountdown(key) { countdowns.delete(key); }
+const countdownActive = (key) => countdowns.has(key);
+let cdTimer = null, cdLast = 0;
+function tickCountdowns() {
+  const now = performance.now(), dt = now - cdLast;
+  cdLast = now;
+  for (const [key, c] of [...countdowns]) {
+    const zone = document.querySelector(`[data-cd="${key}"]`)?.closest(".cd-zone, [data-cd]");
+    if (zone && zone.matches(":hover, :focus-visible, :has(:focus-visible)")) continue; // souris dessus ou focus clavier : on attend
+    c.left -= dt;
+    if (c.left <= 0) { countdowns.delete(key); c.onEnd(); }
+  }
+  paintCountdowns();
+  if (!countdowns.size) { clearInterval(cdTimer); cdTimer = null; }
+}
+// Chiffre (secondes restantes) et jauge d'un bouton, ou de tous ceux de la page.
+function paintCountdown(el) {
+  const c = countdowns.get(el.dataset.cd);
+  if (!c) return;
+  el.style.setProperty("--cd-p", String(Math.max(0, Math.min(1, c.left / c.total)))); // jauge
+  const n = el.querySelector(".cd-n");
+  if (n) n.textContent = String(Math.max(1, Math.ceil(c.left / 1000)));
+}
+function paintCountdowns() { for (const el of document.querySelectorAll("[data-cd]")) paintCountdown(el); }
+// Contenu d'un bouton en compte à rebours (fenêtre et carnet) : « ↶ 10 » ou « ↶ Annuler · 10 ». Le chiffre est posé tout
+// de suite, avant que le bouton n'entre dans la page (sinon « Annuler · » resterait sans chiffre jusqu'au tic suivant).
+function countdownContent(el, key, label) {
+  el.textContent = "";
+  el.dataset.cd = key;
+  el.classList.add("cd");
+  const arrow = icon("undo"); // flèche dessinée (le caractère ↶ change d'un système à l'autre)
+  arrow.classList.add("cd-arrow");
+  el.append(arrow);
+  if (!el.classList.contains("icon")) { // bouton réduit à une icône : la flèche seule, la jauge dit le temps
+    if (label) {
+      const l = document.createElement("span"); l.textContent = label;
+      const sep = document.createElement("span"); sep.className = "cd-sep"; sep.textContent = "·"; sep.setAttribute("aria-hidden", "true");
+      el.append(l, sep);
+    }
+    const n = document.createElement("span");
+    n.className = "cd-n";
+    n.setAttribute("aria-hidden", "true");
+    el.append(n);
+  }
+  paintCountdown(el);
+}
+const CARNET_CODE_MAX = 30000; // caractères d'un code créé : au-delà, le fichier (une messagerie coupe un message plus long)
 // Agence qui vaut la peine d'être partagée : ajoutée, ou fournie modifiée
 // (une agence fournie telle quelle, le collègue l'a déjà).
 const isShareable = (a) => Boolean(a && (a.custom || a.modified));
@@ -1161,15 +1508,37 @@ async function gunzipBytes(bytes) {
   for (const p of parts) { out.set(p, at); at += p.length; }
   return out;
 }
+// Base64 de tout le projet (codes, adresses « emballées », enveloppe et clé de session du carnet). Par tranches de
+// 32 Kio : rapide même pour une enveloppe de plusieurs Mo. Le décodage lève Error("bad-envelope") sur un texte invalide.
 function bytesToBase64(bytes) {
   let bin = "";
-  for (const b of bytes) bin += String.fromCharCode(b);
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.slice(i, i + 0x8000));
   return btoa(bin);
 }
-const base64ToBytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+function base64ToBytes(str) {
+  if (typeof str !== "string") throw new Error("bad-envelope");
+  let bin;
+  try { bin = atob(str); } catch (_) { throw new Error("bad-envelope"); }
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
 // Base64 « URL » (lettres, chiffres, - et _, sans =) : pour les codes de partage.
 const toB64url = (bytes) => bytesToBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const fromB64url = (s) => { const t = s.replace(/-/g, "+").replace(/_/g, "/"); return base64ToBytes(t + "===".slice((t.length + 3) % 4)); };
+
+// Codes à coller (agences « TabulaPix:v:… », fiches « TabulaPix-carnet:v:… ») : JSON, gzip, puis base64 « URL ».
+const encodeCode = async (prefix, v, obj) => `${prefix}:${v}:${toB64url(await gzipBytes(new TextEncoder().encode(JSON.stringify(obj))))}`;
+// Texte collé → { v, obj }, { error: "newer" | "broken" }, ou null (pas un code). Toutes les vérifications d'un code
+// reçu sont ici : numéro de version, longueur, décompression bornée (1 Mo), UTF-8 strict, JSON.
+async function decodeCode(re, text, { max, min = 0 }) {
+  const m = String(text || "").match(re);
+  if (!m) return null;
+  const v = Number(m[1]);
+  if (v > max) return { error: "newer" };
+  if (v < min || m[2].length > CONFIG_MAX_BYTES) return { error: "broken" }; // compressé, il serait bien plus court
+  try { return { v, obj: JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(await gunzipBytes(fromB64url(m[2])))) }; } catch (_) { return { error: "broken" }; }
+}
 
 // Code d'une ou plusieurs agences (agencyIds), ou d'un dossier et de ses agences
 // visibles (folderId). Renvoie { code, agencies, name } ou null (rien à partager).
@@ -1188,22 +1557,17 @@ async function buildShareCode({ agencyIds, folderId }) {
   if (!agencies.length) return null; // dossier vide : rien à partager
   // À l'arrivée, les agences partagées sont cochées (comme une agence ajoutée à la main).
   agencies = agencies.map((a) => ({ ...a, checked: true, hidden: false }));
-  const mini = { format: CONFIG_FORMAT, formatVersion: CONFIG_FORMAT_VERSION, minReaderVersion: 1, share: true, folders, agencies, removedBuiltins: [] };
-  const code = `${SHARE_PREFIX}:${SHARE_VERSION}:${toB64url(await gzipBytes(new TextEncoder().encode(JSON.stringify(mini))))}`;
+  const mini = { format: CONFIG_FORMAT, formatVersion: CONFIG_FORMAT_VERSION_BASE, minReaderVersion: 1, share: true, folders, agencies, removedBuiltins: [] };
+  const code = await encodeCode(SHARE_PREFIX, SHARE_VERSION, mini);
   return { code, agencies: agencies.length, name: folderId ? folders[0].name : agencies[0].name };
 }
 
 // Texte collé → résultat de parseConfigImport, { error }, ou null (pas un code).
 async function parseShareCode(text) {
-  const m = String(text || "").match(SHARE_RE);
-  if (!m) return null;
-  if (Number(m[1]) > SHARE_VERSION) return { error: "share.err.newer" };
-  if (m[2].length > CONFIG_MAX_BYTES) return { error: "share.err.broken" }; // compressé, il serait bien plus court
-  let file;
-  try {
-    const bytes = await gunzipBytes(fromB64url(m[2]));
-    file = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-  } catch (_) { return { error: "share.err.broken" }; }
+  const d = await decodeCode(SHARE_RE, text, { max: SHARE_VERSION });
+  if (!d) return null;
+  if (d.error) return { error: d.error === "newer" ? "share.err.newer" : "share.err.broken" };
+  const file = d.obj;
   if (!file || file.share !== true) return { error: "share.err.broken" };
   const result = parseConfigImport(file);
   if (result.error) return { error: result.error === "backup.err.newer" ? "share.err.newer" : "share.err.broken" };
@@ -1219,13 +1583,14 @@ async function parseShareCode(text) {
       return hostOf(url, {});
     }).filter(Boolean))].slice(0, 50),
   };
-  return { ...result, share: true, shareInfo };
+  // Un code de partage ne porte jamais le carnet : ce qui s'y trouverait est ignoré.
+  return { ...result, carnet: null, summary: { ...result.summary, carnetBad: false, carnetBig: false }, share: true, shareInfo };
 }
 
 // Autorisations de sites facultatives actuellement accordées (hors sites
-// déclarés dans le manifeste).
+// déclarés dans le manifeste et hors serveur de tuiles du carnet, géré à part).
 async function optionalOriginsGranted() {
-  const required = new Set(chrome.runtime.getManifest().host_permissions || []);
+  const required = new Set([...(chrome.runtime.getManifest().host_permissions || []), CARNET_TILES_ORIGIN]);
   const { origins = [] } = await chrome.permissions.getAll();
   return origins.filter((o) => !required.has(o));
 }
@@ -1251,3 +1616,97 @@ async function loadFolders() {
 }
 const MAX_FOLDERS = 100;
 const newFolderId = () => "f-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+// Hauteur animée d'un dossier (dossiers d'agences de la fenêtre à l'ouverture, fiches du carnet au changement
+// d'onglet) : `change()` est appliqué, puis la boîte passe de sa hauteur d'avant à celle d'après. Durée et courbe :
+// --pix-grow et --pix-ease de pix.css (celles du chevron d'un dossier). Rien si l'animation est réduite.
+function animateHeight(el, change) {
+  const from = el.getBoundingClientRect().height;
+  change();
+  if (!el.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const to = el.getBoundingClientRect().height;
+  if (Math.abs(to - from) < 1) return;
+  for (const a of el.getAnimations()) if (a.id === "pix-grow") a.cancel();
+  const css = getComputedStyle(document.documentElement);
+  const ms = parseFloat(css.getPropertyValue("--pix-grow")) || 180, ease = css.getPropertyValue("--pix-ease").trim() || "ease-out";
+  return el.animate([{ height: from + "px", overflow: "hidden" }, { height: to + "px", overflow: "hidden" }], { duration: ms, easing: ease, id: "pix-grow" });
+}
+
+/* ---------- Réglages du carnet (Options de la fenêtre et panneau « Réglages » du carnet) ----------
+   Un seul bloc, construit ici pour les deux pages (même balisage, mêmes contrôles, même « ✓ Enregistré ») :
+   verrouillage automatique, unité de distance, et en réglage avancé le serveur de cartes. Chaque changement est
+   écrit dans chrome.storage.local ; l'autre page (et toute autre fenêtre) suit par storage.onChanged. Des listes
+   déroulantes dans les deux pages : la fenêtre (260 px) n'a que des listes pour ses choix (délai d'annulation,
+   langue), et quatre boutons radio par réglage y prendraient la hauteur de la moitié de l'écran. */
+// « ✓ Enregistré » à côté d'un réglage : 2,5 s, puis effacé (s'il n'a pas changé entre-temps).
+function showSaved(el, text = t("opt.saved")) {
+  el.textContent = text;
+  setTimeout(() => { if (el.textContent === text) el.textContent = ""; }, 2500);
+}
+function carnetSettingsBlock() {
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  const i18n = (e, key) => { e.dataset.i18n = key; e.textContent = t(key); return e; };
+  const label = (forId, key, savedId) => el("label", { htmlFor: forId, className: "with-status" }, i18n(el("span"), key), " ",
+    el("span", { id: savedId, className: "saved", role: "status" }));
+  const select = (id, values, key) => el("select", { id }, ...values.map((v) => i18n(el("option", { value: String(v) }), key(v))));
+  const lock = el("div", { id: "carnetLockField", className: "field" }, label("carnetLock", "carnet.opt.lock", "carnetLockSaved"),
+    select("carnetLock", CARNET_LOCK_CHOICES, (v) => "carnet.opt.lock." + v), i18n(el("p", { id: "carnetLockHelp", className: "help" }), "carnet.settings.lockHelp"));
+  const unit = el("div", { id: "carnetUnitField", className: "field" }, label("carnetUnit", "carnet.unit", "carnetUnitSaved"),
+    select("carnetUnit", CARNET_UNIT_CHOICES, (v) => "carnet.unit." + v));
+  lock.querySelector("select").setAttribute("aria-describedby", "carnetLockHelp");
+  const tiles = el("input", { id: "carnetTiles", maxLength: 500, autocomplete: "off", spellcheck: false });
+  tiles.dataset.i18nPlaceholder = "carnet.opt.tilesPh"; tiles.placeholder = t("carnet.opt.tilesPh");
+  tiles.setAttribute("aria-describedby", "carnetTilesErr carnetTilesHelp");
+  const adv = el("details", { id: "carnetAdvanced", className: "advanced" }, i18n(el("summary"), "carnet.opt.advanced"),
+    el("div", { id: "carnetTilesField", className: "field" }, label("carnetTiles", "carnet.opt.tiles", "carnetTilesSaved"), tiles,
+      el("p", { id: "carnetTilesErr", className: "status err field-err" }), i18n(el("p", { id: "carnetTilesHelp", className: "help" }), "carnet.opt.tilesHelp")));
+  return el("div", { className: "cset" }, lock, unit, adv);
+}
+// Remet les valeurs enregistrées dans le bloc ; fill : aussi le champ du serveur de cartes (et le réglage avancé ouvert
+// s'il porte une autre adresse), en arrivant dans la page, jamais pendant la saisie.
+async function refreshCarnetSettings(fill = false) {
+  const d = await chrome.storage.local.get([CARNET_LOCK_KEY, CARNET_UNIT_KEY, CARNET_TILES_KEY]);
+  const $c = (id) => document.getElementById(id);
+  if (!$c("carnetLock")) return;
+  $c("carnetLock").value = String(carnetLockMinutes(d[CARNET_LOCK_KEY]));
+  $c("carnetUnit").value = carnetUnit(d[CARNET_UNIT_KEY]);
+  const tiles = $c("carnetTiles"), v = typeof d[CARNET_TILES_KEY] === "string" ? d[CARNET_TILES_KEY] : "";
+  if (fill || (document.activeElement !== tiles && !tiles.hasAttribute("aria-invalid"))) {
+    tiles.value = v;
+    $c("carnetTilesErr").textContent = "";
+    tiles.removeAttribute("aria-invalid");
+  }
+  if (fill && v) $c("carnetAdvanced").open = true;
+}
+// Construit le bloc dans `slot` et le branche. Fonds de carte : en https, avec {z}, {x} et {y} ; sinon un message sous
+// le champ et rien n'est enregistré ; vide : OpenStreetMap.
+function mountCarnetSettings(slot) {
+  slot.replaceChildren(carnetSettingsBlock());
+  const $c = (id) => document.getElementById(id);
+  const tiles = $c("carnetTiles"), err = $c("carnetTilesErr");
+  $c("carnetLock").addEventListener("change", async (e) => {
+    await chrome.storage.local.set({ [CARNET_LOCK_KEY]: Number(e.target.value) });
+    showSaved($c("carnetLockSaved"));
+  });
+  $c("carnetUnit").addEventListener("change", async (e) => {
+    await chrome.storage.local.set({ [CARNET_UNIT_KEY]: e.target.value });
+    showSaved($c("carnetUnitSaved"));
+  });
+  tiles.addEventListener("change", async () => {
+    const v = tiles.value.trim();
+    tiles.value = v;
+    const code = v ? carnetTilesError(v) : "";
+    if (code) { err.textContent = t("carnet.opt.err." + code); tiles.setAttribute("aria-invalid", "true"); return; }
+    err.textContent = "";
+    tiles.removeAttribute("aria-invalid");
+    const { [CARNET_TILES_KEY]: cur = "" } = await chrome.storage.local.get(CARNET_TILES_KEY);
+    if (cur === v) return;
+    if (v) await chrome.storage.local.set({ [CARNET_TILES_KEY]: v });
+    else await chrome.storage.local.remove(CARNET_TILES_KEY);
+    showSaved($c("carnetTilesSaved"));
+  });
+  tiles.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); tiles.blur(); } });
+  tiles.addEventListener("input", () => { err.textContent = ""; tiles.removeAttribute("aria-invalid"); });
+  chrome.storage.local.onChanged.addListener((c) => { if (c[CARNET_LOCK_KEY] || c[CARNET_UNIT_KEY] || c[CARNET_TILES_KEY]) refreshCarnetSettings(); });
+  refreshCarnetSettings(true);
+}

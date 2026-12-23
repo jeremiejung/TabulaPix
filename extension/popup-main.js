@@ -8,6 +8,7 @@ document.getElementById("form").addEventListener("submit", async (e) => {
   if (sweeping || organizing) return;
   cancelBulkUndo(); // on cherche avec ces cases : plus rien à annuler
   const q = input.value.trim();
+  if (CARNET_CODE_HINT_RE.test(q)) { input.value = ""; showCarnetCodeNote(); return; } // fiches du carnet : jamais cherchées
   const ids = readyIds();
   msg.classList.remove("err");
   if (!q) { showMsg(t("main.noKeywords"), "err"); return input.focus({ preventScroll: true }); }
@@ -165,10 +166,25 @@ langReady.then(applyNewAgencyDefaults).then(loadNewAgencies).then(refreshList).t
 });
 
 const sameJSON = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// Seul le pli de dossiers a changé (ici, ou dans une autre fenêtre).
+function onlyCollapsed(changes) {
+  const c = changes[FOLDERS_KEY];
+  if (!c || Object.keys(changes).length !== 1 || !Array.isArray(c.oldValue) || !Array.isArray(c.newValue)) return false;
+  const bare = (list) => JSON.stringify(cleanFolders(list).map(localizeFolder).map(({ collapsed, ...f }) => f));
+  return bare(c.oldValue) === bare(c.newValue);
+}
+function applyCollapsed(folders) {
+  for (const group of list.querySelectorAll("li.group:not(.root)")) {
+    const f = folders.find((x) => x.id === group.dataset.folder), collapsed = Boolean(f && f.collapsed);
+    if (f && group.classList.contains("collapsed") !== collapsed) setCollapsed(group, collapsed, false);
+  }
+}
 chrome.storage.onChanged.addListener((changes, area) => {
   // Agences modifiées ailleurs (autre fenêtre) : on met la liste à jour.
   if (area === "local" && (changes[CUSTOM_KEY] || changes[HIDDEN_KEY] || changes[REMOVED_KEY] || changes[OVERRIDES_KEY] || changes[FOLDERS_KEY] || changes[FOLDER_OF_KEY] || (changes[SELECTIONS_KEY] && !sameJSON(changes[SELECTIONS_KEY].newValue, selections)))) {
-    if (!settingsView.hidden) renderRemoved(); else refreshList();
+    if (!settingsView.hidden) renderRemoved();
+    else if (onlyCollapsed(changes)) applyCollapsed(changes[FOLDERS_KEY].newValue); // redessiner la liste couperait l'animation
+    else refreshList();
   }
   // Repérage terminé sur le site (colonne latérale restée ouverte) : on l'affiche.
   if (area === "session" && changes[PICK_RESULT_KEY] && changes[PICK_RESULT_KEY].newValue) {

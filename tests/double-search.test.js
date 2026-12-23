@@ -1,8 +1,8 @@
 // Deux recherches coup sur coup (double clic sur « Lancer la recherche ») : la seconde
 // attend la première et reprend ses onglets, jamais un deuxième onglet par agence.
 const { chromium } = require('playwright');
+const { check } = require('./helpers');
 const [EXT] = process.argv.slice(2);
-const check = (l, c, x) => console.log(c ? 'OK ' : 'ÉCHEC', l, c ? '' : (x ?? ''));
 (async () => {
   const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
   // Faux sites lents (aucune requête réelle)
