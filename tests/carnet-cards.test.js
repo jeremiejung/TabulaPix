@@ -43,7 +43,7 @@ const T = { timeout: 15000 };
   const nameInk = await p.evaluate((s) => { const n = document.querySelector(s + ' .name'); const before = getComputedStyle(n); const r = [before.color, before.fontWeight]; return r; }, tab(ids.a, 'places'));
   check('nom à l’encre et en gras', Number(nameInk[1]) >= 700, JSON.stringify(nameInk));
   check('panneaux sans rien à atteindre : pas d’arrêt de Tab (pas de tabindex)', await p.evaluate((s) => [...document.querySelectorAll(s + ' [role="tabpanel"]')].every((x) => !x.hasAttribute('tabindex')), card(ids.a)));
-  check('« Modifier » et le partage dans la colonne d’actions, sous la distance et l’itinéraire ; rangée d’onglets pour lire seulement', await p.evaluate((s) => { const li = document.querySelector(s), acts = li.querySelector('.card-main > .card-side > .card-acts'); return !!acts && acts.contains(li.querySelector('.edit')) && acts.contains(li.querySelector('.share-split')) && !li.querySelector('.card-head .edit, .card-head .share, .card-head .share-more') && [...li.querySelector('.card-head').querySelectorAll('button')].every((b) => b.getAttribute('role') === 'tab'); }, card(ids.a)));
+  check('« Modifier » et le partage sous le lieu, dans la rangée d’actions ; rangée d’onglets pour lire seulement', await p.evaluate((s) => { const li = document.querySelector(s), acts = li.querySelector('.card-main > .card-top + .card-acts'); return !!acts && acts.contains(li.querySelector('.edit')) && acts.contains(li.querySelector('.share-split')) && !li.querySelector('.card-head .edit, .card-head .share, .card-head .share-more') && [...li.querySelector('.card-head').querySelectorAll('button')].every((b) => b.getAttribute('role') === 'tab'); }, card(ids.a)));
   check('« Modifier » : un crayon (pas l’icône « organiser »)', await p.evaluate((s) => /M10\.5 2\.8/.test(document.querySelector(s + ' .edit svg').innerHTML), card(ids.a)));
 
   await p.click(tab(ids.a, 'contacts'));
@@ -137,14 +137,15 @@ const T = { timeout: 15000 };
       copySame: Math.abs((box('.copy-email').top + box('.copy-email').bottom) / 2 - (box('.contact .mail').top + box('.contact .mail').bottom) / 2) < 6,
       icon: getComputedStyle(edit.querySelector('svg')).display !== 'none' && getComputedStyle(edit.querySelector('.edit-label')).display !== 'none',
       aria: edit.getAttribute('aria-label'), title: edit.title,
-      sideAbove: box('.card-side').bottom <= box('.card-body').top + 1, sideRight: Math.round(box('.card-main').right - box('.card-side').right),
+      actsBelow: box('.card-acts').top >= box('.card-body').bottom - 1, distRight: Math.round(box('.card-main').right - box('.card-go').right),
+      distRow: box('.card-go').top < box('.card-body').bottom,
       fits: li.scrollWidth <= li.clientWidth,
     };
   }, card(ids.a));
   check('360 px : onglets sur une ligne, rien ne déborde', narrow.tops === 1 && narrow.fits, JSON.stringify(narrow));
   check('360 px : e-mail sur une ligne, « copier » à sa suite', narrow.mailH < 30 && narrow.mailLines === 1 && narrow.copySame, JSON.stringify(narrow));
   check('360 px : « Modifier », crayon et mot, nom accessible et infobulle', narrow.icon && narrow.aria === 'Modifier la fiche de Ana Zylberstein' && narrow.title === 'Modifier', JSON.stringify(narrow));
-  check('360 px : distance et itinéraire au-dessus du contenu, à droite', narrow.sideAbove && narrow.sideRight <= 12, JSON.stringify(narrow));
+  check('360 px : distance à droite sur la rangée du contenu, actions dessous', narrow.actsBelow && narrow.distRow && narrow.distRight <= 12, JSON.stringify(narrow));
   await p.setViewportSize({ width: 800, height: 860 });
   check('liste large : « Modifier » en toutes lettres', await p.evaluate((s) => getComputedStyle(document.querySelector(s + ' .edit-label')).display !== 'none', card(ids.a)));
   await p.setViewportSize({ width: 1280, height: 860 });

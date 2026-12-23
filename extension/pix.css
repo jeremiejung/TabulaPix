@@ -66,6 +66,12 @@
 input.pix-field { border: 3px solid var(--pix-line); border-radius: var(--pix-r) 0 0 var(--pix-r); background: var(--q-pix), Canvas; clip-path: var(--q-clip); } /* une page sur un autre fond le redonne : var(--q-pix), son fond */
 input.pix-field:focus, input.pix-field:focus-visible { outline: none; border-color: var(--pix-focus); }
 
+/* Action discrète (les actions d'une fiche du carnet, sous le lieu) : ni fond ni bord au repos, icône et mot en gris
+   atténué (--muted, 3:1 au moins sur le dossier) ; au survol, au focus et menu ouvert, le bord, le fond et l'encre
+   d'un bouton ordinaire. Le contour du focus reste celui de la page. */
+.pix-quiet { background: transparent; border-color: transparent; color: var(--muted, GrayText); }
+.pix-quiet:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--hover-bg); border-color: var(--line-28); color: var(--ink, CanvasText); }
+
 /* Dossier (les dossiers d'agences de la fenêtre, les fiches du carnet) : bloc teinté à 7 % de sa couleur (--fc),
    en-tête à 20 %, coins gauches arrondis, coin haut-droit en escalier de 3 px découpé dans le fond (--pix-bg), sans rouge.
    La fenêtre (où --pix-bg vaut Canvas) y ajoute le coin bas-gauche arrondi d'un dossier replié, le survol et le dépôt. */

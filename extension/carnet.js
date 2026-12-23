@@ -239,7 +239,7 @@ function onLocked(note) {
   for (const id of ["pfPoint", "empty", "listTitle", "originText"]) $(id).textContent = "";
   delete $("empty").dataset.guide;
   clearPins();
-  hotId = null; nearOf.clear(); drawCrow();
+  hotId = null; chosenId = null; paintedId = null; nearOf.clear(); drawCrow();
   map.setView([50, 10], 4, { animate: false }); // la vue ne garde pas la dernière fiche
   say("");
   if ($("eraseDialog").open) $("eraseDialog").close();
@@ -533,8 +533,9 @@ function placesPanel(p, alsoText) {
   const { main } = shownPlaces(p);
   const box = document.createDocumentFragment();
   const place = document.createElement("span");
-  place.className = "place" + (main ? "" : " none");
-  place.textContent = main ? placeLine(main) : t("carnet.card.noPlace");
+  const line = main ? placeLine(main) : ""; // lieu sans ville ni pays : « Aucun lieu », la rangée garde sa ligne
+  place.className = "place" + (line ? "" : " none");
+  place.textContent = line || t("carnet.card.noPlace");
   box.append(place);
   if (alsoText) {
     const also = document.createElement("span");
@@ -690,9 +691,11 @@ function row(p) {
   });
   select(open, false, false);
 
-  // Colonne d'actions, à droite : distance et itinéraire (avec un départ) sur une ligne, puis partager et « Modifier ».
-  const side = document.createElement("div");
-  side.className = "card-side";
+  // Corps de la fiche, deux rangées : le lieu (le panneau ouvert) avec la distance à droite, en gras ; puis, dessous,
+  // les actions discrètes (« Itinéraire », partager, « Modifier ») : le lieu se lit d'abord.
+  const top = document.createElement("div");
+  top.className = "card-top";
+  top.append(body);
   const go = document.createElement("div");
   go.className = "card-go";
   if (origin) {
@@ -717,33 +720,33 @@ function row(p) {
     tabEls.places.setAttribute("aria-describedby", dist.id);
     go.append(dist);
   }
+  if (go.children.length) top.append(go);
+  const title = document.createElement("h3");
+  title.className = "card-name"; title.textContent = [main && placeName(main) ? `${n}, ${placeName(main)}` : n, alsoText].filter(Boolean).join(" ; ");
+  // La rangée d'onglets sert à lire (le nom et ses trois onglets) ; les actions vont sous le lieu, en boutons discrets
+  // (pix-quiet) : l'itinéraire, le partage d'un clic et son chevron, puis « Modifier », seule entrée vers le formulaire.
+  const acts = document.createElement("div");
+  acts.className = "card-acts";
   if (origin && p.near && !p.near.whole) { // pays entier : pas d'itinéraire vers sa capitale, il tromperait
     // Ouvre openstreetmap.org dans un onglet, au clic seulement : l'adresse ne porte que les deux points.
     // Plusieurs lieux : vers le plus proche du départ.
     const to = placesOf(p).length > 1 && p.near.city ? `${n} (${p.near.city})` : n;
     const a = miniLink(routeUrl(origin, p.near), t("carnet.route"), t("carnet.route.aria", { name: to, place: origin.label || t("carnet.route.point") }));
-    a.classList.add("route");
+    a.classList.add("route", "pix-quiet");
     a.title = t("carnet.route.title");
     a.target = "_blank"; a.rel = "noopener noreferrer";
-    go.append(a);
+    acts.append(a);
   }
-  if (go.children.length) side.append(go);
-  const title = document.createElement("h3");
-  title.className = "card-name"; title.textContent = [main && placeName(main) ? `${n}, ${placeName(main)}` : n, alsoText].filter(Boolean).join(" ; ");
-  // La rangée d'onglets sert à lire (le nom et ses trois onglets) ; les actions vont dans la colonne de droite du corps,
-  // sous la distance et « Itinéraire » : le partage d'un clic et son chevron, puis « Modifier », seule entrée vers le formulaire.
-  const acts = document.createElement("div");
-  acts.className = "card-acts";
   if (!selecting) {
     // « Partager » : un clic copie le code en clair (comme une agence) ; le chevron, les autres façons de partager.
     const share = document.createElement("button");
-    share.type = "button"; share.className = "share mini";
+    share.type = "button"; share.className = "share mini pix-quiet";
     share.append(icon("share"));
     share.title = t("carnet.share.button");
     share.setAttribute("aria-label", t("carnet.share.button.aria", { name: n }));
     share.addEventListener("click", () => shareNow([p.id]));
     const more = document.createElement("button");
-    more.type = "button"; more.className = "share-more mini";
+    more.type = "button"; more.className = "share-more mini pix-quiet";
     more.append(icon("chevron"));
     more.title = t("carnet.share.more");
     more.setAttribute("aria-label", t("carnet.share.more.aria", { name: n }));
@@ -755,7 +758,7 @@ function row(p) {
     acts.append(split);
   }
   const edit = document.createElement("button");
-  edit.type = "button"; edit.className = "edit mini";
+  edit.type = "button"; edit.className = "edit mini pix-quiet";
   const editText = document.createElement("span"); // colonne trop étroite : le crayon seul (carnet.css)
   editText.className = "edit-label"; editText.textContent = t("carnet.edit");
   edit.append(icon("pencil"), editText);
@@ -763,7 +766,6 @@ function row(p) {
   edit.setAttribute("aria-label", t("carnet.edit.aria", { name: n }));
   edit.addEventListener("click", () => openForm(p.id));
   acts.append(edit);
-  side.append(acts);
   const head = document.createElement("div");
   head.className = "card-head pix-folder-head";
   if (selecting) {
@@ -779,13 +781,17 @@ function row(p) {
   head.append(tabs);
   const wrap = document.createElement("div");
   wrap.className = "card-main";
-  wrap.append(body, side);
+  wrap.append(top, acts);
   li.append(title, head, wrap);
-  // Clic sur la fiche (hors onglets, boutons et liens ; l'onglet du nom compte comme la fiche) : ses lieux sur la carte.
+  if (p.id === chosenId) { li.classList.add("chosen"); li.setAttribute("aria-current", "true"); }
+  // Clic sur la fiche (hors onglets, boutons et liens ; l'onglet du nom compte comme la fiche, au clavier Entrée ou
+  // Espace) : la fiche est choisie et ses lieux montrés sur la carte ; un second clic la relâche.
   // Jamais de modification : « Modifier » reste la seule entrée.
   li.addEventListener("click", (e) => {
     if (e.target.closest('a, input, textarea, button:not(.who), [role="tab"]:not(.who)')) return;
     if (String(getSelection()).trim()) return; // texte sélectionné (pour le copier) : la carte ne bouge pas
+    if (chosenId === p.id) { choose(null); return; }
+    choose(p.id);
     showOnMap(p.id);
   });
   // Survol ou focus d'une fiche : ses marqueurs passent au rouge sur la carte.
@@ -816,10 +822,14 @@ function render(pinsLater = false) {
     let c = rowCache.get(p.id);
     if (!c || c.sig !== sig) c = { li: row(p), sig };
     else c.li.classList.remove("hot", "flash");
+    const chosen = p.id === chosenId; // ligne gardée : sa marque de fiche choisie suit le choix
+    c.li.classList.toggle("chosen", chosen);
+    if (chosen) c.li.setAttribute("aria-current", "true"); else c.li.removeAttribute("aria-current");
     next.set(p.id, c);
     if (ul.children[i] !== c.li) ul.insertBefore(c.li, ul.children[i] || null);
   });
   while (ul.children.length > list.length) ul.lastElementChild.remove(); // fiches filtrées ou supprimées
+  if (chosenId && !next.has(chosenId)) choose(null); // fiche choisie filtrée ou supprimée : plus de choix
   for (const q of people) if (!next.has(q.id) && rowCache.has(q.id)) next.set(q.id, rowCache.get(q.id)); // filtrée : gardée pour plus tard
   rowCache = next;
   // Carnet sans aucune fiche : rien à sélectionner (un filtre sans résultat garde « Sélectionner »).
@@ -898,19 +908,41 @@ const pinIcon = (cls) => L.divIcon({ className: "pin " + cls, iconSize: cls === 
 // fiche dans la liste, sans l'ouvrir en modification (« Modifier » seulement). Pendant une modification, les marqueurs
 // des autres fiches sont inertes (voir drawPins) : le formulaire en cours n'est jamais perdu, et un point ne se place que par « Placer sur la carte ».
 const pinsOf = new Map(); // id de fiche → ses marqueurs (mise en avant liste ↔ carte)
-let hotId = null;
-// Met en avant (ou plus) la fiche `id` : ses marqueurs grossissent et passent devant, sa ligne se teinte.
-function highlight(id, on) {
-  if (on && hotId && hotId !== id) highlight(hotId, false);
-  hotId = on ? id : hotId === id ? null : hotId;
+let hotId = null;    // fiche survolée ou sous le focus (passager)
+let chosenId = null; // fiche choisie d'un clic (reste choisie jusqu'au clic suivant, Échap ou un clic sur la carte)
+let paintedId = null; // fiche dont les marqueurs sont au rouge : la survolée, sinon la choisie
+const rowOf = (id) => $("people").querySelector(`li[data-id="${CSS.escape(id)}"]`);
+function pinsHot(id, on) {
   for (const m of pinsOf.get(id) || []) {
     const el = m.getElement();
     if (el) el.classList.toggle("hot", on);
     m.setZIndexOffset(on ? 1000 : 0);
   }
-  const li = $("people").querySelector(`li[data-id="${CSS.escape(id)}"]`);
-  if (li) li.classList.toggle("hot", on);
+}
+// Marqueurs au rouge et trait du départ : la fiche survolée, sinon la fiche choisie (le survol d'une autre fiche la
+// montre un instant ; à la fin du survol, la fiche choisie revient).
+function paintHot() {
+  const show = hotId || chosenId;
+  if (paintedId && paintedId !== show) pinsHot(paintedId, false);
+  if (show) pinsHot(show, true);
+  paintedId = show;
   drawCrow();
+}
+// Met en avant (ou plus) la fiche `id` : ses marqueurs grossissent et passent devant, sa ligne se teinte.
+function highlight(id, on) {
+  const was = hotId;
+  hotId = on ? id : hotId === id ? null : hotId;
+  if (was && was !== hotId) rowOf(was)?.classList.remove("hot");
+  if (hotId) rowOf(hotId)?.classList.add("hot");
+  paintHot();
+}
+// Choisit la fiche `id` (null : plus de fiche choisie) : sa ligne reste teintée (aria-current), ses marqueurs rouges.
+function choose(id) {
+  if (id === chosenId) return;
+  if (chosenId) { const li = rowOf(chosenId); if (li) { li.classList.remove("chosen"); li.removeAttribute("aria-current"); } }
+  chosenId = id;
+  if (id) { const li = rowOf(id); if (li) { li.classList.add("chosen"); li.setAttribute("aria-current", "true"); } }
+  paintHot();
 }
 
 // Fiche mise en avant, avec un départ : un trait droit du départ à son lieu le plus proche, celui de la distance
@@ -924,7 +956,8 @@ function crowLabel(to) {
 }
 function drawCrow() {
   if (crow) { crow.remove(); crow = null; } // trait et étiquette ensemble (un groupe), retirés aussitôt
-  const to = isOpen && origin && !editing && hotId ? nearOf.get(hotId) : null;
+  const show = hotId || chosenId;
+  const to = isOpen && origin && !editing && show ? nearOf.get(show) : null;
   if (!to) return;
   // Un liseré blanc sous le tireté rouge : le trait se lit sur toutes les tuiles (routes, parcs, eau), dans les deux thèmes.
   const pts = [[origin.lat, origin.lon], [to.lat, to.lon]];
@@ -961,7 +994,7 @@ let pinCache = new Map(), originPin = null;
 function clearPins() { pins.clearLayers(); pinCache = new Map(); originPin = null; }
 function newPin(p, pl, name, inert, cls) {
   const m = L.marker([pl.lat, pl.lon], { icon: pinIcon(cls), keyboard: !inert, interactive: !inert, title: inert ? "" : name }).addTo(pins);
-  if (!inert) m.on("click", () => focusRow(p.id)); // la fiche est mise en avant et montrée, jamais ouverte en modification
+  if (!inert) m.on("click", () => { choose(p.id); focusRow(p.id); }); // la fiche est choisie et montrée, jamais ouverte en modification
   const el = m.getElement();
   if (el && inert) el.setAttribute("aria-hidden", "true");
   else if (el) {
@@ -975,6 +1008,8 @@ function newPin(p, pl, name, inert, cls) {
 }
 function drawPins(list) {
   clearTimeout(pinsTimer);
+  if (paintedId) pinsHot(paintedId, false); // repeints plus bas (paintHot) : un marqueur gardé ne reste pas rouge à tort
+  paintedId = null;
   pinsOf.clear();
   nearOf.clear();
   const kept = new Map(), order = [];
@@ -1001,12 +1036,13 @@ function drawPins(list) {
   for (const m of pinCache.values()) pins.removeLayer(m); // fiches filtrées, supprimées ou modifiées
   pinCache = kept;
   for (const m of order) { const el = m.getElement(); if (el && el.parentNode) el.parentNode.append(el); }
-  if (hotId && pinsOf.has(hotId)) highlight(hotId, true); else hotId = null; // la mise en avant survit au redessin
+  if (hotId && !pinsOf.has(hotId)) hotId = null; // la mise en avant survit au redessin
+  if (hotId) rowOf(hotId)?.classList.add("hot");
   // Départ : son marqueur, derrière les autres, le dernier dans l'ordre (comme avant) ; recréé s'il a bougé.
   if (originPin && (!origin || originPin.getLatLng().lat !== origin.lat || originPin.getLatLng().lng !== origin.lon)) { pins.removeLayer(originPin); originPin = null; }
   if (origin && !originPin) originPin = L.marker([origin.lat, origin.lon], { icon: pinIcon("origin"), keyboard: false, interactive: false, zIndexOffset: -1000 }).addTo(pins);
   else if (originPin) { const el = originPin.getElement(); if (el && el.parentNode) el.parentNode.append(el); }
-  drawCrow(); // départ effacé, fiche ouverte ou filtrée : le trait suit
+  paintHot(); // départ effacé, fiche ouverte ou filtrée : marqueurs rouges et trait suivent
 }
 
 function onMapClick(e) {
@@ -1023,6 +1059,7 @@ function onMapClick(e) {
     return;
   }
   if (e.originalEvent && e.originalEvent.target instanceof Element && e.originalEvent.target.closest(".leaflet-marker-icon")) return;
+  choose(null); // clic sur un endroit vide de la carte : plus de fiche choisie
   const box = document.createElement("div");
   const b = document.createElement("button");
   b.type = "button"; b.id = "searchHere"; b.className = "primary"; b.textContent = t("carnet.searchHere");
@@ -1626,6 +1663,12 @@ function wire() {
   $("cpCancel").addEventListener("click", () => $("passDialog").close());
   $("lockNow").addEventListener("click", () => { Carnet.lock(); onLocked(); });
   map.on("click", onMapClick);
+  // Échap, aucune fenêtre ni aucun menu ouvert, pas de modification en cours : plus de fiche choisie.
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented || !chosenId || editing || !isOpen) return;
+    if (document.querySelector("dialog[open], .pix-menu:not([hidden]), .suggest:not([hidden])")) return;
+    choose(null);
+  });
   chrome.storage.session.onChanged.addListener((c) => { if ([CARNET_PENDING_KEY, CARNET_PENDING_ENV_KEY].some((k) => c[k] && c[k].newValue)) takePendingCode(); });
   document.addEventListener("visibilitychange", takePendingCode);
   document.addEventListener("close", (e) => { if (e.target instanceof HTMLDialogElement) takePendingCode(); }, true); // « close » ne remonte pas : capturé
