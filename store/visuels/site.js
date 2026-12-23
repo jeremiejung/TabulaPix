@@ -40,7 +40,7 @@ async function webp(page, file, clip) {
     const S = sels(lang);
     await sw.evaluate(async ([lang, S]) => {
       await chrome.storage.local.clear();
-      await chrome.storage.local.set({ lang, checkedAgencies: S[0].agencies, selections: S, lastQuery: lang === 'fr' ? 'Estonie frontière' : 'Estonia border', tabGroupsOffer: 'done' });
+      await chrome.storage.local.set({ lang, checkedAgencies: S[0].agencies, selections: S, lastQuery: lang === 'fr' ? 'Estonie frontière' : 'Estonia border', tabGroupsOffer: 'done', carnetEnabled: true }); // bouton « Photographes » visible dans l'en-tête
     }, [lang, S]);
     if (!ONLY_CARNET) {
       const p = await ctx.newPage();
