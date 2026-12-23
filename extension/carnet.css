@@ -139,8 +139,12 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 .side:has(> #listPane:not([hidden])):not(:has(.list-top :focus)) { scroll-padding-top: calc(var(--list-top-h, 120px) + 8px); } /* une fiche qui prend le focus n'est pas cachée sous l'en-tête */
 /* Compte à gauche, puis les pastilles « Sélectionner » et « + Ajouter une fiche » (celles de la fenêtre) ; trop étroit :
    les deux pastilles passent ensemble à la ligne. */
-.list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 12px 0 0; }
-.head-pills { flex: none; display: flex; gap: 6px; }
+.list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 0; }
+.head-pills { flex: none; display: flex; gap: 4px; }
+/* Pastilles et filet serrés comme dans la fenêtre : compte, pastilles et filet tiennent sur une ligne à la largeur d'origine */
+.head-pills .sel-pill:not(.add-more) { padding-inline: 8px; }
+.head-pills .sel-sep { margin-inline: 1px; }
+#selBtn[hidden] + .sel-sep { display: none; } /* carnet vide : rien à séparer */
 /* « + Ajouter une fiche » en deux : la pastille en pointillés et son chevron (26 px, la cible d'un doigt), un seul
    contour ; les deux moitiés partagent le trait du milieu. */
 .add-split { flex: none; display: inline-flex; }
