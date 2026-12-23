@@ -112,11 +112,11 @@ const T = { timeout: 15000 };
   await p.click('#pfCancel');
   check('Annuler : le focus revient sur « Modifier »', await p.evaluate((sel) => document.activeElement === document.querySelector(sel + ' .edit'), card(ids.a)));
 
-  // Marqueur cliqué sans formulaire ouvert : la fiche est montrée et mise en avant, jamais modifiée.
+  // Marqueur cliqué sans formulaire ouvert : la fiche est montrée et choisie, jamais modifiée.
   await p.evaluate(() => map.setView([50, 14], 4, { animate: false }));
   await p.click(`#map .pin[data-id="${ids.b}"]`);
   await p.waitForTimeout(200);
-  check('clic sur un marqueur : pas de formulaire, la fiche sous le focus et en avant', await p.evaluate((pid) => document.getElementById('personForm').hidden && document.activeElement.closest('li').dataset.id === pid && document.querySelector(`#people li[data-id="${pid}"]`).classList.contains('hot'), ids.b));
+  check('clic sur un marqueur : pas de formulaire, la fiche sous le focus et en avant', await p.evaluate((pid) => document.getElementById('personForm').hidden && document.activeElement.closest('li').dataset.id === pid && document.querySelector(`#people li[data-id="${pid}"]`).classList.contains('chosen'), ids.b)); // la carte cadre la fiche : le marqueur quitte la souris, la fiche reste choisie
 
   // Allure de dossier : une seule couleur de dossier, rangée d'onglets plus teintée, escalier au coin droit.
   const look = await p.evaluate(() => [...document.querySelectorAll('#people li.card')].map((li) => ({ fc: getComputedStyle(li).getPropertyValue('--fc').trim(), head: getComputedStyle(li.querySelector('.card-head')).backgroundImage })));

@@ -158,14 +158,25 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 /* Survol ou focus d'une fiche, ou survol de son marqueur : les deux pixels rouges s'allument au coin de l'en-tête,
    comme au survol d'un dossier d'agences dans la fenêtre (#list .group:hover > .group-head de popup.css). */
 #people > li.card:is(:hover, :focus-within, .hot, .chosen) > .card-head { --head-corner: var(--fold-corner-hot); }
-/* Fiche choisie d'un clic (aria-current) : le dossier plus teinté que le survol (corps à 16 %, en-tête et onglet ouvert
-   à l'avenant), les deux pixels rouges allumés ; ses marqueurs restent rouges sur la carte (carnet.js, paintHot). */
-#people > li.card { --chosen-body: 16%; --chosen-head: 32%; }
-@media (prefers-color-scheme: dark) { #people > li.card { --chosen-body: 26%; --chosen-head: 42%; } } /* sur fond sombre, l'écart se lit moins : plus franc */
-#people > li.card.chosen { background: var(--fold-corner), color-mix(in srgb, var(--fc) var(--chosen-body), var(--pix-bg)); }
-#people > li.card.chosen > .card-head { background: var(--head-corner), color-mix(in srgb, var(--fc) var(--chosen-head), var(--pix-bg)); }
-#people > li.card.chosen .tab[aria-selected="true"] { background: color-mix(in srgb, var(--fc) var(--chosen-body), var(--pix-bg)); }
-#people > li.card.chosen .tab:hover:not([aria-disabled="true"]):not([aria-selected="true"]) { background: color-mix(in srgb, var(--fc) calc(var(--chosen-body) + 6%), var(--pix-bg)); }
+/* Fiche choisie d'un clic (aria-current) : « soulevée », comme une feuille sortie de la pile : elle prend la couleur des
+   boîtes (--lift ; en sombre, à peine teintée du gris des dossiers), son en-tête 20 % de ce gris, sans ombre ; les textes
+   gardent leurs couleurs (le contraste monte au lieu de baisser). Cernée d'un trait d'encre de 2 px qui suit le dossier
+   (coins gauches arrondis, marches de l'escalier au coin haut-droit), les deux pixels rouges allumés hors du trait ;
+   ses marqueurs restent rouges sur la carte (carnet.js, paintHot). */
+#people > li.card.chosen { --lift: var(--card); position: relative; background: var(--fold-corner), var(--lift); }
+@media (prefers-color-scheme: dark) { #people > li.card.chosen { --lift: color-mix(in srgb, var(--fc) 8%, var(--card)); } }
+#people > li.card.chosen > .card-head { background: var(--head-corner), color-mix(in srgb, var(--fc) 20%, var(--lift)); }
+#people > li.card.chosen .tab[aria-selected="true"] { color: var(--ink); background: var(--lift); }
+#people > li.card.chosen .tab:hover:not([aria-disabled="true"]):not([aria-selected="true"]) { color: var(--ink); background: color-mix(in srgb, var(--fc) 12%, var(--lift)); }
+/* Le trait : un bord de 2 px découpé en escalier (--pix-clip), les marches redessinées en 2 px (cases de 3 px). */
+#people > li.card.chosen::after {
+  --e: linear-gradient(var(--ink), var(--ink));
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  border: 2px solid var(--ink); border-radius: 9px 0 0 9px; clip-path: var(--pix-clip);
+  background: var(--e) right 9px top 0 / 2px 5px no-repeat border-box, var(--e) right 6px top 3px / 5px 2px no-repeat border-box,
+    var(--e) right 6px top 3px / 2px 5px no-repeat border-box, var(--e) right 3px top 6px / 5px 2px no-repeat border-box,
+    var(--e) right 3px top 6px / 2px 5px no-repeat border-box, var(--e) right 0 top 9px / 5px 2px no-repeat border-box;
+}
 .card-head { display: flex; align-items: flex-end; gap: 4px; min-height: 34px; padding: 4px 12px 0 4px; }
 .card-tabs { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 2px; } /* une seule ligne : le nom cède la place */
 /* « Partager » d'un clic (code en clair, comme une agence), et à côté le chevron des autres façons de partager :
