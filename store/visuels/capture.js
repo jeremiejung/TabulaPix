@@ -50,7 +50,7 @@ if (require.main === module) (async () => {
     await sw.evaluate(async ([lang, S]) => {
       await chrome.storage.local.clear();
       const folders = (await chrome.storage.local.get('agencyFolders')).agencyFolders;
-      await chrome.storage.local.set({ lang, checkedAgencies: S[0].agencies, selections: S, selectionOrigin: ['reuters'], lastQuery: lang === 'fr' ? 'Estonie frontière' : 'Estonia border', tabGroupsOffer: 'done' });
+      await chrome.storage.local.set({ lang, checkedAgencies: S[0].agencies, selections: S, selectionOrigin: ['reuters'], lastQuery: lang === 'fr' ? 'Estonie frontière' : 'Estonia border', tabGroupsOffer: 'done', carnetEnabled: true });
     }, [lang, S]);
     const p = await ctx.newPage();
     await p.setViewportSize({ width: 360, height: 760 });
