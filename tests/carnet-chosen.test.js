@@ -1,4 +1,4 @@
-// Fiche choisie : un clic (ou Entrée sur l'onglet du nom) la choisit — teinte plus forte que le survol, aria-current,
+// Fiche choisie : un clic (ou Entrée sur l'onglet du nom) la choisit — fond soulevé et trait d'encre, aria-current,
 // marqueurs rouges et trait du départ qui restent après le survol ; le survol d'une autre fiche la remplace un instant ;
 // un second clic, un clic sur une autre fiche, un clic sur la carte, Échap ou un filtre qui la cache la relâchent.
 // Corps de la fiche : le lieu d'abord, à droite la distance et « Itinéraire », partage et « Modifier » dessous (pix-quiet).
@@ -54,12 +54,22 @@ const T = { timeout: 15000 };
   await away(); await p.waitForTimeout(50);
   let s = await state();
   check('clic : fiche choisie (aria-current), marqueur rouge et trait restent après le survol', s.chosen.join() === ids.a && s.current.join() === ids.a && s.hot.join() === ids.a && s.ends.join() === '45.76' && !!s.label, JSON.stringify(s));
-  const tint = await p.evaluate(([x, y]) => [x, y].map((q) => getComputedStyle(document.querySelector(`#people li[data-id="${q}"]`)).backgroundColor), [ids.a, ids.b]);
-  check('fiche choisie : teinte plus forte que les autres', tint[0] !== tint[1], JSON.stringify(tint));
+  // Fiche « soulevée » (mode clair) : fond plus clair qu'une fiche normale, nom au moins aussi contrasté.
+  await p.emulateMedia({ colorScheme: 'light' });
+  const lift = await p.evaluate((pids) => {
+    const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const lum = (css) => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = css; cv.fillRect(0, 0, 1, 1);
+      const [r, g, b] = [...cv.getImageData(0, 0, 1, 1).data].map((v) => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+      return .2126 * r + .7152 * g + .0722 * b; };
+    return pids.map((q) => { const li = document.querySelector(`#people li[data-id="${q}"]`);
+      const name = lum(getComputedStyle(li.querySelector('.tab.who .name')).color), head = lum(getComputedStyle(li.querySelector('.card-head')).backgroundColor);
+      return { body: lum(getComputedStyle(li).backgroundColor), name: (Math.max(name, head) + .05) / (Math.min(name, head) + .05) }; });
+  }, [ids.a, ids.b]);
+  check('fiche choisie : plus claire qu’une fiche normale, nom au moins aussi contrasté', lift[0].body > lift[1].body && lift[0].name >= lift[1].name, JSON.stringify(lift));
   // Survol d'une autre fiche : elle prend la main un instant ; fin du survol : la fiche choisie revient.
   await p.hover(`${card(ids.b)} .card-body`);
   s = await state();
-  check('survol d’une autre fiche : ses marqueurs et son trait, la fiche choisie garde sa teinte', s.hot.join() === ids.b && s.ends.join() === '45.19' && s.chosen.join() === ids.a, JSON.stringify(s));
+  check('survol d’une autre fiche : ses marqueurs et son trait, la fiche choisie reste soulevée', s.hot.join() === ids.b && s.ends.join() === '45.19' && s.chosen.join() === ids.a, JSON.stringify(s));
   await away(); await p.waitForTimeout(50);
   s = await state();
   check('fin du survol : la fiche choisie revient (marqueur, trait)', s.hot.join() === ids.a && s.ends.join() === '45.76', JSON.stringify(s));

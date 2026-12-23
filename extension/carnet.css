@@ -158,17 +158,16 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 /* Survol ou focus d'une fiche, ou survol de son marqueur : les deux pixels rouges s'allument au coin de l'en-tête,
    comme au survol d'un dossier d'agences dans la fenêtre (#list .group:hover > .group-head de popup.css). */
 #people > li.card:is(:hover, :focus-within, .hot, .chosen) > .card-head { --head-corner: var(--fold-corner-hot); }
-/* Fiche choisie d'un clic (aria-current) : nettement plus teintée que le survol (corps à 26 %, en-tête à 40 % ; 36 % et
-   52 % en sombre), cernée d'un trait d'encre de 2 px qui suit le dossier (coins gauches arrondis, marches de l'escalier
-   au coin haut-droit), les deux pixels rouges allumés hors du trait ; ses marqueurs restent rouges sur la carte
-   (carnet.js, paintHot). Sur ce fond, le gris atténué passe à --ink-2 : les textes gardent 4,5:1 au moins. */
-#people > li.card { --chosen-body: 26%; --chosen-head: 40%; }
-@media (prefers-color-scheme: dark) { #people > li.card { --chosen-body: 36%; --chosen-head: 52%; } } /* sur fond sombre, l'écart se lit moins : plus franc */
-#people > li.card.chosen { --muted: var(--ink-2); position: relative; background: var(--fold-corner), color-mix(in srgb, var(--fc) var(--chosen-body), var(--pix-bg)); }
-#people > li.card.chosen > .card-head { background: var(--head-corner), color-mix(in srgb, var(--fc) var(--chosen-head), var(--pix-bg)); }
-#people > li.card.chosen .tab { color: var(--ink-2); }
-#people > li.card.chosen .tab[aria-selected="true"] { color: var(--ink); background: color-mix(in srgb, var(--fc) var(--chosen-body), var(--pix-bg)); }
-#people > li.card.chosen .tab:hover:not([aria-disabled="true"]):not([aria-selected="true"]) { color: var(--ink); background: color-mix(in srgb, var(--fc) calc(var(--chosen-body) + 6%), var(--pix-bg)); }
+/* Fiche choisie d'un clic (aria-current) : « soulevée », comme une feuille sortie de la pile : elle prend la couleur des
+   boîtes (--lift ; en sombre, à peine teintée du gris des dossiers), son en-tête 20 % de ce gris, sans ombre ; les textes
+   gardent leurs couleurs (le contraste monte au lieu de baisser). Cernée d'un trait d'encre de 2 px qui suit le dossier
+   (coins gauches arrondis, marches de l'escalier au coin haut-droit), les deux pixels rouges allumés hors du trait ;
+   ses marqueurs restent rouges sur la carte (carnet.js, paintHot). */
+#people > li.card.chosen { --lift: var(--card); position: relative; background: var(--fold-corner), var(--lift); }
+@media (prefers-color-scheme: dark) { #people > li.card.chosen { --lift: color-mix(in srgb, var(--fc) 8%, var(--card)); } }
+#people > li.card.chosen > .card-head { background: var(--head-corner), color-mix(in srgb, var(--fc) 20%, var(--lift)); }
+#people > li.card.chosen .tab[aria-selected="true"] { color: var(--ink); background: var(--lift); }
+#people > li.card.chosen .tab:hover:not([aria-disabled="true"]):not([aria-selected="true"]) { color: var(--ink); background: color-mix(in srgb, var(--fc) 12%, var(--lift)); }
 /* Le trait : un bord de 2 px découpé en escalier (--pix-clip), les marches redessinées en 2 px (cases de 3 px). */
 #people > li.card.chosen::after {
   --e: linear-gradient(var(--ink), var(--ink));
