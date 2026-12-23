@@ -120,7 +120,7 @@ function errText(err, action) {
     stale: "carnet.lock.changed", erased: "carnet.err.erased", "kdf-failed": "carnet.err.kdf",
   }[code] || "carnet.err." + action);
 }
-// Ligne d'état sous la liste ; kind "sr" : annoncée aux lecteurs d'écran seulement (déjà visible ailleurs).
+// Ligne d'état dans l'en-tête collé de la liste, sous les pastilles (comme sous « + Sélection » dans la fenêtre) ; kind "sr" : annoncée aux lecteurs d'écran seulement (déjà visible ailleurs).
 // Panneau « Réglages » ouvert : le message s'affiche en haut du panneau (là où l'on regarde).
 function say(text, kind = "") {
   // Comme sous la recherche de la fenêtre : il se déroule, puis se replie au bout de 15 s (erreurs comprises :
