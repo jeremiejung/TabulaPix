@@ -386,6 +386,7 @@ footer .px { color: var(--pix); } /* ♡, point final et points de la version : 
 .faq li { margin: 0 0 0.35em; text-wrap: pretty; }
 .faq li::marker { color: var(--muted); }
 .faq .faq-tech { font-size: 0.9rem; line-height: 1.5; color: var(--muted); } /* le détail technique, en dernier */
+.faq h3 + p > b:only-child { font-weight: 600; } /* la réponse en une phrase : appuyée, mais moins que la question */
 
 /* Page 404 : un titre à la mesure du message, la version anglaise dessous */
 .h404 { font-size: clamp(2.25rem, 5vw, 3.5rem); max-width: none; }
