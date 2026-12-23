@@ -273,7 +273,85 @@ function placeResolver() {
       for (const p of same) { const n = counts.get(p.country) || 0; if (n > bestN) { best = p; bestN = n; } }
       return best || same[0] || null;
     },
+    // Ville citée dans un texte (notes, société, fonction), pour une fiche sans ville : prudemment. Un à trois mots
+    // entiers qui se suivent, le premier et le dernier en majuscule (« Lyon », « Saint Étienne », « Rio de Janeiro »),
+    // nom exact (principal d'abord, puis nom alternatif), ni mot courant (VCARD_CITY_STOP) ni nom de la fiche (`skip`).
+    // Beaucoup de noms de famille sont aussi des villes (Martin, Jackson…) : il faut de plus un indice de lieu juste
+    // avant (« à Lyon », « près de Lyon », « based in Lyon », « Studio Marseille ») ou un nom seul entre deux
+    // ponctuations (« Photographe, Toulouse », une ligne « Lyon »). Entre homonymes : celui du pays `cc` s'il y en a
+    // un, sinon le plus peuplé ; 5 000 habitants au moins. Le premier trouvé dans l'ordre du texte. null : rien de sûr.
+    guess(text, cc, skip) {
+      text = String(text || "");
+      const words = [];
+      for (const m of text.matchAll(/[\p{L}\p{M}][\p{L}\p{M}'’-]*/gu)) {
+        const el = /^[dl]['’](?=\p{Lu})/iu.exec(m[0]); // « d'Annecy », « l'Isle » : l'élision à part
+        if (el) words.push({ w: el[0], index: m.index, end: m.index + 2 }, { w: m[0].slice(2), index: m.index + 2, end: m.index + m[0].length });
+        else words.push({ w: m[0], index: m.index, end: m.index + m[0].length });
+      }
+      const cap = (x) => /^\p{Lu}/u.test(x.w);
+      const near = (x, y) => /^ *$/.test(text.slice(x.end, y.index)) && (x.end === y.index ? /['’]$/.test(x.w) : true);
+      const low = (x) => normalizePlace(x.w.replace(/['’]$/, ""));
+      const cue = (i) => {
+        const prev = i > 0 && near(words[i - 1], words[i]) ? low(words[i - 1]) : null;
+        if (!prev) return false;
+        if (VCARD_CITY_CUE.has(prev) || VCARD_CITY_TRADE.has(prev)) return true;
+        return (prev === "de" || prev === "d" || prev === "of") && i > 1 && near(words[i - 2], words[i - 1]) && VCARD_CITY_CUE_DE.has(low(words[i - 2]));
+      };
+      for (let i = 0; i < words.length; i++) {
+        if (!cap(words[i])) continue;
+        for (let n = Math.min(3, words.length - i); n >= 1; n--) {
+          const span = words.slice(i, i + n), last = span[n - 1];
+          if (!cap(last) || span.some((w, k) => k && !/^ +$/.test(text.slice(span[k - 1].end, w.index)))) continue;
+          const key = normalizePlace(text.slice(span[0].index, last.end));
+          if (key.replace(/ /g, "").length < 3 || VCARD_CITY_STOP.has(key) || skip.has(key)) continue;
+          const list = main.get(key) || exact.get(key);
+          if (!list) continue;
+          const alone = /(^|[,;—–·|(/\n-]) *$/.test(text.slice(0, span[0].index)) && /^ *($|[,;.—–·|)/\n-])/.test(text.slice(last.end));
+          if (!alone && !cue(i)) continue;
+          const hit = (cc && list.find((p) => p.country === cc)) || list[0];
+          if (hit.population >= 5000) return hit;
+        }
+      }
+      return null;
+    },
   };
+}
+// Mots courants qui sont aussi des noms de villes (Nice, Orange, Mobile, Reading, Bath…) ou des prénoms : jamais
+// proposés comme lieu trouvé dans les notes (forme de normalizePlace : minuscules, sans accents).
+const VCARD_CITY_STOP = new Set([
+  "nice", "orange", "mobile", "reading", "bath", "mode", "photo", "photos", "studio", "agence", "agency", "press", "presse",
+  "media", "news", "best", "hope", "march", "may", "mars", "avril", "juin", "juillet", "aout", "sport", "sports", "star",
+  "eagle", "liberty", "independence", "union", "unity", "concord", "normal", "grand", "sale", "split", "bar", "commerce",
+  "industry", "city", "ville", "centre", "center", "florence", "nancy", "victoria", "marie", "lorraine", "valence",
+  "tours", "laval", "vienne", "angers", "cannes", "lens", "sens", "vence", "bonjour", "hello", "merci", "contact",
+  "de", "la", "le", "les", "du", "des", "san", "santa", "saint", "sainte", "st", "nord", "sud", "est", "ouest",
+  "north", "south", "east", "west", "new", "old", "port", "lake", "mount", "fort", "golden", "paradise", "reportage",
+]);
+
+// Indices de lieu juste avant le nom : préposition (« à Lyon », « in Lyon »), « près de », métier (« Studio Marseille »).
+const VCARD_CITY_CUE = new Set(["a", "au", "aux", "en", "sur", "vers", "depuis", "dans", "in", "at", "near", "from", "around", "based", "base", "basee", "bases", "basees"]);
+const VCARD_CITY_CUE_DE = new Set(["pres", "proche", "region", "originaire", "environs", "autour", "banlieue", "alentours", "outskirts", "north", "south", "east", "west", "nord", "sud", "est", "ouest"]);
+const VCARD_CITY_TRADE = new Set(["studio", "photo", "photos", "agence", "agency", "atelier", "galerie", "gallery", "collectif", "collective", "press", "presse", "media", "medias", "images", "photographie", "photography"]);
+
+// Lieux trouvés dans les notes (fiches sans ville) : [{ person, place }] pour les fiches de `list` (déjà normalisées,
+// notes = « société — fonction » puis la note). Proposés dans l'aperçu, jamais ajoutés d'office.
+function guessPlaces(list, resolver) {
+  if (!resolver) return [];
+  const out = [];
+  for (const person of list) {
+    const pls = placesOf(person);
+    if (pls.some((pl) => pl.city)) continue; // une adresse avec une ville : rien à deviner
+    const cc = (pls.find((pl) => pl.whole) || {}).country || "";
+    const skip = new Set([person.firstName, person.lastName, fullName(person)].filter(Boolean).map(normalizePlace));
+    const hit = resolver.guess(person.notes, cc, skip);
+    if (hit) out.push({ person, place: { city: hit.name, country: hit.country, lat: hit.lat, lon: hit.lon } });
+  }
+  return out;
+}
+// Lieu trouvé et coché : il devient le lieu principal (à la place du pays entier du même pays).
+function withGuessedPlace(person, place) {
+  const places = [place, ...placesOf(person).filter((pl) => (pl.city || pl.country || hasCoords(pl)) && !(pl.whole && pl.country === place.country))].slice(0, VCARD_MAX_PLACES);
+  return { ...person, places, city: place.city, country: place.country, lat: place.lat, lon: place.lon };
 }
 
 /* ---------- Carte → fiche ---------- */
@@ -344,9 +422,9 @@ function cardFields(props) {
 function contactsFromVcards(bufs) {
   const { cards, perFile } = readCards(bufs);
   const people = [];
-  let noName = 0, urlsDropped = 0;
+  let noName = 0, urlsDropped = 0, places = null;
   if (cards.length) {
-    const places = placeResolver();
+    places = placeResolver();
     const found = [], counts = new Map();
     for (const c of cards) {
       const f = cardFields(c);
@@ -384,7 +462,7 @@ function contactsFromVcards(bufs) {
       people.push(p);
     }
   }
-  return { people, noName, urlsDropped, cards: cards.length, perFile };
+  return { people, noName, urlsDropped, cards: cards.length, perFile, resolver: places };
 }
 
 /* ---------- Écriture (« Partager » : fiche contact) ---------- */
@@ -449,7 +527,27 @@ function renderVcardPreview() {
   if (urlsDropped) line(t("carnet.vcard.sumUrls", { n: urlsDropped }));
   if (skipped.length) line(t("carnet.vcard.skipped", { files: skipped.join(", ") }));
   if (noCity.length) line(t("carnet.vcard.noCityHelp"), "note");
+  renderGuesses();
 }
+// Lieux trouvés dans les notes ou la société : une ligne par fiche, cochée ; seuls les lieux cochés sont ajoutés.
+function renderGuesses() {
+  const list = vcard.guesses, box = $("vcGuess"), ul = $("vcGuessList");
+  ul.textContent = "";
+  box.hidden = !list.length;
+  if (!list.length) return;
+  $("vcGuessT").textContent = t("carnet.vcard.guessT", { n: list.length });
+  list.forEach((g) => {
+    const li = document.createElement("li"), label = document.createElement("label"), cb = document.createElement("input");
+    cb.type = "checkbox"; cb.checked = g.on;
+    cb.addEventListener("change", () => { g.on = cb.checked; guessAllLabel(); });
+    const where = g.place.country ? `${g.place.city} (${countryName(g.place.country, LANG)})` : g.place.city;
+    label.append(cb, document.createTextNode(`${fullName(g.person)} — ${where}`));
+    li.append(label);
+    ul.append(li);
+  });
+  guessAllLabel();
+}
+const guessAllLabel = () => { $("vcGuessAll").textContent = t(vcard.guesses.some((g) => g.on) ? "carnet.vcard.guessNone" : "carnet.vcard.guessAll"); };
 
 async function onVcardFiles() {
   const input = $("vcardFile"), list = [...(input.files || [])];
@@ -483,7 +581,9 @@ async function onVcardFiles() {
   }
   if (!Carnet.isUnlocked()) return locked();
   if ($("bookMsg").textContent === working) say("");
-  vcard = { people: res.people, pv, noName: res.noName, urlsDropped: res.urlsDropped, skipped: list.filter((f, k) => !res.perFile[k]).map((f) => f.name) };
+  // Lieux devinés sur les fiches qui seront ajoutées (les doublons ne le sont pas), cochés d'office.
+  const guesses = guessPlaces(pv.added, res.resolver).map((g) => ({ ...g, on: true }));
+  vcard = { people: res.people, pv, guesses, noName: res.noName, urlsDropped: res.urlsDropped, skipped: list.filter((f, k) => !res.perFile[k]).map((f) => f.name) };
   $("vcFiles").textContent = t("carnet.vcard.files", { files: list.map((f) => f.name).join(", ") });
   $("vcMsg").textContent = "";
   renderVcardPreview();
@@ -499,7 +599,10 @@ async function applyVcard() {
   btns.forEach((b) => { b.disabled = true; });
   msg.textContent = "";
   let res;
-  try { res = await writeOp(Carnet.addMany(vcard.people)); } catch (err) {
+  // Avec des lieux cochés : les fiches de l'aperçu, ces lieux posés (addMany refait le tri des doublons).
+  const chosen = new Map(vcard.guesses.filter((g) => g.on).map((g) => [g.person, g.place]));
+  const list = chosen.size ? vcard.pv.added.map((p) => (chosen.has(p) ? withGuessedPlace(p, chosen.get(p)) : p)) : vcard.people;
+  try { res = await writeOp(Carnet.addMany(list)); } catch (err) {
     if (isLockedErr(err)) { vcBusy = false; busyDialog($("vcardDialog"), false); return lockedOut(); }
     if (lockedByOther(err)) return;
     msg.textContent = errText(err, "import"); // la fenêtre reste ouverte : rien n'a été modifié
@@ -517,11 +620,19 @@ function wireVcard() {
   $("vcardBtn").addEventListener("click", () => $("vcardFile").click());
   $("vcardFile").addEventListener("change", onVcardFiles);
   $("vcAdd").addEventListener("click", applyVcard);
+  $("vcGuessAll").addEventListener("click", () => { // « Tout décocher », puis « Tout cocher »
+    if (!vcard) return;
+    const on = !vcard.guesses.some((g) => g.on);
+    vcard.guesses.forEach((g) => { g.on = on; });
+    $("vcGuessList").querySelectorAll("input").forEach((b) => { b.checked = on; });
+    guessAllLabel();
+  });
   $("vcCancel").addEventListener("click", () => { if (!vcBusy) $("vcardDialog").close(); });
   // Échap pendant l'écriture : sans effet (busyDialog, carnet.js).
   $("vcardDialog").addEventListener("close", () => { // les contacts lus ne restent pas
     vcard = null;
     $("vcSummary").textContent = "";
+    $("vcGuessList").textContent = ""; $("vcGuess").hidden = true;
     $("vcFiles").textContent = "";
     $("vcMsg").textContent = "";
   });

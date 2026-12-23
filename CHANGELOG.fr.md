@@ -6,6 +6,7 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Carnet de photographes, import de contacts (.vcf) : pour un contact sans ville, une ville citée dans ses notes, sa société ou sa fonction (« basée à Lyon », « Studio Marseille ») est proposée dans l'aperçu, cochée ; seuls les lieux cochés sont ajoutés.
 - Carnet de photographes : **Code à coller** dans **Partager**, pour envoyer des fiches par messagerie (chiffré ou non) ; collé dans un carnet, il n'ajoute que ce qui manque.
 - Carnet de photographes : distances en kilomètres, miles ou milles marins.
 - Carnet de photographes : la colonne de la liste s'élargit en tirant sa bordure.

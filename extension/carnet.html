@@ -249,6 +249,12 @@
       <p id="vcMsg" class="status err" role="alert"></p>
       <p id="vcFiles" class="help small"></p>
       <ul id="vcSummary" class="summary"></ul>
+      <!-- Fiches sans ville dont les notes ou la société citent une ville : proposée (cochée), jamais imposée -->
+      <fieldset id="vcGuess" class="guess" hidden>
+        <legend id="vcGuessT"></legend>
+        <ul id="vcGuessList" class="guess-list"></ul>
+        <button id="vcGuessAll" type="button" class="link inline"></button>
+      </fieldset>
       <p class="help small" data-i18n="carnet.vcard.help"></p>
       <div class="acts">
         <button id="vcAdd" type="button" class="primary pix-go" aria-describedby="vcSummary" data-i18n="carnet.share.add">Ajouter</button>
