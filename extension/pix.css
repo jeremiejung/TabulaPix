@@ -24,6 +24,13 @@
   --pix-fold-gap: 6px;         /* écart entre deux dossiers (fenêtre) ou deux fiches (carnet) */
   --pix-grow: 180ms;           /* hauteur d'un dossier qui s'ouvre ou change d'onglet (animateHeight, shared.js) */
   --pix-ease: cubic-bezier(.2, .7, .2, 1); /* la courbe du chevron d'un dossier */
+  /* Teintes répétées : survol et appui d'un bouton sur le fond des boîtes (fenêtre : Canvas ; carnet : --card),
+     traits neutres à 28, 30 et 35 % de l'encre (bords des pastilles, des champs, du champ de recherche). */
+  --hover-bg: color-mix(in srgb, var(--ink, CanvasText) 7%, var(--pix-box-bg, Canvas));
+  --press-bg: color-mix(in srgb, var(--ink, CanvasText) 8%, var(--pix-box-bg, Canvas));
+  --line-28: color-mix(in srgb, CanvasText 28%, transparent);
+  --line-30: color-mix(in srgb, CanvasText 30%, transparent);
+  --line-35: color-mix(in srgb, CanvasText 35%, transparent);
   /* Jetons communs à la fenêtre et au carnet : arrondis, couleurs d'état (≥ 4,5:1 sur les deux fonds), icône d'erreur. */
   --r-control: 7px; --r-block: 9px;
   --ok: #2e7d32; --err: #c62828;
@@ -63,22 +70,34 @@ input.pix-field:focus, input.pix-field:focus-visible { outline: none; border-col
    en-tête à 20 %, coins gauches arrondis, coin haut-droit en escalier de 3 px découpé dans le fond (--pix-bg), sans rouge.
    La fenêtre (où --pix-bg vaut Canvas) y ajoute le coin bas-gauche arrondi d'un dossier replié, le survol et le dépôt. */
 .pix-folder { --fc: var(--pix-fc); border-radius: 9px 0 0 9px; background: var(--fold-corner), color-mix(in srgb, var(--fc) 7%, var(--pix-bg)); }
-.pix-folder-head { border-radius: 9px 0 0 4px; background: var(--fold-corner), color-mix(in srgb, var(--fc) 20%, var(--pix-bg)); }
+.pix-folder-head { border-radius: 9px 0 0 4px; background: var(--head-corner, var(--fold-corner)), color-mix(in srgb, var(--fc) 20%, var(--pix-bg)); } /* survol : la page pose --head-corner: var(--fold-corner-hot) */
 
 /* Pastille (fenêtre : sélections, « + Sélection » ; carnet : « Sélectionner », « + Ajouter une fiche ») : 26 px, bord fin,
    bouts ronds ; .add en pointillés. Son fond est celui de la page (--pill-bg, Canvas par défaut). */
-.sel-pill { flex: none; display: block; align-items: center; gap: 4px; max-width: 100%; height: 26px; padding: 0 10px; box-sizing: border-box; font: 600 12px/24px system-ui, sans-serif; color: inherit; background: var(--pill-bg, Canvas); border: 1px solid color-mix(in srgb, CanvasText 28%, transparent); border-radius: 999px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sel-pill { flex: none; display: block; align-items: center; gap: 4px; max-width: 100%; height: 26px; padding: 0 10px; box-sizing: border-box; font: 600 12px/24px system-ui, sans-serif; color: inherit; background: var(--pill-bg, Canvas); border: 1px solid var(--line-28); border-radius: 999px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sel-pill:not([aria-pressed="true"], :disabled):hover { background: color-mix(in srgb, CanvasText 7%, var(--pill-bg, Canvas)); }
 .sel-pill.add { border-style: dashed; color: var(--muted, color-mix(in srgb, CanvasText 64%, Canvas)); }
 
 /* En-tête collant (fenêtre : la recherche ; carnet : l'en-tête de la liste) : sur le fond de la page ; dès que le contenu
    passe dessous (.stuck, posé par la page), un filet d'encre à 16 % et une ombre courte le séparent, dans les deux thèmes. */
-.pix-sticky.stuck { box-shadow: 0 1px 0 color-mix(in srgb, CanvasText 16%, transparent), 0 6px 10px -8px color-mix(in srgb, CanvasText 35%, transparent); }
+.pix-sticky.stuck { box-shadow: 0 1px 0 color-mix(in srgb, CanvasText 16%, transparent), 0 6px 10px -8px var(--line-35); }
+
+/* Menu (fenêtre : « Plus » des sélections ; carnet : le chevron de « Partager ») : sur le fond des boîtes, filet fin,
+   ombre portée ; chaque page le place. */
+.pix-menu { display: flex; flex-direction: column; padding: 4px; background: var(--pix-box-bg, Canvas); border: 1px solid var(--line); border-radius: var(--r-block); box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--ink) 45%, transparent); }
+.pix-menu button { min-height: 28px; padding: 4px 8px; color: inherit; text-align: start; background: none; border: 0; border-radius: var(--r-control); cursor: pointer; }
+.pix-menu button:hover { background: var(--press-bg); }
+.pix-menu button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; background: var(--press-bg); }
 
 /* Boîte (fenêtre de dialogue, écran de verrou) : coins droits, le coin haut-droit découpé en escalier,
    sans rouge ; ses marches sont redessinées dans la couleur du bord (--pix-edge-c, bord de 1 px).
    Son fond (--pix-box-bg) devient le fond de l'escalier des boutons qu'elle contient. */
 .pix-box { --pix-bg: var(--pix-box-bg, Canvas); border-radius: 0; clip-path: var(--pix-clip); background: var(--pix-edge), var(--pix-bg); }
+
+/* Bases communes : [hidden] l'emporte sur tout display, texte indicatif gris, focus clavier à l'encre (--focus). */
+[hidden] { display: none !important; }
+::placeholder { color: var(--muted); opacity: 1; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
 /* Sélection de texte et croix des champs de recherche : neutres, pas le bleu du navigateur (le rouge reste à l'action) */
 ::selection { background: color-mix(in srgb, CanvasText 22%, Canvas); }
@@ -94,9 +113,14 @@ input[type=search]::-webkit-search-cancel-button:hover { opacity: .9; }
 .status.err { color: var(--err); }
 #msg.err::before, :is(.status.err, #lockMsg):not(:empty)::before { content: ""; display: inline-block; width: 13px; height: 13px; margin-right: 5px; vertical-align: -2px; background: currentColor; -webkit-mask: var(--err-icon) center / contain no-repeat; mask: var(--err-icon) center / contain no-repeat; }
 
-/* Annulation (fenêtre et carnet) : la ligne « … supprimée » et son bouton à rebours « ↶ Annuler · 10 » (countdownContent,
-   shared.js), une pastille de 24 px dont la jauge (--cd-p) se vide. Chaque page donne les couleurs (.cd). */
+/* Annulation (fenêtre et carnet) : la ligne « … supprimée » (en tirets, à la place de ce qui vient d'être supprimé ;
+   chaque page donne sa marge) et son bouton à rebours « ↶ Annuler · 10 » (countdownContent, shared.js), une pastille
+   de 24 px dont la jauge (--cd-p) se vide, sur le fond des boîtes (fenêtre : Canvas ; carnet : --card). */
+.undo-row { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 4px 10px; font-size: 12px; color: var(--muted); border: 1px dashed color-mix(in srgb, var(--ink) 30%, transparent); border-radius: var(--r-control); }
 .undo-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* !important : passe devant l'état des pastilles (Tout / Aucune, sélection allumée) le temps du compte à rebours */
+.cd { --cd-p: 1; position: relative; isolation: isolate; overflow: hidden !important; background: var(--pix-box-bg, Canvas) !important; color: var(--ink) !important; border-color: color-mix(in srgb, var(--ink) 45%, var(--pix-box-bg, Canvas)) !important; }
+.cd:hover { background: var(--hover-bg) !important; }
 .cd-btn { flex: none; white-space: nowrap; display: inline-flex; align-items: baseline; gap: 4px; height: 24px; padding: 0 9px; box-sizing: border-box; border-width: 1px; border-style: solid; border-radius: 999px; font: 600 12px/22px system-ui, sans-serif; cursor: pointer; }
 .cd-btn .cd-n { min-width: 1.6ch; }
 .cd .cd-arrow { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; position: relative; top: .1em; } /* posée sur la ligne de base : le bas de la boucle sur la base des chiffres, la pointe à hauteur des capitales, quelle que soit la police */
@@ -105,7 +129,10 @@ input[type=search]::-webkit-search-cancel-button:hover { opacity: .9; }
 /* Flash d'une ligne ajoutée ou rétablie (vert) et trace d'une suppression (rouge) : même force, 32 %. */
 @keyframes flash-ok { from { background-color: color-mix(in srgb, var(--ok) 32%, transparent); } to { background-color: transparent; } }
 @keyframes flash-del { from { background-color: color-mix(in srgb, var(--pix) 32%, transparent); } to { background-color: transparent; } }
-:where(.cd)::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--cd-p) * 100%); z-index: -1; transition: width .2s linear; }
+:where(.cd)::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--cd-p) * 100%); z-index: -1; background: color-mix(in srgb, var(--ink) 16%, transparent); transition: width .2s linear; }
+.flash { animation: flash-ok 1.6s ease-out; }
+.flash-del { animation: flash-del 1.6s ease-out; } /* carnet : trace d'une fiche supprimée */
+@media (prefers-reduced-motion: reduce) { .flash, .flash-del { animation: none; } }
 @media (prefers-reduced-motion: reduce) { :where(.cd)::before { transition: none; } }
 
 /* Messages (fenêtre et carnet) : ils se déroulent en arrivant et se replient en partant. */
@@ -121,7 +148,7 @@ input[type=search]::-webkit-search-cancel-button:hover { opacity: .9; }
 .cset .field { margin: 0 0 10px; }
 .cset label.with-status { display: flex; align-items: baseline; gap: 8px; margin: 0 0 3px; font-size: 13px; font-weight: 500; color: inherit; }
 .cset .saved { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--ok); }
-.cset :is(select, input) { display: block; width: 100%; box-sizing: border-box; min-height: 32px; padding: 6px 9px; font: 13px system-ui, sans-serif; color: inherit; background: var(--cset-bg, Canvas); border: 1px solid color-mix(in srgb, CanvasText 30%, transparent); border-radius: var(--r-control); }
+.cset :is(select, input) { display: block; width: 100%; box-sizing: border-box; min-height: 32px; padding: 6px 9px; font: 13px system-ui, sans-serif; color: inherit; background: var(--cset-bg, Canvas); border: 1px solid var(--line-30); border-radius: var(--r-control); }
 .cset select { padding-right: 6px; cursor: pointer; }
 .cset :is(select, input):hover { border-color: color-mix(in srgb, CanvasText 45%, transparent); }
 .cset :is(select, input):focus-visible { outline: 2px solid CanvasText; outline-offset: 0; border-color: CanvasText; }
