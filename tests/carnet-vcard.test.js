@@ -142,8 +142,8 @@ const files = [
   await unlockUi();
   await p.waitForFunction(() => document.querySelectorAll('#people li[data-id]').length === 2, null, T);
 
-  check('bouton « Contacts (.vcf)… » à côté de « Importer… », dans le bloc « Sauvegarde et partage » des Réglages', (await p.textContent('#vcardBtn')).trim() === 'Contacts (.vcf)…'
-    && (await ev(() => document.querySelector('#importBtn').parentElement === document.querySelector('#vcardBtn').parentElement && document.querySelector('#vcardBtn').closest('#setPanel .set-block').querySelector('h3').textContent === 'Sauvegarde et partage')));
+  check('bouton « Importer un contact .vcf… » sous « Importer… », dans le bloc « Sauvegarde et partage » des Réglages', (await p.textContent('#vcardBtn')).trim() === 'Importer un contact .vcf…'
+    && (await ev(() => document.querySelector('#importBtn').closest('.set-block') === document.querySelector('#vcardBtn').closest('.set-block') && document.querySelector('#vcardBtn').closest('#setPanel .set-block').querySelector('h3').textContent === 'Sauvegarde et partage')));
   check('champ fichier : .vcf, plusieurs fichiers', (await p.getAttribute('#vcardFile', 'accept')) === '.vcf,text/vcard,text/x-vcard' && (await ev(() => document.querySelector('#vcardFile').multiple)));
 
   // --- aperçu puis Annuler ---
@@ -383,7 +383,7 @@ const files = [
   await p.reload();
   await p.waitForSelector('#lockView:not([hidden])', T);
   await unlockUi();
-  check('EN : “Contacts (.vcf)…” in the settings panel, “Backup and sharing”', (await p.textContent('#vcardBtn')).trim() === 'Contacts (.vcf)…' && await p.evaluate(() => document.getElementById('vcardBtn').closest('.set-block').querySelector('h3').textContent === 'Backup and sharing'));
+  check('EN : “Import a .vcf contact…” in the settings panel, “Backup and sharing”', (await p.textContent('#vcardBtn')).trim() === 'Import a .vcf contact…' && await p.evaluate(() => document.getElementById('vcardBtn').closest('.set-block').querySelector('h3').textContent === 'Backup and sharing'));
   const enFile = Buffer.from(card0('N:Neu;Ny\nADR:;;;Qzxville;;;France') + card0('N:Petit;Marc\nEMAIL:marc@ex.org') + card0('N:Rep;Ra') + card0('N:Rep;Ra') + card0('EMAIL:x@ex.org'));
   await p.setInputFiles('#vcardFile', [{ name: 'en.vcf', mimeType: 'text/vcard', buffer: enFile }]);
   await p.waitForSelector('#vcardDialog[open]', T);

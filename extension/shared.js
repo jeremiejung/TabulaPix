@@ -1345,6 +1345,9 @@ const CARNET_PENDING_MS = 10 * 60 * 1000;
 // Carnet d'un fichier importé en mode « Ajouter » quand il y en a un ici : son enveloppe chiffrée, en session,
 // jusqu'à ce que le carnet ouvert ait ajouté ses fiches (ou que l'aperçu soit annulé).
 const CARNET_PENDING_ENV_KEY = "carnetPendingEnvelope";
+// Code d'agences collé dans le carnet (« Ouvrir les agences ») : { code, at } en session, jusqu'à ce que la fenêtre ou la
+// colonne le reprenne comme s'il avait été collé dans sa recherche ; plus vieux que CARNET_PENDING_MS, il est oublié.
+const AGENCY_PENDING_KEY = "agencyPendingCode";
 
 // Réglage lu une fois puis suivi (autre fenêtre, import, configuration d'usine) : apply(valeur) à chaque fois.
 function watchSetting(key, apply) {

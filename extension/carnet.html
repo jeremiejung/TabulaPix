@@ -130,12 +130,19 @@
     <section id="setShared" class="set-block" aria-labelledby="setTitle"></section>
     <section class="set-block" aria-labelledby="setBackupT">
       <h3 id="setBackupT" data-i18n="carnet.settings.backup">Sauvegarde et partage</h3>
-      <div class="set-acts">
+      <!-- Comme « Sauvegarde et partage » des Options : [Exporter…] [Importer…] à parts égales, puis le champ du code -->
+      <div class="bar">
         <button id="exportBtn" type="button" class="secondary" data-i18n="carnet.share.export">Exporter…</button>
         <button id="importBtn" type="button" class="secondary" data-i18n="carnet.share.import">Importer…</button>
-        <button id="vcardBtn" type="button" class="secondary" data-i18n="carnet.vcard.import">Contacts (.vcf)…</button>
       </div>
-      <p class="help small" data-i18n="carnet.settings.backupHelp">Exporter crée un fichier chiffré par sa propre phrase secrète ; Importer le relit. Contacts (.vcf) ajoute des fiches depuis un carnet d'adresses.</p>
+      <button id="vcardBtn" type="button" class="secondary wide" data-i18n="carnet.vcard.import">Importer un contact .vcf…</button>
+      <div class="share-paste">
+        <label for="pasteCode" class="lbl" data-i18n="share.paste.label">Coller un code de partage</label>
+        <input id="pasteCode" autocomplete="off" spellcheck="false" placeholder="TabulaPix-carnet:1:…" aria-describedby="pasteMsg">
+        <p id="pasteMsg" class="status" role="status"></p>
+        <p id="pasteAgencies" class="status paste-agencies" role="status" hidden><span data-i18n="carnet.code.agenciesHere">Ce code contient des agences.</span> <button id="pasteAgenciesOpen" type="button" class="link inline" data-i18n="carnet.code.openAgencies">Ouvrir les agences</button></p>
+      </div>
+      <p class="help small" data-i18n="carnet.settings.backupHelp">Exporter crée un fichier chiffré par sa propre phrase secrète ; Importer le relit. Un fichier .vcf ou un code de partage ajoute des fiches.</p>
       <input id="importFile" type="file" accept=".json,application/json" hidden>
       <input id="vcardFile" type="file" accept=".vcf,text/vcard,text/x-vcard" multiple hidden>
     </section>

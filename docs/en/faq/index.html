@@ -155,7 +155,7 @@
       "name": "Can I import the contacts from my address book?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes, if your address book can export vCard files (.vcf), as Contacts on Mac, Google Contacts or Outlook can. In the photographer address book, “Import contacts (.vcf)…” reads these files on your computer, without sending anything, then shows what will be added. Entries already there are not changed, and a city missing from the list of places is kept with no point on the map. Common formats should come through well, but some exports may not: check the preview before adding."
+        "text": "Yes, if your address book can export vCard files (.vcf), as Contacts on Mac, Google Contacts or Outlook can. In the photographer address book, “Import a .vcf contact…” reads these files on your computer, without sending anything, then shows what will be added. Entries already there are not changed, and a city missing from the list of places is kept with no point on the map. Common formats should come through well, but some exports may not: check the preview before adding."
       }
     },
     {
@@ -270,7 +270,7 @@
       <h3 id="carnet">Where are my photographers&#x27; entries kept?</h3>
       <p>In Chrome, on your computer, encrypted with AES-256-GCM using a key derived from your passphrase by Argon2id (a deliberately slow, memory-hungry computation); the passphrase is stored nowhere. Without it there is no recovery: “Erase the address book” lets you start again from zero. The address book is optional (off by default) and locks after 1 hour of inactivity by default (adjustable). Within this delay, reloading the page does not ask for the passphrase again: the key stays in Chrome's session memory, never on disk, until locking, the delay expires or the browser closes. The full configuration export can include it, still encrypted; share codes never contain it. To pass it on, “Export…” in the address book creates an encrypted file, with its own passphrase to send separately. AES-256 is symmetric encryption: its security margin stays large, even against a quantum computer; the passphrase is the real limit, so choose a long one.</p>
       <h3 id="importer-contacts">Can I import the contacts from my address book?</h3>
-      <p>Yes, if your address book can export vCard files (.vcf), as Contacts on Mac, Google Contacts or Outlook can. In the photographer address book, “Import contacts (.vcf)…” reads these files on your computer, without sending anything, then shows what will be added. Entries already there are not changed, and a city missing from the list of places is kept with no point on the map. Common formats should come through well, but some exports may not: check the preview before adding.</p>
+      <p>Yes, if your address book can export vCard files (.vcf), as Contacts on Mac, Google Contacts or Outlook can. In the photographer address book, “Import a .vcf contact…” reads these files on your computer, without sending anything, then shows what will be added. Entries already there are not changed, and a city missing from the list of places is kept with no point on the map. Common formats should come through well, but some exports may not: check the preview before adding.</p>
     </section>
 
     <section class="block" aria-labelledby="partage">

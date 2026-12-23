@@ -479,7 +479,7 @@ function vcFold(line) {
   }
   return out;
 }
-// vCard 3.0, non chiffré : ce que « Contacts (.vcf)… » sait relire. Le site en URL, les autres liens en profils.
+// vCard 3.0, non chiffré : ce que « Importer un contact .vcf… » sait relire. Le site en URL, les autres liens en profils.
 function vcardText(list) {
   const lines = [];
   for (const p of list) {

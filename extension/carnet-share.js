@@ -404,7 +404,57 @@ async function applyShare(mode) {
   if (fromCode) $("where").focus();
 }
 
+/* ---------- « Coller un code de partage » (Réglages) ----------
+   Code de fiches : l'aperçu de l'import (Ajouter seulement), le panneau refermé. Code d'agences (le format de la fenêtre,
+   reconnu par parseShareCode) : un avis et « Ouvrir les agences », qui garde le code en mémoire de session (comme
+   carnetPendingCode dans l'autre sens) puis ouvre la colonne TabulaPix, ou à défaut la fenêtre dans un onglet ; elle
+   le reprend comme s'il avait été collé dans sa recherche. Autre texte : dit, jamais cherché. */
+let pasteWindowId = null; // lu d'avance : Chrome n'ouvre la colonne que directement dans le clic
+chrome.windows.getCurrent().then((w) => { pasteWindowId = w.id; }, () => {});
+let pastedAgencies = null;
+function pasteSay(text, kind) {
+  $("pasteAgencies").hidden = true; pastedAgencies = null;
+  showStatus($("pasteMsg"), text, kind);
+}
+async function onPasteCode(e) {
+  const field = $("pasteCode"), v = field.value.trim();
+  const typed = e.type === "input" && e.inputType !== "insertFromPaste";
+  if (!v) { pasteSay(""); return; }
+  const fiches = CARNET_CODE_HINT_RE.test(v), agences = !fiches && SHARE_HINT_RE.test(v);
+  if (!fiches && !agences) { if (!typed) pasteSay(t("carnet.code.unknown"), "err"); return; } // pendant la frappe : rien encore
+  field.value = "";
+  if (fiches) {
+    const r = await parseCarnetCode(v);
+    if (!r || r.error) { pasteSay(t(r ? r.error : "carnet.code.broken"), "err"); return; }
+    pasteSay("");
+    closeSettings();
+    await importCode(v);
+    return;
+  }
+  const r = (await parseShareCode(v)) || { error: "share.err.broken" };
+  if (r.error) { pasteSay(t(r.error), "err"); return; }
+  pasteSay("");
+  pastedAgencies = v;
+  $("pasteAgencies").hidden = false;
+  dismissLater($("pasteAgencies"), () => { $("pasteAgencies").hidden = true; pastedAgencies = null; });
+}
+function openAgencies() {
+  const code = pastedAgencies;
+  if (!code) return;
+  // L'écriture part avant l'ouverture (même tâche) : la colonne qui s'ouvre la lit, ou l'apprend par onChanged.
+  const saved = chrome.storage.session.set({ [AGENCY_PENDING_KEY]: { code, at: Date.now() } });
+  const inTab = () => saved.then(() => chrome.tabs.create({ url: chrome.runtime.getURL("popup.html") }));
+  let opening = null;
+  try { if (chrome.sidePanel && chrome.sidePanel.open && pasteWindowId !== null) opening = chrome.sidePanel.open({ windowId: pasteWindowId }); } catch (_) { opening = null; }
+  (opening ? opening.catch(inTab) : inTab()).catch(() => pasteSay(t("carnet.code.agenciesError"), "err"));
+  $("pasteAgencies").hidden = true; pastedAgencies = null;
+}
+
 function wireShare() {
+  $("pasteCode").addEventListener("input", onPasteCode);
+  $("pasteCode").addEventListener("change", onPasteCode); // Entrée ou sortie du champ : un texte qui n'est pas un code est dit
+  $("pasteAgenciesOpen").addEventListener("click", openAgencies);
+  $("setPanel").addEventListener("close", () => { $("pasteCode").value = ""; pasteSay(""); });
   $("exportBtn").addEventListener("click", () => openExport(null));
   $("smCode").addEventListener("click", () => pickShareMenu("code"));
   $("smFile").addEventListener("click", () => pickShareMenu("file"));

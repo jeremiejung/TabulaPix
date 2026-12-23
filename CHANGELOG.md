@@ -6,6 +6,7 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- Photographer address book, **Backup and sharing** in its Settings laid out like the settings' one: **Export…** and **Import…** side by side, **Import a .vcf contact…**, and **Paste a share code**. An entries code opens the import preview; an agency code offers **Open the agencies**, which opens the TabulaPix side panel (or its window in a tab) on that code's import.
 - Photographer address book, importing contacts (.vcf): for a contact with no city, a city named in its notes, company or job title (“based in Lyon”, “Studio Marseille”) is offered in the preview, ticked; only the ticked places are added.
 - Photographer address book: **Code to paste** under **Share**, to send entries by message (encrypted or not); pasted into an address book, it only adds what is missing.
 - Photographer address book: distances in kilometres, miles or nautical miles.

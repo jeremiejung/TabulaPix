@@ -546,12 +546,34 @@ input.addEventListener("input", async () => {
   if (organizing || !SHARE_HINT_RE.test(input.value)) return;
   const code = input.value;
   input.value = "";
+  await pasteAgencyCode(code);
+});
+async function pasteAgencyCode(code) {
   await chrome.storage.session.remove(AGENCY_DRAFT_KEY);
   await showEditor();
   ed.detUrl.value = code;
   ed.detUrl.focus();
   checkShareCode(ed.detUrl, "editor");
-});
+}
+// Code d'agences collé dans le carnet puis « Ouvrir les agences » (AGENCY_PENDING_KEY) : repris ici une fois, comme
+// s'il avait été collé dans la recherche ; la clé est retirée avant. Trop vieux ou d'une autre forme : oublié.
+let takingAgencyCode = false;
+async function takePendingAgencyCode() {
+  if (takingAgencyCode) return;
+  takingAgencyCode = true;
+  try {
+    const { [AGENCY_PENDING_KEY]: item } = await chrome.storage.session.get(AGENCY_PENDING_KEY);
+    if (item === undefined) return;
+    await chrome.storage.session.remove(AGENCY_PENDING_KEY);
+    const fresh = item && typeof item.code === "string" && Number.isFinite(item.at) && Date.now() - item.at < CARNET_PENDING_MS;
+    if (!fresh || !SHARE_HINT_RE.test(item.code)) return;
+    await langReady;
+    if (organizing) await setOrganizing(false);
+    await pasteAgencyCode(item.code);
+  } finally { takingAgencyCode = false; }
+}
+takePendingAgencyCode();
+chrome.storage.session.onChanged.addListener((c) => { if (c[AGENCY_PENDING_KEY] && c[AGENCY_PENDING_KEY].newValue) takePendingAgencyCode(); });
 $id("shareCodeInput").addEventListener("input", () => checkShareCode($id("shareCodeInput"), "settings"));
 // Remplacer qui écrase le carnet de cet ordinateur (un autre carnet que celui du fichier) : une seconde étape, comme dans
 // le carnet — titre à l'icône d'alerte, [Exporter d'abord] [Remplacer le carnet] [Annuler], Annuler sous le focus.

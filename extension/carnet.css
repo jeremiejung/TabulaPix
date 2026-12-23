@@ -51,6 +51,13 @@ dialog.drawer { margin: 0 0 0 auto; width: min(360px, 100vw); max-width: none; h
 .set-block h3 { margin: 0 0 8px; font-size: 13.5px; font-weight: 750; color: var(--ink); } /* comme les titres des Options */
 #setShared { --cset-bg: var(--card); --cset-muted: var(--muted); padding-bottom: 4px; } /* bloc des Options (pix.css) */
 .set-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+/* « Sauvegarde et partage » : comme dans les Options, deux boutons à parts égales, puis un bouton et le champ du code en pleine largeur */
+.set-block .bar { display: flex; gap: 6px; }
+.set-block .bar > button { flex: 1; min-width: 0; }
+.set-block .wide { width: 100%; margin-top: 6px; }
+.share-paste { margin-top: 10px; }
+.share-paste .lbl { margin-top: 0; }
+.paste-agencies .link.inline { min-height: 0; vertical-align: baseline; }
 .set-block .help.small { margin-top: 8px; }
 #setMsg:not(:empty) { margin: 10px 0 0; }
 h2 { margin: 0; font-size: 16px; font-weight: 750; }
