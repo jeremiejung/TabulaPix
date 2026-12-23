@@ -22,7 +22,7 @@ const SETUP = async (S) => {
   await chapter(S, 1, L({ fr: 'Ouvrir et autoriser', en: 'Open and allow' }), L({ fr: 'La petite fenêtre, la colonne latérale, puis les sites qui demandent votre accord.', en: 'The small window, the side panel, then the sites that need your OK.' }));
   let c = say(['Cliquez sur l’icône TabulaPix', 'Il s’ouvre d’abord dans une petite fenêtre, sous l’icône.'], ['Click the TabulaPix icon', 'It first opens in a small window, under the icon.']);
   await st.tip(S, '#fb-ext', c, { place: 'left' }); await st.click(S, '#fb-ext'); await sleep(1500); // la petite fenêtre s'ouvre : on enchaîne
-  c = say(['Gardez-le dans une colonne', 'Il reste ouvert à côté de vos onglets.'], ['Keep it in a side panel', 'It stays open next to your tabs.']);
+  c = say(['Gardez-le dans une colonne', 'Le bouton colonne le garde ouvert à côté de vos onglets. TabulaPix s’en souvient : l’icône rouvrira la colonne.'], ['Keep it in a column', 'The column button keeps it open next to your tabs. TabulaPix remembers: the icon will reopen the column.']);
   await tipWait(S, '#pin', c, { place: 'left' }); await st.click(S, '#pin'); await st.untip(S); await sleep(1200);
   const fill = await st.mark(S, 'fill', eval(boxOf('(a) => needsSiteAccess(a)')));
   c = say(['Certaines agences demandent votre accord', 'Pour elles, TabulaPix tape vos mots-clés dans le champ de leur site. Cochez-en une…'], ['Some agencies need your OK', 'For these, TabulaPix types your keywords into their site’s field. Tick one…']);
