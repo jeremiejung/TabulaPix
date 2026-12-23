@@ -76,26 +76,27 @@ const SHOTS = process.env.CARNET_SHOTS;
   check('sous 860 px : poignée cachée, liste pleine largeur', await p.isHidden('#colResize') && (await width()) > 700, await width());
   // Libellés des onglets (l'icône reste devant le mot) : à 380 px, le nom court les montre, le nom long reste en icônes, pas plus coupé qu'avec elles.
   await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(300);
+  const settle = () => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))); // mesure faite (ResizeObserver puis image)
   const SHORT = 'Lou Kerbrat', LONG = 'Marie-Christine Delacroix-Martin';
   await p.evaluate(async () => {
     for (const [firstName, lastName] of [['Lou', 'Kerbrat'], ['Marie-Christine', 'Delacroix-Martin']]) await Carnet.save({ firstName, lastName, notes: 'x', places: [] });
     people = Carnet.list(); render();
   });
-  await p.focus('#colResize'); await p.keyboard.press('Home'); for (let i = 0; i < 4; i++) await p.keyboard.press('ArrowRight'); await p.waitForTimeout(200);
+  await p.focus('#colResize'); await p.keyboard.press('Home'); for (let i = 0; i < 4; i++) await p.keyboard.press('ArrowRight'); await settle();
   const at380 = await cards();
   check('380 px : nom court avec ses mots et ses icônes, nom entier', (await width()) === 380 && at380[SHORT].words && at380[SHORT].cut <= 0 && at380[SHORT].text === 'Contacts,Réseaux,Notes', JSON.stringify(at380));
   const bare = await p.evaluate((n) => { const li = [...document.querySelectorAll('#people > li.card')].find((x) => x.querySelector('.name').textContent === n); li.classList.remove('tabs-labels'); const el = li.querySelector('.name'); return el.scrollWidth - el.clientWidth; }, LONG);
   check('380 px : nom long en icônes, pas plus coupé', at380[LONG].icons && at380[LONG].cut === bare, JSON.stringify([at380[LONG], bare]));
-  await p.keyboard.press('Home'); await p.waitForTimeout(200);
+  await p.keyboard.press('Home'); await settle();
   const at300 = await cards();
   check('colonne rétrécie (300 px) : le nom court repasse en icônes', at300[SHORT].icons && at300[SHORT].cut <= 0, JSON.stringify(at300));
-  await p.keyboard.press('End'); await p.waitForTimeout(200);
+  await p.keyboard.press('End'); await settle();
   const at768 = await cards();
   check('colonne élargie : les deux ont leurs mots, noms entiers', [SHORT, LONG].every((n) => at768[n].words && at768[n].cut <= 0), JSON.stringify(at768));
-  await p.keyboard.press('Home'); for (let i = 0; i < 4; i++) await p.keyboard.press('ArrowRight'); await p.waitForTimeout(200);
-  await p.fill('#where', 'kerbrat'); await p.waitForTimeout(200);
-  await p.focus('#colResize'); await p.keyboard.press('End'); await p.waitForTimeout(200);
-  await p.fill('#where', ''); await p.waitForTimeout(400);
+  await p.keyboard.press('Home'); for (let i = 0; i < 4; i++) await p.keyboard.press('ArrowRight'); await settle();
+  await p.fill('#where', 'kerbrat'); await settle();
+  await p.focus('#colResize'); await p.keyboard.press('End'); await settle();
+  await p.fill('#where', ''); await settle();
   check('fiche filtrée puis revenue : remesurée à la largeur du moment', (await cards())[LONG].words);
   check('aucune erreur de page', errs.length === 0, errs.join(' | '));
   await ctx.close();

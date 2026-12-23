@@ -615,19 +615,30 @@ function paintReach() {
 // Mots des onglets : sur chaque fiche dont la rangée les tient, nom entier ; sinon icônes seules. Une image après la
 // demande : tout est écrit (mots montrés), puis lu en une passe, puis les fiches trop justes repassent en icônes.
 let tabsFrame = 0;
+function measureTabs() {
+  const cards = [...$("people").querySelectorAll(":scope > li.card")];
+  for (const li of cards) li.classList.add("tabs-labels");
+  const tight = cards.filter((li) => {
+    // Bord à ne pas dépasser : la tête de la fiche (la rangée elle-même peut s'élargir avec ses mots).
+    const tabs = li.querySelector(".card-tabs"), head = tabs.parentElement.getBoundingClientRect();
+    return !head.width || tabs.lastElementChild.getBoundingClientRect().right > Math.min(head.right, tabs.getBoundingClientRect().right) + 0.5;
+  });
+  for (const li of tight) li.classList.remove("tabs-labels");
+}
+// Après un rendu : une image plus tard (les appels d'un même rendu sont regroupés).
 function fitTabs() {
   if (tabsFrame) return;
-  tabsFrame = requestAnimationFrame(() => {
-    tabsFrame = 0;
-    const cards = [...$("people").querySelectorAll(":scope > li.card")];
-    for (const li of cards) li.classList.add("tabs-labels");
-    const tight = cards.filter((li) => {
-      // Bord à ne pas dépasser : la tête de la fiche (la rangée elle-même peut s'élargir avec ses mots).
-      const tabs = li.querySelector(".card-tabs"), head = tabs.parentElement.getBoundingClientRect();
-      return !head.width || tabs.lastElementChild.getBoundingClientRect().right > Math.min(head.right, tabs.getBoundingClientRect().right) + 0.5;
-    });
-    for (const li of tight) li.classList.remove("tabs-labels");
-  });
+  tabsFrame = requestAnimationFrame(() => { tabsFrame = 0; measureTabs(); });
+}
+// Changement de largeur de la liste : mesuré tout de suite (pas d'image avec l'ancien état) ; les changements de
+// hauteur seuls (onglet ouvert, fiche ajoutée) ne remesurent rien.
+let fitWidth = -1;
+function onListResize([e]) {
+  const w = Math.round(e.contentRect.width);
+  if (w === fitWidth) return;
+  fitWidth = w;
+  if (tabsFrame) { cancelAnimationFrame(tabsFrame); tabsFrame = 0; }
+  measureTabs();
 }
 
 function row(p) {
@@ -1685,7 +1696,7 @@ function wire() {
   });
   $("addBtn").addEventListener("click", () => openForm(null));
   wireListKeys();
-  new ResizeObserver(fitTabs).observe($("people")); // largeur de la liste (poignée, fenêtre, formulaire refermé)
+  new ResizeObserver(onListResize).observe($("people")); // largeur de la liste (poignée, fenêtre, formulaire refermé)
   $("selBtn").addEventListener("click", () => setSelecting(!selecting));
   // Hauteur de l'en-tête collant de la liste : ce qui prend le focus défile sous lui, pas dessous (scroll-padding, carnet.css).
   new ResizeObserver(([e]) => document.documentElement.style.setProperty("--list-top-h", `${Math.round(e.borderBoxSize[0].blockSize)}px`)).observe($("listTop"));
