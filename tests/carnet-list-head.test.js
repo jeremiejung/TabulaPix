@@ -4,6 +4,7 @@
 const { PNG, launch, check } = require('./helpers');
 const [EXT] = process.argv.slice(2);
 const T = { timeout: 15000 };
+const frames = (pg) => pg.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); // mise en page et évènements de défilement passés
 
 (async () => {
   const { ctx, sw, id } = await launch(EXT, { viewport: { width: 1280, height: 700 } });
@@ -32,7 +33,7 @@ const T = { timeout: 15000 };
 
   const pos = () => p.evaluate(() => ({ where: document.getElementById('where').getBoundingClientRect().top, add: document.getElementById('addBtn').getBoundingClientRect().top, rule: getComputedStyle(document.getElementById('listTop')).boxShadow, stuck: document.getElementById('listTop').classList.contains('stuck'), firstCard: document.querySelector('#people li[data-id]').getBoundingClientRect().top, side: document.querySelector('.side').scrollTop, y: scrollY }));
   const a0 = await pos();
-  await p.evaluate(() => { document.querySelector('.side').scrollTop = 500; }); await p.waitForTimeout(100);
+  await p.evaluate(() => { document.querySelector('.side').scrollTop = 500; }); await frames(p);
   const a1 = await pos();
   check('côte à côte : la liste défile dans sa colonne, l’en-tête reste en place (sans saut), filet épais dessous', a1.side > 0 && a1.where === a0.where && a1.add === a0.add && a1.firstCard < a0.firstCard, JSON.stringify({ a0, a1 }));
   check('côte à côte : au repos pas de filet ; une fois les fiches dessous, le filet et l’ombre de l’en-tête de la fenêtre (pix-sticky)', !a0.stuck && a0.rule === 'none' && a1.stuck && /0px 1px 0px.*0px 6px 10px -8px/.test(a1.rule), JSON.stringify({ r0: a0.rule, r1: a1.rule }));
@@ -49,9 +50,9 @@ const T = { timeout: 15000 };
   check('formulaire : compte et pastilles cachés, en-tête non collé', !(await p.isVisible('#addBtn')) && (await p.evaluate(() => getComputedStyle(document.getElementById('listTop')).position)) === 'static');
   await p.click('#pfCancel'); await p.waitForSelector('#personForm', { state: 'hidden', ...T });
 
-  await p.setViewportSize({ width: 360, height: 700 }); await p.waitForTimeout(300);
+  await p.setViewportSize({ width: 360, height: 700 }); await frames(p);
   const b0 = await pos();
-  await p.evaluate(() => window.scrollTo(0, 600)); await p.waitForTimeout(100);
+  await p.evaluate(() => window.scrollTo(0, 600)); await frames(p);
   const b1 = await pos();
   check('360 px : la page défile, l’en-tête reste en haut de l’écran', b1.y > 0 && b1.where >= 0 && b1.where <= 16 && b1.add > b1.where && b1.add < 120 && b0.where > b1.where && b1.stuck, JSON.stringify({ b0, b1 }));
   const covered2 = await p.evaluate(() => { const r = document.getElementById('where').getBoundingClientRect(); return document.elementFromPoint(r.left + 20, r.top + r.height / 2)?.id; });

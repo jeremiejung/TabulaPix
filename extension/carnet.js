@@ -265,16 +265,29 @@ function openBook() {
 // premier plan, son aperçu s'ouvre ; la clé n'est retirée qu'après l'ajout ou l'annulation (un verrouillage la garde).
 // Code de fiches collé dans les Options (gardé en mémoire de session) : une fois le carnet ouvert, et dans l'onglet
 // au premier plan, son aperçu d'import s'ouvre ; la clé est retirée avant.
+// Une boîte ouverte (import en cours, aperçu de contacts, réglages…) ou une fiche en modification n'est jamais
+// remplacée : la clé attend, et la fermeture de la boîte ou du formulaire relance la prise (dans les 10 min du code).
+const pendingCanOpen = () => isOpen && Carnet.isUnlocked() && $("personForm").hidden && !document.querySelector("dialog[open]");
+let takingPending = false, takeAgain = false;
 async function takePendingCode() {
+  if (takingPending) { takeAgain = true; return; } // une prise à la fois : la clé n'est lue et retirée qu'une fois
+  takingPending = true;
+  try { await takePendingOnce(); } finally {
+    takingPending = false;
+    if (takeAgain) { takeAgain = false; takePendingCode(); }
+  }
+}
+async function takePendingOnce() {
   if (!isOpen || !Carnet.isUnlocked() || document.visibilityState !== "visible") return;
   const pending = await chrome.storage.session.get([CARNET_PENDING_KEY, CARNET_PENDING_ENV_KEY]);
-  if (pending[CARNET_PENDING_ENV_KEY] !== undefined && isOpen && Carnet.isUnlocked() && !$("importDialog").open) {
+  if (!pendingCanOpen()) return; // relancé à la fermeture (voir init)
+  if (pending[CARNET_PENDING_ENV_KEY] !== undefined) {
     const env = cleanCarnetEnvelope(pending[CARNET_PENDING_ENV_KEY]);
     if (env) return importPending(env);
     await chrome.storage.session.remove(CARNET_PENDING_ENV_KEY);
   }
   const item = pending[CARNET_PENDING_KEY];
-  if (item === undefined || !isOpen || !Carnet.isUnlocked()) return;
+  if (item === undefined || !pendingCanOpen()) return;
   await chrome.storage.session.remove(CARNET_PENDING_KEY);
   const fresh = item && typeof item.code === "string" && Number.isFinite(item.at) && Date.now() - item.at < CARNET_PENDING_MS;
   if (!fresh) return; // trop vieux (ou d'une autre forme) : oublié sans rien ouvrir
@@ -1293,6 +1306,7 @@ function closeForm(refocus = true) {
   $("setBtn").disabled = false;
   placeMap();
   render();
+  takePendingCode(); // un code collé pendant la modification attendait
   if (!refocus) return;
   const li = id && $("people").querySelector(`li[data-id="${CSS.escape(id)}"] .edit`); // retour sur « Modifier »
   (li || $("addBtn")).focus();
@@ -1614,6 +1628,7 @@ function wire() {
   map.on("click", onMapClick);
   chrome.storage.session.onChanged.addListener((c) => { if ([CARNET_PENDING_KEY, CARNET_PENDING_ENV_KEY].some((k) => c[k] && c[k].newValue)) takePendingCode(); });
   document.addEventListener("visibilitychange", takePendingCode);
+  document.addEventListener("close", (e) => { if (e.target instanceof HTMLDialogElement) takePendingCode(); }, true); // « close » ne remonte pas : capturé
 
   // Chaque saisie ou clic repousse le verrou ; un verrou tombé entre-temps (ou dû, au retour de
   // veille) est montré tout de suite.

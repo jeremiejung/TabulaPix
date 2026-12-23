@@ -94,20 +94,45 @@ const T = { timeout: 20000 };
   await c.waitForFunction(() => document.getElementById('bookMsg').textContent, null, T);
   check('code en attente récent : lu (ici illisible, donc refusé avec un message)', await c.evaluate(() => /illisible|incomplet|abîmé/i.test(document.getElementById('bookMsg').textContent)), await c.textContent('#bookMsg'));
 
+  // Une boîte ouverte ou une fiche en modification n'est jamais remplacée : le code attend sa fermeture.
+  const pendingCode = () => c.evaluate(() => chrome.storage.session.get('carnetPendingCode').then((d) => d.carnetPendingCode));
+  const fresh = () => c.evaluate(() => { showStatus(document.getElementById('bookMsg'), ''); showStatus(document.getElementById('setMsg'), ''); return chrome.storage.session.set({ carnetPendingCode: { code: 'TabulaPix-carnet:1:AAAAAAAAAAAA', at: Date.now() } }); });
+  const settled = () => c.evaluate(() => new Promise((r) => setTimeout(r, 300))); // laisse passer l'écoute de la session (rien ne doit arriver)
+  for (const [label, open, close] of [
+    ['import en cours (fenêtre d’import)', () => c.evaluate(() => { showStep('ask'); document.getElementById('importDialog').showModal(); }), () => c.click('#imAskCancel')],
+    ['Réglages du carnet ouverts', async () => { await c.click('#setBtn'); await c.waitForSelector('#setPanel[open]', T); }, () => c.click('#setClose')],
+    ['fiche en modification', async () => { await c.click('#addBtn'); await c.waitForSelector('#personForm:not([hidden])', T); }, () => c.click('#pfCancel')],
+  ]) {
+    await open();
+    await fresh(); await settled();
+    const kept = await pendingCode();
+    const quiet = await c.evaluate(() => !document.getElementById('bookMsg').textContent && !document.getElementById('setMsg').textContent && document.querySelectorAll('dialog[open]').length <= 1);
+    check(`code collé pendant : ${label} : gardé en attente, rien ne s’ouvre par-dessus`, Boolean(kept) && quiet, JSON.stringify(kept));
+    await close();
+    await c.waitForFunction(() => chrome.storage.session.get('carnetPendingCode').then((d) => d.carnetPendingCode === undefined), null, T);
+    await c.waitForFunction(() => document.getElementById('bookMsg').textContent, null, T);
+    check(`${label} refermé : le code est repris`, await c.evaluate(() => /incomplet|abîmé/i.test(document.getElementById('bookMsg').textContent)), await c.textContent('#bookMsg'));
+  }
+
   // Désactivé dans les Options : clé effacée.
   await sw.evaluate(() => chrome.storage.local.set({ carnetEnabled: false })); await c.waitForTimeout(300);
   check('carnet désactivé : clé effacée', (await sess()) === null);
-  await sw.evaluate(() => chrome.storage.session.set({ carnetPendingCode: { code: 'TabulaPix-carnet:1:AAAAAAAAAAAA', at: Date.now() }, carnetPendingEnvelope: { v: 2 } }));
+  const PENDING = ['carnetPendingCode', 'carnetPendingEnvelope', 'agencyPendingCode'];
+  const noPending = () => sw.evaluate((keys) => (async () => { for (let i = 0; i < 100; i++) { if (!Object.keys(await chrome.storage.session.get(keys)).length) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })(), PENDING);
+  const setPending = () => sw.evaluate(() => chrome.storage.session.set({ carnetPendingCode: { code: 'TabulaPix-carnet:1:AAAAAAAAAAAA', at: Date.now() }, carnetPendingEnvelope: { v: 2 }, agencyPendingCode: { code: 'x', at: Date.now() } }));
+  await setPending();
   await sw.evaluate(() => chrome.storage.local.set({ carnetEnabled: true })); await c.waitForTimeout(300);
-  await sw.evaluate(() => chrome.storage.local.set({ carnetEnabled: false })); await c.waitForTimeout(300);
-  check('carnet désactivé : code et enveloppe en attente retirés', await sw.evaluate(() => chrome.storage.session.get(['carnetPendingCode', 'carnetPendingEnvelope']).then((d) => Object.keys(d).length === 0)));
+  await sw.evaluate(() => chrome.storage.local.set({ carnetEnabled: false }));
+  check('carnet désactivé : code, enveloppe et code d’agences en attente retirés', await noPending());
   await sw.evaluate(() => chrome.storage.local.set({ carnetEnabled: true })); await c.waitForTimeout(500);
   await c.waitForSelector('#lockView:not([hidden])', T);
   check('réactivé : la phrase est demandée', !(await opened()));
   await c.fill('#pass1', 'une autre phrase assez longue'); await c.click('#lockGo'); await c.waitForSelector('body:not(.locked)', T);
   // Effacé : clé effacée.
+  await setPending();
   await sw.evaluate(() => chrome.storage.local.remove('carnet')); await c.waitForTimeout(300);
   check('carnet effacé ailleurs : clé effacée', (await sess()) === null);
+  check('carnet effacé : code, enveloppe et code d’agences en attente retirés', await noPending());
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
 })();

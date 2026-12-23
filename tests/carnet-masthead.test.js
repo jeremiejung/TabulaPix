@@ -14,7 +14,8 @@ const T = { timeout: 15000 };
   await p.evaluate(async () => { await Carnet.create('phrase de test assez longue'); await Carnet.save({ lastName: 'Durand', places: [{ city: 'Lyon', country: 'FR', lat: 45.76, lon: 4.83 }] }); people = Carnet.list(); openBook(); });
   await p.waitForSelector('body:not(.locked)', T);
   for (const lang of ['fr', 'en']) {
-    await sw.evaluate((l) => chrome.storage.local.set({ lang: l }), lang); await p.waitForTimeout(300);
+    await sw.evaluate((l) => chrome.storage.local.set({ lang: l }), lang);
+    await p.waitForFunction((l) => document.getElementById('lockNow').title === (l === 'fr' ? 'Verrouiller' : 'Lock'), lang, T); // textes de la langue en place
     const bad = [];
     for (let w = 300; w <= 1400; w += 10) {
       await p.setViewportSize({ width: w, height: 700 });

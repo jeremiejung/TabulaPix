@@ -1,5 +1,5 @@
-// « Sauvegarde et partage » des Réglages du carnet, comme celui des Options : [Exporter…] [Importer…] à parts égales,
-// « Importer un contact .vcf… » en pleine largeur, puis « Coller un code de partage ». Code de fiches → aperçu de
+// « Sauvegarde et partage » des Réglages du carnet, comme celui des Options : [Exporter…] [Importer…] à parts égales
+// (Importer… reconnaît aussi les .vcf), puis « Coller un code de partage ». Code de fiches → aperçu de
 // l'import ; code d'agences → avis et « Ouvrir les agences » (code gardé en session, colonne ou fenêtre ouverte, qui le
 // reprend comme s'il avait été collé dans sa recherche) ; autre texte → erreur.
 const { PNG, launch, check, waitStorage } = require('./helpers');
@@ -53,7 +53,7 @@ const T = { timeout: 15000 };
   await sw.evaluate(() => chrome.storage.local.set({ preferredMode: 'popup' }));
   await p.click('#bookAgenciesOpen');
   await waitStorage(sw, 'agencyPendingCode', (v) => v === undefined, { area: 'session' });
-  const sp = await sw.evaluate(async () => { await new Promise((r) => setTimeout(r, 500)); return { n: (await chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] })).length, mode: (await chrome.storage.local.get('preferredMode')).preferredMode }; });
+  const sp = await sw.evaluate(async () => { let n = 0; for (let i = 0; i < 100 && (n = (await chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] })).length) !== 1; i++) await new Promise((r) => setTimeout(r, 50)); return { n, mode: (await chrome.storage.local.get('preferredMode')).preferredMode }; });
   check('« Ouvrir les agences » : la colonne s’ouvre et reprend le code, le mode retenu reste « fenêtre »', sp.n === 1 && sp.mode === 'popup', JSON.stringify(sp));
   await p.evaluate(async () => { const w = await chrome.windows.getCurrent(); await chrome.sidePanel.close({ windowId: w.id }); });
   await sw.evaluate(async () => { for (let i = 0; i < 40 && (await chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] })).length; i++) await new Promise((r) => setTimeout(r, 50)); });
