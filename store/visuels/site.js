@@ -29,7 +29,7 @@ const sels = (lang) => lang === 'fr'
     await p.evaluate(async () => { const st = await chrome.storage.local.get('agencyFolders'); await chrome.storage.local.set({ agencyFolders: (st.agencyFolders || []).map((x) => ({ ...x, collapsed: x.id !== 'tp-actu' })) }); });
     await p.reload(); await p.waitForSelector('#list li'); await p.waitForTimeout(500);
     await p.fill('#q', lang === 'fr' ? 'Estonie frontière' : 'Estonia border');
-    await p.evaluate(() => document.activeElement.blur()); await p.mouse.move(0, 890); await p.waitForTimeout(400);
+    await p.evaluate(() => { document.activeElement.blur(); document.getElementById('pin').setAttribute('aria-pressed', 'false'); }); // ouverte en onglet : montrée comme la fenêtre await p.mouse.move(0, 890); await p.waitForTimeout(400);
     const bottom = await p.evaluate(() => Math.ceil(document.querySelector('.add-btn').getBoundingClientRect().top) - 4);
     await p.screenshot({ path: path.join(ROOT, 'docs/assets', `popup-${lang}${dark ? '-dark' : ''}.png`), clip: { x: 0, y: 0, width: 360, height: bottom } });
     await ctx.close();

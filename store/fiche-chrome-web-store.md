@@ -69,7 +69,7 @@ Free and open source (MIT licence). You still need your agency subscriptions.
 | Icône du Store (128 × 128) | `extension/icons/icon-128.png` |
 | Format des images | Toutes en PNG 24 bits sans transparence, comme exigé |
 | Refaire les images | `node store/visuels/make.js` : captures de l'interface réelle en français et en anglais, mises en page avec la police du site (Libre Franklin) ; les textes sont dans `store/visuels/compose.js` |
-| Captures d'écran (1280 × 800) | `store/images/capture-1-fr.png` à `capture-4-fr.png` (recherche, dossiers et sélections, ajout d'agence, repérage du champ) — versions `-en` pour la fiche anglaise |
+| Captures d'écran (1280 × 800) | `store/images/capture-1-fr.png` à `capture-5-fr.png`, à déposer dans cet ordre (recherche, dossiers et sélections, ajout d'agence, repérage du champ, carnet de photographes avec des fiches fictives) — versions `-en` pour la fiche anglaise ; 5 captures, le maximum du Store |
 | Petite image promotionnelle (440 × 280) | `store/images/tuile-440x280-fr.png` — `-en` pour la fiche anglaise |
 | Image promotionnelle en haut de la page (1 400 × 560) | `store/images/banniere-1400x560-fr.png` — `-en` pour la fiche anglaise |
 | Site web officiel | https://tabulapix.com |
