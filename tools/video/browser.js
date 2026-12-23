@@ -262,6 +262,7 @@ function buildBrowser(T) {
     if (!e.target.closest || !e.target.closest('#pin')) return;
     e.stopPropagation(); e.preventDefault();
     de.classList.remove('fb-popup'); de.classList.add('panel');
+    const pin = document.getElementById('pin'); pin.setAttribute('aria-pressed', 'true'); pin.title = pin.ariaLabel = window.t ? t('main.unpin.title') : pin.title; // dans la colonne, le bouton est enfoncé
   }, true);
   const readGroups = () => chrome.storage.local.get('tabGroups').then((d) => { window.__fbGroups = Boolean(d.tabGroups && d.tabGroups.enabled); render(); });
   readGroups(); chrome.storage.onChanged.addListener((c) => { if (c.tabGroups) readGroups(); });
