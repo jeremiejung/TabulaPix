@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Carnet de photographes : chaque fiche montre d'abord le lieu, avec à droite la distance et **Itinéraire** ; le partage et **Modifier** passent dessous. Ces boutons sont discrets et s'affirment au survol. Un clic (ou Entrée) sur une fiche la sélectionne : elle reste en surbrillance, son point reste rouge sur la carte, avec la ligne et la distance jusqu'au lieu cherché ; un nouveau clic, un clic sur la carte ou Échap la désélectionne. Une fiche sans lieu affiche « Aucun lieu ».
+
 ## 4.0.0 — 23 décembre 2026 (Chrome Web Store)
 
 - Nouveau **carnet de photographes**, facultatif et désactivé par défaut (à cocher dans les options, section « Photographes »). Il s'ouvre par le bouton **Photographes** de l'en-tête, par **Carnet de photographes** au clic droit sur l'icône, par un raccourci clavier facultatif ou par **Ouvrir le carnet** dans les options. Une carte du monde et une recherche de lieu qui fonctionne hors ligne (liste GeoNames « cities500 » embarquée : environ 238 000 lieux de plus de 500 habitants, CC BY 4.0, environ 7 Mo) montrent d'abord les photographes les plus proches, triés par distance, en kilomètres, miles ou milles marins.

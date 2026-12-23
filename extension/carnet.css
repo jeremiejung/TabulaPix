@@ -157,7 +157,15 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 #people > li.card { margin: var(--pix-fold-gap) 0 0; cursor: pointer; } /* l'écart des dossiers de la fenêtre (pix.css) ; un clic montre ses lieux sur la carte */
 /* Survol ou focus d'une fiche, ou survol de son marqueur : les deux pixels rouges s'allument au coin de l'en-tête,
    comme au survol d'un dossier d'agences dans la fenêtre (#list .group:hover > .group-head de popup.css). */
-#people > li.card:is(:hover, :focus-within, .hot) > .card-head { --head-corner: var(--fold-corner-hot); }
+#people > li.card:is(:hover, :focus-within, .hot, .chosen) > .card-head { --head-corner: var(--fold-corner-hot); }
+/* Fiche choisie d'un clic (aria-current) : le dossier plus teinté que le survol (corps à 16 %, en-tête et onglet ouvert
+   à l'avenant), les deux pixels rouges allumés ; ses marqueurs restent rouges sur la carte (carnet.js, paintHot). */
+#people > li.card { --chosen-body: 16%; --chosen-head: 32%; }
+@media (prefers-color-scheme: dark) { #people > li.card { --chosen-body: 26%; --chosen-head: 42%; } } /* sur fond sombre, l'écart se lit moins : plus franc */
+#people > li.card.chosen { background: var(--fold-corner), color-mix(in srgb, var(--fc) var(--chosen-body), var(--pix-bg)); }
+#people > li.card.chosen > .card-head { background: var(--head-corner), color-mix(in srgb, var(--fc) var(--chosen-head), var(--pix-bg)); }
+#people > li.card.chosen .tab[aria-selected="true"] { background: color-mix(in srgb, var(--fc) var(--chosen-body), var(--pix-bg)); }
+#people > li.card.chosen .tab:hover:not([aria-disabled="true"]):not([aria-selected="true"]) { background: color-mix(in srgb, var(--fc) calc(var(--chosen-body) + 6%), var(--pix-bg)); }
 .card-head { display: flex; align-items: flex-end; gap: 4px; min-height: 34px; padding: 4px 12px 0 4px; }
 .card-tabs { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 2px; } /* une seule ligne : le nom cède la place */
 /* « Partager » d'un clic (code en clair, comme une agence), et à côté le chevron des autres façons de partager :
@@ -165,7 +173,9 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 .share-split { flex: none; display: inline-flex; align-items: center; }
 .card-acts .share { justify-content: center; width: 30px; padding: 0; border-radius: var(--r-control) 0 0 var(--r-control); }
 .card-acts .share svg { width: 15px; height: 15px; stroke-width: 1.5; }
-.card-acts .share-more { justify-content: center; width: 24px; padding: 0; border-left-color: color-mix(in srgb, var(--ink) 28%, transparent); margin-left: -1px; border-radius: 0 var(--r-control) var(--r-control) 0; }
+.card-acts .share-more { justify-content: center; width: 24px; padding: 0; border-left-color: color-mix(in srgb, var(--ink) 18%, transparent); margin-left: -1px; border-radius: 0 var(--r-control) var(--r-control) 0; }
+/* Boutons discrets (pix-quiet) : au survol d'une moitié, les deux moitiés prennent leur bord, le filet passe à 28 % */
+.card-acts .share-split:is(:hover, :focus-within) > .pix-quiet { border-color: var(--line-28); }
 .card-acts .share-more[aria-expanded="true"] { background: var(--hover-bg); }
 .card-acts .share-split > :focus-visible { position: relative; z-index: 1; }
 .share-more svg { width: 11px; height: 11px; stroke-width: 1.8; }
@@ -183,6 +193,7 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 .sh-warn { font-weight: 650; }
 /* « Modifier » : le crayon et le mot (le crayon seul si la colonne est trop étroite ; nom accessible toujours) */
 .card-acts .edit { gap: 5px; white-space: nowrap; padding: 0 8px 0 7px; }
+.card-go .route { padding: 0 7px; margin-block: -3px; } /* à côté de la distance, sans hausser la rangée */
 .card-acts .edit svg { flex: none; width: 14px; height: 14px; stroke-width: 1.5; }
 .card-name { margin: 0; } /* titre pour la navigation par titres ; le nom visible est dans l'onglet */
 .tab { min-height: 28px; padding: 3px 8px; border: 0; border-radius: 6px 6px 0 0; background: none; font-size: 12px; font-weight: 600; color: color-mix(in srgb, var(--fc) 45%, var(--ink)); cursor: pointer; flex: none; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
@@ -199,13 +210,16 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 @container people (min-width: 470px) { .tab-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; } }
 .tab.who svg { flex: none; width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.6; color: var(--muted); }
 .tab.who[aria-selected="true"] svg { color: var(--ink-2); }
-.card-main { display: flex; align-items: flex-start; gap: 10px; padding: 7px 10px 9px 13px; }
-.card-body { flex: 1; min-width: 0; }
-.card-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-.card-go, .card-acts { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-.card-acts { gap: 6px; }
+/* Corps : rangée 1, le lieu (ou le panneau ouvert) et, à droite, la distance en gras et « Itinéraire » ; rangée 2, partager
+   et « Modifier ». Liste très étroite : distance et « Itinéraire » passent ensemble sous le lieu (le panneau garde 11em au moins). */
+.card-main { display: flex; flex-direction: column; gap: 3px; padding: 7px 10px 7px 13px; }
+.card-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.card-body { flex: 1 1 11em; min-width: 0; }
+.card-go { flex: none; margin-left: auto; display: flex; align-items: baseline; gap: 4px; }
+.card-go:has(> .route) { margin-right: -7px; } /* le mot au bord droit, comme le lieu au bord gauche */
+.card-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-left: -7px; } /* le premier mot s'aligne sur le lieu (le bord du bouton, invisible au repos, déborde) */
 .panel-places .place, .panel-places .also { display: block; }
-.panel-places .place { font-size: 13px; color: var(--ink-2); }
+.panel-places .place { font-size: 14px; font-weight: 600; color: var(--ink); }
 .panel-places .place.none { color: var(--muted); font-style: italic; }
 .notes { margin: 0; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* Site et liens : comme l'e-mail et le téléphone de « Contacts » (encre, soulignés) ; chacun précédé du pictogramme
@@ -220,7 +234,7 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 .lbl-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .doubt-hint { font-size: 12px; color: var(--muted); } /* à côté de l'étiquette : rien ne bouge quand elle paraît */
 .also { font-size: 12px; color: var(--muted); font-style: italic; }
-.km { flex: none; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.km { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dist { display: inline-flex; flex: none; align-items: center; gap: 4px; }
 .crow-line { stroke: var(--pix); }
 .crow-case { stroke: #fff; } /* liseré sous le tireté (drawCrow) */
@@ -239,16 +253,8 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 .copy:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .copy svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
 .contact .doubt { margin-left: 6px; }
-.card-side .mini { height: 26px; }
-/* Liste étroite (colonne latérale, petite fenêtre) : la colonne d'actions passe sur sa propre ligne, au-dessus du
-   contenu (distance, « Itinéraire », partager, « Modifier », à droite) : lieu, contacts et liens ont toute la largeur.
-   Très étroite : « Modifier » se réduit au crayon. */
-@container people (max-width: 420px) {
-  .card-main { flex-direction: column; align-items: stretch; gap: 4px; }
-  .card-side { order: -1; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: 6px 8px; }
-}
-/* Liste très large (sous 860 px, la liste prend la page) : la colonne d'actions tient sur une ligne. */
-@container people (min-width: 600px) { .card-side { flex-direction: row; gap: 8px; } }
+.card-acts .mini { height: 26px; }
+/* Liste très étroite : « Modifier » se réduit au crayon. */
 @container people (max-width: 300px) {
   .card-acts .edit { justify-content: center; width: 28px; padding: 0; }
   .card-acts .edit-label { display: none; }
