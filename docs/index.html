@@ -28,7 +28,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="apple-touch-icon" href="assets/icon-128.png">
 <link rel="preload" href="assets/fonts/libre-franklin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css?v=20261223-6">
+<link rel="stylesheet" href="assets/site.css?v=20261223-7">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -127,14 +127,13 @@
     </section>
 
     <section class="block split wide" aria-labelledby="carnet">
-      <figure class="shot"><picture><source srcset="assets/carnet-fr-dark.png" media="(prefers-color-scheme: dark)"><img src="assets/carnet-fr.png" width="640" height="540" alt="Le carnet de photographes : départ Strasbourg, la liste des fiches triées par distance (Colmar 63 km, Fribourg-en-Brisgau 65 km, Karlsruhe 67 km), chacune avec ses boutons Itinéraire et Modifier ; la fiche de Karlsruhe est survolée, et sur la carte, un trait rouge pointillé relie Strasbourg à Karlsruhe avec la mention 67 km. Fond de carte © contributeurs OpenStreetMap." loading="lazy"></picture></figure>
       <div>
         <h2 id="carnet">Carnet de photographes</h2>
-        <p>Le carnet retrouve les photographes les plus proches d'un lieu, sur une carte du monde, avec la distance et l'itinéraire jusqu'à chacun. La recherche de lieux fonctionne sans connexion, grâce à une liste intégrée.</p>
-        <p>Les fiches se remplissent à la main ou depuis vos contacts (.vcf, exportés de Contacts sur Mac, de Google ou d'Outlook), à importer ou à déposer sur la page. Une fiche se partage par un code, simple ou chiffré, comme les agences.</p>
-        <p>Le carnet est facultatif et désactivé par défaut. Les fiches sont chiffrées sur votre ordinateur avec votre phrase secrète.</p>
-        <p class="more"><a href="faq/#carnet">Où sont gardées les fiches ?</a></p>
+        <p>Pour une commande sur place, le carnet retrouve les photographes les plus proches d'un lieu, sur une carte, avec la distance et l'itinéraire jusqu'à chacun. Il est facultatif et désactivé par défaut : il s'active dans les Options de TabulaPix, section « Photographes ».</p>
+        <p>Les fiches se remplissent à la main ou depuis vos contacts : importez un fichier .vcf (exporté de Contacts sur Mac, de Google ou d'Outlook) ou déposez-le sur la page. Une fiche se partage par un code, simple ou chiffré, comme les agences.</p>
+        <p class="more"><a href="faq/#photographe">Photographe : que garde le carnet sur vous ?</a></p>
       </div>
+      <figure class="shot"><picture><source srcset="assets/carnet-fr-mobile-dark.webp" media="(max-width: 560px) and (prefers-color-scheme: dark)" width="299" height="479"><source srcset="assets/carnet-fr-mobile.webp" media="(max-width: 560px)" width="299" height="479"><source srcset="assets/carnet-fr-dark.webp" media="(prefers-color-scheme: dark)"><img src="assets/carnet-fr.webp" width="580" height="540" alt="Le carnet, départ Strasbourg : les fiches triées par distance ; celle de Colmar (63 km) est survolée, un trait la relie à Strasbourg sur la carte." loading="lazy" decoding="async"></picture></figure>
     </section>
 
     <section class="block" aria-labelledby="prise-en-main">
@@ -158,7 +157,8 @@
 
     <section class="block" aria-labelledby="confidentialite">
       <h2 id="confidentialite">Confidentialité</h2>
-      <p>TabulaPix travaille uniquement en local (pas de serveur ni de compte distant). Il se contente d'ouvrir des onglets, et vos réglages restent dans Chrome. Aucune requête réseau, sauf les fonds de carte quand vous utilisez le carnet de photographes, facultatif. Ses fiches sont chiffrées sur votre ordinateur : sans votre phrase secrète, aucune récupération n'est possible. À l'installation, Chrome annonce qu'il peut « consulter votre historique de navigation » : cela sert seulement à retrouver l'onglet d'une agence déjà ouvert.</p>
+      <p>TabulaPix travaille uniquement en local (pas de serveur ni de compte distant). Il se contente d'ouvrir des onglets, et vos réglages restent dans Chrome. À l'installation, Chrome annonce qu'il peut « consulter votre historique de navigation » : cela sert seulement à retrouver l'onglet d'une agence déjà ouvert. Aucune requête réseau, sauf les fonds de carte quand vous utilisez le carnet de photographes, facultatif.</p>
+      <p>Le serveur de cartes voit la zone affichée, jamais les fiches. Elles sont chiffrées sur votre ordinateur avec une phrase secrète que vous choisissez en créant le carnet (pas de compte à ouvrir) et qui n'est enregistrée nulle part : sans elle, aucune récupération n'est possible.</p>
       <p class="more"><a href="https://github.com/jeremiejung/TabulaPix/blob/main/PRIVACY.md">Politique de confidentialité</a></p>
     </section>
   </div>

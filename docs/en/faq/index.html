@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32.png">
 <link rel="apple-touch-icon" href="../../assets/icon-128.png">
 <link rel="preload" href="../../assets/fonts/libre-franklin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../../assets/site.css?v=20261223-6">
+<link rel="stylesheet" href="../../assets/site.css?v=20261223-7">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -51,7 +51,7 @@
       "name": "What leaves my computer?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Almost nothing. TabulaPix has no server and measures no audience. It makes no network request, except for map tiles when you use the photographer address book, which is optional and off by default: the map server (OpenStreetMap by default) sees the area shown, never the entries; opening an entry zooms the map on its place, so it can see roughly which places you look at. The “Directions” button of an entry opens openstreetmap.org in a tab, with the starting point and the entry's point; nothing is sent without that click. Your settings stay in Chrome, on your computer. The details are in the privacy policy."
+        "text": "Almost nothing. TabulaPix has no server and measures no audience. It makes no network request, except for map tiles when you use the photographer address book, which is optional and off by default: the map server (OpenStreetMap by default) sees the area shown, never the entries; opening an entry zooms the map on its place, so it can see roughly which places you look at. The “Directions” button of an entry opens openstreetmap.org in a tab, with the starting point and the entry's point; nothing is sent without that click. The rest of the address book (the list, place search, distances) works offline, from a built-in list of places. Your settings stay in Chrome, on your computer. The details are in the privacy policy."
       }
     },
     {
@@ -152,6 +152,14 @@
     },
     {
       "@type": "Question",
+      "name": "I'm a photographer: what does the address book keep about me?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "What the picture editor wrote down, for example your name, email, phone, city and notes. It stays on their computer, in Chrome, encrypted; nothing is sent to TabulaPix or to any server. It is passed on only if that person shares your entry, with a code or a file. Only the location of your place can leave, roughly and without your name: the map server sees the area shown when your entry is opened, and “Directions” opens openstreetmap.org with that point. How the entries are encrypted is explained in the previous answer."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Can I import the contacts from my address book?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -240,7 +248,7 @@
       <h3 id="historique">Why does Chrome say “Read your browsing history”?</h3>
       <p>That is how Chrome names access to the open tabs. TabulaPix only uses it to recognise an agency's tab that is already open and show the new search there instead of opening another one. Nothing is kept once Chrome closes, nothing is sent.</p>
       <h3 id="donnees">What leaves my computer?</h3>
-      <p>Almost nothing. TabulaPix has no server and measures no audience. It makes no network request, except for map tiles when you use the photographer address book, which is optional and off by default: the map server (OpenStreetMap by default) sees the area shown, never the entries; opening an entry zooms the map on its place, so it can see roughly which places you look at. The “Directions” button of an entry opens openstreetmap.org in a tab, with the starting point and the entry's point; nothing is sent without that click. Your settings stay in Chrome, on your computer. The details are in the <a href="https://github.com/jeremiejung/TabulaPix/blob/main/PRIVACY.md">privacy policy</a>.</p>
+      <p>Almost nothing. TabulaPix has no server and measures no audience. It makes no network request, except for map tiles when you use the photographer address book, which is optional and off by default: the map server (OpenStreetMap by default) sees the area shown, never the entries; opening an entry zooms the map on its place, so it can see roughly which places you look at. The “Directions” button of an entry opens openstreetmap.org in a tab, with the starting point and the entry's point; nothing is sent without that click. The rest of the address book (the list, place search, distances) works offline, from a built-in list of places. Your settings stay in Chrome, on your computer. The details are in the <a href="https://github.com/jeremiejung/TabulaPix/blob/main/PRIVACY.md">privacy policy</a>.</p>
       <h3 id="agences">Are my agencies already in it? And my newspaper&#x27;s photo library?</h3>
       <p>About fifty agencies, press services and search engines come ready, sorted into eight folders. Any other site with a search can be added from the extension, an in-house photo library included, as long as its address is https.</p>
       <h3 id="resultats">Does TabulaPix gather the results on one page?</h3>
@@ -269,6 +277,8 @@
       <p>“+ Add an agency”, at the bottom of the list: run a search on its site, paste the results address and your keywords, then “Detect”. If the keywords are not in the address, show TabulaPix the site's search field and button. The “First steps” video shows how.</p>
       <h3 id="carnet">Where are my photographers&#x27; entries kept?</h3>
       <p>In Chrome, on your computer, encrypted with AES-256-GCM using a key derived from your passphrase by Argon2id (a deliberately slow, memory-hungry computation); the passphrase is stored nowhere. Without it there is no recovery: “Erase the address book” lets you start again from zero. The address book is optional (off by default) and locks after 1 hour of inactivity by default (adjustable). Within this delay, reloading the page does not ask for the passphrase again: the key stays in Chrome's session memory, never on disk, until locking, the delay expires or the browser closes. The full configuration export can include it, still encrypted; share codes never contain it. To pass it on, “Export…” in the address book creates an encrypted file, with its own passphrase to send separately. AES-256 is symmetric encryption: its security margin stays large, even against a quantum computer; the passphrase is the real limit, so choose a long one.</p>
+      <h3 id="photographe">I&#x27;m a photographer: what does the address book keep about me?</h3>
+      <p>What the picture editor wrote down, for example your name, email, phone, city and notes. It stays on their computer, in Chrome, encrypted; nothing is sent to TabulaPix or to any server. It is passed on only if that person shares your entry, with a code or a file. Only the location of your place can leave, roughly and without your name: the map server sees the area shown when your entry is opened, and “Directions” opens openstreetmap.org with that point. How the entries are encrypted is explained in the <a href="#carnet">previous answer</a>.</p>
       <h3 id="importer-contacts">Can I import the contacts from my address book?</h3>
       <p>Yes, if your address book can export vCard files (.vcf), as Contacts on Mac, Google Contacts or Outlook can. In the photographer address book, “Import…” (in the address book settings) recognises these files by their content and reads them on your computer; you can also drop them on the page, or choose “Import contacts…” when the address book is empty or in the menu of “+ Add an entry”. Nothing is sent: a preview shows what will be added. Entries already there are not changed, and a city missing from the list of places is kept with no point on the map. Common formats should come through well, but some exports may not: check the preview before adding.</p>
     </section>
