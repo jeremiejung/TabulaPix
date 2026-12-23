@@ -166,7 +166,7 @@ const ORGANIZE = async (S) => {
 };
 
 const DAILY = async (S) => {
-  await S.p.evaluate(() => { document.documentElement.classList.remove('fb-closed'); document.getElementById('fb-ext').classList.add('on'); });
+  await S.p.evaluate(() => { document.documentElement.classList.remove('fb-closed'); document.getElementById('fb-ext').classList.add('on'); const pin = document.getElementById('pin'); pin.setAttribute('aria-pressed', 'true'); pin.title = pin.ariaLabel = t('main.unpin.title'); }); // dans la colonne : bouton colonne enfoncé
   // 1. Choisir
   await chapter(S, 1, L({ fr: 'Choisir les agences', en: 'Choose the agencies' }), L({ fr: 'Case par case, ou d’un clic avec une sélection.', en: 'Box by box, or in one click with a selection.' }));
   const tick = await st.mark(S, 'tick', eval(boxOf('(a) => !needsSiteAccess(a)')));
@@ -233,7 +233,9 @@ const DAILY = async (S) => {
   await tipWait(S, bvp, c, { place: 'left' }); await st.untip(S);
   await st.click(S, '#settings'); await sleep(600);
   c = say(['Ou toute votre configuration', '« Exporter » crée un fichier de sauvegarde ; votre collègue l’ouvre avec « Importer… ».'], ['Or your whole setup', '“Export” creates a backup file; your colleague opens it with “Import…”.']);
-  await st.tip(S, '#exportBtn', c); await st.click(S, '#exportBtn'); await sleep(900); await st.tip(S, '#importBtn', c); await sleep(st.read(c) - 1400);
+  await st.tip(S, '#exportBtn', c); await st.click(S, '#exportBtn');
+  await S.p.evaluate(() => { const b = document.body, r = document.getElementById('exportBox').getBoundingClientRect(); if (r.bottom > 690) b.scrollTo({ top: b.scrollTop + r.bottom - 690, behavior: 'smooth' }); }); // la fenêtre d'export entière à l'image
+  await sleep(900); await st.tip(S, '#importBtn', c); await sleep(st.read(c) - 1400);
   await st.untip(S); await st.click(S, '#back'); await sleep(400);
   await st.title(S, L({ fr: { k: '', h: 'Bonnes recherches !', t: 'Plus d’aide sur tabulapix.com.' }, en: { k: '', h: 'Happy searching!', t: 'More help at tabulapix.com.' } }), 3200);
 };
