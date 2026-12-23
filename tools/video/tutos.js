@@ -105,7 +105,7 @@ const SETUP = async (S) => {
 
 const N1 = L({ fr: 'Photothèque Exemple', en: 'Example Photos' }), N2 = L({ fr: 'Archives Exemple', en: 'Example Archives' });
 const ORGANIZE = async (S) => {
-  await S.p.evaluate(() => { document.documentElement.classList.remove('fb-closed'); document.getElementById('fb-ext').classList.add('on'); });
+  await S.p.evaluate(() => { document.documentElement.classList.remove('fb-closed'); document.getElementById('fb-ext').classList.add('on'); const pin = document.getElementById('pin'); pin.setAttribute('aria-pressed', 'true'); pin.title = pin.ariaLabel = t('main.unpin.title'); }); // dans la colonne : bouton colonne enfoncé
   let c;
   // 1. Ajouter un dossier
   await chapter(S, 1, L({ fr: 'Ajouter un dossier', en: 'Add a folder' }), L({ fr: 'Pour ranger vos agences à votre façon.', en: 'To sort your agencies your way.' }));
@@ -143,7 +143,7 @@ const ORGANIZE = async (S) => {
   await st.click(S, `${fh} .swatch`); await sleep(500);
   const sw2 = await st.mark(S, 'sw2', () => document.querySelectorAll('.palette:not([hidden]) button')[3]);
   await st.click(S, sw2); await sleep(600);
-  c = say(['Masquer ou supprimer un dossier', 'Ses agences restent dans la liste, hors dossier.'], ['Hide or delete a folder', 'Its agencies stay in the list, outside any folder.']);
+  c = say(['Masquer ou supprimer un dossier', 'Masqué, il disparaît avec ses agences ; supprimé, ses agences restent dans la liste.'], ['Hide or delete a folder', 'Hidden, it goes away with its agencies; deleted, its agencies stay in the list.']);
   await st.point(S, fh); await tipWait(S, fh, c); await st.untip(S); await st.zoom(S, false);
 
   // 5. Sélections
