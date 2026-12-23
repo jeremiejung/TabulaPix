@@ -1,5 +1,5 @@
 // Code à coller pour des fiches du carnet (comme le code de partage des agences) : en clair ou chiffré, créé depuis
-// « Partager » (une fiche, ou « Sélectionner ») ; collé dans « Lieu ou nom » d'un autre carnet → aperçu de l'import ;
+// « Partager » (une fiche, ou « Sélectionner ») ; collé dans le champ de recherche d'un autre carnet → aperçu de l'import ;
 // collé dans la recherche de la fenêtre → pas de recherche, renvoi au carnet ; code d'agences collé dans le carnet →
 // où le coller ; code abîmé, trop de fiches : dit, jamais d'erreur.
 const { check, PNG, launch } = require('./helpers');
@@ -49,7 +49,7 @@ async function openCarnet(ctx, id, errs, setup) {
   const c1 = await oneClick(card('Zylberstein').locator('.share'));
   const plain = c1.code;
   check('un clic sur « Partager » : « TabulaPix-carnet:1: » dans le presse-papiers, aucune fenêtre, code jamais affiché', /^TabulaPix-carnet:1:[A-Za-z0-9_-]+$/.test(plain) && plain.length < 1200 && !c1.dialog && !c1.shown, plain.slice(0, 40));
-  check('message (vert, sous la liste) : « Code copié (non chiffré) : Ana Zylberstein. »', c1.ok && c1.msg === 'Code copié (non chiffré) : Ana Zylberstein. Votre destinataire le colle dans « Lieu ou nom » de son carnet.', c1.msg);
+  check('message (vert, sous la liste) : « Code copié (non chiffré) : Ana Zylberstein. »', c1.ok && c1.msg === 'Code copié (non chiffré) : Ana Zylberstein. Votre destinataire le colle dans le champ de recherche de son carnet.', c1.msg);
   check('infobulle de « Partager » : copie un code non chiffré', /non chiffré/.test(await card('Zylberstein').locator('.share').getAttribute('title')));
   // Presse-papiers refusé : dit, rien d'autre.
   await a.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error('non'); }; });
@@ -113,7 +113,7 @@ async function openCarnet(ctx, id, errs, setup) {
     people = Carnet.list(); openBook();
   });
   const names = () => b.evaluate(() => Carnet.list().map((x) => x.lastName).sort().join());
-  // Code en clair collé dans « Lieu ou nom » : aperçu (Ajouter), champ vidé, pas de filtre.
+  // Code en clair collé dans le champ de recherche : aperçu (Ajouter), champ vidé, pas de filtre.
   await b.fill('#where', 'voici : ' + plain + ' (de Ana)');
   await b.waitForSelector('#importDialog[open] #imPreview:not([hidden])', T);
   const pv = await b.evaluate(() => ({ sum: document.getElementById('imSummary').textContent, where: document.getElementById('where').value, focus: document.activeElement.id }));
@@ -153,7 +153,7 @@ async function openCarnet(ctx, id, errs, setup) {
   const stored = await b.evaluate(() => JSON.stringify(Carnet.list()));
   check('fiche piégée : passée par Carnet.normalize (ni adresse javascript:, ni point hors bornes)', !/javascript:/.test(stored) && !/999/.test(stored), JSON.stringify(trapped));
 
-  // Code d'agences collé dans « Lieu ou nom » : où le coller, pas de recherche.
+  // Code d'agences collé dans le champ de recherche : où le coller, pas de recherche.
   await b.fill('#where', 'TabulaPix:1:H4sIAAAAAAAAA6tWSs7PS8lMz');
   await b.waitForTimeout(200);
   check('code d’agences collé dans le carnet : « collez-le dans la recherche de TabulaPix », champ vidé', /Ce code contient des agences : collez-le dans la recherche de TabulaPix \(icône de l'extension\)\./.test(await b.textContent('#bookMsg')) && await b.inputValue('#where') === '' && !(await b.evaluate(() => document.getElementById('importDialog').open)));

@@ -162,7 +162,7 @@ function downloadShared() {
  * Les fiches choisies dans un court texte, comme le code de partage des agences : « TabulaPix-carnet:1:… » en clair
  * (gzip puis base64 « URL » des fiches : lisible par toute personne qui le voit) ou « TabulaPix-carnet:2:… » chiffré
  * (l'enveloppe d'un fichier exporté, scellée avec la phrase du code, compressée de même). À l'arrivée : collé dans
- * « Lieu ou nom », il ouvre l'aperçu de l'import (Ajouter par défaut), avec les mêmes règles qu'un fichier.
+ * champ de recherche du carnet, il ouvre l'aperçu de l'import (Ajouter par défaut), avec les mêmes règles qu'un fichier.
  */
 // Code des fiches `ids` ; pass : phrase du code (chiffré), ou null (en clair). Renvoie { code } ou { error }.
 async function buildCarnetCode(ids, pass) {
@@ -224,7 +224,7 @@ async function onMakeCode(e) {
   say(t("carnet.code.copiedSealed"), "ok");
 }
 
-// Code collé (dans « Lieu ou nom » ou dans les Options) : aperçu de l'import, comme un fichier (phrase demandée s'il est
+// Code collé (dans le champ de recherche du carnet ou dans les Options) : aperçu de l'import, comme un fichier (phrase demandée s'il est
 // chiffré), mais « Ajouter » seulement : « Remplacer » n'est jamais proposé pour un code.
 async function importCode(text) {
   const r = await parseCarnetCode(text);

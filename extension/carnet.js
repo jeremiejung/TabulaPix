@@ -446,12 +446,15 @@ function webLinks(p) {
     const url = cleanUrl(raw).url; // revérifiée ici aussi : seul un lien https devient un href
     if (!url) continue;
     const a = document.createElement("a");
-    const text = linkLabel(url).text;
-    a.href = url; a.title = url;
+    // Le pictogramme dit le réseau : le texte montré n'est que le profil (ou le nom d'hôte) ; le nom du réseau reste
+    // dans le nom accessible et l'infobulle (« Instagram : @xyz »).
+    const l = linkLabel(url);
+    const named = l.site ? t("carnet.link.named", { site: l.site, short: l.short }) : l.short;
+    a.href = url; a.title = named;
     const net = socialOf(url); // Instagram, LinkedIn… : son pictogramme (Simple Icons) ; autre site : l'icône de lien
-    a.append(net ? socialIcon(net) : tabIcon("social"), text);
+    a.append(net ? socialIcon(net) : tabIcon("social"), l.short);
     a.target = "_blank"; a.rel = "noopener noreferrer";
-    a.setAttribute("aria-label", t("carnet.link.aria", { label: text, name: fullName(p) }));
+    a.setAttribute("aria-label", t("carnet.link.aria", { label: named, name: fullName(p) }));
     box.append(a);
   }
   return box.children.length ? box : null;
@@ -1240,7 +1243,7 @@ function openForm(id) {
   $("pfLinks").value = p && Array.isArray(p.links) ? p.links.join("\n") : "";
   $("formMsg").textContent = "";
   $("pfDelete").hidden = !p;
-  $("listPane").hidden = true;
+  $("listPane").hidden = $("listBar").hidden = true;
   $("setBtn").disabled = true; // pas d'import ni d'export pendant la modification d'une fiche
   $("personForm").hidden = false;
   placeMap(); // petit écran : la carte vient près des lieux
@@ -1278,7 +1281,7 @@ function closeForm(refocus = true) {
   $("formMsg").textContent = "";
   $("pfSave").disabled = false;
   $("personForm").hidden = true;
-  $("listPane").hidden = false;
+  $("listPane").hidden = $("listBar").hidden = false;
   $("setBtn").disabled = false;
   placeMap();
   render();
@@ -1536,7 +1539,7 @@ function wire() {
     $("where").value = placeText = pl.whole ? wholeLabel(pl.country) : pl.name;
     setOrigin({ lat: pl.lat, lon: pl.lon, country: pl.country, label: pl.whole ? wholeLabel(pl.country) : `${pl.name} (${countryName(pl.country, LANG)})` });
   });
-  // Code collé dans « Lieu ou nom » : jamais cherché. Code de fiches → aperçu de l'import, puis le champ est vidé ;
+  // Code collé dans le champ de recherche : jamais cherché. Code de fiches → aperçu de l'import, puis le champ est vidé ;
   // code d'agences → où le coller. Écouté avant les propositions de lieux (phase de capture).
   $("where").addEventListener("input", (e) => {
     const v = $("where").value;
@@ -1558,6 +1561,8 @@ function wire() {
   $("addBtn").addEventListener("click", () => openForm(null));
   wireListKeys();
   $("selBtn").addEventListener("click", () => setSelecting(!selecting));
+  // Hauteur de l'en-tête collant de la liste : ce qui prend le focus défile sous lui, pas dessous (scroll-padding, carnet.css).
+  new ResizeObserver(([e]) => document.documentElement.style.setProperty("--list-top-h", `${Math.round(e.borderBoxSize[0].blockSize)}px`)).observe($("listTop"));
   $("selShare").addEventListener("click", () => shareNow(selectedIds()));
   $("personForm").addEventListener("submit", onSave);
   $("pfCancel").addEventListener("click", () => closeForm());

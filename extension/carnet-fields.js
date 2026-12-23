@@ -56,22 +56,27 @@ const LINK_SITES = [
 // liens prennent l'icône de Mastodon, comme tout serveur dont le nom dit mastodon ou mstdn : carnet-icons.js).
 const MASTODON_HOSTS = ["mastodon.social", "mastodon.online", "mastodon.world", "mstdn.social", "piaille.fr", "mamot.fr", "framapiaf.org"];
 
-// Nom affiché d'un lien : { site, handle } (handle null sans profil reconnu), et text = « Instagram · @xyz ».
+// Nom d'un lien : { site, handle } (handle null sans profil reconnu), text = « Instagram · @xyz » (filtre) et short,
+// le texte montré à côté du pictogramme ; site : le nom du réseau (null pour un autre site).
 // Ailleurs, un chemin « /@nom » donne « hôte · @nom » (« Mastodon · @nom@hôte » pour un serveur Mastodon connu) ;
 // un autre site garde son nom d'hôte sans « www. ».
 function linkLabel(url) {
   let u;
-  try { u = new URL(url); } catch { return { site: String(url), handle: null, text: String(url) }; }
+  try { u = new URL(url); } catch { return { site: null, handle: null, text: String(url), short: String(url) }; }
   const host = u.hostname.toLowerCase().replace(/^(www|m|mobile)\./, "");
   const parts = seg(u.pathname);
   const known = LINK_SITES.find((x) => x.hosts.some((h) => host === h || host.endsWith("." + h)));
-  let site, handle = null;
-  if (known) { site = known.name; handle = known.handle(parts); }
+  let site, handle = null, net = false;
+  if (known) { site = known.name; handle = known.handle(parts); net = true; }
   else if (parts.length === 1 && /^@[^@]+$/.test(parts[0]) && handleOk(parts[0].slice(1))) {
-    if (MASTODON_HOSTS.includes(host)) { site = "Mastodon"; handle = `${parts[0]}@${host}`; } else { site = host; handle = parts[0]; }
+    if (MASTODON_HOSTS.includes(host)) { site = "Mastodon"; handle = `${parts[0]}@${host}`; net = true; } else { site = host; handle = parts[0]; }
   }
   else site = host;
-  return { site, handle, text: handle ? `${site} · ${handle}` : site };
+  const text = handle ? `${site} · ${handle}` : site;
+  // short : ce qui suit le pictogramme du réseau, sans son nom — le profil (« @xyz », « in/nom » pour LinkedIn),
+  // sinon le nom d'hôte ; un autre site garde « hôte · @nom ».
+  const short = !net ? text : handle ? (known && known.icon === "linkedin" ? `${parts[0]}/${handle}` : handle) : host;
+  return { site: net ? site : null, handle, text, short };
 }
 
 // Site et liens d'une fiche pour l'enregistrement : adresses valables seulement (les autres sont écartées),

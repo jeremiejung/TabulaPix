@@ -1,7 +1,7 @@
 /* Carnet de photographes : l'identité de TabulaPix (DESIGN.md) — papier, encre, filets fins,
    gris sombre pour l'action, rouge seulement pour les erreurs et les suppressions.
    Coin en pixels (pix.css, chargé après) : l'action principale de chaque écran (pix-go), le champ
-   « Lieu ou nom » (pix-field), l'escalier sans rouge des fenêtres et du verrou (pix-box). */
+   de recherche (pix-field), l'escalier sans rouge des fenêtres et du verrou (pix-box). */
 :root {
   color-scheme: light dark;
   --paper: #f6f5f1; --card: #ffffff; --ink: #141414; --ink-2: #3d3d3d; --muted: #5f5f5f; --hair: #cfcdc6;
@@ -9,6 +9,7 @@
   --btn: var(--pix-btn); --btn-hover: var(--pix-btn-hover); --on-btn: #fff; /* gris de l'action : pix.css */
   --focus: var(--ink); /* --ok, --err, --err-muted (7:1 sur le papier), --r-control, --r-block : pix.css */
   --pix-bg: var(--paper); --pix-box-bg: var(--card); --pix-edge-c: var(--hair); /* coin en pixels : fond de la page, des boîtes, trait des marches */
+  --pill-bg: var(--paper); /* pastilles (.sel-pill, pix.css) : le fond de la page, comme dans la fenêtre */
   --pin-ink: #141414; --pin-halo: #fff; /* marqueurs : encre et halo blanc dans les deux thèmes (fonds de carte clairs) */
 }
 @media (prefers-color-scheme: dark) {
@@ -90,7 +91,7 @@ body.locked #bookView { visibility: hidden; }
 .lock-erase { margin: 18px 0 0; font-size: 12px; } /* phrase oubliée : discret, sous le bouton */
 #lockGo { margin-top: 14px; width: 100%; min-height: 38px; }
 .primary.pix-go:disabled { color: var(--muted); background: var(--fold-corner), color-mix(in srgb, var(--ink) 7%, var(--card)); box-shadow: none; }
-#where { padding: 5px 7px; background: var(--q-pix), var(--card); } /* bord, escalier et pixel rouge : pix-field */
+#where { padding: 5px 7px; line-height: normal; background: var(--q-pix), var(--card); } /* bord, escalier et pixel rouge : pix-field */
 
 /* Carnet : liste à gauche, carte à droite ; la liste passe au-dessus sous 860 px. */
 #bookView { flex: 1; min-height: 0; display: flex; }
@@ -123,8 +124,17 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 .origin .link { position: relative; margin-left: 4px; vertical-align: baseline; min-height: 0; }
 .origin .link::after { content: ""; position: absolute; inset: -4px -4px; } /* « Retirer » : 17 px de haut à l'œil, 25 px au clic */
 
-.list-head { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin: 14px 0 0; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
-.count-title { flex: 1; font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+/* En-tête de la liste : comme celui de la fenêtre, il reste en haut pendant que les fiches défilent (dans la colonne ;
+   sous 860 px, en haut de la page), sur le fond de la page, fermé par le filet épais. Pendant la modification d'une
+   fiche (#listBar caché), il redevient un simple champ, et le titre du formulaire colle à sa place. */
+.list-top { position: sticky; top: -12px; z-index: 5; margin: -12px 0 0; padding: 12px 0 8px; background: var(--paper); border-bottom: 2px solid var(--ink); box-shadow: -16px 0 0 var(--paper), 16px 0 0 var(--paper); } /* côtés couverts jusqu'au bord de la colonne ; le filet garde la largeur du contenu */
+.list-top:has(> #listBar[hidden]) { position: static; padding-bottom: 0; border-bottom: 0; }
+.side:has(> #listPane:not([hidden])):not(:has(.list-top :focus)) { scroll-padding-top: calc(var(--list-top-h, 120px) + 8px); } /* une fiche qui prend le focus n'est pas cachée sous l'en-tête */
+/* Compte à gauche, puis les pastilles « Sélectionner » et « + Ajouter une fiche » (celles de la fenêtre) ; trop étroit :
+   les deux pastilles passent ensemble à la ligne. */
+.list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 12px 0 0; }
+.head-pills { flex: none; display: flex; gap: 6px; }
+.count-title { flex: 1 0 auto; font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
 #people { list-style: none; margin: 0; padding: 0; container: people / inline-size; } /* les onglets suivent la largeur de la liste */
 /* Fiche en dossier : les dossiers d'agences de la fenêtre (pix-folder / pix-folder-head de pix.css : même gris neutre,
    mêmes teintes 7 % / 20 %, même escalier au coin haut-droit, sans rouge). Rangée d'onglets dans l'en-tête ; l'onglet
@@ -157,8 +167,7 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 /* Case du mode « Sélectionner » : 16 px à l'œil, une cible de 24 px, à 6 px des onglets */
 .card-head .pick-hit { flex: none; align-self: center; display: inline-grid; place-items: center; width: 24px; height: 24px; margin: 0 6px 0 4px; cursor: pointer; }
 .card-head .pick { width: 16px; height: 16px; margin: 0; padding: 0; accent-color: var(--ink); cursor: pointer; }
-#selBtn { margin-left: auto; margin-right: 4px; }
-#selBtn[aria-pressed="true"] { font-weight: 750; color: var(--ink); }
+#selBtn[aria-pressed="true"] { color: var(--on-btn); background: var(--btn); border-color: var(--btn); } /* allumée : comme une sélection allumée de la fenêtre */
 .sel-bar { display: flex; margin-top: 8px; }
 .sel-bar[hidden] { display: none; }
 .sh-warn { font-weight: 650; }
@@ -343,6 +352,8 @@ dialog::backdrop { background: rgb(20 20 20 / .35); }
   .side { width: auto !important; overflow: visible; border-right: 0; } /* la largeur choisie ne vaut que côte à côte */
   .col-resize { display: none; }
   html:has(#personForm:not([hidden])) { scroll-padding: 56px 0 72px; }
+  .list-top { top: 0; } /* collé au haut de la page */
+  html:has(#listPane:not([hidden])):not(:has(.list-top :focus)) { scroll-padding-top: calc(var(--list-top-h, 120px) + 8px); }
   #map { height: 40vh; min-height: 220px; flex: none; }
   .map-bar { display: block; }
   body.map-off #map, body.map-off .map-status, body.map-off .credits { display: none; }

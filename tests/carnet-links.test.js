@@ -52,6 +52,11 @@ const T = { timeout: 15000 };
     'site.fr', 'Instagram', 'photo.example.org',
     'Mastodon · @jane@piaille.fr', 'social.example.org · @jane', 'Medium · @jane', 'Instagram · @foo'];
   check('noms tirés du nom d’hôte, avec le profil', JSON.stringify(labels) === JSON.stringify(want), JSON.stringify(labels.map((l, i) => (l === want[i] ? null : l))));
+  // Texte montré à côté du pictogramme : le profil seul (« in/nom » pour LinkedIn), sinon le nom d'hôte.
+  const shorts = await ev(() => ['https://instagram.com/xyz', 'https://www.linkedin.com/in/jane-doe', 'https://www.linkedin.com/company/acme', 'https://x.com/jane',
+    'https://mastodon.social/@jane', 'https://instagram.com/p/abc', 'https://www.site.fr/', 'https://social.example.org/@jane', 'pas une adresse'].map((u) => linkLabel(u).short));
+  const wantShort = ['@xyz', 'in/jane-doe', 'company/acme', '@jane', '@jane@mastodon.social', 'instagram.com', 'site.fr', 'social.example.org · @jane', 'pas une adresse'];
+  check('texte court : sans le nom du réseau', JSON.stringify(shorts) === JSON.stringify(wantShort), JSON.stringify(shorts));
 
   // --- normalize ---
   await ev((pass) => Carnet.create(pass), PASS);
@@ -84,10 +89,10 @@ const T = { timeout: 15000 };
   await p.waitForSelector('#personForm', { state: 'hidden', ...T });
   const jane = (await ev(() => Carnet.list())).find((x) => x.lastName === 'Doe');
   check('enregistré : site et liens en https', jane.website === 'https://www.site.fr/' && JSON.stringify(jane.links) === JSON.stringify(['https://instagram.com/xyz', 'https://mastodon.social/@jane']), JSON.stringify(jane));
-  const as = await p.$$eval(`#people li[data-id="${jane.id}"] .links a`, (l) => l.map((a) => ({ text: a.textContent, href: a.getAttribute('href'), target: a.target, rel: a.rel, aria: a.getAttribute('aria-label'), kids: a.children.length })));
-  check('ligne : liens : texte et un pictogramme', as.map((a) => a.text).join(' | ') === 'site.fr | Instagram · @xyz | Mastodon · @jane@mastodon.social' && as.every((a) => a.kids === 1), JSON.stringify(as));
+  const as = await p.$$eval(`#people li[data-id="${jane.id}"] .links a`, (l) => l.map((a) => ({ text: a.textContent, href: a.getAttribute('href'), target: a.target, rel: a.rel, aria: a.getAttribute('aria-label'), title: a.title, kids: a.children.length })));
+  check('ligne : liens : le pictogramme puis le profil, sans le nom du réseau', as.map((a) => a.text).join(' | ') === 'site.fr | @xyz | @jane@mastodon.social' && as.every((a) => a.kids === 1), JSON.stringify(as));
   check('ligne : target _blank, rel noopener noreferrer', as.every((a) => a.target === '_blank' && a.rel === 'noopener noreferrer'), JSON.stringify(as));
-  check('ligne : nom accessible avec la personne', as[1].aria === 'Instagram · @xyz, de Jane Doe (s’ouvre dans un onglet)'.replace('’', "'"), as[1].aria);
+  check('ligne : nom accessible avec la personne', as[1].aria === 'Instagram : @xyz, de Jane Doe (s’ouvre dans un onglet)'.replace('’', "'") && as[1].title === 'Instagram : @xyz' && as[0].title === 'site.fr', JSON.stringify(as));
   check('aucune requête vers les liens avant un clic', web.length === 0, web.join());
   // Tous les liens montrés (plus de « +n liens »), chacun avec le pictogramme de son réseau ; même encre que « Contacts ».
   const sel = `#people li[data-id="${jane.id}"] .links`;
@@ -95,7 +100,7 @@ const T = { timeout: 15000 };
   const vis = () => p.$$eval(`${sel} a`, (l) => l.filter((a) => a.offsetParent).map((a) => ({ t: a.textContent, brand: !!a.querySelector('svg.brand-icon'), svg: !!a.querySelector('svg[aria-hidden="true"]'), name: a.getAttribute('aria-label') })));
   const shown = await vis();
   check('trois liens, tous montrés, sans « +n liens »', shown.length === 3 && !(await p.$(`${sel} .more`)), JSON.stringify(shown));
-  check('pictogrammes : Mastodon reconnu, chaque lien a une icône cachée aux lecteurs d’écran, nom accessible gardé', shown.every((x) => x.svg && /Jane Doe/.test(x.name)) && shown.some((x) => x.brand && /Mastodon/.test(x.t)), JSON.stringify(shown));
+  check('pictogrammes : Mastodon reconnu, chaque lien a une icône cachée aux lecteurs d’écran, nom accessible gardé', shown.every((x) => x.svg && /Jane Doe/.test(x.name)) && shown.some((x) => x.brand && /^Mastodon : @jane@mastodon\.social,/.test(x.name) && !/Mastodon/.test(x.t)), JSON.stringify(shown));
   const look = await p.$eval(`${sel} a`, (a) => ({ deco: getComputedStyle(a).textDecorationLine, color: getComputedStyle(a).color, weight: getComputedStyle(a).fontWeight, ink: getComputedStyle(document.body).color }));
   check('liens : encre et soulignement, comme l’e-mail de « Contacts »', look.deco === 'underline' && look.color === look.ink && look.weight === '400', JSON.stringify(look));
   await p.click(`#people li[data-id="${jane.id}"] .edit`);

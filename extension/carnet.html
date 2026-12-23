@@ -49,20 +49,27 @@
 
   <main id="bookView">
     <section class="side" id="listCol" aria-labelledby="listTitle">
+      <!-- En-tête de la liste, comme celui de la fenêtre : il reste en haut quand les fiches défilent (champ de recherche,
+           point de départ, compte, « Sélectionner » et « + Ajouter une fiche » en pastilles) ; le filet épais le ferme. -->
+      <div id="listTop" class="list-top">
       <div class="where-box">
-        <label for="where" class="lbl" data-i18n="carnet.where.label">Lieu ou nom</label>
-        <input id="where" class="pix-field" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="placeList" data-i18n-placeholder="carnet.where.ph" placeholder="Une ville, un nom, un mot des notes…">
+        <input id="where" class="pix-field" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="placeList" data-i18n-aria="carnet.where.aria" aria-label="Chercher dans le carnet : lieu, nom, mot des notes ou code de partage" data-i18n-placeholder="carnet.where.ph" placeholder="Une ville, un nom, un mot des notes…">
         <ul id="placeList" class="suggest" role="listbox" data-i18n-aria="carnet.places" aria-label="Lieux" hidden></ul>
       </div>
       <p id="origin" class="origin" hidden><span id="originText"></span> <button id="originClear" type="button" class="link inline" data-i18n="carnet.origin.clear">Retirer</button></p>
-
-      <div id="listPane">
+      <div id="listBar">
         <div class="list-head">
           <h2 id="listTitle" class="count-title"></h2>
-          <button id="selBtn" type="button" class="link inline" aria-pressed="false" data-i18n="carnet.select">Sélectionner</button>
-          <button id="addBtn" type="button" class="secondary" data-i18n="carnet.add">+ Ajouter une fiche</button>
+          <div class="head-pills">
+            <button id="selBtn" type="button" class="sel-pill" aria-pressed="false" data-i18n="carnet.select">Sélectionner</button>
+            <button id="addBtn" type="button" class="sel-pill add" data-i18n="carnet.add">+ Ajouter une fiche</button>
+          </div>
         </div>
         <div id="selBar" class="sel-bar" hidden><span class="share-split"><button id="selShare" type="button" class="secondary"></button><button id="selShareMore" type="button" class="secondary share-more" aria-haspopup="menu" aria-expanded="false" aria-controls="shareMenu" data-i18n-aria="carnet.share.more" aria-label="Autres façons de partager"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg></button></span></div>
+      </div>
+      </div>
+
+      <div id="listPane">
         <p id="bookMsg" class="status" role="status"></p>
         <ul id="people" data-i18n-aria="carnet.list" aria-label="Fiches"></ul>
         <p id="empty" class="empty" hidden></p>

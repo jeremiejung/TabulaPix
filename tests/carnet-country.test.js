@@ -108,10 +108,10 @@ const T = { timeout: 15000 };
   check('« États » et « Etats-Unis » : la fiche des États-Unis', (await shown('États')).includes(it[2]) && (await shown('Etats-Unis')).includes(it[2]));
   check('« Ital » : la fiche d’Italie (début du nom)', (await shown('Ital')).includes(it[0]));
   await p.evaluate(async (ids) => { for (const id of ids) await Carnet.remove(id); people = Carnet.list(); render(); }, it);
-  // Comme départ : « Lettonie (tout le pays) » proposé dans le champ Lieu ou nom.
+  // Comme départ : « Lettonie (tout le pays) » proposé dans le champ de recherche.
   await p.fill('#where', ''); await p.fill('#where', 'Lettonie');
   await p.waitForSelector('#placeList [role=option]', T);
-  check('champ Lieu ou nom : « Lettonie (tout le pays) » proposé en premier', (await p.textContent('#placeList [role=option]')) === 'Lettonie (tout le pays)');
+  check('champ de recherche : « Lettonie (tout le pays) » proposé en premier', (await p.textContent('#placeList [role=option]')) === 'Lettonie (tout le pays)');
   await p.click('#placeList [role=option]'); await p.waitForTimeout(300);
   check('départ Lettonie : tri depuis la capitale', await p.evaluate(() => /Lettonie \(tout le pays\)/.test(document.getElementById('originText').textContent)));
   const inC = await p.evaluate((id) => ({ km: document.querySelector(`#people li[data-id="${id}"] .km`).textContent, first: document.querySelector('#people li[data-id]').dataset.id }), saved.id);
