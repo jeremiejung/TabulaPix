@@ -6,7 +6,7 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
-- Carnet de photographes : chaque fiche montre d'abord le lieu, avec la distance à droite ; **Itinéraire**, le partage et **Modifier** passent dessous, en boutons discrets qui s'affirment au survol. Un clic (ou Entrée) sur une fiche la sélectionne : elle reste en surbrillance, son point reste rouge sur la carte, avec la ligne et la distance jusqu'au lieu cherché ; un nouveau clic, un clic sur la carte ou Échap la désélectionne. Une fiche sans lieu affiche « Aucun lieu ».
+- Carnet de photographes : chaque fiche montre d'abord le lieu, avec à droite la distance et **Itinéraire** ; le partage et **Modifier** passent dessous. Ces boutons sont discrets et s'affirment au survol. Un clic (ou Entrée) sur une fiche la sélectionne : elle reste en surbrillance, son point reste rouge sur la carte, avec la ligne et la distance jusqu'au lieu cherché ; un nouveau clic, un clic sur la carte ou Échap la désélectionne. Une fiche sans lieu affiche « Aucun lieu ».
 
 ## 4.0.0 — 23 décembre 2026 (Chrome Web Store)
 

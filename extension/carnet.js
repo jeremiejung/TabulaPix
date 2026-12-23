@@ -691,8 +691,8 @@ function row(p) {
   });
   select(open, false, false);
 
-  // Corps de la fiche, deux rangées : le lieu (le panneau ouvert) avec la distance à droite, en gras ; puis, dessous,
-  // les actions discrètes (« Itinéraire », partager, « Modifier ») : le lieu se lit d'abord.
+  // Corps de la fiche, deux rangées : le lieu (le panneau ouvert) avec, à droite, la distance en gras et « Itinéraire » ;
+  // puis, dessous, partager et « Modifier ». Boutons discrets : le lieu se lit d'abord.
   const top = document.createElement("div");
   top.className = "card-top";
   top.append(body);
@@ -720,13 +720,6 @@ function row(p) {
     tabEls.places.setAttribute("aria-describedby", dist.id);
     go.append(dist);
   }
-  if (go.children.length) top.append(go);
-  const title = document.createElement("h3");
-  title.className = "card-name"; title.textContent = [main && placeName(main) ? `${n}, ${placeName(main)}` : n, alsoText].filter(Boolean).join(" ; ");
-  // La rangée d'onglets sert à lire (le nom et ses trois onglets) ; les actions vont sous le lieu, en boutons discrets
-  // (pix-quiet) : l'itinéraire, le partage d'un clic et son chevron, puis « Modifier », seule entrée vers le formulaire.
-  const acts = document.createElement("div");
-  acts.className = "card-acts";
   if (origin && p.near && !p.near.whole) { // pays entier : pas d'itinéraire vers sa capitale, il tromperait
     // Ouvre openstreetmap.org dans un onglet, au clic seulement : l'adresse ne porte que les deux points.
     // Plusieurs lieux : vers le plus proche du départ.
@@ -735,8 +728,16 @@ function row(p) {
     a.classList.add("route", "pix-quiet");
     a.title = t("carnet.route.title");
     a.target = "_blank"; a.rel = "noopener noreferrer";
-    acts.append(a);
+    go.append(a);
   }
+  if (go.children.length) top.append(go);
+  const title = document.createElement("h3");
+  title.className = "card-name"; title.textContent = [main && placeName(main) ? `${n}, ${placeName(main)}` : n, alsoText].filter(Boolean).join(" ; ");
+  // La rangée d'onglets sert à lire (le nom et ses trois onglets) ; les actions sont en boutons discrets
+  // (pix-quiet) : l'itinéraire à côté de la distance ; sous le lieu, le partage d'un clic, son chevron, puis « Modifier »,
+  // seule entrée vers le formulaire.
+  const acts = document.createElement("div");
+  acts.className = "card-acts";
   if (!selecting) {
     // « Partager » : un clic copie le code en clair (comme une agence) ; le chevron, les autres façons de partager.
     const share = document.createElement("button");

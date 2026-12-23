@@ -1,7 +1,7 @@
 // Fiche choisie : un clic (ou Entrée sur l'onglet du nom) la choisit — teinte plus forte que le survol, aria-current,
 // marqueurs rouges et trait du départ qui restent après le survol ; le survol d'une autre fiche la remplace un instant ;
 // un second clic, un clic sur une autre fiche, un clic sur la carte, Échap ou un filtre qui la cache la relâchent.
-// Corps de la fiche : le lieu d'abord, la distance à droite, les actions dessous en boutons discrets (pix-quiet).
+// Corps de la fiche : le lieu d'abord, à droite la distance et « Itinéraire », partage et « Modifier » dessous (pix-quiet).
 const { check, PNG, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
 const T = { timeout: 15000 };
@@ -32,16 +32,16 @@ const T = { timeout: 15000 };
       hot: [...new Set([...document.querySelectorAll('#map .pin.hot')].map((el) => el.dataset.id))], ends, label: document.querySelector('#map .crow-km span')?.textContent || null };
   });
 
-  // Corps : le lieu, la distance sur sa rangée à droite et en gras, les actions dessous, discrètes.
+  // Corps : le lieu ; sur sa rangée à droite, la distance en gras puis « Itinéraire » ; les autres actions dessous, discrètes.
   const body = await p.evaluate((s) => {
     const li = document.querySelector(s), box = (q) => li.querySelector(q).getBoundingClientRect();
     const place = li.querySelector('.panel-places .place'), km = li.querySelector('.km');
     const share = li.querySelector('.share'), cs = getComputedStyle(share);
-    return { order: [...li.querySelector('.card-main').children].map((x) => x.className), sameRow: Math.abs(box('.place').top - box('.card-go').top) < 6, right: box('.card-go').right > box('.place').right,
+    return { order: [...li.querySelector('.card-main').children].map((x) => x.className), sameRow: Math.abs(box('.place').top - box('.card-go').top) < 6, route: !!li.querySelector('.card-go > .dist + a.route') && box('.route').left >= box('.dist').right && Math.abs(box('.route').top + box('.route').bottom - box('.dist').top - box('.dist').bottom) < 8, right: box('.card-go').right > box('.place').right,
       bold: Number(getComputedStyle(km).fontWeight) >= 650, placeW: Number(getComputedStyle(place).fontWeight), below: box('.card-acts').top >= box('.place').bottom - 1,
       bg: cs.backgroundColor, border: cs.borderTopColor, h: box('.share').height, caretW: box('.share-more').width };
   }, card(ids.a));
-  check('corps : lieu puis actions ; distance sur la rangée du lieu, à droite, en gras', body.order.join('|') === 'card-top|card-acts' && body.sameRow && body.right && body.bold && body.placeW >= 600 && body.below, JSON.stringify(body));
+  check('corps : lieu puis actions ; distance en gras puis « Itinéraire » sur la rangée du lieu, à droite', body.order.join('|') === 'card-top|card-acts' && body.sameRow && body.route && body.right && body.bold && body.placeW >= 600 && body.below, JSON.stringify(body));
   check('actions discrètes au repos : fond et bord transparents, cibles de 24 px', body.bg === 'rgba(0, 0, 0, 0)' && body.border === 'rgba(0, 0, 0, 0)' && body.h >= 24 && body.caretW >= 24, JSON.stringify(body));
   await p.hover(`${card(ids.a)} .edit`);
   const hov = await p.evaluate((s) => { const cs = getComputedStyle(document.querySelector(s + ' .edit')); return { bg: cs.backgroundColor, border: cs.borderTopColor }; }, card(ids.a));
