@@ -9,7 +9,7 @@ Cinq vidéos, en français et en anglais :
 | `setup` | Première utilisation 1/2 : ouvrir TabulaPix (popup, puis colonne), autoriser, régler Pixpalace et Sirius, ajouter une agence (adresse détectée ou champ repéré sur le site) |
 | `organize` | Première utilisation 2/2 : dossiers (glisser une agence dedans), modifier, masquer, supprimer, sélections |
 | `daily` | Au quotidien : choisir les agences, lancer la recherche (groupes d'onglets), partager des agences avec un collègue |
-| `carnet` | Carnet de photographes : l'activer (Options, autorisation de la carte, phrase secrète), retrouver un photographe près d'une ville (distance, carte, itinéraire), ajouter des contacts .vcf déposés sur la page, partager des fiches (code, menu, sélection, code reçu d'un collègue), exporter, verrouiller |
+| `carnet` | Carnet de photographes, en cinq étapes : l'activer (Options, autorisation de la carte, phrase secrète), le remplir (contacts .vcf déposés sur la page), retrouver un photographe près d'une ville (distance, carte, itinéraire, onglets Contacts et Réseaux de la fiche), modifier une fiche (une note, montrée dans l'onglet Notes), partager des fiches (code, menu, sélection, code reçu d'un collègue), verrouiller |
 | `promo` | Présentation pour le Chrome Web Store (environ 30 s) : une sélection, une recherche, les onglets en groupes |
 
 ## Fabriquer une vidéo
