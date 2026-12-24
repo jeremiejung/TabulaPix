@@ -139,8 +139,12 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 .side:has(> #listPane:not([hidden])):not(:has(.list-top :focus)) { scroll-padding-top: calc(var(--list-top-h, 120px) + 8px); } /* une fiche qui prend le focus n'est pas cachée sous l'en-tête */
 /* Compte à gauche, puis les pastilles « Sélectionner » et « + Ajouter une fiche » (celles de la fenêtre) ; trop étroit :
    les deux pastilles passent ensemble à la ligne. */
-.list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 12px 0 0; }
-.head-pills { flex: none; display: flex; gap: 6px; }
+.list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 0; }
+.head-pills { flex: none; display: flex; gap: 4px; }
+/* Pastilles et filet serrés comme dans la fenêtre : compte, pastilles et filet tiennent sur une ligne à la largeur d'origine */
+.head-pills .sel-pill:not(.add-more) { padding-inline: 8px; }
+.head-pills .sel-sep { margin-inline: 1px; }
+#selBtn[hidden] + .sel-sep { display: none; } /* carnet vide : rien à séparer */
 /* « + Ajouter une fiche » en deux : la pastille en pointillés et son chevron (26 px, la cible d'un doigt), un seul
    contour ; les deux moitiés partagent le trait du milieu. */
 .add-split { flex: none; display: inline-flex; }
@@ -150,7 +154,7 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 .add-split .add-more[aria-expanded="true"] { background: color-mix(in srgb, CanvasText 7%, var(--pill-bg)); }
 .add-split > :focus-visible { position: relative; z-index: 1; }
 .count-title { flex: 1 0 auto; font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
-#people { list-style: none; margin: 0; padding: 0; container: people / inline-size; } /* les onglets suivent la largeur de la liste */
+#people { list-style: none; margin: 0; padding: 0; container: people / inline-size; } /* « Modifier » suit la largeur de la liste */
 /* Fiche en dossier : les dossiers d'agences de la fenêtre (pix-folder / pix-folder-head de pix.css : même gris neutre,
    mêmes teintes 7 % / 20 %, même escalier au coin haut-droit, sans rouge). Rangée d'onglets dans l'en-tête ; l'onglet
    ouvert prend la teinte du corps, comme rattaché. La rangée sert à lire ; les actions sont dans la colonne de droite du corps. */
@@ -178,7 +182,7 @@ body.col-dragging { cursor: col-resize; user-select: none; }
     var(--e) right 3px top 6px / 2px 5px no-repeat border-box, var(--e) right 0 top 9px / 5px 2px no-repeat border-box;
 }
 .card-head { display: flex; align-items: flex-end; gap: 4px; min-height: 34px; padding: 4px 12px 0 4px; }
-.card-tabs { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 2px; } /* une seule ligne : le nom cède la place */
+.card-tabs { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 2px; overflow: hidden; } /* une seule ligne : le nom cède la place ; jamais plus large que la fiche, même une image */
 /* « Partager » d'un clic (code en clair, comme une agence), et à côté le chevron des autres façons de partager :
    deux moitiés d'un même bouton, séparées d'un filet ; le chevron fait 24 px de large, loin d'un clic de travers. */
 .share-split { flex: none; display: inline-flex; align-items: center; }
@@ -215,10 +219,14 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 /* Onglet du nom : le nom reste à l'encre, en gras, ouvert ou non (comme le nom d'un dossier) ; un repère de lieu le suit */
 .tab.who { flex: 0 1 auto; min-width: 0; margin-right: 2px; color: var(--ink); }
 .tab.who .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 750; color: var(--ink); }
-/* Contacts, Réseaux, Notes : une icône (le mot dans l'infobulle et le nom accessible) ; liste assez large : le mot revient */
+/* Contacts, Réseaux, Notes : une icône (le mot dans l'infobulle et le nom accessible) ; le mot s'ajoute à l'icône sur les
+   fiches où la rangée le tient sans couper le nom (.tabs-labels, posée par fitTabs de carnet.js) */
 .tab:not(.who) { min-width: 26px; justify-content: center; padding: 3px 5px; } /* cible de 24 px au moins */
 .tab:not(.who) svg { flex: none; width: 15px; height: 15px; stroke-width: 1.5; }
-@container people (min-width: 470px) { .tab-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; } }
+.card.tabs-labels .tab-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+.card.tabs-labels .tab.who { flex-shrink: 0; } /* les mots ne coupent jamais le nom */
+.card.tabs-labels .tab:not(.who) { gap: 3px; padding: 3px 4px; } /* l'icône reste devant le mot, serrée */
+.card.tabs-labels .tab:not(.who) svg { width: 13px; height: 13px; }
 .tab.who svg { flex: none; width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.6; color: var(--muted); }
 .tab.who[aria-selected="true"] svg { color: var(--ink-2); }
 /* Corps : rangée 1, le lieu (ou le panneau ouvert) et, à droite, la distance en gras et « Itinéraire » ; rangée 2, partager

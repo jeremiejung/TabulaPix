@@ -543,7 +543,6 @@ label.with-status { display: flex; align-items: baseline; gap: 8px; }
 /* .sel-pill, son survol et .sel-pill.add (« + Sélection ») : pix.css, partagés avec le carnet (« + Ajouter une fiche ») */
 .sel-pill.icon { display: inline-flex; align-items: center; justify-content: center; padding: 0 7px; } /* Tout / Aucune en icônes */
 .sel-pill.icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.sel-sep { flex: none; width: 1px; align-self: stretch; margin: 4px 2px; background: var(--line-28); }
 /* Popup (300 px) : pastilles un peu plus serrées, pour garder Tout, Aucune et au moins une sélection */
 html:not(.panel) :is(.sel-bar, .sel-pills) { gap: 4px; }
 html:not(.panel) :is(.sel-pill, .sel-more) { padding-inline: 8px; }
