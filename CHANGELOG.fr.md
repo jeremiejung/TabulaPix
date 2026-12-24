@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 4.0.2 — 24 décembre 2026 (Chrome Web Store)
+
 - Carnet de photographes : un second double-clic sur la même fiche ou son point (ou Entrée de nouveau) recule pour montrer ensemble le lieu cherché et le photographe, avec la ligne. Si la carte a bougé entre-temps, il zoome de nouveau.
 
 ## 4.0.1 — 24 décembre 2026 (Chrome Web Store)

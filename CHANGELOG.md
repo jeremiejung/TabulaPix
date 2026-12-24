@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 4.0.2 — 24 December 2026 (Chrome Web Store)
+
 - Photographer address book: a second double-click on the same entry or point (or Enter again) steps back to show the place searched and the photographer together, with the line. If the map was moved in between, it zooms in again.
 
 ## 4.0.1 — 24 December 2026 (Chrome Web Store)
