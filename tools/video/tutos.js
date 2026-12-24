@@ -240,104 +240,129 @@ const DAILY = async (S) => {
   await st.title(S, L({ fr: { k: '', h: 'Bonnes recherches !', t: 'Plus d’aide sur tabulapix.com.' }, en: { k: '', h: 'Happy searching!', t: 'More help at tabulapix.com.' } }), 3200);
 };
 
-// Carnet de photographes : l'activer (Options, autorisation de la carte, phrase secrète), le remplir (contacts .vcf
-// déposés), retrouver un photographe près d'une ville (onglets de la fiche), modifier une fiche (une note), partager
-// des fiches. Fiches fictives (store/visuels/capture.js).
+// Carnet : bulles lues un peu plus vite que dans les autres tutoriels (six étapes, vidéo courte).
+const rd = (c) => Math.round(st.read(c) * 0.88);
+// Carnet de photographes, en six étapes : l'activer (Options, autorisation de la carte, bouton Photographes de la
+// petite fenêtre, phrase secrète : le carnet est vide), importer des contacts (un fichier .vcf déposé sur la page),
+// créer une fiche à la main, modifier une fiche (un lieu de plus, une note), retrouver un photographe près d'une ville
+// (trait, zoom, itinéraire, onglets Contacts et Réseaux), partager des fiches. Fiches fictives.
 const CARNET = async (S) => {
-  await S.p.evaluate(() => { document.documentElement.classList.remove('fb-closed'); document.getElementById('fb-ext').classList.add('on'); const pin = document.getElementById('pin'); pin.setAttribute('aria-pressed', 'true'); pin.title = pin.ariaLabel = t('main.unpin.title'); }); // Options dans la colonne : bouton colonne enfoncé
+  const tipW = async (sel, c, o) => { await st.tip(S, sel, c, o); await sleep(rd(c)); };
+  const tab = (card, id) => `${card} button.tab[aria-controls$="-p-${id}"]`;
+  const cardOf = async (name) => `#people > li[data-id="${await S.p.evaluate((n) => people.find((p) => p.lastName === n).id, name)}"]`;
+  const tipClick = async (tsel, csel, c, o) => { await st.tip(S, tsel, c, o); await sleep(Math.max(400, rd(c) - 1400)); await st.click(S, csel); }; // le curseur part pendant la lecture
+  const typeIn = async (sel, text) => { await st.click(S, sel); await S.p.keyboard.type(text, { delay: 45 }); await sleep(200); };
   // 1. Activer
   await chapter(S, 1, L({ fr: 'Activer le carnet', en: 'Turn on the address book' }));
+  await st.click(S, '#fb-ext'); await sleep(900); // la petite fenêtre s'ouvre sous l'icône
   await st.click(S, '#settings'); await sleep(500);
   await st.zoom(S, true);
   let c = say(['Cochez « Carnet de photographes »', 'Dans les Options, section Photographes.'], ['Tick “Photographer address book”', 'In the Settings, Photographers section.']);
-  await tipWait(S, '#carnetOn', c); await st.click(S, '#carnetOn'); await sleep(600);
-  c = say(['Autorisez la carte', 'Elle vient d’OpenStreetMap.'], ['Allow the map', 'It comes from OpenStreetMap.']);
-  await tipWait(S, '#fb-perm', c, { place: 'left' }); await st.click(S, '#fb-perm .ok'); await st.untip(S); await sleep(400);
-  await st.click(S, '#carnetOpen'); await st.zoom(S, false); await sleep(200);
+  await tipClick('#carnetOn', '#carnetOn', c); await sleep(400);
+  c = say(['Autorisez la carte', 'D’OpenStreetMap.'], ['Allow the map', 'From OpenStreetMap.']);
+  await tipClick('#fb-perm', '#fb-perm .ok', c, { place: 'left' }); await st.untip(S);
+  await st.click(S, '#back'); await sleep(200);
+  c = say(['Le bouton « Photographes » ouvre le carnet', 'Ou clic droit sur l’icône › « Carnet de photographes », ou « Ouvrir le carnet » dans les Options.'], ['The “Photographers” button opens it', 'Or right-click the icon › “Photographer address book”, or “Open the address book” in the Settings.']);
+  await st.tip(S, '#carnetBtn', c, { place: 'left' }); await sleep(rd(c) - 1500); await st.click(S, '#carnetBtn'); await st.untip(S); await st.zoom(S, false);
   await toCarnet(S);
-  c = say(['Vos fiches sont chiffrées sur votre ordinateur', 'Sans cette phrase, personne ne peut les lire, vous non plus.'], ['Your entries are encrypted on your computer', 'Without this passphrase, nobody can read them, not even you.']);
+  c = say(['Une phrase secrète', 'Elle chiffre vos fiches. Sans elle, personne ne peut les lire, vous non plus.'], ['A passphrase', 'It encrypts your entries. Without it, nobody can read them, not even you.']);
   const PASS = L({ fr: 'les cerises de juillet', en: 'cherries in late july' });
-  await st.tip(S, '#pass1', c, { place: 'right' }); await st.click(S, '#pass1'); await S.p.keyboard.type(PASS, { delay: 40 });
-  await st.click(S, '#pass2'); await S.p.keyboard.type(PASS, { delay: 40 }); await sleep(Math.max(600, st.read(c) - 5200));
+  await st.tip(S, '#pass1', c, { place: 'right' }); await st.click(S, '#pass1'); await S.p.keyboard.type(PASS, { delay: 35 });
+  await st.click(S, '#pass2'); await S.p.keyboard.type(PASS, { delay: 35 }); await sleep(Math.max(600, rd(c) - 5600));
   await st.untip(S); await st.click(S, '#lockGo');
-  await S.p.waitForSelector('body:not(.locked)', { timeout: 30000 }); await sleep(700);
-  // Fiches fictives ajoutées hors caméra ; le code « reçu d'un collègue » contient une fiche de plus.
-  const RCV = await seedCarnet(S);
-  // 2. Remplir
-  await chapter(S, 2, L({ fr: 'Remplir le carnet', en: 'Fill the address book' }));
-  c = say(['Déposez vos contacts .vcf', 'Sur la page, depuis votre carnet d’adresses.'], ['Drop your .vcf contacts', 'On the page, from your address book.']);
+  await S.p.waitForSelector('body:not(.locked)', { timeout: 30000 }); await sleep(500);
+  // 2. Importer
+  await chapter(S, 2, L({ fr: 'Importer', en: 'Import' }));
+  c = say(['Le carnet est vide : importez vos contacts', 'Déposez un fichier .vcf sur la page, ou « Importer des contacts… ».'], ['The book is empty: import your contacts', 'Drop a .vcf file on the page, or “Import contacts…”.']);
   await dropVcf(S, c);
-  c = say(['Une ville trouvée dans les notes', 'Cochée : décochez-la si elle ne convient pas.'], ['A city found in the notes', 'Ticked: untick it if it is wrong.']);
+  c = say(['8 fiches à ajouter', 'Une ville trouvée dans les notes : cochée, à décocher si elle ne convient pas.'], ['8 entries to add', 'A city found in the notes: ticked, untick it if it is wrong.']);
   // téléphone : la bulle sous la fenêtre d'import, son titre reste lisible
-  if (T.phone) { await st.tip(S, '#vcardDialog', c, { place: 'below', hl: false }); await S.p.evaluate(() => { document.getElementById('fb-hl').style.opacity = 0; }); await sleep(st.read(c) - 600); }
-  else await tipWait(S, '#vcGuess', c, { place: 'right' });
+  if (T.phone) { await st.tip(S, '#vcardDialog', c, { place: 'below', hl: false }); await S.p.evaluate(() => { document.getElementById('fb-hl').style.opacity = 0; }); await sleep(rd(c) - 600); }
+  else await tipW('#vcGuess', c, { place: 'right' });
   await st.untip(S);
-  await st.click(S, '#vcAdd'); await sleep(900);
-  // 3. Retrouver
-  await chapter(S, 3, L({ fr: 'Retrouver un photographe', en: 'Find a photographer' }));
-  c = say(['Tapez une ville', 'Les fiches se rangent de la plus proche à la plus lointaine.'], ['Type a city', 'Entries sort from nearest to farthest.']);
-  await st.tip(S, '#where', c, { place: 'right' }); await st.type(S, '#where', 'Strasbourg'); await sleep(500);
-  await st.click(S, '#placeList li'); await S.p.evaluate(() => document.activeElement.blur()); await sleep(Math.max(1200, st.read(c) - 3500));
-  await st.untip(S);
-  const card = `#people > li[data-id="${await S.p.evaluate(() => people.find((p) => p.lastName === 'Marchetti').id)}"]`;
-  await st.point(S, `${card} .card-body`, { dx: 0.3 }); await sleep(600);
-  c = say(['À vol d’oiseau', 'Survolez une fiche : la distance en ligne droite.'], ['As the crow flies', 'Hover an entry: the straight-line distance.']);
-  await tipWait(S, '#map .crow-km span', c, { place: 'below' });
-  c = say(['Un clic : la fiche choisie', 'La carte cadre le trajet.'], ['One click: the chosen entry', 'The map frames the trip.']);
-  await st.click(S, `${card} .card-body`, { dx: 0.3 }); await sleep(500);
-  await tipWait(S, card, c, { place: 'right' });
-  c = say(['Double-clic : sa ville de près', 'Zoom sur son lieu.'], ['Double-click: its city up close', 'Zoom on its place.']);
-  await st.tip(S, card, c, { place: 'right' }); await sleep(900);
-  await S.p.evaluate(() => { const r = document.querySelector('#fb-cur .r'); r.classList.remove('go'); void r.offsetWidth; r.classList.add('go'); });
-  await S.p.dblclick(`${card} .card-body`, { position: await S.p.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.width * 0.3, y: r.height / 2 }; }, `${card} .card-body`) });
-  await sleep(st.read(c) - 600);
-  c = say(['« Itinéraire » : le trajet par la route', 'Sur openstreetmap.org.'], ['“Directions”: the road route', 'On openstreetmap.org.']);
-  await st.point(S, `${card} a.route`); await tipWait(S, `${card} a.route`, c, { place: 'right' });
-  const tab = (id) => `${card} button.tab[aria-controls$="-p-${id}"]`;
-  c = say(['Onglet « Contacts »', 'E-mail et téléphone, à copier d’un clic.'], ['“Contacts” tab', 'Email and phone, copied in one click.']);
-  await st.tip(S, tab('contacts'), c, { place: 'right' }); await st.click(S, tab('contacts')); await sleep(st.read(c) - 1800);
-  c = say(['Onglet « Réseaux »', 'Site web et autres liens.'], ['“Social” tab', 'Website and other links.']);
-  await st.tip(S, tab('social'), c, { place: 'right' }); await st.click(S, tab('social')); await sleep(st.read(c) - 1800);
-  await st.untip(S);
+  await st.click(S, '#vcAdd'); await sleep(1100);
+  const RCV = await colleagueCode(S); // hors caméra : le code « reçu d'un collègue » (une fiche absente, une déjà là)
+  // 3. Créer
+  await chapter(S, 3, L({ fr: 'Créer une fiche', en: 'Add an entry' }));
+  c = say(['« + Ajouter une fiche »', 'Pour un photographe absent de vos contacts.'], ['“+ Add an entry”', 'For a photographer missing from your contacts.']);
+  await tipClick('#addBtn', '#addBtn', c, { place: 'right' });
+  await S.p.waitForSelector('#personForm:not([hidden])'); await st.untip(S); await sleep(300);
+  await typeIn('#pfFirst', 'Jordan'); // puis Tab d'un champ à l'autre
+  for (const v of ['Meyer', 'jordan.meyer@example.org']) { await S.p.keyboard.press('Tab'); await sleep(250); await S.p.keyboard.type(v, { delay: 45 }); await sleep(200); }
+  c = say(['Sa ville', 'Choisie dans la liste, elle se place sur la carte.'], ['Their city', 'Picked from the list, it goes on the map.']);
+  await st.tip(S, '#pfCity', c, { place: 'right' }); await typeIn('#pfCity', 'Sélestat'); await sleep(300);
+  await st.click(S, '#pfCityList li'); await sleep(Math.max(600, rd(c) - 3800));
+  await st.untip(S); await st.click(S, '#pfSave');
+  await S.p.waitForSelector('#personForm[hidden]', { state: 'attached' }); await sleep(300);
+  await st.point(S, `${await cardOf('Meyer')} .card-body`, { dx: 0.3 }); await sleep(500);
   // 4. Modifier
   await chapter(S, 4, L({ fr: 'Modifier une fiche', en: 'Edit an entry' }));
+  const card = await cardOf('Marchetti');
+  await st.point(S, `${card} .card-body`, { dx: 0.3 });
   c = say(['« Modifier »', 'Pour compléter une fiche.'], ['“Edit”', 'To complete an entry.']);
-  await st.tip(S, `${card} button.edit`, c, { place: 'right' }); await sleep(700); await st.click(S, `${card} button.edit`);
-  await S.p.waitForSelector('#personForm:not([hidden])'); await sleep(500);
+  await tipClick(`${card} button.edit`, `${card} button.edit`, c, { place: 'right' });
+  await S.p.waitForSelector('#personForm:not([hidden])'); await sleep(400);
+  c = say(['« + Ajouter un lieu »', 'Un deuxième lieu où elle travaille.'], ['“+ Add a place”', 'A second place where she works.']);
+  await st.tip(S, '#pfAddPlace', c, { place: 'right' }); await sleep(600); await st.click(S, '#pfAddPlace'); await sleep(300);
+  const slot = await S.p.evaluate(() => '#' + [...document.querySelectorAll('#pfPlaces input')].pop().id);
+  await typeIn(slot, 'Offenburg'); await sleep(300);
+  await st.click(S, `${slot.replace('pfCity', 'pfCityList')} li`); await sleep(Math.max(500, rd(c) - 4200));
   c = say(['Une note', 'Par exemple, sa spécialité.'], ['A note', 'For example, their speciality.']);
-  await st.tip(S, '#pfNotes', c, { place: 'right' }); await st.type(S, '#pfNotes', L({ fr: 'Photographe portraitiste', en: 'Portrait photographer' })); await sleep(700);
+  await st.tip(S, '#pfNotes', c, { place: 'right' }); await typeIn('#pfNotes', L({ fr: 'Photographe portraitiste', en: 'Portrait photographer' })); await sleep(500);
   await st.untip(S); await st.click(S, '#pfSave');
-  await S.p.waitForSelector('#personForm[hidden]', { state: 'attached' }); await sleep(700);
-  c = say(['Onglet « Notes »', 'La note s’y affiche. Un mot des notes se cherche aussi.'], ['“Notes” tab', 'The note shows here. Words in notes are searchable too.']);
-  await st.tip(S, tab('notes'), c, { place: 'right' }); await st.click(S, tab('notes')); await sleep(st.read(c) - 1800);
+  await S.p.waitForSelector('#personForm[hidden]', { state: 'attached' }); await sleep(600);
+  c = say(['Deux lieux, et une note', 'La note s’affiche dans l’onglet « Notes ».'], ['Two places, and a note', 'The note shows in the “Notes” tab.']);
+  await st.tip(S, card, c, { place: 'right' }); await sleep(1800); await st.click(S, tab(card, 'notes')); await sleep(rd(c) - 3200);
   await st.untip(S);
-  // 5. Partager
-  await chapter(S, 5, L({ fr: 'Partager des fiches', en: 'Share entries' }));
-  const one = `#people > li[data-id="${await S.p.evaluate(() => people.find((p) => p.lastName === 'Verdier').id)}"]`;
+  // 5. Retrouver
+  await chapter(S, 5, L({ fr: 'Retrouver un photographe', en: 'Find a photographer' }));
+  c = say(['Tapez une ville', 'Les fiches se rangent de la plus proche à la plus lointaine.'], ['Type a city', 'Entries sort from nearest to farthest.']);
+  await st.tip(S, '#where', c, { place: 'right' }); await typeIn('#where', 'Strasbourg'); await sleep(300);
+  await st.click(S, '#placeList li'); await S.p.evaluate(() => document.activeElement.blur()); // la liste se range : la fiche revient à ses lieux await sleep(Math.max(600, rd(c) - 3800));
+  await st.untip(S);
+  c = say(['Un clic sur une fiche', 'Le trait rouge : la distance à vol d’oiseau depuis Strasbourg.'], ['Click an entry', 'The red line: the straight-line distance from Strasbourg.']);
+  await st.click(S, `${card} button.tab.who`); // le nom : la fiche est choisie, et revient à ses lieux
+  await tipW(card, c, { place: 'right' });
+  c = say(['Double-clic : son lieu de près', ''], ['Double-click: its place up close', '']);
+  await st.tip(S, card, c, { place: 'right' }); await sleep(500);
+  await S.p.evaluate(() => { const r = document.querySelector('#fb-cur .r'); r.classList.remove('go'); void r.offsetWidth; r.classList.add('go'); });
+  await S.p.dblclick(`${card} .card-body`, { position: await S.p.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.width * 0.3, y: r.height / 2 }; }, `${card} .card-body`) });
+  await S.p.evaluate(() => getSelection().removeAllRanges()); // le double-clic ne laisse pas de mot sélectionné
+  await sleep(rd(c) - 300);
+  c = say(['« Itinéraire » : le trajet par la route', 'Sur openstreetmap.org.'], ['“Directions”: the road route', 'On openstreetmap.org.']);
+  await st.tip(S, `${card} a.route`, c, { place: 'right' }); await st.point(S, `${card} a.route`); await sleep(rd(c) - 850);
+  c = say(['Onglet « Contacts »', 'E-mail et téléphone.'], ['“Contacts” tab', 'Email and phone.']);
+  await st.tip(S, tab(card, 'contacts'), c, { place: 'right' }); await st.click(S, tab(card, 'contacts')); await sleep(rd(c) - 1800);
+  c = say(['Onglet « Réseaux »', 'Site web et liens.'], ['“Social” tab', 'Website and links.']);
+  await st.tip(S, tab(card, 'social'), c, { place: 'right' }); await st.click(S, tab(card, 'social')); await sleep(rd(c) - 1800);
+  await st.untip(S);
+  // 6. Partager
+  await chapter(S, 6, L({ fr: 'Partager', en: 'Share' }));
+  const one = await cardOf('Schaller');
   c = say(['Partager une fiche', 'Un clic copie son code, à coller dans un message.'], ['Share an entry', 'One click copies its code, to paste into a message.']);
-  await st.point(S, `${one} .card-body`, { dx: 0.3 }); await st.tip(S, `${one} button.share`, c, { place: 'right' }); await sleep(600);
-  await st.click(S, `${one} button.share`); await sleep(st.read(c) - 2600);
+  await st.tip(S, `${one} button.share`, c, { place: 'right' }); await st.point(S, `${one} .card-body`, { dx: 0.3 });
+  await st.click(S, `${one} button.share`); await sleep(rd(c) - 3200);
   await st.click(S, `${one} button.share-more`); await sleep(200);
   c = say(['Ou chiffré, ou en .vcf', ''], ['Or encrypted, or as .vcf', '']);
-  await tipWait(S, '#shareMenu', c, { place: 'right' }); await st.untip(S); await S.p.keyboard.press('Escape'); await sleep(200);
+  await tipW('#shareMenu', c, { place: 'right' }); await st.untip(S); await S.p.keyboard.press('Escape');
   c = say(['Plusieurs fiches', '« Sélectionner », cochez-les, puis « Partager ».'], ['Several entries', '“Select”, tick them, then “Share”.']);
   await st.tip(S, '#selBtn', c, { place: 'right' }); await st.click(S, '#selBtn'); await sleep(200);
-  for (const name of ['Castagné', 'Rouvière']) {
-    const b = `#people > li[data-id="${await S.p.evaluate((n) => people.find((p) => p.lastName === n).id, name)}"] input.pick`;
-    await st.click(S, b);
-  }
-  await st.tip(S, '#selShare', c, { place: 'right' }); await st.click(S, '#selShare'); await sleep(700);
+  for (const name of ['Meyer', 'Verdier']) await st.click(S, `${await cardOf(name)} input.pick`);
+  await st.tip(S, '#selShare', c, { place: 'right' }); await st.click(S, '#selShare'); await sleep(600);
   await st.untip(S); await st.click(S, '#selBtn'); await sleep(200);
   c = say(['Côté collègue', 'Le code se colle dans le champ de recherche.'], ['On your colleague’s side', 'The code goes into the search field.']);
-  await st.tip(S, '#where', c, { place: 'right' }); await st.click(S, '#where'); await S.p.keyboard.press('Control+A'); await sleep(500);
+  await st.tip(S, '#where', c, { place: 'right' }); await st.click(S, '#where'); await S.p.keyboard.press('Control+A'); await sleep(400);
   await S.p.keyboard.insertText(RCV); await sleep(500);
   c = say(['« Ajouter » ne garde que ce qui manque', ''], ['“Add” keeps only what is missing', '']);
-  await tipWait(S, '#imSummary', c, { place: T.phone ? 'above' : 'right' }); await st.untip(S); await st.click(S, '#imAdd'); await sleep(600);
+  // téléphone : la bulle sous la fenêtre, son titre reste lisible et la bulle entière
+  if (T.phone) { await st.tip(S, '#importDialog', c, { place: 'below', hl: false }); await S.p.evaluate(() => { document.getElementById('fb-hl').style.opacity = 0; }); await sleep(rd(c)); }
+  else await tipW('#imSummary', c, { place: 'right' });
+  await st.untip(S); await st.click(S, '#imAdd'); await sleep(500);
   c = say(['« Verrouiller »', 'La phrase secrète sera redemandée.'], ['“Lock”', 'The passphrase will be asked again.']);
-  await st.tip(S, '#lockNow', c, { place: 'left' }); await sleep(st.read(c) - 1400); await st.untip(S); await st.click(S, '#lockNow'); await sleep(600);
-  await st.title(S, L({ fr: { k: '', h: 'Vos photographes, à côté de vos agences.', t: 'Plus d’aide sur tabulapix.com.' }, en: { k: '', h: 'Your photographers, next to your agencies.', t: 'More help at tabulapix.com.' } }), 3000);
+  await tipClick('#lockNow', '#lockNow', c, { place: 'left' }); await st.untip(S); await sleep(300);
+  await st.title(S, L({ fr: { k: '', h: 'Vos photographes, à côté de vos agences.', t: 'Plus d’aide sur tabulapix.com.' }, en: { k: '', h: 'Your photographers, next to your agencies.', t: 'More help at tabulapix.com.' } }), 2800);
 };
-// Passage de la colonne à l'onglet du carnet (coupe) : la page de l'extension devient carnet.html, dans le même faux navigateur.
+// Passage de la petite fenêtre à l'onglet du carnet (coupe) : la page de l'extension devient carnet.html, dans le même faux navigateur.
 const toCarnet = async (S) => S.cut(async () => {
   const granted = await S.p.evaluate(() => [...window.__fbGrantedSet]);
   await S.p.goto(`chrome-extension://${S.id}/carnet.html`); await S.p.waitForSelector('#lockView:not([hidden])');
@@ -347,57 +372,69 @@ const toCarnet = async (S) => S.cut(async () => {
   await S.p.evaluate(() => { const c = document.getElementById('fb-cur'); c.style.left = '1150px'; c.style.top = '20px'; checkTilesPermission(); });
   await sleep(600);
 });
-// Hors caméra : les 8 fiches autour de Strasbourg, et le code d'un collègue (une fiche absente du carnet, une déjà là).
-const seedCarnet = (S) => {
+// Les contacts du fichier .vcf déposé : fictifs, autour de Strasbourg. Les adresses donnent la ville ; Ruben Schaller
+// n'a pas d'adresse, sa ville est trouvée dans la note (proposée, cochée, dans l'aperçu).
+const VCF_PEOPLE = () => {
+  const C = L({ fr: { FR: 'France', DE: 'Allemagne', CH: 'Suisse' }, en: { FR: 'France', DE: 'Germany', CH: 'Switzerland' } });
+  return [
+    ['Camille', 'Verdier', '12', [['Colmar', 'FR']]],
+    ['Alex', 'Rouvière', '27', [['Freiburg', 'DE']]],
+    ['Théo', 'Castagné', '53', [['Mulhouse', 'FR']]],
+    ['Inès', 'Marchetti', '45', [['Stuttgart', 'DE']], ['URL:https://ines-marchetti.example.org', 'X-SOCIALPROFILE:https://social.example.org/@ines.marchetti']],
+    ['Sacha', 'Lindgren', '', [[L({ fr: 'Bâle', en: 'Basel' }), 'CH']]],
+    ['Noémie', 'Aubertin', '68', [['Nancy', 'FR'], ['Metz', 'FR']]],
+    ['Lou', 'Kerbrat', '91', [['Lyon', 'FR']]],
+    ['Ruben', 'Schaller', '74', [], [`NOTE:${L({ fr: 'Photographe indépendant\\, basé à Haguenau.', en: 'Freelance photographer\\, based in Haguenau.' })}`]],
+  ].map(([first, last, tel, adrs, more = []]) => ['BEGIN:VCARD', 'VERSION:3.0', `N:${last};${first};;;`, `FN:${first} ${last}`,
+    `EMAIL:${(first + '.' + last).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()}@example.org`,
+    ...(tel ? [`TEL;TYPE=CELL:+33 6 39 98 00 ${tel}`] : []), ...adrs.map(([city, cc]) => `ADR;TYPE=WORK:;;;${city};;;${C[cc]}`), ...more, 'END:VCARD'].join('\r\n')).join('\r\n') + '\r\n';
+};
+// Hors caméra : le code d'un collègue, avec une fiche absente du carnet et une déjà là.
+const colleagueCode = (S) => {
   let code;
   return S.cut(async () => {
-    const { PEOPLE } = require('../../store/visuels/capture.js');
-    const list = PEOPLE(lang), im = list.find((p) => p.lastName === 'Marchetti'); // onglet « Réseaux » : site et lien fictifs
-    im.phone = '+33 6 39 98 00 45'; im.website = 'https://ines-marchetti.example.org'; im.links = ['https://social.example.org/@ines.marchetti'];
-    const extra = { firstName: 'Jordan', lastName: 'Meyer', email: 'jordan.meyer@example.org', phone: '06 39 98 00 36', places: [{ city: 'Sélestat', country: 'FR', lat: 48.2594, lon: 7.4542 }] };
-    code = await S.p.evaluate(async ([list, extra]) => {
-      for (const p of list) await Carnet.save(p);
+    const extra = { firstName: 'Robin', lastName: 'Hartmann', email: 'robin.hartmann@example.org', phone: '+33 6 39 98 00 36', places: [{ city: 'Saverne', country: 'FR', lat: 48.7414, lon: 7.3622 }] };
+    code = await S.p.evaluate(async (extra) => {
       const j = await Carnet.save(extra);
-      const all = Carnet.list(), jid = (j && j.id) || all.find((p) => p.lastName === 'Meyer').id, tid = all.find((p) => p.lastName === 'Castagné').id;
+      const all = Carnet.list(), jid = (j && j.id) || all.find((p) => p.lastName === 'Hartmann').id, tid = all.find((p) => p.lastName === 'Castagné').id;
       const r = await buildCarnetCode([jid, tid], null);
       await Carnet.remove(jid);
       people = Carnet.list(); render();
       return r.code;
-    }, [list, extra]);
-    await sleep(800);
+    }, extra);
+    await sleep(600);
   }).then(() => code);
 };
 // Glisser un fichier .vcf depuis le bas de l'écran jusque sur la page : faux curseur, étiquette du fichier, puis les
 // événements de glisser-déposer du carnet (dragenter, dragover, drop) avec le fichier.
 const dropVcf = async (S, c) => {
-  const VCF = ['BEGIN:VCARD', 'VERSION:3.0', 'N:Schaller;Ruben;;;', 'FN:Ruben Schaller', 'EMAIL:ruben.schaller@example.org', 'TEL:06 39 98 00 74',
-    `NOTE:${L({ fr: 'Photographe indépendant\\, basé à Haguenau.', en: 'Freelance photographer\\, based in Haguenau.' })}`, 'END:VCARD', ''].join('\r\n');
+  const VCF = VCF_PEOPLE(), NAME = L({ fr: 'photographes.vcf', en: 'photographers.vcf' });
   const [x0, y0, x1, y1] = [560, 690, 700, 330];
-  await S.p.evaluate(([x0, y0]) => {
-    const g = document.createElement('div'); g.id = 'fb-ghost'; g.className = 'fb'; g.textContent = 'ruben-schaller.vcf';
+  await S.p.evaluate(([x0, y0, name]) => {
+    const g = document.createElement('div'); g.id = 'fb-ghost'; g.className = 'fb'; g.textContent = name;
     Object.assign(g.style, { position: 'fixed', left: x0 + 14 + 'px', top: y0 + 10 + 'px', padding: '6px 11px 6px 30px', font: '600 13px Inter, system-ui, sans-serif', color: '#202124', background: '#fff url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M4 1.5h5.5L12.5 4.5V14.5H4z%27 fill=%27%23fff%27 stroke=%27%235F6368%27/%3E%3Cpath d=%27M9.5 1.5V4.5H12.5%27 fill=%27none%27 stroke=%27%235F6368%27/%3E%3C/svg%3E") no-repeat 9px 50% / 16px', border: '1px solid #C7CACF', borderRadius: '6px', boxShadow: '0 6px 18px rgba(0,0,0,.22)', pointerEvents: 'none', zIndex: 98, whiteSpace: 'nowrap' });
     g.setAttribute('popover', 'manual'); document.documentElement.append(g); g.showPopover(); window.__fbTop();
     const cur = document.getElementById('fb-cur'); cur.style.left = x0 + 'px'; cur.style.top = y0 + 'px';
-  }, [x0, y0]);
-  await sleep(900);
+  }, [x0, y0, NAME]);
+  await sleep(700);
   await st.tip(S, '#fb-ghost', c, { place: 'right', hl: false });
-  await S.p.evaluate((vcf) => {
-    const dt = new DataTransfer(); dt.items.add(new File([vcf], 'ruben-schaller.vcf', { type: 'text/vcard' })); window.__fbDT = dt;
+  await S.p.evaluate(([vcf, name]) => {
+    const dt = new DataTransfer(); dt.items.add(new File([vcf], name, { type: 'text/vcard' })); window.__fbDT = dt;
     document.body.dispatchEvent(new DragEvent('dragenter', { dataTransfer: dt, bubbles: true, cancelable: true }));
     document.getElementById('fb-cur').style.transition = 'none';
-  }, VCF);
+  }, [VCF, NAME]);
   const N = 45;
   for (let i = 1; i <= N; i++) {
     const k = i / N, e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, x = x0 + (x1 - x0) * e, y = y0 + (y1 - y0) * e;
     await S.p.evaluate(([x, y]) => { const c = document.getElementById('fb-cur'), g = document.getElementById('fb-ghost'); c.style.left = x + 'px'; c.style.top = y + 'px'; g.style.left = x + 14 + 'px'; g.style.top = y + 10 + 'px'; document.body.dispatchEvent(new DragEvent('dragover', { dataTransfer: window.__fbDT, bubbles: true, cancelable: true })); }, [x, y]);
     await sleep(22);
   }
-  await sleep(Math.max(900, st.read(c) - 2600)); await st.untip(S);
+  await sleep(Math.max(700, rd(c) - 2800)); await st.untip(S);
   await S.p.evaluate(() => {
     document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: window.__fbDT, bubbles: true, cancelable: true }));
     document.getElementById('fb-ghost').remove(); document.getElementById('fb-cur').style.transition = '';
   });
-  await S.p.waitForSelector('#vcardDialog[open]'); await sleep(700);
+  await S.p.waitForSelector('#vcardDialog[open]'); await sleep(600);
 };
 
 const PREP_ORG = (lang) => chrome.storage.local.set({
