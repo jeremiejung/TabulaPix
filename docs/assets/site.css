@@ -235,30 +235,33 @@ section.block { padding: 30px 0 34px; border-bottom: 1px solid var(--rule); }
 
 .more { margin: 18px 0 0; font-size: 0.95rem; font-weight: 700; color: var(--ink); }
 
-/* ---------- Prise en main : trois vidéos, lancées à la demande ---------- */
-.videos { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px clamp(20px, 3vw, 32px); }
+/* ---------- Prise en main : quatre vidéos (deux rangées de deux), lancées à la demande ---------- */
+.videos { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px clamp(20px, 3vw, 32px); }
 .videos video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--tabbar); border: 1px solid var(--hair); }
 .videos video.phone { aspect-ratio: 4 / 5; } /* petit écran : version téléphone, cadrée serré */
-/* Lecture : la vidéo lancée passe en grand, les deux autres glissent dessous (View Transitions).
+/* Lecture : la vidéo lancée passe en grand, les trois autres glissent dessous (View Transitions).
    Les images (16:9) et les titres se déplacent chacun de leur côté, sans déformation ; le
    reste de la page ne fond pas. */
 .videos > li:nth-child(1) .player { view-transition-name: pm-v1; }
 .videos > li:nth-child(2) .player { view-transition-name: pm-v2; }
 .videos > li:nth-child(3) .player { view-transition-name: pm-v3; }
+.videos > li:nth-child(4) .player { view-transition-name: pm-v4; }
 .videos > li:nth-child(1) h3 { view-transition-name: pm-t1; }
 .videos > li:nth-child(2) h3 { view-transition-name: pm-t2; }
 .videos > li:nth-child(3) h3 { view-transition-name: pm-t3; }
+.videos > li:nth-child(4) h3 { view-transition-name: pm-t4; }
 ::view-transition-group(*) { animation-duration: .5s; animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
-::view-transition-old(pm-v1), ::view-transition-old(pm-v2), ::view-transition-old(pm-v3) { display: none; }
-::view-transition-new(pm-v1), ::view-transition-new(pm-v2), ::view-transition-new(pm-v3) { animation: none; width: 100%; height: 100%; }
+::view-transition-old(pm-v1), ::view-transition-old(pm-v2), ::view-transition-old(pm-v3), ::view-transition-old(pm-v4) { display: none; }
+::view-transition-new(pm-v1), ::view-transition-new(pm-v2), ::view-transition-new(pm-v3), ::view-transition-new(pm-v4) { animation: none; width: 100%; height: 100%; }
 .videos > li.playing { grid-column: 1 / -1; }
-/* Pendant la lecture : la vidéo lancée en grand, en tête ; les deux autres en fiches compactes
-   dessous (petite vignette, numéro, titre, durée), dans l'ordre : plus de vignette orpheline. */
-.videos.has-playing { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px clamp(20px, 3vw, 32px); }
+/* Pendant la lecture : la vidéo lancée en grand, en tête ; les trois autres en fiches compactes
+   dessous, sur une rangée (petite vignette, numéro, titre, durée), dans l'ordre : plus de vignette orpheline. */
+.videos.has-playing { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px clamp(20px, 3vw, 32px); }
 .videos.has-playing > li.playing { order: -1; }
-.videos.has-playing > li:not(.playing) { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; align-items: center; }
-.videos.has-playing > li:not(.playing) h3 { margin: 0; flex-wrap: wrap; row-gap: 2px; }
+.videos.has-playing > li:not(.playing) { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); gap: 16px; align-items: center; }
+.videos.has-playing > li:not(.playing) h3 { display: block; margin: 0; } /* numéro et titre à la suite, la durée dessous */
+.videos.has-playing > li:not(.playing) h3 .dur { display: block; margin: 2px 0 0; }
 .videos.has-playing > li:not(.playing) .play { right: 8px; bottom: 8px; }
 .videos.has-playing > li:not(.playing) .play .face { min-height: 28px; padding: 0 10px 0 9px; font-size: 0.74rem; gap: 6px; }
 .videos.has-playing > li:not(.playing) .play svg { width: 9px; height: 9px; }
@@ -320,10 +323,9 @@ footer .px { color: var(--pix); } /* ♡, point final et points de la version : 
 /* ---------- Mobile ---------- */
 @media (max-width: 860px) {
   .split, .split.wide { grid-template-columns: minmax(0, 1fr); }
-  /* Tablette : la première vidéo en grand, les deux autres dessous, côte à côte ; la vidéo
-     lancée passe en grand, en tête, les deux autres dessous */
-  .videos, .videos.has-playing { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .videos:not(.has-playing) > li:first-child { grid-column: 1 / -1; }
+  /* Tablette : deux rangées de deux ; la vidéo lancée passe en grand, en tête, les trois autres
+     dessous, côte à côte (vignette au-dessus du titre) */
+  .videos.has-playing { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .videos.has-playing > li:not(.playing) { display: block; }
   .videos.has-playing > li:not(.playing) h3 { margin: 12px 0 4px; }
   /* « Vos agences » : le titre et le texte d'abord, puis une capture moins haute
