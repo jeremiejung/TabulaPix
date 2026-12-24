@@ -4,7 +4,7 @@
 // Fonction injectée dans la page (page.evaluate) : tout est construit ici.
 function buildBrowser(T) {
   const de = document.documentElement;
-  de.classList.add('panel');
+  if (T.tab) de.classList.add('fb-tabpage'); else de.classList.add('panel'); // T.tab : page de l'extension ouverte dans un onglet (carnet)
   if (T.dark) de.classList.add('fb-dark'); // thème sombre : couleurs du mode sombre de Chrome
   if (T.phone) de.classList.add('fb-phone'); // prise téléphone : bulles plus étroites, texte plus grand
   const css = document.createElement('style');
@@ -36,7 +36,7 @@ function buildBrowser(T) {
   #fb-bar { position: fixed; left: 0; right: 0; top: 42px; height: 46px; background: #fff; display: flex; align-items: center; gap: 6px; padding: 0 10px; border-bottom: 1px solid #DADCE0; z-index: 50; }
   #fb-bar .nav { width: 30px; height: 30px; display: grid; place-items: center; color: #5F6368; font-size: 18px; }
   #fb-url { flex: 1; height: 32px; border-radius: 16px; background: #F1F3F4; display: flex; align-items: center; padding: 0 14px; font-size: 13.5px; color: #202124; gap: 8px; overflow: hidden; white-space: nowrap; }
-  #fb-url .lock { color: #5F6368; font-size: 12px; }
+  #fb-url .fb-lock { color: #5F6368; font-size: 12px; }
   #fb-url .host { color: #202124; } #fb-url .rest { color: #5F6368; overflow: hidden; text-overflow: ellipsis; }
   #fb-ext { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; }
   #fb-ext.on { background: #E8EAED; }
@@ -126,7 +126,7 @@ function buildBrowser(T) {
   html.fb-dark #fb-bar { background: #35363A; border-bottom-color: #4A4C50; }
   html.fb-dark #fb-bar .nav { color: #9AA0A6; }
   html.fb-dark #fb-url { background: #202124; color: #E8EAED; }
-  html.fb-dark #fb-url .host { color: #E8EAED; } html.fb-dark #fb-url .rest, html.fb-dark #fb-url .lock { color: #9AA0A6; }
+  html.fb-dark #fb-url .host { color: #E8EAED; } html.fb-dark #fb-url .rest, html.fb-dark #fb-url .fb-lock { color: #9AA0A6; }
   html.fb-dark #fb-url.sel .host, html.fb-dark #fb-url.sel .rest { background: #394457; color: #E8EAED; }
   html.fb-dark #fb-ext.on { background: #4A4C50; }
   html.fb-dark #fb-side { background: #292A2D; color: #E8EAED; border-left-color: #3C4043; border-bottom-color: #3C4043; }
@@ -148,13 +148,25 @@ function buildBrowser(T) {
   html.fb-dark #fb-tip { color: #202124; box-shadow: 0 8px 26px rgba(0,0,0,.6); }
   html.fb-dark #fb-tip .k { color: #A8302C; } html.fb-dark #fb-tip .t { color: #3C4043; }
   html.fb-dark #fb-title { background: rgba(16,17,19,.9); }
+  /* ---- Page en onglet (carnet) : la page occupe toute la fenêtre sous la barre d'adresse ; bulles, cadre et
+     curseur passent au-dessus des fenêtres modales (couche supérieure, popover). ---- */
+  html.fb-tabpage body { position: fixed !important; left: 0 !important; right: 0 !important; top: 88px !important; bottom: 0 !important; width: auto !important; height: auto !important; min-height: 0 !important; margin: 0 !important; border-left: 0 !important; overflow: hidden !important; }
+  html.fb-tabpage #fb-page, html.fb-tabpage #fb-side { display: none; }
+  html.fb-tabpage #fb-ext { background: none; }
+  .fb-tab .fav img { width: 16px; height: 16px; display: block; }
+  html.fb-tabpage #fb-tip, html.fb-tabpage #fb-hl, html.fb-tabpage #fb-cur, html.fb-tabpage #fb-ghost { inset: auto; margin: 0; overflow: visible; }
+  html.fb-tabpage #fb-hl, html.fb-tabpage #fb-cur { background: transparent; padding: 0; }
+  html.fb-tabpage #fb-cur { border: 0; }
+  html.fb-tabpage #fb-tip { border: 0; }
+  /* tuiles de la carte jointives à l'échelle 1,5 du tournage (sans filets entre les tuiles) */
+  html.fb-tabpage .leaflet-container img.leaflet-tile { width: 256.7px !important; height: 256.7px !important; mix-blend-mode: normal; }
   `;
   de.append(css);
   const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
   const icon = chrome.runtime.getURL('icons/icon-32.png');
   de.append(
     el(`<div id="fb-tabs" class="fb"><div class="dots"><i></i><i></i><i></i></div></div>`),
-    el(`<div id="fb-bar" class="fb"><span class="nav">←</span><span class="nav">→</span><span class="nav">↻</span><div id="fb-url"><span class="lock">🔒︎</span><span class="host"></span><span class="rest"></span></div><span class="nav">⋮</span><div id="fb-ext" class="on" title="TabulaPix"><img src="${icon}"></div></div>`),
+    el(`<div id="fb-bar" class="fb"><span class="nav">←</span><span class="nav">→</span><span class="nav">↻</span><div id="fb-url"><span class="fb-lock">🔒︎</span><span class="host"></span><span class="rest"></span></div><span class="nav">⋮</span><div id="fb-ext" class="on" title="TabulaPix"><img src="${icon}"></div></div>`),
     el(`<div id="fb-side" class="fb"><img src="${icon}">TabulaPix<span class="x">×</span></div>`),
     el(`<div id="fb-page" class="fb"></div>`),
     el(`<div id="fb-perm" class="fb"><h3></h3><p></p><div class="b"><button class="no"></button><button class="ok"></button></div></div>`),
@@ -192,11 +204,12 @@ function buildBrowser(T) {
     for (const t of order) {
       if (grouped && t.group && t.group.id !== lastG) strip.append(el(`<span class="fb-grp" style="background:${t.group.hex}">${t.group.name}</span>`));
       lastG = grouped && t.group ? t.group.id : null;
-      const n = el(`<div class="fb-tab${t.active ? ' active' : ''}${t.fresh ? ' new' : ''}${grouped && t.group ? ' g' : ''}" data-tab="${t.id}" style="${grouped && t.group ? '--g:' + t.group.hex : ''}"><span class="fav" style="background:${t.color}">${t.title[0]}</span><span class="ttl">${t.title}</span><span class="x">×</span></div>`);
+      const n = el(`<div class="fb-tab${t.active ? ' active' : ''}${t.fresh ? ' new' : ''}${grouped && t.group ? ' g' : ''}" data-tab="${t.id}" style="${grouped && t.group ? '--g:' + t.group.hex : ''}"><span class="fav" style="background:${t.color}">${t.icon ? `<img src="${t.icon}">` : t.title[0]}</span><span class="ttl">${t.title}</span><span class="x">×</span></div>`);
       n.querySelector('.x').addEventListener('click', (e) => { e.stopPropagation(); closeTab(t.id); });
       n.addEventListener('click', () => activate(t.id));
       strip.append(n);
       if (t.fresh) { requestAnimationFrame(() => n.classList.remove('new')); t.fresh = false; }
+      if (t.page) continue; // la vraie page de l'extension
       const s = t.home ? el(`<div class="fb-home">${T.home}</div>`)
         : t.login ? el(`<div class="fb-login"><div class="card"><div class="logo" style="color:${t.color}">${t.title}</div><label>${T.user}</label><div class="in"></div><label>${T.pass}</label><div class="in"></div><div class="btn" style="background:${t.color}">${T.signin}</div><div class="sim">${T.sim}</div></div></div>`)
         : el(`<div class="fb-site${t.active ? ' on' : ''}"></div>`);
@@ -214,8 +227,19 @@ function buildBrowser(T) {
     render();
   }
   let n = 0;
-  tabs.push({ id: ++n, title: T.newTab, url: 'chrome://newtab', host: '', color: '#9AA0A6', active: true, home: true });
+  tabs.push({ id: ++n, title: T.newTab, url: 'chrome://newtab', host: '', color: '#9AA0A6', active: !T.tab, home: true });
+  if (T.tab) tabs.push({ id: ++n, title: T.tab.title || document.title, url: location.href, color: 'transparent', icon: icon, active: true, page: true });
   render();
+  if (T.tab) { // la page de l'extension est la page de l'onglet : pas de faux site par-dessus
+    page.innerHTML = '';
+    document.getElementById('fb-ext').classList.remove('on');
+    window.__fbPanelEdge = Infinity;
+    for (const id of ['fb-tip', 'fb-hl', 'fb-cur']) document.getElementById(id).setAttribute('popover', 'manual');
+    const top = () => { for (const id of ['fb-hl', 'fb-tip', 'fb-cur']) { const e = document.getElementById(id); if (e.matches(':popover-open')) e.hidePopover(); e.showPopover(); } };
+    top(); window.__fbTop = top;
+    // une fenêtre modale s'ouvre : bulle, cadre et curseur repassent au-dessus
+    new MutationObserver((ms) => { if (ms.some((m) => m.target.tagName === 'DIALOG' && m.target.open)) top(); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+  }
   const agencyOf = (url) => { try { const h = new URL(url).hostname; const opts = (typeof cachedOptions !== 'undefined' && cachedOptions) || {}; return (typeof ALL !== 'undefined' ? ALL : []).find((a) => hostOf(a.url, opts) === h); } catch (_) { return null; } };
   chrome.tabs.onCreated.addListener((tab) => {
     const url = tab.pendingUrl || tab.url || '';
@@ -277,7 +301,8 @@ function buildBrowser(T) {
       else {
         const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
         let place = cfg.place === 'auto' ? (r.left > 900 ? 'left' : 'right') : cfg.place, x, y;
-        if (place === 'left') { x = Math.min(r.left, r.left > 900 ? 944 : r.left) - w - (de.classList.contains('fb-phone') ? 12 : 18); y = Math.min(Math.max(r.top + r.height / 2 - 28, 96), 712 - h); }
+        const edge = window.__fbPanelEdge ?? 944; // bord gauche de la colonne
+        if (place === 'left') { x = Math.min(r.left, r.left > 900 ? edge : r.left) - w - (de.classList.contains('fb-phone') ? 12 : 18); y = Math.min(Math.max(r.top + r.height / 2 - 28, 96), 712 - h); }
         else if (place === 'right') { x = r.right + 18; y = Math.min(Math.max(r.top + r.height / 2 - 28, 96), 712 - h); }
         else if (place === 'below') { x = Math.min(Math.max(r.left + r.width / 2 - 40, 12), 1268 - w); y = r.bottom + 14; }
         else { x = Math.min(Math.max(r.left + r.width / 2 - 40, 12), 1268 - w); y = r.top - h - 14; }

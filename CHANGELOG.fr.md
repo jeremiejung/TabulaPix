@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Carnet de photographes : un second double-clic sur la même fiche ou son point (ou Entrée de nouveau) recule pour montrer ensemble le lieu cherché et le photographe, avec la ligne. Si la carte a bougé entre-temps, il zoome de nouveau.
+
 ## 4.0.1 — 24 décembre 2026 (Chrome Web Store)
 
 - Carnet de photographes : chaque fiche montre d'abord le lieu, avec à droite la distance et **Itinéraire** ; le partage et **Modifier** passent dessous. Ces boutons sont discrets et s'affirment au survol. Un clic (ou Entrée) sur une fiche ou son point la sélectionne : elle se détache de la liste, plus claire et cernée d'un trait, son point reste rouge sur la carte, avec la ligne et la distance jusqu'au lieu cherché, et la carte cadre la fiche et ce lieu ensemble ; un nouveau clic, un clic sur la carte ou Échap la désélectionne. Un double-clic sur une fiche ou son point (ou Entrée sur une fiche sélectionnée) zoome sur sa ville. Une fiche sans lieu affiche « Aucun lieu ». Les onglets Contacts, Réseaux et Notes ajoutent leur mot à leur icône sur chaque fiche où ils tiennent sans couper le nom, en icônes seules sinon. Dans l'en-tête de la liste, un filet sépare **Sélectionner** de **+ Ajouter une fiche**.

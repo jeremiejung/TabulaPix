@@ -1,6 +1,6 @@
 // Prise en main : chaque vidéo montre son image d'aperçu et un bouton « Regarder » ;
 // les contrôles du navigateur n'apparaissent qu'au lancement. La vidéo lancée passe en
-// grand, en tête ; les deux autres passent dessous en fiches compactes, dans l'ordre (View
+// grand, en tête ; les autres passent dessous en fiches compactes, dans l'ordre (View
 // Transitions quand Chrome les connaît).
 // À la fin, un écran de fin propose d'installer l'extension et la vidéo suivante.
 // En thème sombre, la version sombre de chaque vidéo est utilisée ; sur petit écran, la version téléphone.

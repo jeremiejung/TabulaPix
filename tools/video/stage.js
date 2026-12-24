@@ -7,6 +7,10 @@ const { artSVG } = require('./art.js');
 const { render, renderPhone } = require('./montage.js');
 const EXT = path.resolve(__dirname, '../../extension');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Horloge du tournage : le temps passé hors caméra (S.cut) est retiré, la vidéo enchaîne sans arrêt sur image.
+const now = (S) => Date.now() / 1000 - (S.shift || 0);
+// Faux navigateur injecté dans la page de l'extension (popup.html, ou une page en onglet comme carnet.html).
+async function inject(p, T) { await p.evaluate(`window.artSVG = ${artSVG.toString()}; (${buildBrowser.toString()})(${JSON.stringify(T)})`); }
 
 async function launch({ lang, storage = {}, out, T, prep }) {
   const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, colorScheme: T.dark ? 'dark' : 'light', viewport: { width: 1280, height: 720 }, args: ['--force-device-scale-factor=1.5', `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
@@ -17,7 +21,7 @@ async function launch({ lang, storage = {}, out, T, prep }) {
   if (prep) await new Promise((r) => setTimeout(r, 200));
   const p = await ctx.newPage();
   await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li');
-  await p.evaluate(`window.artSVG = ${artSVG.toString()}; (${buildBrowser.toString()})(${JSON.stringify(T)})`);
+  await inject(p, T);
   await sleep(300);
   fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
   const cdp = await ctx.newCDPSession(p);
@@ -25,12 +29,14 @@ async function launch({ lang, storage = {}, out, T, prep }) {
   cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
     const f = path.join(out, `f${String(frames.length).padStart(5, '0')}.jpg`);
     fs.writeFileSync(f, Buffer.from(data, 'base64'));
-    frames.push({ f, t: metadata.timestamp });
+    frames.push({ f, t: metadata.timestamp - (S.shift || 0) });
     cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
   });
   const S = { ctx, sw, id, p, frames, out, lang, cam: [], sections: [], zoomOn: false, pendingOff: null, phone: [] };
   S.start = () => cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 1920, maxHeight: 1080 });
   S.stop = () => cdp.send('Page.stopScreencast');
+  // Coupe : la caméra s'arrête pendant fn (changement de page, préparation), puis reprend ; le temps coupé ne compte pas.
+  S.cut = async (fn) => { await S.stop(); await sleep(150); const a = Date.now() / 1000; await fn(); S.shift = (S.shift || 0) + Date.now() / 1000 - a; await S.start(); await sleep(200); };
   return S;
 }
 
@@ -38,7 +44,17 @@ async function launch({ lang, storage = {}, out, T, prep }) {
 async function rect(S, sel) {
   const r0 = await S.p.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, inBody: document.body.contains(e) }; }, sel);
   if (!r0) throw new Error('introuvable : ' + sel);
-  if (r0.inBody && (r0.y < 205 || r0.y + r0.h > 700)) {
+  if (S.tabPage) { // page en onglet (carnet) : la colonne qui défile amène l'élément juste sous son en-tête collant
+    const moved = await S.p.evaluate((sel) => {
+      const e = document.querySelector(sel); if (e.closest('dialog, #fb-perm, #fb-tabs, #fb-bar')) return false;
+      let sc = e.parentElement; while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+      if (!sc || sc === document.body) return false;
+      const r = e.getBoundingClientRect(), c = sc.getBoundingClientRect(), top = c.top + (sc.querySelector('.pix-sticky') ? sc.querySelector('.pix-sticky').offsetHeight : 0);
+      if (r.top >= top + 4 && r.bottom <= c.bottom - 4) return false;
+      sc.scrollTo({ top: sc.scrollTop + r.top - top - 12, behavior: 'smooth' }); window.__fbSc = sc; return true;
+    }, sel);
+    if (moved) { let last = -1; for (let i = 0; i < 40; i++) { await sleep(120); const y = await S.p.evaluate(() => window.__fbSc.scrollTop); if (y === last) break; last = y; } await sleep(150); }
+  } else if (r0.inBody && (r0.y < 205 || r0.y + r0.h > 700)) {
     // défilement doux ; tout en haut plutôt qu'à moitié (l'en-tête collant mordrait sur la liste)
     await S.p.evaluate((sel) => { const e = document.querySelector(sel), b = document.body, r = e.getBoundingClientRect(); let top = b.scrollTop + r.top - 330; if (top < 240) top = 0; b.scrollTo({ top, behavior: 'smooth' }); }, sel);
     // attendre la fin du défilement doux (position stable)
@@ -88,7 +104,7 @@ async function phoneCam(S, sel) {
     const ban = document.getElementById('fb-banner');
     return { tip: tip && tip.classList.contains('on') ? box(tip) : null, tgt: sel ? box(document.querySelector(sel)) : null, ban: ban && getComputedStyle(ban).opacity > 0.5 ? box(ban) : null, W: innerWidth, H: innerHeight };
   }, sel);
-  if (k.tip || k.tgt) S.phone.push({ t: Date.now() / 1000, ...k });
+  if (k.tip || k.tgt) S.phone.push({ t: now(S), ...k });
 }
 async function untip(S) {
   const shown = await S.p.evaluate(() => { const on = document.getElementById('fb-tip').classList.contains('on'); window.__fbTip = null; document.getElementById('fb-tip').classList.remove('on'); document.getElementById('fb-hl').style.opacity = 0; return on; });
@@ -96,7 +112,7 @@ async function untip(S) {
 }
 async function title(S, c, ms = 5200) {
   flushZoomOut(S);
-  S.phone.push({ t: Date.now() / 1000, center: true, W: 1280, H: 720 }); // titre plein écran : fenêtre au centre
+  S.phone.push({ t: now(S), center: true, W: 1280, H: 720 }); // titre plein écran : fenêtre au centre
   await S.p.evaluate((c) => { const t = document.getElementById('fb-title'); t.querySelector('.k').textContent = c.k; t.querySelector('.h').textContent = c.h; t.querySelector('.t').textContent = c.t; t.classList.add('on'); }, c);
   await sleep(ms);
   await S.p.evaluate(() => document.getElementById('fb-title').classList.remove('on'));
@@ -137,7 +153,7 @@ async function camera(S, sel) {
     const vx = Math.min(Math.max(last.cx * box.W - vw / 2, 0), box.W - vw), vy = Math.min(Math.max(last.cy * box.H - vh / 2, 0), box.H - vh);
     if (box.x0 - 20 >= vx && box.x1 + 20 <= vx + vw && box.y0 - 20 >= vy && box.y1 + 20 <= vy + vh) return;
   }
-  S.cam.push({ t: Date.now() / 1000, z, cx, cy });
+  S.cam.push({ t: now(S), z, cx, cy });
 }
 // Fin de zoom différée : si un nouveau passage zoomé suit de près (6 s, sans bulle hors zoom
 // entre les deux), la caméra reste zoomée au lieu de dé-zoomer puis re-zoomer.
@@ -149,14 +165,14 @@ function flushZoomOut(S) {
 async function zoom(S, on) {
   S.zoomOn = on;
   if (on) {
-    if (S.pendingOff != null && Date.now() / 1000 - S.pendingOff > 6) flushZoomOut(S);
+    if (S.pendingOff != null && now(S) - S.pendingOff > 6) flushZoomOut(S);
     S.pendingOff = null;
     await camera(S, null); // cadre sur la bulle affichée, s'il y en a une
-  } else S.pendingOff = Date.now() / 1000;
+  } else S.pendingOff = now(S);
   await sleep(300);
 }
 // Étapes de la vidéo, pour la barre de progression ajoutée au montage.
-function section(S, title) { S.sections.push({ t: Date.now() / 1000, title }); }
+function section(S, title) { S.sections.push({ t: now(S), title }); }
 // Barre de progression : une image par étape en cours (noms et filets), dessinée dans Chromium
 // avec la police du site ; le remplissage du filet de l'étape en cours est fait au montage.
 async function bars(S, dark, phone = false) {
@@ -263,4 +279,4 @@ async function drag(S, from, to, { dy = 0.5 } = {}) {
   await S.p.evaluate(() => { document.getElementById('fb-ghost').remove(); document.getElementById('fb-cur').style.transition = ''; });
   await sleep(700);
 }
-module.exports = { renderPhone, banner, zoom, section, bars, drag, choose, launch, rect, point, click, type, tip, untip, title, read, mark, sleep, render };
+module.exports = { inject, now, renderPhone, banner, zoom, section, bars, drag, choose, launch, rect, point, click, type, tip, untip, title, read, mark, sleep, render };

@@ -4,6 +4,8 @@
 //   sa capitale), jamais plus près que la vue de ville (zoom 10).
 // - Double-clic sur la fiche ou sur un marqueur : zoom 12 sur le lieu (celui du marqueur, sinon le plus proche du départ),
 //   la fiche reste choisie ; sur un marqueur, pas le zoom de la carte. Infobulle du marqueur : « Double-clic pour zoomer ».
+// - Aller-retour : un nouveau double-clic (ou Entrée) sur la même fiche, carte inchangée depuis le zoom, revient au cadrage
+//   du départ et du lieu, avec le trait ; si la carte a bougé entre-temps, il zoome de nouveau.
 // - Clavier : Entrée sur l'onglet du nom d'une fiche choisie zoome ; Échap relâche.
 // - Mouvement réduit : la carte saute (aucune animation de zoom ni de glissement).
 const { check, PNG, launch } = require('./helpers');
@@ -90,6 +92,17 @@ const T = { timeout: 15000 };
   let c = await p.evaluate(() => ({ z: map.getZoom(), c: map.getCenter(), chosen: [...document.querySelectorAll('#people li.chosen')].map((li) => li.dataset.id), sel: String(getSelection()) }));
   check('double-clic sur une fiche : zoom 12 sur Lyon, la fiche choisie', c.z === 12 && Math.abs(c.c.lat - 45.76) < 0.02 && Math.abs(c.c.lng - 4.83) < 0.02 && c.chosen.join() === ids.a, JSON.stringify(c));
   check('double-clic sur une fiche : aucun mot sélectionné', c.sel === '', JSON.stringify(c));
+  // Aller-retour : second double-clic, carte inchangée → retour au cadrage du départ et de Lyon, la fiche choisie.
+  await p.dblclick(`${card(ids.a)} .card-body`); await away(); await settle();
+  v = await view([ORIGIN, LYON]);
+  check('second double-clic, carte inchangée : retour au départ et au lieu (zoom ≤ 10), la fiche choisie', v.inside.every(Boolean) && v.z <= 10 && v.chosen.join() === ids.a, JSON.stringify(v));
+  await p.dblclick(`${card(ids.a)} .card-body`); await away(); await settle();
+  check('troisième double-clic : de nouveau le zoom 12', (await p.evaluate(() => map.getZoom())) === 12);
+  // Carte déplacée après le zoom : le double-clic zoome de nouveau au lieu de reculer.
+  await p.evaluate(() => map.panBy([120, 0], { animate: false }));
+  await p.dblclick(`${card(ids.a)} .card-body`); await away(); await settle();
+  c = await p.evaluate(() => ({ z: map.getZoom(), c: map.getCenter() }));
+  check('carte déplacée après le zoom : le double-clic zoome de nouveau sur Lyon', c.z === 12 && Math.abs(c.c.lat - 45.76) < 0.02 && Math.abs(c.c.lng - 4.83) < 0.02, JSON.stringify(c));
   // Fiche déjà choisie : le double-clic la laisse choisie.
   await far();
   await p.dblclick(`${card(ids.a)} .card-body`); await away(); await settle();
@@ -111,6 +124,12 @@ const T = { timeout: 15000 };
   c = await p.evaluate(() => ({ z: map.getZoom(), c: map.getCenter(), dbl: window.__mapDbl, chosen: [...document.querySelectorAll('#people li.chosen')].map((li) => li.dataset.id) }));
   check('double-clic sur un marqueur : zoom 12 sur son lieu (Paris), la fiche choisie', c.z === 12 && Math.abs(c.c.lat - 48.86) < 0.02 && Math.abs(c.c.lng - 2.35) < 0.02 && c.chosen.join() === ids.a, JSON.stringify(c));
   check('double-clic sur un marqueur : pas le zoom de la carte', c.dbl === 0, JSON.stringify(c));
+  // Second double-clic sur le même marqueur : retour au cadrage (départ et lieu le plus proche), pas le zoom de la carte.
+  const paris2 = await p.evaluate((x) => { const el = [...document.querySelectorAll(`#map .pin[data-id="${x}"]`)].find((e) => /Paris/.test(e.getAttribute('aria-label'))); const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, ids.a);
+  await p.mouse.dblclick(paris2.x, paris2.y); await away(); await settle();
+  v = await view([ORIGIN, LYON]);
+  c = await p.evaluate(() => ({ dbl: window.__mapDbl }));
+  check('second double-clic sur le marqueur : retour au départ et au lieu, pas le zoom de la carte', v.inside.every(Boolean) && v.z <= 10 && c.dbl === 0, JSON.stringify([v, c]));
   // Ailleurs sur la carte, le double-clic garde le zoom de la carte.
   await p.evaluate(() => map.setView([47, 4], 6, { animate: false }));
   await p.mouse.dblclick(1000, 300); await settle();
@@ -124,6 +143,9 @@ const T = { timeout: 15000 };
   await p.keyboard.press('Enter'); await settle();
   c = await p.evaluate(() => ({ z: map.getZoom(), c: map.getCenter(), chosen: [...document.querySelectorAll('#people li.chosen')].map((li) => li.dataset.id) }));
   check('Entrée sur la fiche choisie : zoom 12 sur son lieu, toujours choisie', c.z === 12 && Math.abs(c.c.lat - 45.19) < 0.02 && c.chosen.join() === ids.b, JSON.stringify(c));
+  await p.keyboard.press('Enter'); await settle();
+  v = await view([ORIGIN, GRENOBLE]);
+  check('Entrée une nouvelle fois : retour au départ et au lieu, toujours choisie', v.inside.every(Boolean) && v.z <= 10 && v.chosen.join() === ids.b, JSON.stringify(v));
   await p.keyboard.press('Escape');
   check('Échap : plus de fiche choisie', !(await p.$$('#people li.chosen')).length);
   // Un clic simple sur une fiche choisie la relâche toujours.
