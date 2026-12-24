@@ -1046,7 +1046,11 @@ function frame(pls, near, animate) {
 }
 // Zoom sur un lieu de la fiche (double-clic sur la fiche ou un marqueur, Entrée sur une fiche choisie) : vue rapprochée
 // de ville (pays entier : de pays), la fiche choisie. Le lieu : celui du marqueur, sinon le plus proche du départ,
-// sinon le principal.
+// sinon le principal. Aller-retour : refait sur la même fiche et le même lieu alors que la carte n'a pas bougé depuis,
+// le geste recule au cadrage d'un simple clic (le départ et le lieu, avec le trait ; sans départ, les lieux de la fiche).
+let zoomed = null; // { id, lat, lon, z } : la vue rapprochée en cours, tant que la carte n'a pas bougé
+const stillZoomed = (id, pl) => zoomed && zoomed.id === id && zoomed.lat === pl.lat && zoomed.lon === pl.lon &&
+  map.getZoom() === zoomed.z && map.latLngToContainerPoint([pl.lat, pl.lon]).distanceTo(map.latLngToContainerPoint(map.getCenter())) < 2;
 function zoomTo(id, pl) {
   const p = people.find((x) => x.id === id);
   if (!p || editing || !map) return;
@@ -1055,7 +1059,15 @@ function zoomTo(id, pl) {
   if (!pl) return;
   if (mapHidden()) { mapOff = false; placeMap(); }
   const animate = !still();
-  afterZoomAnim(() => map.setView([pl.lat, pl.lon], pl.whole ? ZOOM_CLOSE_COUNTRY : ZOOM_CLOSE, { animate }), animate);
+  if (stillZoomed(id, pl)) {
+    zoomed = null;
+    const pls = placesOf(p).filter(hasCoords);
+    afterZoomAnim(() => frame(pls, origin && nearOf.get(id), animate), animate);
+  } else {
+    const z = pl.whole ? ZOOM_CLOSE_COUNTRY : ZOOM_CLOSE;
+    zoomed = { id, lat: pl.lat, lon: pl.lon, z };
+    afterZoomAnim(() => map.setView([pl.lat, pl.lon], z, { animate }), animate);
+  }
   if (narrowMq.matches) $("map").scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" });
 }
 
@@ -1068,7 +1080,8 @@ function newPin(p, pl, name, inert, cls, title) {
   if (!inert) {
     // Clic : la fiche est choisie, montrée dans la liste et cadrée sur la carte, jamais ouverte en modification ; le
     // second clic d'un double-clic ne refait rien. Double-clic : zoom sur ce lieu (pas le zoom de la carte).
-    m.on("click", (e) => { if (e.originalEvent && e.originalEvent.detail > 1) return; choose(p.id); focusRow(p.id); showOnMap(p.id); });
+    // Marqueur déjà en vue rapprochée : le clic ne recadre pas (sinon le double-clic de retour tomberait à côté).
+    m.on("click", (e) => { if (e.originalEvent && e.originalEvent.detail > 1) return; choose(p.id); focusRow(p.id); if (!stillZoomed(p.id, pl)) showOnMap(p.id); });
     m.on("dblclick", (e) => { if (e.originalEvent) L.DomEvent.stop(e.originalEvent); zoomTo(p.id, pl); });
   }
   const el = m.getElement();
