@@ -10,7 +10,7 @@ Cinq vidéos, en français et en anglais :
 | `organize` | Première utilisation 2/2 : dossiers (glisser une agence dedans), modifier, masquer, supprimer, sélections |
 | `daily` | Au quotidien : choisir les agences, lancer la recherche (groupes d'onglets), partager des agences avec un collègue |
 | `carnet` | Carnet de photographes, en six étapes : l'activer (Options, autorisation de la carte, bouton « Photographes » de la petite fenêtre ; une bulle cite le clic droit sur l'icône et « Ouvrir le carnet » des Options ; phrase secrète, le carnet est vide), importer des contacts (un fichier .vcf de 8 contacts déposé sur la page, aperçu avec une ville trouvée dans les notes), créer une fiche (« + Ajouter une fiche »), modifier une fiche (« + Ajouter un lieu », une note, montrée dans l'onglet Notes), retrouver un photographe près d'une ville (trait, zoom, itinéraire, onglets Contacts et Réseaux), partager des fiches (code, menu, sélection, code reçu d'un collègue), verrouiller |
-| `promo` | Présentation pour le Chrome Web Store (environ 30 s) : une sélection, une recherche, les onglets en groupes |
+| `promo` | Présentation pour le Chrome Web Store (environ 35 s) : une sélection, une recherche, les onglets en groupes, puis le carnet (bouton « Photographes » de la petite fenêtre ; carnet créé et rempli hors caméra, fiches fictives ; une ville tapée, la fiche la plus proche et son trait sur la carte) |
 
 ## Fabriquer une vidéo
 

@@ -444,31 +444,67 @@ const PREP_ORG = (lang) => chrome.storage.local.set({
     { id: 'custom-exemple02', name: lang === 'fr' ? 'Archives Exemple' : 'Example Archives', url: 'https://archives.exemple.org/catalogue', fill: { input: 'input[name="q"]', submit: 'button[type="submit"]' } },
   ],
 });
-// Vidéo de présentation (Chrome Web Store) : ~30 s, sans sections, le résultat avant tout.
+// Vidéo de présentation (Chrome Web Store) : ~35 s, sans sections, le résultat avant tout. Les agences (sélection,
+// mots-clés, onglets en groupes), puis le carnet : le bouton « Photographes » de la petite fenêtre, une coupe (carnet
+// créé et rempli hors caméra, fiches fictives autour de Strasbourg), une ville tapée, la fiche la plus proche et son trait.
 const PROMO = async (S) => {
   await S.p.evaluate(() => { document.documentElement.classList.remove('fb-closed'); document.getElementById('fb-ext').classList.add('on'); });
-  await st.title(S, L({ fr: { k: 'TabulaPix', h: 'Une recherche, toutes vos agences photo', t: 'Une extension pour Chrome.' }, en: { k: 'TabulaPix', h: 'One search, all your photo agencies', t: 'An extension for Chrome.' } }), 3400);
+  await st.title(S, L({ fr: { k: 'TabulaPix', h: 'Une recherche, toutes vos agences photo', t: 'Une extension pour Chrome.' }, en: { k: 'TabulaPix', h: 'One search, all your photo agencies', t: 'An extension for Chrome.' } }), 2600);
   const say1 = (fr, en) => { const c = L({ fr, en }); return { k: '', h: c[0], t: c[1] }; };
   const NS = L({ fr: 'Forfait', en: 'Plan' });
   const pill = await st.mark(S, 'pill', eval(`() => [...document.querySelectorAll('.sel-pill')].find((b) => b.textContent.trim() === ${JSON.stringify(NS)})`));
   let c = say1(['Choisissez vos agences', 'Une à une, ou d’un clic avec une sélection.'], ['Pick your agencies', 'One by one, or in one click with a selection.']);
   await st.zoom(S, true); // zoom léger sur la sélection et le champ des mots-clés
-  await st.tip(S, pill, c); await st.click(S, pill); await sleep(1900);
+  await st.tip(S, pill, c); await st.click(S, pill); await sleep(1300);
   c = say1(['Tapez vos mots-clés une seule fois', 'Puis Entrée.'], ['Type your keywords once', 'Then Enter.']);
-  await st.tip(S, '#q', c); await st.type(S, '#q', KW); await sleep(300); await st.zoom(S, false); await S.p.keyboard.press('Enter'); await st.untip(S); await sleep(2600);
+  await st.tip(S, '#q', c); await st.type(S, '#q', KW); await sleep(200); await st.zoom(S, false); await S.p.keyboard.press('Enter'); await st.untip(S); await sleep(1900);
   c = say1(['Chaque agence s’ouvre sur ses résultats', 'Rangées en groupes, un par dossier.'], ['Each agency opens on its results', 'Sorted into groups, one per folder.']);
-  await st.tip(S, '.fb-grp', c, { place: 'below' }); await sleep(3000);
+  await st.tip(S, '.fb-grp', c, { place: 'below' }); await sleep(2300);
   const tabSel = async (i) => `.fb-tab[data-tab="${await S.p.evaluate((i) => document.querySelectorAll('.fb-tab')[i].dataset.tab, i)}"]`;
   c = say1(['Passez de l’une à l’autre', 'Les photos sont déjà là.'], ['Go from one to the next', 'The photos are already there.']);
   const n = await S.p.evaluate(() => document.querySelectorAll('.fb-tab').length);
-  const t1 = await tabSel(Math.min(2, n - 1)); await st.tip(S, t1, c, { place: 'below' }); await st.click(S, t1); await sleep(900);
-  for (const i of [5, 8]) { if (i < n) { await st.click(S, await tabSel(i)); await sleep(900); } }
-  await sleep(600); await st.untip(S);
+  const t1 = await tabSel(Math.min(2, n - 1)); await st.tip(S, t1, c, { place: 'below' }); await st.click(S, t1); await sleep(650);
+  for (const i of [5, 8]) { if (i < n) { await st.click(S, await tabSel(i)); await sleep(650); } }
+  await sleep(200); await st.untip(S);
+  // Le carnet : la petite fenêtre, son bouton « Photographes », puis l'onglet du carnet (coupe)
+  if (await S.p.evaluate(() => document.documentElement.classList.contains('fb-closed'))) { await st.click(S, '#fb-ext'); await sleep(800); }
+  await st.click(S, '#carnetBtn'); await sleep(250);
+  await promoCarnet(S);
+  c = say1(['Et vos photographes, au plus près', ''], ['And your photographers, nearest first', '']);
+  await st.tip(S, '#where', c, { place: 'right' });
+  await st.click(S, '#where'); await S.p.keyboard.type('Strasb', { delay: 40 }); await sleep(300);
+  await st.click(S, '#placeList li'); await S.p.evaluate(() => document.activeElement.blur()); await sleep(700);
+  const first = await S.p.evaluate(() => `#people > li[data-id="${document.querySelector('#people > li[data-id]').dataset.id}"]`);
+  await st.click(S, `${first} button.tab.who`); // la plus proche : choisie, son trait rouge depuis Strasbourg
+  await sleep(2400); await st.untip(S); await sleep(400);
   // Titre final : il reste à l'écran jusqu'à la fin (dernière image tenue 3,5 s au montage).
-  const end = L({ fr: { k: 'TabulaPix', h: 'Une recherche, toutes vos agences', t: 'Gratuit et open source · tabulapix.com' }, en: { k: 'TabulaPix', h: 'One search, all your agencies', t: 'Free and open source · tabulapix.com' } });
-  await S.p.evaluate((c) => { const t = document.getElementById('fb-title'); t.querySelector('.k').textContent = c.k; t.querySelector('.h').textContent = c.h; t.querySelector('.t').textContent = c.t; t.classList.add('on'); }, end);
+  const end = L({ fr: { k: 'TabulaPix', h: 'Une recherche, toutes vos agences', t: 'Et un carnet de photographes · Gratuit et open source · tabulapix.com' }, en: { k: 'TabulaPix', h: 'One search, all your agencies', t: 'And a photographer address book · Free and open source · tabulapix.com' } });
+  await S.p.evaluate((c) => { const t = document.getElementById('fb-title'); t.style.zIndex = 5000; t.querySelector('.k').textContent = c.k; t.querySelector('.h').textContent = c.h; t.querySelector('.t').textContent = c.t; t.querySelector('.t').style.maxWidth = 'none'; document.getElementById('fb-cur').style.opacity = 0; t.classList.add('on'); }, end);
   await sleep(1200); S.tail = 3.5;
 };
+// Promo : l'onglet du carnet (coupe), avec les onglets d'agences déjà ouverts ; carnet créé et rempli hors caméra.
+const promoCarnet = async (S) => S.cut(async () => {
+  const granted = await S.p.evaluate(() => [...window.__fbGrantedSet, CARNET_TILES_ORIGIN]);
+  const keep = await S.p.evaluate(() => window.__fb.tabs.filter((t) => !t.home && !t.page).map(({ realId, active, fresh, ...t }) => t));
+  await S.p.goto(`chrome-extension://${S.id}/carnet.html`); await S.p.waitForSelector('#lockView:not([hidden])');
+  await S.p.evaluate((g) => { window.__fbGranted = g; }, granted);
+  await S.p.evaluate(async (list) => {
+    const pass = 'promo cerises juillet';
+    document.getElementById('pass1').value = pass; document.getElementById('pass2').value = pass;
+    document.getElementById('lockGo').click();
+    for (let i = 0; i < 300 && document.body.classList.contains('locked'); i++) await new Promise((r) => setTimeout(r, 100));
+    for (const p of list) await Carnet.save(p);
+    people = Carnet.list(); render();
+    map.fitBounds(L.latLngBounds(people.flatMap((p) => p.places.map((pl) => [pl.lat, pl.lon]))), { padding: [60, 60], animate: false }); // la carte sur les fiches, pas sur l'Europe
+  }, PROMO_PEOPLE());
+  await S.p.waitForSelector('body:not(.locked)');
+  await st.inject(S.p, { ...T, tab: { keep } });
+  S.tabPage = true;
+  await S.p.evaluate(() => { const c = document.getElementById('fb-cur'); c.style.left = '1150px'; c.style.top = '20px'; checkTilesPermission(); });
+  await sleep(1500);
+});
+// Fiches fictives de la promo (celles des captures du Chrome Web Store sans Lyon, trop loin pour la carte, et une à Haguenau, la plus proche de Strasbourg).
+const PROMO_PEOPLE = () => require('../../store/visuels/capture.js').PEOPLE(lang).filter((p) => p.lastName !== 'Kerbrat').concat([{ firstName: 'Ruben', lastName: 'Schaller', email: 'ruben.schaller@example.org', phone: '06 39 98 00 74', places: [{ city: 'Haguenau', country: 'FR', lat: 48.8156, lon: 7.7906 }] }]);
 
 const PREP_PROMO = (lang) => {
   const plain = (f) => AGENCIES.filter((a) => a.folder === f && !needsSiteAccess(a) && !a.defaultHidden);
@@ -476,6 +512,7 @@ const PREP_PROMO = (lang) => {
   return chrome.storage.local.set({
     selections: [{ id: 's-veille', name: lang === 'fr' ? 'Forfait' : 'Plan', agencies: ids }],
     tabGroups: { enabled: true, collapsed: false },
+    carnetEnabled: true, carnetUnit: 'km', // le bouton « Photographes » dans l'en-tête de la petite fenêtre
   });
 };
 
@@ -516,7 +553,7 @@ T.phone = process.env.PHONE === '1'; // PHONE=1 : prise téléphone (4:5), bulle
     }, lang);
     await sleep(800);
   }
-  if (video === 'carnet') { // le bouton Photographes ouvre l'onglet du carnet dans le faux navigateur (toCarnet), pas un vrai onglet
+  if (video === 'carnet' || video === 'promo') { // le bouton Photographes ouvre l'onglet du carnet dans le faux navigateur (toCarnet), pas un vrai onglet
     await S.p.evaluate(() => { openCarnetTab = async () => {}; });
     await require('../../store/visuels/capture.js').osmTiles(S.ctx); // tuiles OpenStreetMap gardées sur le disque, demandées une fois sinon
   }

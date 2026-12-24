@@ -25,6 +25,7 @@ function buildBrowser(T) {
   #fb-tabs .dots { position: absolute; left: 14px; top: 15px; display: flex; gap: 8px; }
   #fb-tabs .dots i { width: 12px; height: 12px; border-radius: 50%; background: #F25F58; } #fb-tabs .dots i:nth-child(2) { background: #FBBE2E; } #fb-tabs .dots i:nth-child(3) { background: #3BC840; }
   .fb-tab { position: relative; height: 34px; width: 190px; flex: 0 1 190px; min-width: 90px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; border-radius: 9px 9px 0 0; font-size: 12.5px; color: #3C4043; white-space: nowrap; overflow: hidden; transition: flex-basis .3s ease, opacity .3s ease, transform .3s ease; }
+  html.fb-tabpage .fb-tab { min-width: 58px; } /* page en onglet après d'autres onglets (promo) : elle reste dans la barre */
   .fb-tab.new { opacity: 0; transform: translateY(6px); }
   .fb-tab:not(.active)::after { content: ""; position: absolute; right: 0; top: 9px; height: 16px; width: 1px; background: #9AA0A6; }
   .fb-tab.active { background: #fff; color: #202124; }
@@ -228,6 +229,7 @@ function buildBrowser(T) {
   }
   let n = 0;
   tabs.push({ id: ++n, title: T.newTab, url: 'chrome://newtab', host: '', color: '#9AA0A6', active: !T.tab, home: true });
+  if (T.tab && T.tab.keep) for (const k of T.tab.keep) tabs.push({ ...k, id: ++n, active: false, fresh: false }); // onglets d'avant la coupe (promo : les agences ouvertes)
   if (T.tab) tabs.push({ id: ++n, title: T.tab.title || document.title, url: location.href, color: 'transparent', icon: icon, active: true, page: true });
   render();
   if (T.tab) { // la page de l'extension est la page de l'onglet : pas de faux site par-dessus
