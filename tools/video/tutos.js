@@ -1,4 +1,4 @@
-// Tutoriels en sections, dans un faux navigateur : node tools/video/tutos.js setup|organize|daily|promo fr|en sortie.mp4
+// Tutoriels en sections, dans un faux navigateur : node tools/video/tutos.js setup|organize|daily|carnet|promo fr|en sortie.mp4
 const st = require('./stage.js');
 const fs = require('fs'), path = require('path');
 const [video, lang, outFile] = process.argv.slice(2);
@@ -240,6 +240,147 @@ const DAILY = async (S) => {
   await st.title(S, L({ fr: { k: '', h: 'Bonnes recherches !', t: 'Plus d’aide sur tabulapix.com.' }, en: { k: '', h: 'Happy searching!', t: 'More help at tabulapix.com.' } }), 3200);
 };
 
+// Carnet de photographes : l'activer (Options, autorisation de la carte, phrase secrète), retrouver un photographe
+// près d'une ville, le remplir (contacts .vcf déposés), partager des fiches. Fiches fictives (store/visuels/capture.js).
+const CARNET = async (S) => {
+  await S.p.evaluate(() => { document.documentElement.classList.remove('fb-closed'); document.getElementById('fb-ext').classList.add('on'); const pin = document.getElementById('pin'); pin.setAttribute('aria-pressed', 'true'); pin.title = pin.ariaLabel = t('main.unpin.title'); }); // Options dans la colonne : bouton colonne enfoncé
+  // 1. Activer
+  await chapter(S, 1, L({ fr: 'Activer le carnet', en: 'Turn on the address book' }));
+  await st.click(S, '#settings'); await sleep(500);
+  await st.zoom(S, true);
+  let c = say(['Cochez « Carnet de photographes »', 'Dans les Options, section Photographes.'], ['Tick “Photographer address book”', 'In the Settings, Photographers section.']);
+  await tipWait(S, '#carnetOn', c); await st.click(S, '#carnetOn'); await sleep(600);
+  c = say(['Autorisez la carte', 'Elle vient d’OpenStreetMap.'], ['Allow the map', 'It comes from OpenStreetMap.']);
+  await tipWait(S, '#fb-perm', c, { place: 'left' }); await st.click(S, '#fb-perm .ok'); await st.untip(S); await sleep(400);
+  await st.click(S, '#carnetOpen'); await st.zoom(S, false); await sleep(200);
+  await toCarnet(S);
+  c = say(['Vos fiches sont chiffrées sur votre ordinateur', 'Sans cette phrase, personne ne peut les lire, vous non plus.'], ['Your entries are encrypted on your computer', 'Without this passphrase, nobody can read them, not even you.']);
+  const PASS = L({ fr: 'les cerises de juillet', en: 'cherries in late july' });
+  await st.tip(S, '#pass1', c, { place: 'right' }); await st.click(S, '#pass1'); await S.p.keyboard.type(PASS, { delay: 40 });
+  await st.click(S, '#pass2'); await S.p.keyboard.type(PASS, { delay: 40 }); await sleep(Math.max(600, st.read(c) - 5200));
+  await st.untip(S); await st.click(S, '#lockGo');
+  await S.p.waitForSelector('body:not(.locked)', { timeout: 30000 }); await sleep(700);
+  // Fiches fictives ajoutées hors caméra ; le code « reçu d'un collègue » contient une fiche de plus.
+  const RCV = await seedCarnet(S);
+  // 2. Retrouver
+  await chapter(S, 2, L({ fr: 'Retrouver un photographe', en: 'Find a photographer' }));
+  c = say(['Tapez une ville', 'Les fiches se rangent de la plus proche à la plus lointaine.'], ['Type a city', 'Entries sort from nearest to farthest.']);
+  await st.tip(S, '#where', c, { place: 'right' }); await st.type(S, '#where', 'Strasbourg'); await sleep(500);
+  await st.click(S, '#placeList li'); await S.p.evaluate(() => document.activeElement.blur()); await sleep(Math.max(1200, st.read(c) - 3500));
+  await st.untip(S);
+  const card = `#people > li[data-id="${await S.p.evaluate(() => people.find((p) => p.lastName === 'Marchetti').id)}"]`;
+  await st.point(S, `${card} .card-body`, { dx: 0.3 }); await sleep(600);
+  c = say(['À vol d’oiseau', 'Survolez une fiche : la distance en ligne droite.'], ['As the crow flies', 'Hover an entry: the straight-line distance.']);
+  await tipWait(S, '#map .crow-km span', c, { place: 'below' });
+  c = say(['Un clic : la fiche choisie', 'La carte cadre le trajet.'], ['One click: the chosen entry', 'The map frames the trip.']);
+  await st.click(S, `${card} .card-body`, { dx: 0.3 }); await sleep(500);
+  await tipWait(S, card, c, { place: 'right' });
+  c = say(['Double-clic : sa ville de près', 'Zoom sur son lieu.'], ['Double-click: its city up close', 'Zoom on its place.']);
+  await st.tip(S, card, c, { place: 'right' }); await sleep(900);
+  await S.p.evaluate(() => { const r = document.querySelector('#fb-cur .r'); r.classList.remove('go'); void r.offsetWidth; r.classList.add('go'); });
+  await S.p.dblclick(`${card} .card-body`, { position: await S.p.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.width * 0.3, y: r.height / 2 }; }, `${card} .card-body`) });
+  await sleep(st.read(c) - 300);
+  c = say(['Le trajet par la route, en un clic', 'Sur openstreetmap.org.'], ['The road route, in one click', 'On openstreetmap.org.']);
+  await st.point(S, `${card} a.route`); await tipWait(S, `${card} a.route`, c, { place: 'right' }); await st.untip(S);
+  // 3. Remplir
+  await chapter(S, 3, L({ fr: 'Remplir le carnet', en: 'Fill the address book' }));
+  c = say(['Déposez vos contacts .vcf', 'Sur la page, depuis votre carnet d’adresses.'], ['Drop your .vcf contacts', 'On the page, from your address book.']);
+  await dropVcf(S, c);
+  c = say(['Une ville trouvée dans les notes', 'Proposée et cochée : décochez-la si elle ne convient pas.'], ['A city found in the notes', 'Suggested and ticked: untick it if it is wrong.']);
+  await tipWait(S, '#vcGuess', c, { place: T.phone ? 'above' : 'right' }); await st.untip(S); // téléphone : la bulle au-dessus, la fenêtre entière à l'image
+  await st.click(S, '#vcAdd'); await sleep(900);
+  // 4. Partager
+  await chapter(S, 4, L({ fr: 'Partager des fiches', en: 'Share entries' }));
+  const one = `#people > li[data-id="${await S.p.evaluate(() => people.find((p) => p.lastName === 'Verdier').id)}"]`;
+  c = say(['Partager une fiche', 'Un clic copie son code.'], ['Share an entry', 'One click copies its code.']);
+  await st.point(S, `${one} .card-body`, { dx: 0.3 }); await st.tip(S, `${one} button.share`, c, { place: 'right' }); await sleep(900);
+  await st.click(S, `${one} button.share`); await sleep(300);
+  c = say(['Code copié', 'À coller dans un message.'], ['Code copied', 'To paste into a message.']);
+  await st.tip(S, '#bookMsg', c, { place: 'right' }); await sleep(1700);
+  await st.click(S, `${one} button.share-more`); await sleep(300);
+  c = say(['Ou chiffré, ou en .vcf', 'Chiffré : phrase envoyée à part. .vcf : pour un carnet d’adresses.'], ['Or encrypted, or as .vcf', 'Encrypted: passphrase sent separately. .vcf: for an address book.']);
+  await tipWait(S, '#shareMenu', c, { place: 'right' }); await st.untip(S); await S.p.keyboard.press('Escape'); await sleep(300);
+  c = say(['Plusieurs fiches', 'Cochez-les, puis « Partager ».'], ['Several entries', 'Tick them, then “Share”.']);
+  await st.tip(S, '#selBtn', c, { place: 'right' }); await st.click(S, '#selBtn'); await sleep(300);
+  for (const name of ['Castagné', 'Lindgren', 'Rouvière']) {
+    const b = `#people > li[data-id="${await S.p.evaluate((n) => people.find((p) => p.lastName === n).id, name)}"] input.pick`;
+    await st.click(S, b);
+  }
+  await st.tip(S, '#selShare', c, { place: 'right' }); await st.click(S, '#selShare'); await sleep(1100);
+  await st.untip(S); await st.click(S, '#selBtn'); await sleep(200);
+  c = say(['Côté collègue', 'Le code se colle dans le champ de recherche.'], ['On your colleague’s side', 'The code goes into the search field.']);
+  await st.tip(S, '#where', c, { place: 'right' }); await st.click(S, '#where'); await S.p.keyboard.press('Control+A'); await sleep(1300);
+  await S.p.keyboard.insertText(RCV); await sleep(800);
+  c = say(['« Ajouter » ne garde que ce qui manque', 'Ici, une fiche nouvelle.'], ['“Add” keeps only what is missing', 'Here, one new entry.']);
+  await tipWait(S, '#imSummary', c, { place: T.phone ? 'above' : 'right' }); await st.untip(S); await st.click(S, '#imAdd'); await sleep(700);
+  c = say(['Réglages › Exporter…', 'Une sauvegarde chiffrée de tout le carnet.'], ['Settings › Export…', 'An encrypted backup of the whole address book.']);
+  await st.click(S, '#setBtn'); await sleep(500);
+  await tipWait(S, '#exportBtn', c, { place: 'left' }); await st.untip(S); await S.p.keyboard.press('Escape'); await sleep(500);
+  c = say(['Verrouiller', 'La phrase secrète sera redemandée.'], ['Lock', 'The passphrase will be asked again.']);
+  await st.tip(S, '#lockNow', c, { place: 'left' }); await sleep(1500); await st.untip(S); await st.click(S, '#lockNow'); await sleep(700);
+  await st.title(S, L({ fr: { k: '', h: 'Vos photographes, à côté de vos agences.', t: 'Plus d’aide sur tabulapix.com.' }, en: { k: '', h: 'Your photographers, next to your agencies.', t: 'More help at tabulapix.com.' } }), 3000);
+};
+// Passage de la colonne à l'onglet du carnet (coupe) : la page de l'extension devient carnet.html, dans le même faux navigateur.
+const toCarnet = async (S) => S.cut(async () => {
+  const granted = await S.p.evaluate(() => [...window.__fbGrantedSet]);
+  await S.p.goto(`chrome-extension://${S.id}/carnet.html`); await S.p.waitForSelector('#lockView:not([hidden])');
+  await S.p.evaluate((g) => { window.__fbGranted = g; }, granted);
+  await st.inject(S.p, { ...T, tab: {} });
+  S.tabPage = true;
+  await S.p.evaluate(() => { const c = document.getElementById('fb-cur'); c.style.left = '1150px'; c.style.top = '20px'; checkTilesPermission(); });
+  await sleep(600);
+});
+// Hors caméra : les 8 fiches autour de Strasbourg, et le code d'un collègue (une fiche absente du carnet, une déjà là).
+const seedCarnet = (S) => {
+  let code;
+  return S.cut(async () => {
+    const { PEOPLE } = require('../../store/visuels/capture.js');
+    const extra = { firstName: 'Jordan', lastName: 'Meyer', email: 'jordan.meyer@example.org', phone: '06 39 98 00 36', places: [{ city: 'Sélestat', country: 'FR', lat: 48.2594, lon: 7.4542 }] };
+    code = await S.p.evaluate(async ([list, extra]) => {
+      for (const p of list) await Carnet.save(p);
+      const j = await Carnet.save(extra);
+      const all = Carnet.list(), jid = (j && j.id) || all.find((p) => p.lastName === 'Meyer').id, tid = all.find((p) => p.lastName === 'Castagné').id;
+      const r = await buildCarnetCode([jid, tid], null);
+      await Carnet.remove(jid);
+      people = Carnet.list(); render();
+      return r.code;
+    }, [PEOPLE(lang), extra]);
+    await sleep(800);
+  }).then(() => code);
+};
+// Glisser un fichier .vcf depuis le bas de l'écran jusque sur la page : faux curseur, étiquette du fichier, puis les
+// événements de glisser-déposer du carnet (dragenter, dragover, drop) avec le fichier.
+const dropVcf = async (S, c) => {
+  const VCF = ['BEGIN:VCARD', 'VERSION:3.0', 'N:Schaller;Ruben;;;', 'FN:Ruben Schaller', 'EMAIL:ruben.schaller@example.org', 'TEL:06 39 98 00 74',
+    `NOTE:${L({ fr: 'Photographe indépendant\\, basé à Haguenau.', en: 'Freelance photographer\\, based in Haguenau.' })}`, 'END:VCARD', ''].join('\r\n');
+  const [x0, y0, x1, y1] = [560, 690, 700, 330];
+  await S.p.evaluate(([x0, y0]) => {
+    const g = document.createElement('div'); g.id = 'fb-ghost'; g.className = 'fb'; g.textContent = 'ruben-schaller.vcf';
+    Object.assign(g.style, { position: 'fixed', left: x0 + 14 + 'px', top: y0 + 10 + 'px', padding: '6px 11px 6px 30px', font: '600 13px Inter, system-ui, sans-serif', color: '#202124', background: '#fff url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M4 1.5h5.5L12.5 4.5V14.5H4z%27 fill=%27%23fff%27 stroke=%27%235F6368%27/%3E%3Cpath d=%27M9.5 1.5V4.5H12.5%27 fill=%27none%27 stroke=%27%235F6368%27/%3E%3C/svg%3E") no-repeat 9px 50% / 16px', border: '1px solid #C7CACF', borderRadius: '6px', boxShadow: '0 6px 18px rgba(0,0,0,.22)', pointerEvents: 'none', zIndex: 98, whiteSpace: 'nowrap' });
+    g.setAttribute('popover', 'manual'); document.documentElement.append(g); g.showPopover(); window.__fbTop();
+    const cur = document.getElementById('fb-cur'); cur.style.left = x0 + 'px'; cur.style.top = y0 + 'px';
+  }, [x0, y0]);
+  await sleep(900);
+  await st.tip(S, '#fb-ghost', c, { place: 'right', hl: false });
+  await S.p.evaluate((vcf) => {
+    const dt = new DataTransfer(); dt.items.add(new File([vcf], 'ruben-schaller.vcf', { type: 'text/vcard' })); window.__fbDT = dt;
+    document.body.dispatchEvent(new DragEvent('dragenter', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    document.getElementById('fb-cur').style.transition = 'none';
+  }, VCF);
+  const N = 45;
+  for (let i = 1; i <= N; i++) {
+    const k = i / N, e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, x = x0 + (x1 - x0) * e, y = y0 + (y1 - y0) * e;
+    await S.p.evaluate(([x, y]) => { const c = document.getElementById('fb-cur'), g = document.getElementById('fb-ghost'); c.style.left = x + 'px'; c.style.top = y + 'px'; g.style.left = x + 14 + 'px'; g.style.top = y + 10 + 'px'; document.body.dispatchEvent(new DragEvent('dragover', { dataTransfer: window.__fbDT, bubbles: true, cancelable: true })); }, [x, y]);
+    await sleep(22);
+  }
+  await sleep(Math.max(900, st.read(c) - 2600)); await st.untip(S);
+  await S.p.evaluate(() => {
+    document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: window.__fbDT, bubbles: true, cancelable: true }));
+    document.getElementById('fb-ghost').remove(); document.getElementById('fb-cur').style.transition = '';
+  });
+  await S.p.waitForSelector('#vcardDialog[open]'); await sleep(700);
+};
+
 const PREP_ORG = (lang) => chrome.storage.local.set({
   tabGroups: { enabled: true, collapsed: false },
   customAgencies: [
@@ -296,7 +437,7 @@ const PREP_DAILY = (lang) => {
 T.dark = process.env.DARK === '1'; // DARK=1 : version sombre (extension et navigateur en thème sombre)
 T.phone = process.env.PHONE === '1'; // PHONE=1 : prise téléphone (4:5), bulles adaptées au cadrage serré
 (async () => {
-  const prep = video === 'daily' ? `(${PREP_DAILY.toString()})(${JSON.stringify(lang)})` : video === 'organize' ? `(${PREP_ORG.toString()})(${JSON.stringify(lang)})` : video === 'promo' ? `(${PREP_PROMO.toString()})(${JSON.stringify(lang)})` : null;
+  const prep = video === 'carnet' ? `chrome.storage.local.set({ carnetUnit: 'km' })` : video === 'daily' ? `(${PREP_DAILY.toString()})(${JSON.stringify(lang)})` : video === 'organize' ? `(${PREP_ORG.toString()})(${JSON.stringify(lang)})` : video === 'promo' ? `(${PREP_PROMO.toString()})(${JSON.stringify(lang)})` : null;
   const S = await st.launch({ lang, T, out: __dirname + `/out-${video}-${lang}${T.dark ? '-dark' : ''}${T.phone ? '-phone' : ''}`, storage: { undoSeconds: 10 }, prep });
   await S.ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: `chrome-extension://${S.id}` }).catch(() => {});
   await S.p.evaluate(() => {
@@ -319,9 +460,13 @@ T.phone = process.env.PHONE === '1'; // PHONE=1 : prise téléphone (4:5), bulle
     }, lang);
     await sleep(800);
   }
+  if (video === 'carnet') { // le bouton Photographes ouvre l'onglet du carnet dans le faux navigateur (toCarnet), pas un vrai onglet
+    await S.p.evaluate(() => { openCarnetTab = async () => {}; });
+    await require('../../store/visuels/capture.js').osmTiles(S.ctx); // tuiles OpenStreetMap gardées sur le disque, demandées une fois sinon
+  }
   await sleep(500);
   await S.start();
-  await ({ setup: SETUP, organize: ORGANIZE, daily: DAILY, promo: PROMO })[video](S);
+  await ({ setup: SETUP, organize: ORGANIZE, daily: DAILY, carnet: CARNET, promo: PROMO })[video](S);
   await S.stop();
   if (S.sections.length) await st.bars(S, T.dark, T.phone);
   const { ctx, sw, p, ...keep } = S; fs.writeFileSync(path.join(S.out, 'state.json'), JSON.stringify(keep)); // pour remonter sans refilmer

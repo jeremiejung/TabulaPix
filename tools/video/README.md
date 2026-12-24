@@ -2,13 +2,14 @@
 
 Scripts qui filment les tutoriels de TabulaPix : la vraie extension, chargée dans Chromium, est placée dans un faux navigateur (onglets, barre d'adresse, sites d'agences simulés, fenêtres d'autorisation simulées), avec un curseur, des bulles d'aide et des titres de section.
 
-Quatre vidéos, en français et en anglais :
+Cinq vidéos, en français et en anglais :
 
 | Vidéo | Contenu |
 |---|---|
 | `setup` | Première utilisation 1/2 : ouvrir TabulaPix (popup, puis colonne), autoriser, régler Pixpalace et Sirius, ajouter une agence (adresse détectée ou champ repéré sur le site) |
 | `organize` | Première utilisation 2/2 : dossiers (glisser une agence dedans), modifier, masquer, supprimer, sélections |
 | `daily` | Au quotidien : choisir les agences, lancer la recherche (groupes d'onglets), partager des agences avec un collègue |
+| `carnet` | Carnet de photographes : l'activer (Options, autorisation de la carte, phrase secrète), retrouver un photographe près d'une ville (distance, carte, itinéraire), ajouter des contacts .vcf déposés sur la page, partager des fiches (code, menu, sélection, code reçu d'un collègue), exporter, verrouiller |
 | `promo` | Présentation pour le Chrome Web Store (environ 30 s) : une sélection, une recherche, les onglets en groupes |
 
 ## Fabriquer une vidéo
@@ -27,6 +28,7 @@ SPEED=1.2 node tools/video/tutos.js setup fr docs/assets/video/setup-fr.mp4
 - Pendant les réglages, un zoom doux suit les bulles (images-clés notées au tournage, transitions de 1,5 s, 1,22 au plus).
 - Les vignettes des faux sites sont en camaïeu doux, une teinte par site.
 - Chromium est lancé avec `--force-device-scale-factor=1.5` : le screencast donne des images de 1920×1080 (il ignore le `deviceScaleFactor` du contexte).
+- Carnet : la colonne sert aux Options ; le carnet s'ouvre ensuite dans l'onglet du faux navigateur (même page Chromium, `carnet.html` à la place de `popup.html`, par une coupe : `S.cut` retire du montage le temps passé hors caméra, comme pour ranger les fiches fictives). Bulles, cadre et curseur passent au-dessus des fenêtres modales du carnet (popover). Les fiches sont celles des visuels du store (`store/visuels/capture.js`) ; les tuiles OpenStreetMap viennent du cache de `capture.js` (`TABULAPIX_TILES`, `/tmp/tabulapix-tiles` par défaut), demandées une fois sinon.
 - Version téléphone (4:5, 1080×1350) : bulles plus étroites et texte plus grand, fenêtre de 600×720 px CSS qui garde la bulle et le panneau ensemble (calée à droite quand tout tient, sinon la bulle entière d'abord), barre d'étapes compacte avec le nom de l'étape en cours.
 
 ## Fichiers
