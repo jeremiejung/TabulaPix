@@ -134,5 +134,5 @@ The listing materials (descriptions, permission justifications, review instructi
    ```
 
    The `.zip` files are ignored by git (`.gitignore`).
-5. Load the extracted package in Chrome and try it, then send it to the Chrome Web Store. If the permissions changed, update their justifications in the developer console (texts in the store listing file).
+5. Load the extracted package in Chrome and try it, then send it to the Chrome Web Store. If the permissions changed, update their justifications in the developer console (texts in the store listing file). Submit the package on its own: a new package alone is usually reviewed within minutes, while new screenshots or promotional images take about 12 to 24 hours. Once the package is live, send the new images in a separate submission.
 6. On GitHub, publish a release `vX.Y.Z` with the package attached.
