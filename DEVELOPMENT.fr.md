@@ -134,5 +134,5 @@ Les éléments de la fiche (descriptions, justifications des autorisations, inst
    ```
 
    Les fichiers `.zip` sont ignorés par git (`.gitignore`).
-5. Chargez le paquet décompressé dans Chrome et essayez-le, puis envoyez-le au Chrome Web Store. Si les autorisations ont changé, mettez à jour leurs justifications dans la console développeur (textes dans le fichier de la fiche).
+5. Chargez le paquet décompressé dans Chrome et essayez-le, puis envoyez-le au Chrome Web Store. Si les autorisations ont changé, mettez à jour leurs justifications dans la console développeur (textes dans le fichier de la fiche). Envoyez le paquet seul : un nouveau paquet est en général examiné en quelques minutes, alors que de nouvelles captures ou images promotionnelles demandent environ 12 à 24 heures. Une fois le paquet en ligne, envoyez les nouvelles images dans un envoi séparé.
 6. Sur GitHub, publiez une release `vX.Y.Z` avec le paquet en pièce jointe.
