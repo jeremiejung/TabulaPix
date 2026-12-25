@@ -65,7 +65,7 @@ Pour certaines agences (Bloomberg, Abacapress, Pixpalace, Hans Lucas, Magnum, My
 
 Si une agence ajoutée plus tard n'a ni adresse avec `{q}` ni remplissage automatique, elle est marquée **« coller »** : la page s'ouvre et vos mots-clés sont copiés dans le presse-papiers, il suffit de faire **Ctrl+V** (ou **Cmd+V**) dans le champ de recherche.
 
-Vos sessions sur les sites des agences doivent être ouvertes dans Chrome, comme d'habitude : l'extension ne fait qu'ouvrir des onglets. Pour les agences qui ont une page de connexion (Sipa et Signatures, livrées ainsi), le survol de l'agence montre aussi une icône **Se connecter**, à côté de la poignée : elle ouvre la page de connexion dans l'onglet de l'agence (ou un nouveau), et la dernière recherche de cet onglet est relancée après la connexion. Sipa affiche une page noire quand une recherche arrive sans session : TabulaPix la reconnaît au titre de l'onglet, ouvre la page de connexion à sa place et relance la recherche après la connexion. Chez Signatures, la connexion se fait dans une fenêtre de la page d'accueil : l'icône ouvre cet accueil, et vous relancez ensuite la recherche.
+Vos sessions sur les sites des agences doivent être ouvertes dans Chrome, comme d'habitude : l'extension ne vous connecte pas à votre place. Pour les agences qui ont une page de connexion (Sipa et Signatures, livrées ainsi), le survol de l'agence montre aussi une icône **Se connecter**, à côté de la poignée : elle ouvre la page de connexion dans l'onglet de l'agence (ou un nouveau), et la dernière recherche de cet onglet est relancée après la connexion. Sipa affiche une page noire quand une recherche arrive sans session : TabulaPix la reconnaît au titre de l'onglet, ouvre la page de connexion à sa place et relance la recherche après la connexion. Chez Signatures, la connexion se fait dans une fenêtre de la page d'accueil : l'icône ouvre cet accueil, et vous relancez ensuite la recherche.
 
 ## Mode Modifier
 
@@ -158,7 +158,7 @@ Un carnet facultatif des photographes avec qui votre rédaction travaille, pour 
 ## Confidentialité
 
 - Aucune collecte de données, aucun mot de passe, aucun compte.
-- Aucune requête réseau, sauf les fonds de carte quand vous utilisez le carnet de photographes (désactivé par défaut) : l'extension se contente d'ouvrir des onglets, et sa politique de sécurité interdit toute requête de script (`connect-src 'none'`). Voir « Carnet de photographes » ci-dessus.
+- Aucune requête réseau, sauf les fonds de carte quand vous utilisez le carnet de photographes (désactivé par défaut) : l'extension ouvre des onglets et, sur certains sites, tape vos mots-clés dans le champ de recherche ; sa politique de sécurité interdit toute requête de script (`connect-src 'none'`). Voir « Carnet de photographes » ci-dessus.
 - Seules données enregistrées : la liste des agences cochées, leur ordre, les sélections enregistrées, les dossiers, les agences masquées, modifiées ou ajoutées (avec leur page de connexion), la dernière recherche lancée et vos options, stockés localement dans Chrome (`chrome.storage.local`), jamais transmis. Seule la dernière recherche est gardée (pas d'historique) ; elle disparaît en désinstallant l'extension.
 - Pour la seule session du navigateur (`chrome.storage.session`, effacé à la fermeture de Chrome) : quels onglets appartiennent à quelle agence, et la recherche à relancer après une connexion.
 - Permissions demandées :

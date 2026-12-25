@@ -65,7 +65,7 @@ For some agencies (Bloomberg, Abacapress, Pixpalace, Hans Lucas, Magnum, Myop, S
 
 If an agency added later has neither an address with `{q}` nor automatic field filling, it is marked **“paste”**: the page opens and your keywords are copied to the clipboard; just press **Ctrl+V** (or **Cmd+V**) in the search field.
 
-You need to be logged in to your agency accounts in Chrome, as usual: the extension only opens tabs. For agencies with a sign-in page (Sipa and Signatures as shipped), hovering the agency also shows a **Sign in** icon, next to the handle: it opens the sign-in page in the agency's tab (or a new one), and that tab's last search runs again once you are signed in. Sipa shows a black page when a search arrives without a session: TabulaPix recognises it from the tab's title, opens the sign-in page in its place and runs the search again after you sign in. On Signatures, signing in happens in a window over the home page: the icon opens that home page, and you run the search again afterwards.
+You need to be logged in to your agency accounts in Chrome, as usual: the extension does not sign in for you. For agencies with a sign-in page (Sipa and Signatures as shipped), hovering the agency also shows a **Sign in** icon, next to the handle: it opens the sign-in page in the agency's tab (or a new one), and that tab's last search runs again once you are signed in. Sipa shows a black page when a search arrives without a session: TabulaPix recognises it from the tab's title, opens the sign-in page in its place and runs the search again after you sign in. On Signatures, signing in happens in a window over the home page: the icon opens that home page, and you run the search again afterwards.
 
 ## Edit mode
 
@@ -158,7 +158,7 @@ An optional address book of the photographers your newsroom works with, for find
 ## Privacy
 
 - No data collection, no passwords, no account.
-- No network request, except for map tiles when you use the photographer address book (off by default): the extension only opens tabs, and its security policy forbids any script request (`connect-src 'none'`). See “Photographer address book” above.
+- No network request, except for map tiles when you use the photographer address book (off by default): the extension opens tabs and, on some sites, types your keywords into the search field; its security policy forbids any script request (`connect-src 'none'`). See “Photographer address book” above.
 - The only data stored: ticked agencies, their order, saved selections, folders, hidden, edited or added agencies (with their sign-in page), the last search and your settings, stored locally in Chrome (`chrome.storage.local`), never transmitted. Only the last search is kept (no history); it disappears when the extension is uninstalled.
 - For the browser session only (`chrome.storage.session`, erased when Chrome closes): which tabs belong to which agency, and the search to run again after signing in.
 - Permissions requested:
