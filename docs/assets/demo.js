@@ -5,14 +5,14 @@
   var lang = document.documentElement.lang === "en" ? "en" : "fr";
   var T = {
     fr: {
-      examples: ["Estonie frontière", "Groenland \"terres rares\"", "\"mer baltique\" AND (munition OR pollution)", "G20 sommet", "France campagne présidentielle"],
+      examples: ["Estonie frontière", "Groenland \"terres rares\"", "grève OR manifestation", "G20 sommet", "France campagne présidentielle"],
       sep: " : ",
       opened: function (n) { return n ? "Démonstration : " + n + (n > 1 ? " onglets ouverts" : " onglet ouvert") + " en arrière-plan" : "Démonstration : aucune agence cochée"; },
       tabsLabel: function (n) { return "· " + n + (n > 1 ? " onglets" : " onglet"); },
       count: function (n, t) { return n + (n > 1 ? " agences cochées sur " : " agence cochée sur ") + t; }
     },
     en: {
-      examples: ["Estonia border", "Greenland \"rare earth\"", "\"Baltic Sea\" AND (munitions OR pollution)", "G20 summit", "France presidential campaign"],
+      examples: ["Estonia border", "Greenland \"rare earth\"", "strike OR protest", "G20 summit", "France presidential campaign"],
       sep: ": ",
       opened: function (n) { return n ? "Demo: " + n + (n === 1 ? " tab" : " tabs") + " opened in the background" : "Demo: no agency ticked"; },
       tabsLabel: function (n) { return "· " + n + (n === 1 ? " tab" : " tabs"); },
