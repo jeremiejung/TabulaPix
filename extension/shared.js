@@ -1650,10 +1650,9 @@ function carnetSettingsBlock() {
     el("span", { id: savedId, className: "saved", role: "status" }));
   const select = (id, values, key) => el("select", { id }, ...values.map((v) => i18n(el("option", { value: String(v) }), key(v))));
   const lock = el("div", { id: "carnetLockField", className: "field" }, label("carnetLock", "carnet.opt.lock", "carnetLockSaved"),
-    select("carnetLock", CARNET_LOCK_CHOICES, (v) => "carnet.opt.lock." + v), i18n(el("p", { id: "carnetLockHelp", className: "help" }), "carnet.settings.lockHelp"));
+    select("carnetLock", CARNET_LOCK_CHOICES, (v) => "carnet.opt.lock." + v));
   const unit = el("div", { id: "carnetUnitField", className: "field" }, label("carnetUnit", "carnet.unit", "carnetUnitSaved"),
     select("carnetUnit", CARNET_UNIT_CHOICES, (v) => "carnet.unit." + v));
-  lock.querySelector("select").setAttribute("aria-describedby", "carnetLockHelp");
   const tiles = el("input", { id: "carnetTiles", maxLength: 500, autocomplete: "off", spellcheck: false });
   tiles.dataset.i18nPlaceholder = "carnet.opt.tilesPh"; tiles.placeholder = t("carnet.opt.tilesPh");
   tiles.setAttribute("aria-describedby", "carnetTilesErr carnetTilesHelp");

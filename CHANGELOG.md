@@ -6,7 +6,7 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
-- Settings are shorter and in a new order: Search, Photographers, Backup and sharing, Agency sites, General (language, time to undo, shortcuts). Most explanations are cut to a short line or removed where the control already says it; no setting is removed. **Agency sites** shows only when an agency that needs a subdomain is in your list (neither removed nor hidden), with the end of the address after the field. **Open the address book** sits right under its box. Unticking the address book says “✓ Hidden, nothing erased.”. **Restore factory settings…** becomes a discreet link at the very bottom; its confirmation still lists what will be erased.
+- Settings are shorter and in a new order: Search, Photographers, Backup and sharing, Agency sites, General (language, time to undo, shortcuts). Most explanations are cut to a short line or removed where the control already says it; no setting is removed. In **Agency sites**, the end of the address follows each subdomain field. **Open the address book** sits right under its box. Unticking the address book says “✓ Hidden, nothing erased.”. **Restore factory settings…** becomes a discreet link at the very bottom; its confirmation still lists what will be erased.
 - When the map is not allowed, the line under the box now says so plainly: “Map not allowed. The list and the distances work without it.”
 
 ## 4.0.2 — 24 December 2026 (Chrome Web Store)

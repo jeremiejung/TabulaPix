@@ -286,33 +286,6 @@ function renderOptionFields(values) {
     div.append(label, line, err);
     fields.append(div);
   }
-  return renderOptionVisibility();
-}
-
-// Une option ne sert que si une agence de la liste (ni retirée, ni masquée) s'en sert : {opt:id} dans
-// son adresse ou sa page de connexion, ou option de son article (Sirius). « Sites d'agences » n'est
-// montré que si l'un de ses champs l'est. Refait quand la liste change pendant que les options sont ouvertes.
-async function usedOptionIds() {
-  const ag = await loadAgencies();
-  const used = new Set();
-  for (const a of ag.all) {
-    if (ag.hidden.has(a.id)) continue;
-    const text = [a.url, a.login, a.article && a.article.url].filter((x) => typeof x === "string").join(" ");
-    for (const m of text.matchAll(/\{opt:([A-Za-z0-9_]+)\}/g)) used.add(m[1]);
-    if (a.article && a.article.option) used.add(a.article.option);
-  }
-  return used;
-}
-async function renderOptionVisibility() {
-  const used = await usedOptionIds();
-  let sites = false;
-  for (const o of OPTIONS) {
-    const box = document.getElementById("opt-" + o.id)?.closest(".field");
-    if (!box) continue;
-    box.hidden = !used.has(o.id);
-    if (o.type !== "check" && used.has(o.id)) sites = true;
-  }
-  document.getElementById("agencySites").hidden = !sites;
 }
 
 // Option en case à cocher (« on » / « off »), enregistrée dès qu'on la coche ou la décoche.
@@ -605,7 +578,7 @@ async function showSettings() {
   document.getElementById("carnetMsg").textContent = "";
   document.getElementById("carnetKeep").textContent = "";
   await renderCarnet(true);
-  await renderOptionFields(await loadOptions());
+  renderOptionFields(await loadOptions());
   document.getElementById("restoreMsg").textContent = "";
   hideImportConfirm();
   hideExportBox();

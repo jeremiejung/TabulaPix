@@ -1,6 +1,5 @@
 // Vue Options : l'ordre des blocs (Recherche, Photographes, Sauvegarde et partage, Sites d'agences, Général),
-// « Sites d'agences » seulement quand une agence de la liste (ni retirée, ni masquée) a besoin d'un sous-domaine,
-// suivi en direct, le suffixe après le champ, une ligne par réglage dans « Général », et la configuration
+// les champs de « Sites d'agences » et la case Sirius toujours montrés, quelle que soit la liste, le suffixe après le champ, une ligne par réglage dans « Général », et la configuration
 // d'usine en lien rouge éteint, tout en bas, sans titre.
 const { check, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
@@ -31,31 +30,20 @@ const [EXT] = process.argv.slice(2);
   check('ordre des réglages : recherche, carnet, sauvegarde, sous-domaines, langue, délai, raccourcis, usine', order);
   check('plus de titres « Onglets », « Annulation », « Accès rapide », « Langue », « Configuration d’usine »', await p.evaluate(() => ![...document.querySelectorAll('#settingsView h2')].some((h) => /^(Onglets|Annulation|Accès rapide|Langue|Configuration d'usine|Agences)$/.test(h.textContent))));
 
-  // Sites d'agences : Pixpalace dans la liste (livrée visible), Sirius masqué (livré ainsi).
-  check('Pixpalace dans la liste : son sous-domaine est montré, Sirius non', await shown(p, '#opt-pixpalaceSubdomain') && !(await shown(p, '#opt-siriusSubdomain')));
-  const pix = await p.evaluate(() => { const f = document.getElementById('opt-pixpalaceSubdomain'), s = document.getElementById('opt-pixpalaceSubdomain-suffix'); const fr = f.getBoundingClientRect(), sr = s.getBoundingClientRect(); return { suffix: s.textContent, after: sr.left >= fr.right - 1 && Math.abs((sr.top + sr.bottom) / 2 - (fr.top + fr.bottom) / 2) < 6, described: f.getAttribute('aria-describedby').split(' ').includes(s.id), help: Boolean(document.querySelector('#fields .help')) }; });
-  check('sous-domaine : « .pixpalace.com » après le champ, sur la même ligne, lu avec le champ, sans paragraphe d’aide', pix.suffix === '.pixpalace.com' && pix.after && pix.described && !pix.help, JSON.stringify(pix));
-  check('case « article Sirius » cachée tant que Sirius est masqué', !(await shown(p, '#opt-siriusInArticle')));
-
-  // Suivi en direct, options ouvertes.
-  await setStore({ removedAgencies: ['pixpalace'] }); await p.waitForTimeout(400);
-  check('Pixpalace retirée, options ouvertes : « Sites d’agences » disparaît', !(await shown(p, '#agencySites')) && !(await h2s(p)).includes("Sites d'agences"));
-  await setStore({ removedAgencies: [] }); await p.waitForTimeout(400);
-  check('Pixpalace restaurée : « Sites d’agences » revient', await shown(p, '#agencySites'));
-  const hiddenNow = await sw.evaluate(() => chrome.storage.local.get('hiddenAgencies').then((d) => d.hiddenAgencies || []));
-  await setStore({ hiddenAgencies: hiddenNow.concat('pixpalace') }); await p.waitForTimeout(400);
-  check('Pixpalace masquée : « Sites d’agences » disparaît', !(await shown(p, '#agencySites')));
-  await setStore({ hiddenAgencies: hiddenNow.concat('pixpalace').filter((x) => x !== 'sirius') }); await p.waitForTimeout(400);
-  check('Sirius affiché (Pixpalace masquée) : « Sites d’agences » avec le seul champ Sirius, « .sirius.press », et la case dans « Recherche »',
-    await shown(p, '#agencySites') && await shown(p, '#opt-siriusSubdomain') && !(await shown(p, '#opt-pixpalaceSubdomain')) && (await p.textContent('#opt-siriusSubdomain-suffix')) === '.sirius.press' && await shown(p, '#opt-siriusInArticle'));
+  // Sites d'agences : les deux sous-domaines et la case Sirius, toujours là (Sirius est livré masqué).
+  const always = async () => (await shown(p, '#opt-pixpalaceSubdomain')) && (await shown(p, '#opt-siriusSubdomain')) && (await shown(p, '#opt-siriusInArticle'));
+  check('liste livrée : les deux sous-domaines et la case « article Sirius » sont montrés', await always() && await p.evaluate(() => document.getElementById('searchOptions').contains(document.getElementById('opt-siriusInArticle'))));
+  for (const [sid, suffix] of [['pixpalaceSubdomain', '.pixpalace.com'], ['siriusSubdomain', '.sirius.press']]) {
+    const r = await p.evaluate((i) => { const f = document.getElementById('opt-' + i), s = document.getElementById(`opt-${i}-suffix`); const fr = f.getBoundingClientRect(), sr = s.getBoundingClientRect(); return { suffix: s.textContent, after: sr.left >= fr.right - 1 && Math.abs((sr.top + sr.bottom) / 2 - (fr.top + fr.bottom) / 2) < 6, described: f.getAttribute('aria-describedby').split(' ').includes(s.id), help: Boolean(document.querySelector('#fields .help')) }; }, sid);
+    check(`sous-domaine : « ${suffix} » après le champ, sur la même ligne, lu avec le champ, sans paragraphe d’aide`, r.suffix === suffix && r.after && r.described && !r.help, JSON.stringify(r));
+  }
+  // Quelle que soit la liste, options ouvertes ou à l'ouverture.
+  await setStore({ removedAgencies: ['pixpalace'], customAgencies: [{ id: 'custom-abcd', name: 'Photothèque', url: 'https://photos.example.net/s?q={q}' }] }); await p.waitForTimeout(400);
+  check('Pixpalace retirée, options ouvertes : champs et case toujours là', await always());
   await p.close();
-  // Rouvertes sans Pixpalace ni Sirius : le bloc n'est pas là dès l'ouverture.
-  await setStore({ hiddenAgencies: hiddenNow, removedAgencies: ['pixpalace'] });
   p = await open();
-  check('sans Pixpalace ni Sirius dans la liste : pas de « Sites d’agences » à l’ouverture', !(await shown(p, '#agencySites')) && JSON.stringify(await h2s(p)) === JSON.stringify(['Recherche', 'Photographes', 'Sauvegarde et partage', 'Général']), JSON.stringify(await h2s(p)));
-  // Agence ajoutée : jamais de sous-domaine à régler.
-  await setStore({ customAgencies: [{ id: 'custom-abcd', name: 'Photothèque', url: 'https://photos.example.net/s?q={q}' }] }); await p.waitForTimeout(400);
-  check('agence ajoutée : toujours pas de « Sites d’agences »', !(await shown(p, '#agencySites')));
+  check('sans Pixpalace ni Sirius dans la liste, à l’ouverture : champs, case et « Sites d’agences » toujours là', await always() && JSON.stringify(await h2s(p)) === JSON.stringify(['Recherche', 'Photographes', 'Sauvegarde et partage', "Sites d'agences", 'Général']), JSON.stringify(await h2s(p)));
+  check('aucune aide sous « Délai pour annuler » ni « Verrouillage automatique »', await p.evaluate(() => !document.getElementById('undoHelp') && !document.getElementById('carnetLockHelp')));
 
   // Général : une ligne par réglage, libellé visible à gauche.
   const rows = await p.evaluate(() => ['langSelect', 'undoSelect'].map((i) => { const s = document.getElementById(i), l = s.labels[0]; const a = l.getBoundingClientRect(), b = s.getBoundingClientRect(); return { label: l.textContent, visible: l.checkVisibility() && !l.classList.contains('sr-only'), oneLine: a.right <= b.left && a.top < b.bottom && a.bottom > b.top }; }));
@@ -72,7 +60,7 @@ const [EXT] = process.argv.slice(2);
   });
   check('usine : lien rouge éteint « Rétablir la configuration d’usine… », tout en bas, sans titre', fac.text === "Rétablir la configuration d'usine…" && fac.link && fac.last && fac.color && fac.prev !== 'H2', JSON.stringify(fac));
   const height = await p.evaluate(() => document.documentElement.scrollHeight);
-  check('options (carnet désactivé, popup 284 px) : moins d’un écran et demi (≤ 900 px)', height <= 900, String(height));
+  check('options (carnet désactivé, popup 284 px) : moins d’un écran et trois quarts (≤ 1 000 px)', height <= 1000, String(height));
   await p.close();
 
   // EN

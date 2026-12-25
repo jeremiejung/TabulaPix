@@ -182,7 +182,7 @@ function applyCollapsed(folders) {
 chrome.storage.onChanged.addListener((changes, area) => {
   // Agences modifiées ailleurs (autre fenêtre) : on met la liste à jour.
   if (area === "local" && (changes[CUSTOM_KEY] || changes[HIDDEN_KEY] || changes[REMOVED_KEY] || changes[OVERRIDES_KEY] || changes[FOLDERS_KEY] || changes[FOLDER_OF_KEY] || (changes[SELECTIONS_KEY] && !sameJSON(changes[SELECTIONS_KEY].newValue, selections)))) {
-    if (!settingsView.hidden) { renderRemoved(); renderOptionVisibility(); } // « Sites d'agences » suit la liste
+    if (!settingsView.hidden) renderRemoved();
     else if (onlyCollapsed(changes)) applyCollapsed(changes[FOLDERS_KEY].newValue); // redessiner la liste couperait l'animation
     else refreshList();
   }
