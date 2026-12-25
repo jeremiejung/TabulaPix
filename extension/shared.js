@@ -776,7 +776,8 @@ function cleanSelections(list, known) {
 const newSelectionId = () => "s-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
 // parts : EXPORT_PARTS, et CARNET_PART pour le carnet chiffré (pris seulement s'il existe et que son enveloppe est saine).
-async function buildConfigExport(parts = [...EXPORT_PARTS, CARNET_PART]) {
+// carnetEnvelope : une autre enveloppe du carnet (re-scellée avec une autre phrase), à la place de celle enregistrée.
+async function buildConfigExport(parts = [...EXPORT_PARTS, CARNET_PART], { carnetEnvelope = null } = {}) {
   const want = new Set(EXPORT_PARTS.filter((p) => parts.includes(p)));
   const data = await chrome.storage.local.get({
     [CARNET_KEY]: null, [CARNET_ON_KEY]: false, [CARNET_TILES_KEY]: null, [CARNET_LOCK_KEY]: null, [CARNET_UNIT_KEY]: null,
@@ -832,8 +833,8 @@ async function buildConfigExport(parts = [...EXPORT_PARTS, CARNET_PART]) {
   file.agencies = agencies;
   if (want.has("selections")) file.selections = cleanSelections(data[SELECTIONS_KEY], kept);
   file.removedBuiltins = want.has("agencies") ? AGENCIES.filter((a) => removed.has(a.id)).map((a) => a.id) : [];
-  // Carnet : l'enveloppe chiffrée telle qu'enregistrée, jamais les fiches en clair ni la phrase secrète.
-  const envelope = parts.includes(CARNET_PART) ? cleanCarnetEnvelope(data[CARNET_KEY]) : null;
+  // Carnet : l'enveloppe chiffrée (telle qu'enregistrée, ou re-scellée), jamais les fiches en clair ni la phrase secrète.
+  const envelope = parts.includes(CARNET_PART) ? cleanCarnetEnvelope(carnetEnvelope || data[CARNET_KEY]) : null;
   if (envelope) {
     file.contains.push(CARNET_PART);
     file.carnet = { envelope, enabled: data[CARNET_ON_KEY] === true, ...(typeof data[CARNET_TILES_KEY] === "string" && data[CARNET_TILES_KEY] ? { tiles: data[CARNET_TILES_KEY] } : {}), lockMinutes: carnetLockMinutes(data[CARNET_LOCK_KEY]), unit: carnetUnit(data[CARNET_UNIT_KEY]) };
@@ -1650,10 +1651,9 @@ function carnetSettingsBlock() {
     el("span", { id: savedId, className: "saved", role: "status" }));
   const select = (id, values, key) => el("select", { id }, ...values.map((v) => i18n(el("option", { value: String(v) }), key(v))));
   const lock = el("div", { id: "carnetLockField", className: "field" }, label("carnetLock", "carnet.opt.lock", "carnetLockSaved"),
-    select("carnetLock", CARNET_LOCK_CHOICES, (v) => "carnet.opt.lock." + v), i18n(el("p", { id: "carnetLockHelp", className: "help" }), "carnet.settings.lockHelp"));
+    select("carnetLock", CARNET_LOCK_CHOICES, (v) => "carnet.opt.lock." + v));
   const unit = el("div", { id: "carnetUnitField", className: "field" }, label("carnetUnit", "carnet.unit", "carnetUnitSaved"),
     select("carnetUnit", CARNET_UNIT_CHOICES, (v) => "carnet.unit." + v));
-  lock.querySelector("select").setAttribute("aria-describedby", "carnetLockHelp");
   const tiles = el("input", { id: "carnetTiles", maxLength: 500, autocomplete: "off", spellcheck: false });
   tiles.dataset.i18nPlaceholder = "carnet.opt.tilesPh"; tiles.placeholder = t("carnet.opt.tilesPh");
   tiles.setAttribute("aria-describedby", "carnetTilesErr carnetTilesHelp");
@@ -1709,4 +1709,91 @@ function mountCarnetSettings(slot) {
   tiles.addEventListener("input", () => { err.textContent = ""; tiles.removeAttribute("aria-invalid"); });
   chrome.storage.local.onChanged.addListener((c) => { if (c[CARNET_LOCK_KEY] || c[CARNET_UNIT_KEY] || c[CARNET_TILES_KEY]) refreshCarnetSettings(); });
   refreshCarnetSettings(true);
+}
+
+/* ---------- Phrase secrète d'un fichier exporté ---------- */
+// Fenêtre commune au carnet (Réglages, « Exporter… », partage d'une sélection en fichier) et aux Options
+// (« Exporter » avec le carnet) : garder la phrase secrète du carnet (par défaut pour un export du carnet entier),
+// ou en choisir une autre, tapée deux fois. Rien de ce qui est tapé ne reste dans la page à la fermeture.
+const MIN_PASS = 12; // longueur minimale d'une phrase secrète (création, changement, fichier, code)
+// opts.keep : choix coché à l'ouverture (vrai : garder) ;
+// opts.needCurrent : la phrase actuelle du carnet est demandée avec « une autre phrase » (Options, carnet verrouillé) ;
+// opts.onExport({ keep, pass, current }) : produit le fichier ; rend rien (fini : la fenêtre se ferme) ou
+//   { error: texte, needCurrent?: vrai, focus?: "pass" | "current" } (la fenêtre reste ouverte, l'erreur dedans) ;
+// opts.onClose() : à la fermeture, quelle qu'en soit la raison (fini, Annuler, Échap, verrou).
+function filePassDialog() {
+  let d = document.getElementById("exportDialog");
+  if (d) return d;
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  const i18n = (e, key) => { e.dataset.i18n = key; e.textContent = t(key); return e; };
+  const pass = (id) => el("input", { id, type: "password", autocomplete: "off", spellcheck: false });
+  const lbl = (forId, key) => i18n(el("label", { htmlFor: forId, className: "xp-lbl" }), key);
+  const mode = (value, key) => el("label", { className: "xp-mode" }, el("input", { type: "radio", name: "exMode", id: "exMode-" + value, value }), " ", i18n(el("span"), key));
+  const title = i18n(el("h2", { id: "exTitle" }), "export.pass.title");
+  const modes = el("fieldset", { className: "xp-modes" }, i18n(el("legend", { className: "sr-only" }), "export.pass.title"),
+    mode("keep", "export.pass.keep"), mode("other", "export.pass.other"));
+  const fresh = el("div", { id: "exNew", hidden: true },
+    el("div", { id: "exCur", hidden: true }, lbl("exCurrent", "export.pass.current"), pass("exCurrent")),
+    lbl("exPass", "export.pass.new"), pass("exPass"),
+    lbl("exPass2", "carnet.lock.confirm"), pass("exPass2"),
+    i18n(el("p", { id: "exHelp", className: "xp-help" }), "export.pass.apart"));
+  const go = i18n(el("button", { id: "exGo", type: "submit", className: "primary pix-go" }), "export.pass.go");
+  const cancel = i18n(el("button", { id: "exCancel", type: "button", className: "secondary" }), "carnet.f.cancel");
+  const form = el("form", { id: "exForm", method: "dialog", noValidate: true }, title, modes, fresh,
+    el("p", { id: "exMsg", className: "status err", role: "alert" }), el("div", { className: "xp-acts" }, go, cancel));
+  d = el("dialog", { id: "exportDialog", className: "pix-box xp-dialog" }, form);
+  d.setAttribute("aria-labelledby", "exTitle");
+  document.body.append(d);
+  const $x = (id) => document.getElementById(id);
+  const other = () => $x("exMode-other").checked;
+  const show = () => {
+    fresh.hidden = !other();
+    $x("exCur").hidden = !(other() && d.xp && d.xp.needCurrent);
+  };
+  modes.addEventListener("change", () => { $x("exMsg").textContent = ""; show(); }); // le focus reste sur le choix (flèches) ; Tab mène aux champs
+  cancel.addEventListener("click", () => d.close());
+  d.addEventListener("close", () => {
+    form.reset(); // aucune phrase ne reste dans la page
+    $x("exMsg").textContent = "";
+    const done = d.xp && d.xp.onClose;
+    d.xp = null;
+    if (done) done();
+  });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const o = d.xp, msg = $x("exMsg");
+    if (!o || go.disabled) return;
+    const choice = { keep: !other() };
+    if (!choice.keep) {
+      const bad = (key, id) => { msg.textContent = t(key); $x(id).focus(); };
+      if (o.needCurrent && !$x("exCurrent").value) return bad("export.pass.currentMissing", "exCurrent");
+      if ($x("exPass").value.length < MIN_PASS) return bad("carnet.err.short", "exPass");
+      if ($x("exPass").value !== $x("exPass2").value) return bad("carnet.err.mismatch", "exPass2");
+      choice.pass = $x("exPass").value;
+      if (o.needCurrent) choice.current = $x("exCurrent").value;
+    }
+    go.disabled = true; msg.textContent = "";
+    let r;
+    try { r = await o.onExport(choice); } finally { go.disabled = false; }
+    if (d.xp !== o || !d.open) return; // fermée pendant l'export (verrou)
+    if (r && r.error) {
+      if (r.needCurrent) { o.needCurrent = true; show(); }
+      msg.textContent = r.error;
+      $x(r.focus === "current" ? "exCurrent" : r.focus === "pass" ? "exPass" : "exGo").focus();
+      return;
+    }
+    d.close();
+  });
+  return d;
+}
+function openFilePass(opts) {
+  const d = filePassDialog();
+  if (d.open) d.close();
+  d.xp = { ...opts };
+  document.getElementById("exMode-" + (opts.keep === false ? "other" : "keep")).checked = true;
+  document.getElementById("exMsg").textContent = "";
+  document.getElementById("exNew").hidden = opts.keep !== false;
+  document.getElementById("exCur").hidden = !(opts.keep === false && opts.needCurrent);
+  d.showModal();
+  document.getElementById(opts.keep === false ? (opts.needCurrent ? "exCurrent" : "exPass") : "exMode-keep").focus();
 }

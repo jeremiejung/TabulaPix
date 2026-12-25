@@ -36,6 +36,7 @@ TabulaPix lets them type their keywords once and opens one tab per agency with t
 - Interface in French and English.
 - A subscription to each agency is still required to see its content.
 - Agency names are trademarks of their owners: store descriptions never list agency names; the website follows the same rule.
+- Exception: agency names that appear in screenshots and videos of the extension are part of the product interface and are allowed. The no-agency-names rule applies to written copy only (store description, website text).
 - The website makes no promise the extension does not keep: no analytics, no cookies, no form, no third-party scripts.
 
 ## Brand Commitments

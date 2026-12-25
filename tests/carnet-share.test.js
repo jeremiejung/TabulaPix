@@ -179,8 +179,12 @@ const T = { timeout: 15000 };
   // export : validations
   await p.click('#setBtn'); await p.click('#exportBtn');
   await p.waitForSelector('#exportDialog[open]', T);
-  const help = await p.textContent('#exportDialog');
-  check('export : la phrase à donner à la personne qui reçoit le fichier, par un autre moyen', /la phrase à donner à la personne qui recevra le fichier, par un autre moyen/.test(help), help);
+  check('Réglages : plus de ligne « Le fichier est chiffré par sa propre phrase secrète. »', await p.evaluate(() => !/propre phrase/.test(document.getElementById('setPanel').textContent)));
+  const xp = await p.evaluate(() => ({ title: document.getElementById('exTitle').textContent, keep: document.getElementById('exMode-keep').checked, fields: !document.getElementById('exNew').hidden, focus: document.activeElement.id, labelled: document.getElementById('exportDialog').getAttribute('aria-labelledby') }));
+  check('export : « Phrase secrète du fichier », garder celle du carnet coché, aucun champ, focus sur le choix', xp.title === 'Phrase secrète du fichier' && xp.keep && !xp.fields && xp.focus === 'exMode-keep' && xp.labelled === 'exTitle', JSON.stringify(xp));
+  await p.check('#exMode-other');
+  const xo = await p.evaluate(() => ({ fields: !document.getElementById('exNew').hidden, cur: !document.getElementById('exCur').hidden, focus: document.activeElement.id, help: document.getElementById('exHelp').textContent }));
+  check('export : « Choisir une autre phrase » montre la phrase et sa confirmation (pas la phrase actuelle : carnet ouvert), le focus reste sur le choix', xo.fields && !xo.cur && xo.focus === 'exMode-other' && xo.help === 'À transmettre à part.', JSON.stringify(xo));
   await p.fill('#exPass', 'onze caract'); await p.fill('#exPass2', 'onze caract');
   await p.click('#exGo');
   check('export : phrase de 11 caractères refusée', /12/.test(await p.textContent('#exMsg')), await p.textContent('#exMsg'));
@@ -198,6 +202,35 @@ const T = { timeout: 15000 };
   await p.waitForSelector('#exportDialog', { state: 'hidden', ...T });
   check('export : message de confirmation', /exporté|Exporté/.test(await p.textContent('#setMsg')), await p.textContent('#setMsg'));
   const dlPath = await dl.path();
+  check('autre phrase : sel neuf (différent de celui du carnet)', parsed.kdf.salt !== JSON.parse(await stored()).carnet.kdf.salt);
+
+  // export : garder la phrase du carnet (par défaut) — même sel et mêmes réglages que le carnet, iv neuf, et la phrase du carnet l'ouvre
+  await p.click('#exportBtn'); await p.waitForSelector('#exportDialog[open]', T);
+  check('export rouvert : les champs sont vides, « garder » de nouveau coché', await p.evaluate(() => document.getElementById('exMode-keep').checked && !document.getElementById('exPass').value && !document.getElementById('exPass2').value));
+  const [dlK] = await Promise.all([p.waitForEvent('download', T), p.click('#exGo')]);
+  const keepBody = fs.readFileSync(await dlK.path(), 'utf8'), keepFile = JSON.parse(keepBody), envNow = JSON.parse(await stored()).carnet;
+  check('garder : fichier tabulapix-carnet v2, sel et réglages Argon2id du carnet, iv neuf, rien en clair', keepFile.kind === 'tabulapix-carnet' && keepFile.v === 2 && keepFile.kdf.salt === envNow.kdf.salt && keepFile.kdf.m === envNow.kdf.m && keepFile.kdf.t === envNow.kdf.t && keepFile.cipher.iv !== envNow.cipher.iv && !/Durand|Petit|03 89|06 99/.test(keepBody), keepBody.slice(0, 160));
+  check('garder : message « Il s’ouvre avec la phrase secrète du carnet. »', /Il s'ouvre avec la phrase secrète du carnet/.test(await p.textContent('#setMsg')), await p.textContent('#setMsg'));
+  const opened = await ev(async ([f, a, b]) => { const r = {}; try { r.carnet = (await openCarnet(f, a)).people.length; } catch (x) { r.carnet = x.message; } try { await openCarnet(f, b); r.other = 'ok'; } catch (x) { r.other = x.message; } return r; }, [keepFile, PASS, FP]);
+  check('garder : la phrase du carnet ouvre le fichier (2 fiches), une autre non', opened.carnet === 2 && opened.other === 'bad-passphrase', JSON.stringify(opened));
+  const keepPath = `${require('os').tmpdir()}/carnet-keep-${process.pid}.json`;
+  fs.writeFileSync(keepPath, keepBody);
+  await p.setInputFiles('#importFile', keepPath);
+  await p.waitForSelector('#importDialog[open]', T);
+  await p.fill('#imPass', PASS); await p.click('#imGo');
+  await p.waitForSelector('#imPreview:not([hidden])', T);
+  check('garder : import du fichier avec la phrase du carnet, aperçu « déjà présentes : 2 »', /déjà présentes : 2/.test(await p.textContent('#imPreview')), await p.textContent('#imPreview'));
+  await p.click('#imCancel'); await p.waitForSelector('#importDialog', { state: 'hidden', ...T });
+  // Ancien fichier (v1, PBKDF2, sa propre phrase) : toujours lu.
+  const oldFile2 = await makeFile([P({ id: "old1", lastName: 'Ancien' })]);
+  const oldPath = `${require('os').tmpdir()}/carnet-old-${process.pid}.json`;
+  fs.writeFileSync(oldPath, JSON.stringify(oldFile2));
+  await p.setInputFiles('#importFile', oldPath);
+  await p.waitForSelector('#importDialog[open]', T);
+  await p.fill('#imPass', FP); await p.click('#imGo');
+  await p.waitForSelector('#imPreview:not([hidden])', T);
+  check('ancien format (v1, PBKDF2) : toujours importable, aperçu « à ajouter : 1 »', oldFile2.v === 1 && /à ajouter : 1/.test(await p.textContent('#imPreview')), await p.textContent('#imPreview'));
+  await p.click('#imCancel'); await p.waitForSelector('#importDialog', { state: 'hidden', ...T });
 
   // import : mauvais fichier
   const tmp = require('os').tmpdir();
@@ -260,7 +293,7 @@ const T = { timeout: 15000 };
   check('Remplacer : la fiche modifiée et les 7 ajouts comptés, aucune disparition', /\(9 fiches\)/.test(cf) && /1 fiche modifiée ici reviendra à la version du fichier : Martin Durand/.test(cf) && /7 fiches du fichier seront ajoutées/.test(cf) && !/disparaîtr/.test(cf) && /ne peut pas être annulée/.test(cf), cf);
   // « Exporter d'abord » : la fenêtre d'export par-dessus, puis retour à la confirmation, qui le dit.
   await p.click('#imExportFirst'); await p.waitForSelector('#exportDialog[open]', T);
-  await p.fill('#exPass', FP); await p.fill('#exPass2', FP);
+  await p.check('#exMode-other'); await p.fill('#exPass', FP); await p.fill('#exPass2', FP);
   await Promise.all([p.waitForEvent('download', T), p.click('#exGo')]);
   await p.waitForSelector('#exportDialog', { state: 'hidden', ...T });
   const ef = await p.evaluate(() => ({ confirm: !document.getElementById('imConfirm').hidden && document.getElementById('importDialog').open, msg: document.getElementById('imExportMsg').textContent, focus: document.activeElement.id }));
@@ -362,7 +395,7 @@ const T = { timeout: 15000 };
   await ev(() => { window.__seal = sealCarnet; window.sealCarnet = async (...a) => { const r = await window.__seal(...a); Carnet.lock(); return r; }; });
   await p.click('#setBtn'); await p.click('#exportBtn');
   await p.waitForSelector('#exportDialog[open]', T);
-  await p.fill('#exPass', FP); await p.fill('#exPass2', FP);
+  await p.check('#exMode-other'); await p.fill('#exPass', FP); await p.fill('#exPass2', FP);
   await p.click('#exGo');
   await p.waitForSelector('#lockView:not([hidden])', T);
   check('verrou pendant l’export : fenêtre fermée, message', !(await p.isVisible('#exportDialog')) && /verrouill/.test(await p.textContent('#lockMsg')), await p.textContent('#lockMsg'));

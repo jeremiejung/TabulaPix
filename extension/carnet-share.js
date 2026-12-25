@@ -1,7 +1,8 @@
 "use strict";
 /*
  * Partage du carnet : export et import chiffrés (page carnet.html, chargé après carnet.js).
- * Le fichier est chiffré avec sa propre phrase, qu'on transmet à part. Import : phrase du fichier,
+ * Le fichier s'ouvre avec la phrase du carnet, ou avec sa propre phrase, transmise à part (fenêtre commune avec
+ * les Options : openFilePass, shared.js). Import : phrase du fichier,
  * aperçu de ce qui change (avec les noms), puis « Ajouter » (par défaut) ou « Remplacer »
  * (seconde confirmation). Rien n'est écrit avant la confirmation ; le contenu déchiffré du
  * fichier ne vit que dans `share`, effacé à la fermeture de la fenêtre.
@@ -27,29 +28,20 @@ function closeShare() {
 
 /* ---------- Export ---------- */
 
-async function onExport(e) {
-  e.preventDefault();
-  const pass = $("exPass").value, msg = $("exMsg");
-  if (pass.length < MIN_PASS) { msg.textContent = t("carnet.err.short"); $("exPass").focus(); return; }
-  if (pass !== $("exPass2").value) { msg.textContent = t("carnet.err.mismatch"); $("exPass2").focus(); return; }
-  if (!Carnet.isUnlocked()) return lockedOut();
-  const btn = $("exGo");
-  btn.disabled = true; msg.textContent = "";
+// Fichier produit par la fenêtre commune (openFilePass, shared.js) : phrase du carnet (clé de la session) ou autre phrase.
+// Rend rien (fini) ou { error } (la fenêtre reste ouverte). Verrou avant ou pendant le chiffrement : pas de fichier.
+async function exportFile({ keep, pass }) {
+  if (!Carnet.isUnlocked()) { lockedOut(); return; }
   let file;
-  try { file = await Carnet.exportSealed(pass, exportIds); } catch (err) {
-    if (isLockedErr(err)) return lockedOut();
-    msg.textContent = errText(err, "export");
-    return;
-  } finally { btn.disabled = false; }
-  if (!Carnet.isUnlocked()) return lockedOut(); // verrou tombé pendant le chiffrement : pas de fichier
+  try { file = keep ? await Carnet.exportKeep(exportIds) : await Carnet.exportSealed(pass, exportIds); } catch (err) {
+    if (isLockedErr(err)) { lockedOut(); return; }
+    return { error: errText(err, "export") };
+  }
+  if (!Carnet.isUnlocked()) { lockedOut(); return; } // verrou tombé pendant le chiffrement : pas de fichier
   const name = datedName("carnet");
   downloadFile(name, JSON.stringify(file, null, 2) + "\n", "application/json");
   const shared = exportIds, opener = exportOpener || (shared ? shareOpener : null);
-  $("exportDialog").close();
-  (opener && opener.isConnected && opener.getClientRects().length ? opener : $("exportBtn")).focus();
-  const done = t(shared ? "carnet.share.shDone" : "carnet.share.exDone", { file: name });
-  // « Exporter d'abord » depuis la confirmation de « Remplacer » : dit dans la confirmation, qui reste ouverte.
-  if (opener === $("imExportFirst") && !$("imConfirm").hidden) showStatus($("imExportMsg"), done, "ok"); else say(done, "ok");
+  exportDone = { opener, text: t(shared ? (keep ? "carnet.share.shDone.keep" : "carnet.share.shDone") : (keep ? "carnet.share.exDone.keep" : "carnet.share.exDone"), { file: name }) };
 }
 
 /* ---------- Partager des fiches ---------- */
@@ -167,13 +159,20 @@ function openShare(ids, opener, step) {
 }
 
 let exportOpener = null; // bouton où revient le focus après l'export
+let exportDone = null;   // { opener, text } : fichier enregistré, dit à la fermeture de la fenêtre
+// Tout le carnet : la phrase du carnet proposée d'abord ; des fiches à partager : une autre phrase d'abord.
 function openExport(ids, opener = null) {
-  exportIds = ids; exportOpener = opener;
-  $("exForm").reset();
-  $("exMsg").textContent = "";
-  $("exTitle").textContent = t(ids ? "carnet.share.shTitle.sealed" : "carnet.share.exTitle");
-  $("exportDialog").showModal();
-  $("exPass").focus();
+  if (!Carnet.isUnlocked()) return;
+  exportIds = ids; exportOpener = opener; exportDone = null;
+  openFilePass({ keep: !ids, onExport: exportFile, onClose: () => {
+    const done = exportDone;
+    exportDone = null;
+    if (!done) return;
+    const { opener: o, text } = done;
+    (o && o.isConnected && o.getClientRects().length ? o : $("exportBtn")).focus();
+    // « Exporter d'abord » depuis la confirmation de « Remplacer » : dit dans la confirmation, qui reste ouverte.
+    if (o === $("imExportFirst") && !$("imConfirm").hidden) showStatus($("imExportMsg"), text, "ok"); else say(text, "ok");
+  } });
 }
 
 function downloadShared() {
@@ -515,9 +514,6 @@ function wireShare() {
     $("shWho").textContent = "";
     $("shCodeBox").reset(); $("shCodeMsg").textContent = "";
   });
-  $("exForm").addEventListener("submit", onExport);
-  $("exCancel").addEventListener("click", () => $("exportDialog").close());
-  $("exportDialog").addEventListener("close", () => $("exForm").reset());
 
   $("importBtn").addEventListener("click", () => pickImport($("importBtn")));
   $("importFile").addEventListener("change", () => {

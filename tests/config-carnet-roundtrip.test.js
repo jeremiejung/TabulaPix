@@ -24,7 +24,8 @@ const T = { timeout: 15000 };
   const openSettings = async () => { await p.goto(POP); await p.waitForSelector('#list li', T); await p.click('#settings'); await p.waitForTimeout(300); };
   await openSettings();
   await p.click('#exportBtn'); await p.waitForTimeout(300);
-  const [dl] = await Promise.all([p.waitForEvent('download', T), p.click('#exportOk')]);
+  await p.click('#exportOk'); await p.waitForSelector('#exportDialog[open]', T);
+  const [dl] = await Promise.all([p.waitForEvent('download', T), p.click('#exGo')]);
   const path = await dl.path();
   const file = JSON.parse(fs.readFileSync(path, 'utf8'));
   check('export par les Options : le carnet est dans le fichier', file.carnet && file.carnet.envelope.data === env.data);
@@ -58,7 +59,8 @@ const T = { timeout: 15000 };
   await openSettings();
   await p.click('#exportBtn'); await p.waitForTimeout(300);
   for (const v of ['settings', 'agencies', 'folders', 'selections']) { const b = p.locator(`#exportBox input[value="${v}"]`); if (await b.count()) await b.uncheck(); }
-  const [dlA] = await Promise.all([p.waitForEvent('download', T), p.click('#exportOk')]);
+  await p.click('#exportOk'); await p.waitForSelector('#exportDialog[open]', T);
+  const [dlA] = await Promise.all([p.waitForEvent('download', T), p.click('#exGo')]);
   const pathA = await dlA.path();
   const fileA = JSON.parse(fs.readFileSync(pathA, 'utf8'));
   check('(a) export du carnet seul : contains = carnet', JSON.stringify(fileA.contains) === '["carnet"]' && fileA.carnet && !fileA.agencies.length, JSON.stringify(fileA.contains));
@@ -141,6 +143,52 @@ const T = { timeout: 15000 };
   await p.waitForSelector('#importConfirm:not([hidden])', T); await p.waitForTimeout(200);
   check('nouveau fichier : le mode repart en « Ajouter »', await p.evaluate(() => document.querySelector('input[name="importMode"]:checked').value === 'add'));
   await p.click('#importCancel');
+
+  // Options, « Choisir une autre phrase » : le carnet re-scellé avec la nouvelle phrase, rien d'autre ne change.
+  const NEWP = 'nouvelle phrase du fichier';
+  const exportOther = async (current) => {
+    await openSettings();
+    await p.click('#exportBtn'); await p.waitForTimeout(300);
+    await p.click('#exportOk'); await p.waitForSelector('#exportDialog[open]', T);
+    await p.check('#exMode-other');
+    const cur = await p.isVisible('#exCurrent');
+    if (current !== undefined) await p.fill('#exCurrent', current);
+    await p.fill('#exPass', NEWP); await p.fill('#exPass2', NEWP);
+    return cur;
+  };
+  const opens = (envl) => c.evaluate(async ([e, a, b]) => { const r = {}; try { r.next = (await openCarnet(e, a)).people.map((x) => x.lastName).join(); } catch (x) { r.next = x.message; } try { await openCarnet(e, b); r.old = 'ok'; } catch (x) { r.old = x.message; } return r; }, [envl, NEWP, 'ancienne phrase longue']);
+  // Carnet ouvert (clé de session) : pas de phrase actuelle à taper.
+  const storedBefore = JSON.stringify((await all()).carnet);
+  const curShown = await exportOther();
+  check('Options, autre phrase, carnet ouvert : la phrase actuelle n’est pas demandée', !curShown);
+  const [dlO] = await Promise.all([p.waitForEvent('download', T), p.click('#exGo')]);
+  const fileO = JSON.parse(fs.readFileSync(await dlO.path(), 'utf8'));
+  const oo = await opens(fileO.carnet.envelope);
+  check('Options, autre phrase : le carnet du fichier s’ouvre avec la nouvelle phrase, plus avec celle du carnet', oo.next === 'Ancien' && oo.old === 'bad-passphrase' && fileO.carnet.envelope.kdf.salt !== JSON.parse(storedBefore).kdf.salt, JSON.stringify(oo));
+  check('Options, autre phrase : le carnet enregistré n’a pas changé, aucune phrase dans le fichier', JSON.stringify((await all()).carnet) === storedBefore && !JSON.stringify(fileO).includes(NEWP));
+  check('Options, autre phrase : « Configuration exportée »', /Configuration exportée/.test(await p.textContent('#backupMsg')), await p.textContent('#backupMsg'));
+  // Carnet verrouillé (plus de clé de session) : sa phrase actuelle est demandée, et vérifiée.
+  await c.evaluate(() => Carnet.lock());
+  check('Options, autre phrase, carnet verrouillé : la phrase actuelle est demandée', await exportOther(''));
+  await p.click('#exGo');
+  check('phrase actuelle vide : dit, rien n’est téléchargé', /Saisissez la phrase secrète actuelle du carnet/.test(await p.textContent('#exMsg')) && await p.evaluate(() => document.getElementById('exportDialog').open && document.activeElement.id === 'exCurrent'), await p.textContent('#exMsg'));
+  await p.fill('#exCurrent', 'pas la bonne phrase du tout');
+  await p.click('#exGo');
+  await p.waitForFunction(() => /incorrecte/.test(document.getElementById('exMsg').textContent), null, T);
+  check('phrase actuelle fausse : « Phrase secrète incorrecte. », la fenêtre reste ouverte', await p.evaluate(() => document.getElementById('exportDialog').open && document.activeElement.id === 'exCurrent'));
+  await p.fill('#exCurrent', 'ancienne phrase longue');
+  const [dlL] = await Promise.all([p.waitForEvent('download', T), p.click('#exGo')]);
+  const pathL = await dlL.path();
+  const fileL = JSON.parse(fs.readFileSync(pathL, 'utf8'));
+  check('carnet verrouillé, bonne phrase actuelle : le fichier s’ouvre avec la nouvelle phrase', (await opens(fileL.carnet.envelope)).next === 'Ancien' && !JSON.stringify(fileL).includes('ancienne phrase longue'));
+  check('fenêtre fermée : aucun champ rempli ne reste', await p.evaluate(() => !document.getElementById('exportDialog').open && !document.getElementById('exCurrent').value && !document.getElementById('exPass').value));
+  // Aller-retour : ce fichier, importé par les Options sans carnet ici, s'ouvre avec la nouvelle phrase.
+  await sw.evaluate(() => chrome.storage.local.remove('carnet'));
+  await importPath(pathL);
+  await p.click('#importOk'); await p.waitForTimeout(800);
+  await c.goto(CAR); await c.waitForSelector('#lockView:not([hidden])', T);
+  await c.fill('#pass1', NEWP); await c.click('#lockGo'); await c.waitForSelector('body:not(.locked)', T);
+  check('aller-retour (autre phrase) : le carnet restauré s’ouvre avec la nouvelle phrase', await c.evaluate(() => Carnet.list()[0].lastName) === 'Ancien');
 
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();

@@ -2,6 +2,9 @@
 // (variable SPEED, 1 par défaut), caméra (zoom doux qui suit les bulles), image du navigateur
 // posée sur le papier du site, barre de progression des étapes, encodage H.264 1920×1080.
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
+// Encodage léger : CRF 30, texte aussi net qu'à CRF 20 sur les images extraites (clair et sombre, bureau et téléphone),
+// fichiers environ deux fois plus légers. Variable CRF pour un essai.
+const CRF = String(process.env.CRF || 30);
 
 // Valeur qui passe d'une image-clé à la suivante en 1,5 s (courbe très douce), au temps « it ».
 const ramp = (keys, field, v0, R = 1.5, tv = 'it') => { // transitions lentes (1,5 s), courbe très douce
@@ -66,7 +69,7 @@ function render(S, file) {
     const masks = [`drawbox=x=0:y=1026:w=80:h=4:color=${PAPER}:t=fill`].concat(bar.secs.slice(0, -1).map((sec) => `drawbox=x=${80 + sec.x + sec.w}:y=1026:w=${16}:h=4:color=${PAPER}:t=fill`));
     g += `;[${last}]${masks.join(',')},format=yuv420p[v]`;
   } else g += ',format=yuv420p[v]';
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...inputs, '-filter_complex', g, '-map', '[v]', '-r', '30', '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-movflags', '+faststart', file]);
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...inputs, '-filter_complex', g, '-map', '[v]', '-r', '30', '-c:v', 'libx264', '-preset', 'slow', '-crf', CRF, '-movflags', '+faststart', file]);
 }
 // Version téléphone (4:5, 1080×1350) : fenêtre de 600×720 px CSS qui glisse pour garder la
 // bulle entière et le plus possible de l'élément visé, agrandie ×1,2 ; barre compacte dessous.
@@ -109,6 +112,6 @@ function renderPhone(S, file) {
     const masks = [`drawbox=x=0:y=1304:w=40:h=4:color=${PAPER}:t=fill`].concat(bar.secs.slice(0, -1).map((sec) => `drawbox=x=${40 + sec.x + sec.w}:y=1304:w=16:h=4:color=${PAPER}:t=fill`));
     g += `;[${last}]${masks.join(',')},format=yuv420p[v]`;
   } else g += ',format=yuv420p[v]';
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...inputs, '-filter_complex', g, '-map', '[v]', '-r', '30', '-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-movflags', '+faststart', file]);
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...inputs, '-filter_complex', g, '-map', '[v]', '-r', '30', '-c:v', 'libx264', '-preset', 'slow', '-crf', CRF, '-movflags', '+faststart', file]);
 }
 module.exports = { render, renderPhone };

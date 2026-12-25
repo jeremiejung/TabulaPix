@@ -12,8 +12,8 @@ const now = (S) => Date.now() / 1000 - (S.shift || 0);
 // Faux navigateur injecté dans la page de l'extension (popup.html, ou une page en onglet comme carnet.html).
 async function inject(p, T) { await p.evaluate(`window.artSVG = ${artSVG.toString()}; (${buildBrowser.toString()})(${JSON.stringify(T)})`); }
 
-async function launch({ lang, storage = {}, out, T, prep }) {
-  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, colorScheme: T.dark ? 'dark' : 'light', viewport: { width: 1280, height: 720 }, args: ['--force-device-scale-factor=1.5', `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+async function launch({ lang, storage = {}, out, T, prep, viewport = { width: 1280, height: 720 } }) {
+  const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', headless: true, colorScheme: T.dark ? 'dark' : 'light', viewport, args: ['--force-device-scale-factor=1.5', `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const id = sw.url().split('/')[2];
   await sw.evaluate((s) => chrome.storage.local.set(s), { lang, tabGroupsOffer: 'done', ...storage });
@@ -48,7 +48,7 @@ async function rect(S, sel) {
     const moved = await S.p.evaluate((sel) => {
       const e = document.querySelector(sel); if (e.closest('dialog, #fb-perm, #fb-tabs, #fb-bar')) return false;
       let sc = e.parentElement; while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
-      if (!sc || sc === document.body) return false;
+      if (!sc || (sc === document.body && !document.documentElement.classList.contains('fb-narrow'))) return false; // fenêtre étroite : la page (body) défile d'un bloc
       const r = e.getBoundingClientRect(), c = sc.getBoundingClientRect(), top = c.top + (sc.querySelector('.pix-sticky') ? sc.querySelector('.pix-sticky').offsetHeight : 0);
       if (r.top >= top + 4 && r.bottom <= c.bottom - 4) return false;
       sc.scrollTo({ top: sc.scrollTop + r.top - top - 12, behavior: 'smooth' }); window.__fbSc = sc; return true;
@@ -81,8 +81,8 @@ async function click(S, sel, opts) {
 }
 async function type(S, sel, text) { await click(S, sel); await S.p.keyboard.type(text, { delay: 85 }); await sleep(350); }
 // Infobulle à côté d'un élément (à droite par défaut), avec cadre de mise en avant.
-async function tip(S, sel, c, { place = 'auto', hl = true } = {}) {
-  if (sel) await rect(S, sel); // rend l'élément visible dans la colonne
+async function tip(S, sel, c, { place = 'auto', hl = true, scroll = true } = {}) {
+  if (sel && scroll) await rect(S, sel); // rend l'élément visible dans la colonne (scroll: false : la page reste où elle est)
   await S.p.evaluate(([sel, c, place, hl]) => {
     const tip = document.getElementById('fb-tip');
     tip.querySelector('.k').textContent = c.k || ''; tip.querySelector('.h').textContent = c.h || ''; tip.querySelector('.t').textContent = c.t || '';
@@ -112,7 +112,8 @@ async function untip(S) {
 }
 async function title(S, c, ms = 5200) {
   flushZoomOut(S);
-  S.phone.push({ t: now(S), center: true, W: 1280, H: 720 }); // titre plein écran : fenêtre au centre
+  const [W, H] = await S.p.evaluate(() => [innerWidth, innerHeight]);
+  S.phone.push({ t: now(S), center: true, W, H }); // titre plein écran : fenêtre au centre
   await S.p.evaluate((c) => { const t = document.getElementById('fb-title'); t.querySelector('.k').textContent = c.k; t.querySelector('.h').textContent = c.h; t.querySelector('.t').textContent = c.t; t.classList.add('on'); }, c);
   await sleep(ms);
   await S.p.evaluate(() => document.getElementById('fb-title').classList.remove('on'));

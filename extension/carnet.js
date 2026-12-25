@@ -7,7 +7,6 @@
  * et le formulaire sont retirés de la page.
  */
 
-const MIN_PASS = 12; // longueur minimale d'une phrase secrète (création et changement)
 const $ = (id) => document.getElementById(id);
 
 // Crée la carte (Europe, zoom 4) avec les fonds de carte de tileUrl et l'attribution requise.

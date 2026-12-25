@@ -24,8 +24,9 @@ document.getElementById("restoreRemoved").addEventListener("click", async () => 
 
 // Export : un fichier JSON téléchargé (aucun envoi nulle part). Renvoie son nom.
 // parts : ce qu'on y met (tout, par défaut : « Exporter d'abord » garde tout, carnet chiffré compris s'il existe).
-async function exportConfig(parts = [...EXPORT_PARTS, CARNET_PART]) {
-  const config = await buildConfigExport(parts);
+// carnetEnvelope : le carnet re-scellé avec une autre phrase (exportWithCarnet) ; sinon l'enveloppe enregistrée.
+async function exportConfig(parts = [...EXPORT_PARTS, CARNET_PART], carnetEnvelope = null) {
+  const config = await buildConfigExport(parts, { carnetEnvelope });
   const name = datedName("config");
   downloadFile(name, JSON.stringify(config, null, 2) + "\n", "application/json");
   return name;
@@ -85,10 +86,74 @@ $id("exportOk").addEventListener("click", async () => {
   const parts = exportBoxes().filter((b) => b.checked).map((b) => b.value);
   if (!parts.length) return;
   await chrome.storage.local.set({ [EXPORT_PARTS_KEY]: parts.filter((x) => EXPORT_PARTS.includes(x)) });
+  if (parts.includes(CARNET_PART)) { exportWithCarnet(parts); return; } // la phrase du fichier d'abord
   const file = await exportConfig(parts);
   hideExportBox({ focus: true });
   flash(t("backup.exported", { file }), backupMsg, "ok");
 });
+
+/* Carnet dans le fichier : « Phrase secrète du fichier » (la fenêtre du carnet, openFilePass, shared.js).
+ * Garder la phrase du carnet : l'enveloppe telle qu'enregistrée, sans rien déchiffrer. Une autre phrase : le carnet est
+ * déchiffré ici, en mémoire, avec la clé de la session du carnet ouvert (chrome.storage.session, écrite par
+ * carnet-store.js), ou sinon avec sa phrase actuelle, tapée dans la fenêtre ; puis re-scellé avec la nouvelle phrase
+ * (Argon2id, sel neuf). Rien n'est écrit : ni clé, ni phrase, ni fiche en clair. */
+let carnetCryptoLoad = null;
+function loadCarnetCrypto() { // Argon2id et carnet-crypto.js, chargés au premier besoin seulement
+  if (!carnetCryptoLoad) {
+    carnetCryptoLoad = ["vendor/hash-wasm/argon2.umd.min.js", "carnet-crypto.js"].reduce((prev, src) => prev.then(() => new Promise((ok, no) => {
+      const el = Object.assign(document.createElement("script"), { src, onload: ok, onerror: () => no(new Error("kdf-failed")) });
+      document.head.append(el);
+    })), Promise.resolve());
+    carnetCryptoLoad.catch(() => { carnetCryptoLoad = null; });
+  }
+  return carnetCryptoLoad;
+}
+// Clé de la session du carnet (déchiffrer seulement), si elle est encore valable et tirée de cette enveloppe ; sinon null.
+async function carnetSessionKey(env) {
+  let st;
+  try { st = (await chrome.storage.session.get("carnetSessionKey")).carnetSessionKey; } catch (_) { return null; }
+  if (!st || !(st.exp > Date.now()) || !env || env.v !== 2 || !env.kdf) return null;
+  if (env.kdf.salt !== st.salt || env.kdf.m !== st.m || env.kdf.t !== st.t || env.kdf.p !== st.p) return null;
+  const raw = base64ToBytes(st.k);
+  try { return raw.length === 32 ? await crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["decrypt"]) : null; } catch (_) { return null; } finally { raw.fill(0); }
+}
+// Le carnet enregistré, re-scellé avec `pass`. current : sa phrase actuelle (sans clé de session). Erreurs :
+// locked (ni clé ni phrase), bad-passphrase, bad-envelope, kdf-failed.
+async function resealedCarnet(pass, current) {
+  const env = (await chrome.storage.local.get(CARNET_KEY))[CARNET_KEY];
+  if (!cleanCarnetEnvelope(env)) throw new Error("bad-envelope");
+  await loadCarnetCrypto();
+  const key = await carnetSessionKey(env);
+  if (!key && !current) throw new Error("locked");
+  const data = key ? await openCarnetWithKey(env, key) : await openCarnet(env, current);
+  if (!data || !Array.isArray(data.people)) throw new Error("bad-envelope");
+  return cleanCarnetEnvelope(await sealCarnet(data, pass));
+}
+async function exportWithCarnet(parts) {
+  const env = (await chrome.storage.local.get(CARNET_KEY))[CARNET_KEY];
+  let file = null;
+  openFilePass({
+    keep: true,
+    needCurrent: !(await carnetSessionKey(env)),
+    onExport: async ({ keep, pass, current }) => {
+      let envelope = null;
+      if (!keep) {
+        try { envelope = await resealedCarnet(pass, current); } catch (err) {
+          const code = err && err.message;
+          if (code === "locked") return { error: t("export.pass.currentMissing"), needCurrent: true, focus: "current" };
+          if (code === "bad-passphrase") return { error: t("carnet.err.badPass"), focus: current ? "current" : undefined };
+          return { error: t(code === "kdf-failed" ? "carnet.err.kdf" : code === "bad-envelope" ? "carnet.err.badEnvelope" : "carnet.err.export") };
+        }
+      }
+      file = await exportConfig(parts, envelope);
+    },
+    onClose: () => {
+      if (!file) return; // Annuler : la boîte du choix reste ouverte
+      hideExportBox({ focus: true });
+      flash(t("backup.exported", { file }), backupMsg, "ok");
+    }
+  });
+}
 
 // Import : dans la popup, Chrome la ferme à l'ouverture du sélecteur de
 // fichier ; on ouvre donc TabulaPix dans un onglet pour choisir le fichier.

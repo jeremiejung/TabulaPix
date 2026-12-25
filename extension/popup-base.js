@@ -242,13 +242,16 @@ async function renderRemoved() {
   document.getElementById("removedText").textContent = t("opt.removed.line", { names: names.join(", ") });
 }
 
-// Réglages des options (sous-domaine Pixpalace) : enregistrés dès qu'on quitte
+// Réglages des options (sous-domaines) : enregistrés dès qu'on quitte
 // le champ (ou Entrée), avec « ✓ Enregistré » à côté du libellé et l'erreur
 // sous le champ. Plus de bouton : une seule façon d'enregistrer, comme la langue.
+// Les cases à cocher vont dans « Recherche », les sous-domaines dans « Sites d'agences ».
+const searchOptions = document.getElementById("searchOptions");
 function renderOptionFields(values) {
   fields.textContent = "";
+  searchOptions.textContent = "";
   for (const o of OPTIONS) {
-    if (o.type === "check") { fields.append(optionCheck(o, values)); continue; }
+    if (o.type === "check") { searchOptions.append(optionCheck(o, values)); continue; }
     const div = document.createElement("div");
     div.className = "field";
     const label = document.createElement("label");
@@ -265,19 +268,55 @@ function renderOptionFields(values) {
     field.spellcheck = false;
     field.value = values[o.id] ?? o.default;
     field.placeholder = o.default;
-    const help = document.createElement("p");
-    help.className = "help";
-    help.id = `opt-${o.id}-help`;
-    help.textContent = t(`opt.${o.id}.help`);
+    // La suite de l'adresse, après le champ : elle dit à elle seule ce qu'il faut taper.
+    const suffix = document.createElement("span");
+    suffix.className = "suffix";
+    suffix.id = `opt-${o.id}-suffix`;
+    suffix.textContent = o.suffix || "";
+    const line = document.createElement("div");
+    line.className = "suffixed";
+    line.append(field, suffix);
     const err = document.createElement("p");
     err.className = "status err field-err";
     err.id = `opt-${o.id}-err`;
-    field.setAttribute("aria-describedby", `${help.id} ${err.id}`);
+    const unused = document.createElement("span"); // agence absente de la liste : dit pourquoi le champ est grisé
+    unused.className = "sr-only";
+    unused.id = `opt-${o.id}-unused`;
+    field.setAttribute("aria-describedby", `${suffix.id} ${err.id} ${unused.id}`);
     field.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); field.blur(); } });
     field.addEventListener("input", () => { err.textContent = ""; field.removeAttribute("aria-invalid"); saved.textContent = ""; });
     field.addEventListener("change", () => saveOption(o, field, saved, err));
-    div.append(label, field, err, help);
+    div.append(label, line, err, unused);
     fields.append(div);
+  }
+  return renderOptionAvailability();
+}
+
+// Une option ne sert que si une agence de la liste (ni retirée, ni masquée) s'en sert : {opt:id} dans son adresse
+// ou sa page de connexion (agence fournie, modifiée ou ajoutée), ou option de son article (Sirius). Sinon son champ
+// reste affiché, grisé et désactivé, avec la raison (infobulle et description). Refait quand la liste change.
+async function usedOptionIds() {
+  const ag = await loadAgencies();
+  const used = new Set();
+  for (const a of ag.all) {
+    if (ag.hidden.has(a.id)) continue;
+    const text = [a.url, a.login, a.article && a.article.url].filter((x) => typeof x === "string").join(" ");
+    for (const m of text.matchAll(/\{opt:([A-Za-z0-9_]+)\}/g)) used.add(m[1]);
+    if (a.article && a.article.option) used.add(a.article.option);
+  }
+  return used;
+}
+async function renderOptionAvailability() {
+  const used = await usedOptionIds();
+  for (const o of OPTIONS) {
+    const input = document.getElementById("opt-" + o.id);
+    if (!input) continue;
+    const off = !used.has(o.id), why = off ? t(`opt.${o.id}.unused`) : "";
+    const box = input.closest(".field");
+    input.disabled = off;
+    box.classList.toggle("unused", off);
+    box.title = why;
+    document.getElementById(`opt-${o.id}-unused`).textContent = why;
   }
 }
 
@@ -301,7 +340,10 @@ function optionCheck(o, values) {
   help.className = "help";
   help.id = `opt-${o.id}-help`;
   help.textContent = t(`opt.${o.id}.help`);
-  box.setAttribute("aria-describedby", help.id);
+  const unused = document.createElement("span"); // agence absente de la liste (renderOptionAvailability)
+  unused.className = "sr-only";
+  unused.id = `opt-${o.id}-unused`;
+  box.setAttribute("aria-describedby", `${help.id} ${unused.id}`);
   box.addEventListener("change", async () => {
     const v = { ...(await loadOptions()), [o.id]: box.checked ? "on" : "off" };
     await chrome.storage.local.set({ [OPTIONS_KEY]: v });
@@ -309,7 +351,7 @@ function optionCheck(o, values) {
     saved.textContent = t("opt.saved");
     setTimeout(() => { if (saved.textContent === t("opt.saved")) saved.textContent = ""; }, 2500);
   });
-  div.append(label, help);
+  div.append(label, help, unused);
   return div;
 }
 
@@ -356,7 +398,7 @@ async function checkedAgencies() {
   return ag.all.filter((a) => checked.includes(a.id) && !ag.hidden.has(a.id) && !hiddenFolders.has(folderOf[a.id]));
 }
 
-// Accès rapide : le raccourci réellement défini dans Chrome.
+// Raccourcis : ceux réellement définis dans Chrome.
 // Raccourci de TabulaPix ; carnet activé, celui du carnet aussi (aucune touche proposée : « non défini » d'abord).
 async function renderShortcut() {
   let cmds = [];
@@ -368,7 +410,6 @@ async function renderShortcut() {
   line.hidden = !on;
   line.textContent = on ? t("access.carnet", { key: keyOf("open-carnet") || t("access.unset") }) : "";
   titleCarnetBtn(keyOf("open-carnet"));
-  document.getElementById("shortcutBtn").textContent = t(on ? "access.changeMany" : "access.change");
 }
 document.getElementById("shortcutBtn").addEventListener("click", () => {
   chrome.tabs.create({ url: "chrome://extensions/shortcuts" });
@@ -483,7 +524,7 @@ async function renderCarnet(fill = false) {
   carnetOn.checked = d[CARNET_ON_KEY] === true;
   document.getElementById("carnetSet").hidden = !carnetOn.checked;
   carnetOpen.hidden = !carnetOn.checked;
-  document.getElementById("carnetKeep").hidden = !carnetOn.checked;
+  document.getElementById("carnetOnHelp").hidden = carnetOn.checked; // à quoi il sert : tant qu'il n'est pas coché
   // Ce que voit OpenStreetMap, sous ce qui concerne la carte ; autre serveur : dit dans le réglage avancé.
   document.getElementById("carnetPrivacy").hidden = !carnetOn.checked || carnetTileUrl(d[CARNET_TILES_KEY]) !== CARNET_TILES_DEFAULT;
   if (fill) await refreshCarnetSettings(true);
@@ -510,9 +551,10 @@ carnetOn.addEventListener("change", async () => {
   carnetAsking = Boolean(asked);
   await chrome.storage.local.set({ [CARNET_ON_KEY]: on });
   await renderCarnet();
-  showSaved(document.getElementById("carnetSaved"));
-  // Juste après l'activation, une fois : où retrouver le carnet ensuite.
-  document.getElementById("carnetWhere").textContent = on ? t("carnet.opt.where") : "";
+  // Décoché : le dire (masqué, rien d'effacé) sous la case, à la place de « ✓ Enregistré ».
+  const keep = document.getElementById("carnetKeep");
+  if (on) { keep.textContent = ""; showSaved(document.getElementById("carnetSaved")); }
+  else { document.getElementById("carnetSaved").textContent = ""; flash(t("carnet.opt.keep"), keep, "ok"); }
   await renderShortcut();
   if (!asked) return;
   const granted = await asked;
@@ -569,7 +611,7 @@ async function showSettings() {
   await renderTabGroups();
   carnetEraseBox.hidden = true; // confirmation laissée ouverte : refermée en revenant aux options
   document.getElementById("carnetMsg").textContent = "";
-  document.getElementById("carnetWhere").textContent = ""; // l'indication ne revient pas
+  document.getElementById("carnetKeep").textContent = "";
   await renderCarnet(true);
   renderOptionFields(await loadOptions());
   document.getElementById("restoreMsg").textContent = "";

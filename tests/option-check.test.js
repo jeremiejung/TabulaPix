@@ -1,5 +1,6 @@
 // Option en case à cocher (Sirius : chercher dans l'article affiché) : cochée par défaut,
-// enregistrée « off » / « on », reprise par l'import avec un libellé lisible.
+// enregistrée « off » / « on », reprise par l'import avec un libellé lisible. Toujours montrée ;
+// grisée et désactivée tant que Sirius est masqué (livré ainsi), active dès qu'il est affiché.
 const { check, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
 (async () => {
@@ -9,6 +10,11 @@ const [EXT] = process.argv.slice(2);
   await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li');
   await p.click('#settings'); await p.waitForSelector('#settingsView:not([hidden])');
   const box = '#opt-siriusInArticle';
+  check('Sirius masqué (livré ainsi) : la case est montrée, dans « Recherche »', await p.isVisible(box) && await p.evaluate(() => document.getElementById('searchOptions').contains(document.getElementById('opt-siriusInArticle'))));
+  check('Sirius masqué : case grisée et désactivée', await p.isDisabled(box));
+  await sw.evaluate(() => chrome.storage.local.set({ hiddenAgencies: [] }));
+  await p.waitForFunction(() => !document.getElementById('opt-siriusInArticle').disabled, null, { timeout: 3000 });
+  check('Sirius affiché : case active', await p.isEnabled(box));
   check('case présente et cochée par défaut', await p.isChecked(box));
   check('libellé', (await p.evaluate(() => document.getElementById('opt-siriusInArticle').closest('label').textContent)).includes('Chercher dans l’article Sirius affiché'.replace('’', "'")));
   await p.click(box); await p.waitForTimeout(300);

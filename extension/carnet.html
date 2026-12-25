@@ -144,7 +144,6 @@
         <p id="pasteMsg" class="status" role="status"></p>
         <p id="pasteAgencies" class="status paste-agencies" role="status" hidden><span data-i18n="carnet.code.agenciesHere">Ce code contient des agences.</span> <button id="pasteAgenciesOpen" type="button" class="link inline" data-i18n="carnet.code.openAgencies">Ouvrir les agences</button></p>
       </div>
-      <p class="help small" data-i18n="carnet.settings.backupHelp">Exporter crée un fichier chiffré par sa propre phrase secrète. Importer relit ce fichier, ou des contacts .vcf (plusieurs à la fois). Un code de partage ajoute des fiches.</p>
       <!-- « Importer… » : un export du carnet, un fichier de configuration ou des contacts .vcf (plusieurs), reconnus au contenu -->
       <input id="importFile" type="file" accept=".json,application/json,.vcf,text/vcard,text/x-vcard" multiple hidden>
     </section>
@@ -152,10 +151,7 @@
       <h3 id="setSecT" data-i18n="carnet.settings.security">Sécurité</h3>
       <div class="set-acts"><button id="changePass" type="button" class="secondary" data-i18n="carnet.changePass.short">Phrase secrète…</button></div>
     </section>
-    <section class="set-block danger-zone" aria-labelledby="setDangerT">
-      <h3 id="setDangerT" data-i18n="carnet.settings.danger">Zone sensible</h3>
-      <div class="set-acts"><button id="eraseBtn" type="button" class="danger" data-i18n="carnet.erase">Effacer le carnet</button></div>
-    </section>
+    <p class="erase-line"><button id="eraseBtn" type="button" class="link inline erase-link" data-i18n="carnet.erase">Effacer le carnet</button></p>
   </dialog>
 
   <dialog id="passDialog" class="pix-box" aria-labelledby="cpTitle">
@@ -210,19 +206,7 @@
     </div>
   </dialog>
 
-  <dialog id="exportDialog" class="pix-box" aria-labelledby="exTitle">
-    <form id="exForm" method="dialog" novalidate>
-      <h2 id="exTitle" data-i18n="carnet.share.exTitle">Exporter le carnet</h2>
-      <p class="help small" data-i18n="carnet.share.exHelp"></p>
-      <label for="exPass" class="lbl" data-i18n="carnet.share.exPass">Phrase secrète du fichier</label><input id="exPass" type="password" autocomplete="off" spellcheck="false">
-      <label for="exPass2" class="lbl" data-i18n="carnet.lock.confirm">Confirmer la phrase secrète</label><input id="exPass2" type="password" autocomplete="off" spellcheck="false">
-      <p id="exMsg" class="status err" role="alert"></p>
-      <div class="acts">
-        <button id="exGo" type="submit" class="primary pix-go" data-i18n="carnet.share.exGo">Exporter</button>
-        <button id="exCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
-      </div>
-    </form>
-  </dialog>
+  <!-- « Phrase secrète du fichier » (export) : fenêtre commune avec les Options, construite par openFilePass (shared.js) -->
 
   <dialog id="importDialog" class="pix-box" aria-labelledby="imTitle">
     <form id="imForm" method="dialog" novalidate>

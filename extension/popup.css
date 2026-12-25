@@ -287,6 +287,10 @@ input[type=search]:focus-visible, .new-folder input:focus-visible, .fname-input:
 }
 .field :is(input, textarea)[aria-invalid="true"]:focus-visible, .new-folder input[aria-invalid="true"]:focus-visible { outline-color: var(--err); border-color: var(--err); }
 .field input:disabled { opacity: .6; }
+/* Option dont aucune agence de la liste ne se sert (Pixpalace, Sirius masquée ou retirée) : grisée, désactivée */
+.field.unused > label, .field.unused .suffix, .field.unused .help { color: var(--muted); }
+.field.unused .suffixed input { cursor: not-allowed; background: color-mix(in srgb, CanvasText 5%, Canvas); }
+.field.unused .help { opacity: .75; }
 .field input:user-invalid { border-color: var(--err); outline-color: var(--err); }
 details { margin: 0 0 10px; }
 summary { min-height: 24px; line-height: 24px; cursor: pointer; font-size: 12px; font-weight: 600; margin-bottom: 4px; border-radius: var(--r-control); }
@@ -372,17 +376,15 @@ code { font-size: 12px; }
 /* Signature : chaque ligne tient sur une ligne ; la taille (11 px au plus)
    se réduit d'elle-même si la largeur manque, et les deux lignes la partagent. */
 .credit p { margin: 0; white-space: nowrap; font-size: min(11px, 4.1cqi); line-height: 15px; }
-.field.lang { margin-top: 14px; }
 /* Lignes serrées (15 px), mais une zone cliquable de 24 px gardée (marges négatives). */
 .credit p + p { margin-top: 2px; }
 #carnetOpenLine { margin: 4px 0 8px; }
-#carnetKeep { margin-top: -2px; }
+#carnetKeep:not(:empty) { margin: 0 0 4px 23px; } /* « ✓ Masqué, rien n'est effacé. » sous le libellé de la case */
 .carnet-where { color: CanvasText; }
 .carnet-where:empty { display: none; }
-/* « Effacer le carnet » : un lien rouge éteint au bout de la section, comme dans le carnet */
+/* « Effacer le carnet » : un lien rouge éteint (.erase-link, pix.css) au bout de la section, comme dans le carnet */
 .carnet-erase-line { margin: 2px 0 0; }
 .carnet-erase-line:has(> [hidden]) { display: none; }
-.link.erase-link { color: var(--err-muted); }
 #carnetPrivacy { margin: -4px 0 8px; } /* sous « Autoriser la carte », ou sous « Ouvrir le carnet » */
 .credit .px { color: var(--pix); } /* ♡, point final, points de la version : le rouge des pixels */
 @media (prefers-color-scheme: dark) { .credit .px { color: #d65a52; } } /* texte de 11 px : le même rouge, éclairci pour se lire (4,5:1) */
@@ -457,10 +459,25 @@ html.organizing .group-head:is(:hover, .kbd-tools) :is(.fdel, .fhide) { display:
 .undo-row { margin: 2px 0; } /* ligne et bouton : pix.css */
 .undo-row .link { color: CanvasText; font-weight: 600; }
 
-/* Options : titres de section nettement au-dessus des libellés de champ */
-#settingsView h2 { font-size: 13.5px; font-weight: 750; }
-#settingsView h3 { font-size: 13px; font-weight: 700; margin: 14px 0 4px; } /* sous-partie (Agences retirées, sous Agences) */
+/* Options : titres de section nettement au-dessus des libellés de champ (plus gros, plus gras, plus d'air au-dessus) ;
+   libellés de champ plus légers que le texte des cases. */
+#settingsView h2 { font-size: 14px; font-weight: 700; margin-top: 20px; }
+#settingsView h3 { font-size: 12.5px; font-weight: 600; margin: 10px 0 2px; } /* sous-partie (Agences retirées, sous Recherche) */
 .field label { font-weight: 500; }
+#settingsView .field label:not(.check-line), #settingsView .row-label { font-size: 12.5px; }
+/* Général : une ligne par réglage, libellé à gauche, choix à droite */
+.field.row { display: grid; grid-template-columns: minmax(0, 1fr) 7.5rem; column-gap: 8px; align-items: center; margin-bottom: 6px; }
+.field.row > label, .field.row > .row-label { margin: 0; font-weight: 500; }
+.field.row select { width: 100%; max-width: none; }
+/* Raccourcis : sous leur libellé, à gauche, à l'encre (des valeurs, pas une aide) */
+.field.row.access { grid-template-columns: minmax(0, 1fr); }
+.field.row.access .access-line { margin: 0; }
+/* Sites d'agences : la suite de l'adresse après le champ (« .pixpalace.com ») */
+.suffixed { display: flex; align-items: center; gap: 4px; }
+.suffixed input { flex: 1 1 auto; min-width: 0; }
+.suffixed .suffix { flex: none; font-size: 13px; color: var(--muted); }
+/* Configuration d'usine : un lien rouge éteint tout en bas, comme « Effacer le carnet » (pas de titre) */
+.factory-line { margin: 16px 0 0; }
 label.with-status { display: flex; align-items: baseline; gap: 8px; }
 .saved { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--ok); }
 .saved.is-err { color: var(--err); }
@@ -472,7 +489,7 @@ label.with-status { display: flex; align-items: baseline; gap: 8px; }
 .check-line.sub { margin-left: 23px; }
 .check-line:has(input:disabled) { color: var(--muted); cursor: default; }
 .access-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
-.access-line .access-key { flex-basis: 100%; } /* un raccourci par ligne */
+.access-line .access-key { flex-basis: 100%; color: CanvasText; } /* un raccourci par ligne */
 
 /* Import : confirmation dans la page, bien visible (tout sera remplacé). */
 .replace-box { margin: 8px 0 6px; padding: 10px 12px 12px; border: 2px solid var(--err); border-radius: var(--r-block); background: color-mix(in srgb, var(--err) 9%, Canvas); }

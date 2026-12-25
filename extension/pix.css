@@ -167,3 +167,27 @@ input[type=search]::-webkit-search-cancel-button:hover { opacity: .9; }
 .cset summary { min-height: 24px; line-height: 24px; margin-bottom: 4px; font-size: 12px; font-weight: 600; cursor: pointer; }
 .cset .field-err { margin: 4px 0 0; font-size: 12px; }
 .cset .field-err:empty { display: none; }
+
+/* Lien d'effacement (Options, Réglages du carnet) : rouge éteint, action sans retour gardée à l'écart. */
+.link.erase-link { color: var(--err-muted); }
+
+/* « Phrase secrète du fichier » (openFilePass, shared.js) : la même fenêtre dans le carnet et dans les Options.
+   Coins et fond : pix-box ; encre, traits et gris : ceux de la page (le carnet les redéfinit, la fenêtre suit Canvas). */
+.xp-dialog { box-sizing: border-box; max-width: 400px; width: calc(100% - 24px); padding: 16px 18px; border: 1px solid var(--hair, var(--line)); color: var(--ink, CanvasText); font: 13px/1.4 system-ui, sans-serif; }
+.xp-dialog::backdrop { background: rgb(20 20 20 / .35); }
+@media (prefers-color-scheme: dark) { .xp-dialog::backdrop { background: rgb(0 0 0 / .62); } }
+.xp-dialog h2 { margin: 0 0 10px; padding: 0; border: 0; font-size: 16px; font-weight: 750; }
+.xp-modes { min-width: 0; margin: 0; padding: 0; border: 0; }
+.xp-modes > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* le titre, pour les lecteurs d'écran */
+.xp-mode { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; cursor: pointer; }
+.xp-mode input { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--ink, CanvasText); }
+#exNew { margin: 2px 0 0 23px; }
+.xp-lbl { display: block; margin: 8px 0 3px; font-size: 12px; font-weight: 650; color: var(--ink-2, var(--ink, CanvasText)); }
+.xp-dialog input[type=password] { box-sizing: border-box; width: 100%; min-height: 32px; padding: 6px 9px; font: 13px system-ui, sans-serif; color: inherit; background: var(--pix-box-bg, Canvas); border: 1px solid color-mix(in srgb, var(--ink, CanvasText) 35%, transparent); border-radius: var(--r-control, 7px); }
+.xp-dialog input[type=password]:focus-visible { outline: 2px solid var(--ink, CanvasText); outline-offset: 0; }
+.xp-help { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+.xp-dialog .status { margin: 8px 0 0; }
+.xp-dialog .status:empty { margin: 0; min-height: 0; }
+.xp-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.xp-acts > button { min-height: 32px; }
+@media (max-width: 379px) { .xp-acts { flex-direction: column; } .xp-acts > button { width: 100%; } }
