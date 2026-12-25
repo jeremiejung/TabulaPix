@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+## 4.0.3 — 25 décembre 2026 (Chrome Web Store)
+
 - Les options sont plus courtes et dans un nouvel ordre : Recherche, Photographes, Sauvegarde et partage, Sites d'agences, Général (langue, délai pour annuler, raccourcis). La plupart des explications tiennent en une ligne courte, ou disparaissent quand le réglage parle de lui-même ; aucun réglage n'est retiré. Dans **Sites d'agences**, la fin de l'adresse suit chaque champ de sous-domaine. **Ouvrir le carnet** est juste sous sa case. Décocher le carnet affiche « ✓ Masqué, rien n'est effacé. ». **Rétablir la configuration d'usine…** devient un lien discret tout en bas ; sa confirmation dit toujours ce qui sera effacé. Dans les **Réglages** du carnet, la ligne d'aide de la sauvegarde disparaît et **Effacer le carnet** devient le même lien discret, au bout du panneau.
 - Quand la carte n'est pas autorisée, la ligne sous la case le dit simplement : « Carte non autorisée. La liste et les distances marchent sans elle. »
 - L'export du carnet de photographes demande d'abord la **Phrase secrète du fichier** : **Garder la phrase secrète du carnet** (par défaut) ou **Choisir une autre phrase** (tapée deux fois, comme avant). Gardée, le fichier s'ouvre avec la phrase du carnet en usage à l'export, sans rien taper. La même fenêtre s'affiche dans les **Réglages** du carnet et dans les options de TabulaPix quand **Exporter** comprend le carnet ; là, une autre phrase passe par le carnet ouvert, ou demande sa phrase actuelle s'il est verrouillé. Le partage de fiches choisies en fichier l'utilise aussi, une autre phrase cochée d'abord. Le format des fichiers ne change pas : les anciens fichiers s'importent toujours.

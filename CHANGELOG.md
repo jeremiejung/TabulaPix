@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+## 4.0.3 — 25 December 2026 (Chrome Web Store)
+
 - Settings are shorter and in a new order: Search, Photographers, Backup and sharing, Agency sites, General (language, time to undo, shortcuts). Most explanations are cut to a short line or removed where the control already says it; no setting is removed. In **Agency sites**, the end of the address follows each subdomain field. **Open the address book** sits right under its box. Unticking the address book says “✓ Hidden, nothing erased.”. **Restore factory settings…** becomes a discreet link at the very bottom; its confirmation still lists what will be erased. In the address book **Settings**, the backup help line is gone and **Erase the address book** is the same discreet link at the end.
 - When the map is not allowed, the line under the box now says so plainly: “Map not allowed. The list and the distances work without it.”
 - Exporting the photographer address book now asks for the **File passphrase** first: **Keep the address book passphrase** (default) or **Choose another passphrase** (typed twice, as before). Kept, the file opens with the address book passphrase in use at export, with nothing to type. The same dialog appears in the address book **Settings** and in the TabulaPix settings when **Export** includes the address book; there, another passphrase uses the open address book, or asks for its current passphrase if it is locked. Sharing selected entries as a file uses it too, with another passphrase selected first. Files stay in the same format: older files still import.
