@@ -6,6 +6,9 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Les options sont plus courtes et dans un nouvel ordre : Recherche, Photographes, Sauvegarde et partage, Sites d'agences, Général (langue, délai pour annuler, raccourcis). La plupart des explications tiennent en une ligne courte, ou disparaissent quand le réglage parle de lui-même ; aucun réglage n'est retiré. **Sites d'agences** n'apparaît que si une agence qui demande un sous-domaine est dans votre liste (ni retirée, ni masquée), avec la fin de l'adresse après le champ. **Ouvrir le carnet** est juste sous sa case. Décocher le carnet affiche « ✓ Masqué, rien n'est effacé. ». **Rétablir la configuration d'usine…** devient un lien discret tout en bas ; sa confirmation dit toujours ce qui sera effacé.
+- Quand la carte n'est pas autorisée, la ligne sous la case le dit simplement : « Carte non autorisée. La liste et les distances marchent sans elle. »
+
 ## 4.0.2 — 24 décembre 2026 (Chrome Web Store)
 
 - Carnet de photographes : un second double-clic sur la même fiche ou son point (ou Entrée de nouveau) recule pour montrer ensemble le lieu cherché et le photographe, avec la ligne. Si la carte a bougé entre-temps, il zoome de nouveau.

@@ -23,7 +23,7 @@ const T = { timeout: 15000 };
   check('bandeau : seulement « Réglages » et « Verrouiller » (plus de menu ni de choix du délai)', !(await c.$('#lockDelay, #lockMenu, #lockMenuBtn, .mast-tools')) && await c.isVisible('#setBtn') && await c.isVisible('#lockNow'));
   await c.click('#setBtn');
   const pn = await c.evaluate(() => { const d = document.getElementById('setPanel'); const s = d.querySelector('.cset #carnetLock'); return { open: d.open, modal: d.matches(':modal'), focus: d.contains(document.activeElement), label: s.labels[0].firstChild.textContent, opts: [...s.options].map((o) => o.textContent + (o.selected ? '*' : '')).join('|') }; });
-  check('Réglages : panneau ouvert (modal), focus dedans, le délai des Options (liste), 1 h choisi', pn.open && pn.modal && pn.focus && pn.label === 'Verrouillage automatique du carnet' && pn.opts === "15 min|1 h (par défaut)*|4 h|À la fermeture de l'onglet", JSON.stringify(pn));
+  check('Réglages : panneau ouvert (modal), focus dedans, le délai des Options (liste), 1 h choisi', pn.open && pn.modal && pn.focus && pn.label === 'Verrouillage automatique' && pn.opts === "15 min|1 h (par défaut)*|4 h|À la fermeture de l'onglet", JSON.stringify(pn));
   await c.keyboard.press('Escape'); await c.waitForTimeout(100);
   check('Échap : panneau fermé, focus revenu à « Réglages »', await c.evaluate(() => !document.getElementById('setPanel').open && document.activeElement.id === 'setBtn'));
 
@@ -45,7 +45,7 @@ const T = { timeout: 15000 };
   await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li', T);
   await p.click('#settings'); await p.waitForTimeout(300);
   const opt = await p.evaluate(() => { const s = document.getElementById('carnetLock'); return { shown: !!s.offsetParent, v: s.value, label: s.labels[0].firstChild.textContent, opts: [...s.options].map((o) => o.textContent) }; });
-  check('Options : « Verrouillage automatique du carnet », valeur actuelle', opt.shown && opt.v === '0' && opt.label === 'Verrouillage automatique du carnet' && opt.opts.length === 4 && /par défaut/.test(opt.opts[1]), JSON.stringify(opt));
+  check('Options : « Verrouillage automatique », valeur actuelle', opt.shown && opt.v === '0' && opt.label === 'Verrouillage automatique' && opt.opts.length === 4 && /par défaut/.test(opt.opts[1]), JSON.stringify(opt));
   await p.selectOption('#carnetLock', '15'); await p.waitForTimeout(300);
   check('Options : 15 min enregistré, « ✓ Enregistré », la page ouverte le prend', (await all()).carnetLockMinutes === 15 && await p.evaluate(() => document.getElementById('carnetLockSaved').textContent === '✓ Enregistré') && await c.evaluate(() => Carnet.LOCK_MS === 900000 && checked() === '15'));
   // Un seul bloc : même balisage dans les deux pages (libellés, listes, réglage avancé).

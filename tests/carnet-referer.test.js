@@ -196,7 +196,7 @@ const waitRule = (sw) => sw.evaluate(async () => { for (let i = 0; i < 50; i++) 
     const pending = await p.evaluate(async () => ({ on: (await chrome.storage.local.get('carnetEnabled')).carnetEnabled, note: document.getElementById('carnetPermNote').hidden, asking: carnetAsking }));
     check('Options, vraie demande : en attente, carnet activé, pas de phrase pendant la demande', pending.on === true && pending.note && pending.asking, JSON.stringify(pending));
     await p.reload(); await p.waitForSelector('#list li'); await p.click('#settings'); await p.waitForTimeout(300);
-    check('Options : carnet activé sans l’autorisation : la phrase est là', await p.evaluate(() => !document.getElementById('carnetPermNote').hidden && /La carte vient d'OpenStreetMap : Chrome vous demandera de l'autoriser\. Sans elle, la liste et les distances marchent quand même\./.test(document.getElementById('carnetPermNote').textContent) && document.getElementById('carnetPermAsk').classList.contains('secondary') && document.getElementById('carnetPermAsk').textContent === 'Autoriser la carte'));
+    check('Options : carnet activé sans l’autorisation : la phrase est là', await p.evaluate(() => !document.getElementById('carnetPermNote').hidden && /^Carte non autorisée\. La liste et les distances marchent sans elle\./.test(document.getElementById('carnetPermNote').textContent.trim()) && document.getElementById('carnetPermAsk').classList.contains('secondary') && document.getElementById('carnetPermAsk').textContent === 'Autoriser la carte'));
     // « Autoriser » dans la phrase : la demande part de son propre clic ; accordée, la phrase part.
     await p.evaluate(() => { window.__ask = []; window.__realContains = chrome.permissions.contains; chrome.permissions.request = async (x) => { window.__ask.push({ x, active: navigator.userActivation.isActive }); chrome.permissions.contains = async () => true; return true; }; });
     await p.click('#carnetPermAsk'); await p.waitForTimeout(400);
@@ -209,7 +209,7 @@ const waitRule = (sw) => sw.evaluate(async () => { for (let i = 0; i < 50; i++) 
     await p.check('#carnetOn'); await p.waitForTimeout(400);
     const refused = await p.evaluate(async () => ({ req: window.__req, on: (await chrome.storage.local.get('carnetEnabled')).carnetEnabled, note: document.getElementById('carnetPermNote').hidden ? '' : document.getElementById('carnetPermNote').textContent }));
     check('Options : cocher demande tile.openstreetmap.org depuis le clic', refused.req.length === 1 && refused.req[0].x.origins[0] === TILES && refused.req[0].active, JSON.stringify(refused.req));
-    check('Options : refusée, le carnet est activé quand même, avec la phrase', refused.on === true && /Chrome vous demandera de l’autoriser\. Sans elle, la liste et les distances marchent quand même/.test(refused.note.replace(/'/g, '’')), JSON.stringify(refused));
+    check('Options : refusée, le carnet est activé quand même, avec la phrase', refused.on === true && /Carte non autorisée\. La liste et les distances marchent sans elle/.test(refused.note), JSON.stringify(refused));
     await p.uncheck('#carnetOn'); await p.waitForTimeout(300);
     const unt = await p.evaluate(() => ({ req: window.__req.length, rm: window.__rm.length, note: document.getElementById('carnetPermNote').hidden }));
     const rmd = await p.evaluate(() => window.__rm);

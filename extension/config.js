@@ -535,7 +535,8 @@ const LEGACY_ORDER = ["reuters", "reuters-standard", "afp", "afp-forum", "bloomb
  * adresses ci-dessus avec {opt:id}.
  *   id        nom utilisé dans {opt:id}
  *   label     intitulé dans la page Options
- *   help      explication affichée sous le champ
+ *   suffix    suite de l'adresse, affichée après le champ (sous-domaine)
+ *   help      explication affichée sous la case (case à cocher)
  *   default   valeur par défaut
  *   pattern   valeurs autorisées (expression régulière) ; sinon : défaut
  */
@@ -543,14 +544,14 @@ const OPTIONS = [
   {
     id: "pixpalaceSubdomain",
     label: "Sous-domaine Pixpalace",
-    help: "La partie avant « .pixpalace.com » dans l'adresse de votre espace Pixpalace (ex. « www » ou le nom de votre rédaction).",
+    suffix: ".pixpalace.com",
     default: "www",
     pattern: "^[a-z0-9]([a-z0-9\\-]{0,61}[a-z0-9])?$"
   },
   {
     id: "siriusSubdomain",
     label: "Sous-domaine Sirius",
-    help: "La partie avant « .sirius.press » dans l'adresse de votre Sirius (ex. « www » ou le nom de votre rédaction).",
+    suffix: ".sirius.press",
     default: "www",
     pattern: "^[a-z0-9]([a-z0-9\\-]{0,61}[a-z0-9])?$"
   },
@@ -559,7 +560,7 @@ const OPTIONS = [
     id: "siriusInArticle",
     type: "check",
     label: "Chercher dans l'article Sirius affiché",
-    help: "Si l'onglet affiché est un article Sirius, la recherche s'ouvre dans son panneau d'images. Décochée : elle s'ouvre toujours dans un onglet à part.",
+    help: "Dans son panneau d'images ; sinon dans un onglet à part.",
     default: "on",
     pattern: "^(on|off)$"
   }
