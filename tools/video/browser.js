@@ -7,6 +7,7 @@ function buildBrowser(T) {
   if (T.tab) de.classList.add('fb-tabpage'); else de.classList.add('panel'); // T.tab : page de l'extension ouverte dans un onglet (carnet)
   if (T.dark) de.classList.add('fb-dark'); // thème sombre : couleurs du mode sombre de Chrome
   if (T.phone) de.classList.add('fb-phone'); // prise téléphone : bulles plus étroites, texte plus grand
+  if (innerWidth < 800) de.classList.add('fb-narrow'); // fenêtre étroite (carnet, prise téléphone) : la page prend sa mise en page étroite
   const css = document.createElement('style');
   css.textContent = `
   html { overflow: hidden !important; background: #DEE1E6 !important; }
@@ -159,6 +160,12 @@ function buildBrowser(T) {
   html.fb-tabpage #fb-hl, html.fb-tabpage #fb-cur { background: transparent; padding: 0; }
   html.fb-tabpage #fb-cur { border: 0; }
   html.fb-tabpage #fb-tip { border: 0; }
+  /* Fenêtre étroite (carnet, prise téléphone) : la fenêtre d'autorisation tient dans la largeur ; le carnet défile
+     d'un bloc dans sa page (body), comme sous 860 px, sans passer sous la barre d'adresse. */
+  html.fb-narrow #fb-perm { left: 12px; right: 12px; width: auto; }
+  html.fb-narrow.fb-tabpage body { overflow-x: hidden !important; overflow-y: auto !important; scrollbar-width: none; }
+  html.fb-narrow.fb-tabpage:has(#listPane:not([hidden])) body { scroll-padding-top: calc(var(--list-top-h, 120px) + 8px); }
+  html.fb-narrow.fb-tabpage:has(#personForm:not([hidden])) body { scroll-padding: 56px 0 72px; }
   /* tuiles de la carte jointives à l'échelle 1,5 du tournage (sans filets entre les tuiles) */
   html.fb-tabpage .leaflet-container img.leaflet-tile { width: 256.7px !important; height: 256.7px !important; mix-blend-mode: normal; }
   `;
@@ -302,17 +309,25 @@ function buildBrowser(T) {
       if (!r || !r.width) { hlEl.style.opacity = 0; }
       else {
         const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
-        let place = cfg.place === 'auto' ? (r.left > 900 ? 'left' : 'right') : cfg.place, x, y;
-        const edge = window.__fbPanelEdge ?? 944; // bord gauche de la colonne
-        if (place === 'left') { x = Math.min(r.left, r.left > 900 ? edge : r.left) - w - (de.classList.contains('fb-phone') ? 12 : 18); y = Math.min(Math.max(r.top + r.height / 2 - 28, 96), 712 - h); }
-        else if (place === 'right') { x = r.right + 18; y = Math.min(Math.max(r.top + r.height / 2 - 28, 96), 712 - h); }
-        else if (place === 'below') { x = Math.min(Math.max(r.left + r.width / 2 - 40, 12), 1268 - w); y = r.bottom + 14; }
-        else { x = Math.min(Math.max(r.left + r.width / 2 - 40, 12), 1268 - w); y = r.top - h - 14; }
-        tipEl.className = 'fb on ' + (place === 'right' ? 'left' : place === 'left' ? 'right' : place);
+        const VW = innerWidth, VH = innerHeight, far = VW - 380; // 1280×720 : bord droit 1268, bas 712, seuil 900
+        let place = cfg.place === 'auto' ? (r.left > far ? 'left' : 'right') : cfg.place, x, y;
+        const edge = window.__fbPanelEdge ?? VW - 336; // bord gauche de la colonne
+        const gap = de.classList.contains('fb-phone') ? 12 : 18;
+        if (de.classList.contains('fb-narrow')) { // fenêtre étroite : pas la place à côté → dessous, sinon dessus
+          const noRoom = place === 'right' ? r.right + 18 + w > VW - 8 : place === 'left' ? Math.min(r.left, r.left > far ? edge : r.left) - w - gap < 8 : false;
+          if (noRoom) place = r.bottom + 14 + h <= VH - 8 ? 'below' : 'above';
+          if (place === 'below' && r.bottom + 14 + h > VH - 8 && r.top - h - 14 >= 96) place = 'above';
+        }
+        if (place === 'left') { x = Math.min(r.left, r.left > far ? edge : r.left) - w - gap; y = Math.min(Math.max(r.top + r.height / 2 - 28, 96), VH - 8 - h); }
+        else if (place === 'right') { x = r.right + 18; y = Math.min(Math.max(r.top + r.height / 2 - 28, 96), VH - 8 - h); }
+        else if (place === 'below') { x = Math.min(Math.max(r.left + r.width / 2 - 40, 12), VW - 12 - w); y = r.bottom + 14; }
+        else { x = Math.min(Math.max(r.left + r.width / 2 - 40, 12), VW - 12 - w); y = r.top - h - 14; }
+        const gone = de.classList.contains('fb-narrow') && (r.bottom < 92 || r.top > VH - 4); // fenêtre étroite : élément sorti de l'écran (défilement), la bulle s'efface
+        tipEl.className = 'fb ' + (gone ? '' : 'on ') + (place === 'right' ? 'left' : place === 'left' ? 'right' : place);
         tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px';
         tipEl.style.setProperty('--ay', Math.min(Math.max(r.top + r.height / 2 - y - 6, 10), h - 22) + 'px');
         tipEl.style.setProperty('--ax', Math.min(Math.max(r.left + r.width / 2 - x - 6, 10), w - 22) + 'px');
-        if (cfg.hl) Object.assign(hlEl.style, { left: r.left - 4 + 'px', top: r.top - 3 + 'px', width: r.width + 8 + 'px', height: r.height + 6 + 'px', opacity: 1 }); // cadre serré : ne déborde plus sur la ligne d'aide else hlEl.style.opacity = 0;
+        if (cfg.hl && !gone) Object.assign(hlEl.style, { left: r.left - 4 + 'px', top: r.top - 3 + 'px', width: r.width + 8 + 'px', height: r.height + 6 + 'px', opacity: 1 }); else hlEl.style.opacity = 0; // cadre serré : ne déborde plus sur la ligne d'aide
       }
     }
     requestAnimationFrame(follow);

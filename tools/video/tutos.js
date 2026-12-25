@@ -41,19 +41,21 @@ const SETUP = async (S) => {
   const px = 'li.agency[data-id="pixpalace"]', sr = 'li.agency[data-id="sirius"]';
   c = say(['Pixpalace : l’espace de votre rédaction', 'Son adresse vous est propre, par exemple exemple.pixpalace.com.'], ['Pixpalace: your newsroom’s space', 'Its address is your own, for example exemple.pixpalace.com.']);
   await tipWait(S, px, c);
-  await st.untip(S); await st.click(S, '#settings'); await sleep(600);
-  await st.zoom(S, true);
-  c = say(['Options › Sous-domaine Pixpalace', 'Tapez la partie avant « .pixpalace.com », puis Entrée.'], ['Settings › Pixpalace subdomain', 'Type the part before “.pixpalace.com”, then Enter.']);
-  await st.tip(S, '#opt-pixpalaceSubdomain', c); await st.click(S, '#opt-pixpalaceSubdomain'); await S.p.keyboard.press('Control+A'); await S.p.keyboard.type('exemple', { delay: 90 }); await S.p.keyboard.press('Enter'); await sleep(Math.max(1200, st.read(c) - 2300));
-  c = say(['Sirius, si votre rédaction l’utilise', 'Même principe, avec la partie avant « .sirius.press ».'], ['Sirius, if your newsroom uses it', 'Same idea, with the part before “.sirius.press”.']);
-  await st.tip(S, '#opt-siriusSubdomain', c); await st.click(S, '#opt-siriusSubdomain'); await S.p.keyboard.press('Control+A'); await S.p.keyboard.type('exemple', { delay: 90 }); await S.p.keyboard.press('Enter'); await sleep(Math.max(1200, st.read(c) - 2300));
-  await st.untip(S); await st.zoom(S, false); await st.click(S, '#back'); await sleep(500);
+  // Sirius d'abord dans la liste : son sous-domaine reste grisé dans les Options tant qu'il est masqué
   c = say(['Sirius est masqué au départ', 'En mode « Modifier », l’œil le fait apparaître dans la liste.'], ['Sirius is hidden at first', 'In “Edit” mode, the eye shows it in the list.']);
-  await st.click(S, '#organize'); await sleep(600);
+  await st.untip(S); await st.click(S, '#organize'); await sleep(600);
   await st.point(S, sr); await st.tip(S, `${sr} .eye-toggle`, c); await sleep(st.read(c) - 1200); await st.click(S, `${sr} .eye-toggle`); await sleep(700);
   await st.untip(S); await st.click(S, '#organize'); await sleep(700);
   c = say(['Le voilà dans la liste', 'Cochez-le quand vous voulez y chercher.'], ['There it is in the list', 'Tick it when you want to search there.']);
-  await tipWait(S, sr, c); await st.untip(S);
+  await tipWait(S, sr, c);
+  await st.untip(S); await st.click(S, '#settings'); await sleep(600);
+  await st.rect(S, '#opt-siriusSubdomain'); // les Options défilent jusqu'à « Sites d'agences » : ses deux champs à l'image
+  await st.zoom(S, true);
+  c = say(['Options › Sites d’agences', 'Sous-domaine Pixpalace : tapez la partie avant « .pixpalace.com », puis Entrée.'], ['Settings › Agency sites', 'Pixpalace subdomain: type the part before “.pixpalace.com”, then Enter.']);
+  await st.tip(S, '#opt-pixpalaceSubdomain', c); await st.click(S, '#opt-pixpalaceSubdomain'); await S.p.keyboard.press('Control+A'); await S.p.keyboard.type('exemple', { delay: 90 }); await S.p.keyboard.press('Enter'); await sleep(Math.max(1200, st.read(c) - 2300));
+  c = say(['Sous-domaine Sirius', 'Même principe, avec la partie avant « .sirius.press ».'], ['Sirius subdomain', 'Same idea, with the part before “.sirius.press”.']);
+  await st.tip(S, '#opt-siriusSubdomain', c); await st.click(S, '#opt-siriusSubdomain'); await S.p.keyboard.press('Control+A'); await S.p.keyboard.type('exemple', { delay: 90 }); await S.p.keyboard.press('Enter'); await sleep(Math.max(1200, st.read(c) - 2300));
+  await st.untip(S); await st.zoom(S, false); await st.click(S, '#back'); await sleep(500);
 
   // 3. Ajouter une agence
   await chapter(S, 3, L({ fr: 'Ajouter une agence', en: 'Add an agency' }), L({ fr: 'Avec l’adresse d’une recherche faite sur son site.', en: 'With the address of a search made on its site.' }));
@@ -267,7 +269,7 @@ const CARNET = async (S) => {
   await toCarnet(S);
   c = say(['Une phrase secrète', 'Elle chiffre vos fiches. Sans elle, personne ne peut les lire, vous non plus.'], ['A passphrase', 'It encrypts your entries. Without it, nobody can read them, not even you.']);
   const PASS = L({ fr: 'les cerises de juillet', en: 'cherries in late july' });
-  await st.tip(S, '#pass1', c, { place: 'right' }); await st.click(S, '#pass1'); await S.p.keyboard.type(PASS, { delay: 35 });
+  await st.tip(S, '#pass1', c, { place: T.narrow ? 'above' : 'right' }); await st.click(S, '#pass1'); await S.p.keyboard.type(PASS, { delay: 35 }); // fenêtre étroite : la bulle sur le texte d'accueil, les deux champs restent visibles
   await st.click(S, '#pass2'); await S.p.keyboard.type(PASS, { delay: 35 }); await sleep(Math.max(600, rd(c) - 5600));
   await st.untip(S); await st.click(S, '#lockGo');
   await S.p.waitForSelector('body:not(.locked)', { timeout: 30000 }); await sleep(500);
@@ -305,9 +307,11 @@ const CARNET = async (S) => {
   c = say(['« + Ajouter un lieu »', 'Un deuxième lieu où elle travaille.'], ['“+ Add a place”', 'A second place where she works.']);
   await st.tip(S, '#pfAddPlace', c, { place: 'right' }); await sleep(600); await st.click(S, '#pfAddPlace'); await sleep(300);
   const slot = await S.p.evaluate(() => '#' + [...document.querySelectorAll('#pfPlaces input')].pop().id);
+  if (T.narrow) await st.tip(S, slot, c, { place: 'above' }); // fenêtre étroite : la bulle au-dessus du nouveau champ, la liste des villes reste libre dessous
   await typeIn(slot, 'Offenburg'); await sleep(300);
   await st.click(S, `${slot.replace('pfCity', 'pfCityList')} li`); await sleep(Math.max(500, rd(c) - 4200));
   c = say(['Une note', 'Par exemple, sa spécialité.'], ['A note', 'For example, their speciality.']);
+  if (T.narrow) await st.untip(S); // la page défile jusqu'aux notes : l'ancienne bulle ne suit pas le défilement
   await st.tip(S, '#pfNotes', c, { place: 'right' }); await typeIn('#pfNotes', L({ fr: 'Photographe portraitiste', en: 'Portrait photographer' })); await sleep(500);
   await st.untip(S); await st.click(S, '#pfSave');
   await S.p.waitForSelector('#personForm[hidden]', { state: 'attached' }); await sleep(600);
@@ -318,18 +322,22 @@ const CARNET = async (S) => {
   await chapter(S, 5, L({ fr: 'Retrouver un photographe', en: 'Find a photographer' }));
   c = say(['Tapez une ville', 'Les fiches se rangent de la plus proche à la plus lointaine.'], ['Type a city', 'Entries sort from nearest to farthest.']);
   await st.tip(S, '#where', c, { place: 'right' }); await typeIn('#where', 'Strasbourg'); await sleep(300);
-  await st.click(S, '#placeList li'); await S.p.evaluate(() => document.activeElement.blur()); // la liste se range : la fiche revient à ses lieux await sleep(Math.max(600, rd(c) - 3800));
+  await st.click(S, '#placeList li'); await S.p.evaluate(() => document.activeElement.blur()); await sleep(Math.max(600, rd(c) - 3800)); // la liste se range : la fiche revient à ses lieux
   await st.untip(S);
   c = say(['Un clic sur une fiche', 'Le trait rouge : la distance à vol d’oiseau depuis Strasbourg.'], ['Click an entry', 'The red line: the straight-line distance from Strasbourg.']);
   await st.click(S, `${card} button.tab.who`); // le nom : la fiche est choisie, et revient à ses lieux
-  await tipW(card, c, { place: 'right' });
+  // fenêtre étroite : la carte est sous la liste ; le clic l'amène à l'écran (carnet), la bulle va sur la carte
+  if (T.narrow) { await sleep(700); await mapInView(S); await tipW('#map', c, { place: 'above', hl: false, scroll: false }); }
+  else await tipW(card, c, { place: 'right' });
   c = say(['Double-clic : son lieu de près', ''], ['Double-click: its place up close', '']);
   await st.tip(S, card, c, { place: 'right' }); await sleep(500);
   await S.p.evaluate(() => { const r = document.querySelector('#fb-cur .r'); r.classList.remove('go'); void r.offsetWidth; r.classList.add('go'); });
   await S.p.dblclick(`${card} .card-body`, { position: await S.p.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.width * 0.3, y: r.height / 2 }; }, `${card} .card-body`) });
   await S.p.evaluate(() => getSelection().removeAllRanges()); // le double-clic ne laisse pas de mot sélectionné
+  if (T.narrow) { await sleep(600); await mapInView(S); await st.tip(S, '#map', c, { place: 'above', hl: false, scroll: false }); } // la carte revient à l'écran
   await sleep(rd(c) - 300);
   c = say(['« Itinéraire » : le trajet par la route', 'Sur openstreetmap.org.'], ['“Directions”: the road route', 'On openstreetmap.org.']);
+  if (T.narrow) await st.rect(S, card); // fenêtre étroite : la fiche entière à l'écran, son nom compris
   await st.tip(S, `${card} a.route`, c, { place: 'right' }); await st.point(S, `${card} a.route`); await sleep(rd(c) - 850);
   c = say(['Onglet « Contacts »', 'E-mail et téléphone.'], ['“Contacts” tab', 'Email and phone.']);
   await st.tip(S, tab(card, 'contacts'), c, { place: 'right' }); await st.click(S, tab(card, 'contacts')); await sleep(rd(c) - 1800);
@@ -342,6 +350,7 @@ const CARNET = async (S) => {
   c = say(['Partager une fiche', 'Un clic copie son code, à coller dans un message.'], ['Share an entry', 'One click copies its code, to paste into a message.']);
   await st.tip(S, `${one} button.share`, c, { place: 'right' }); await st.point(S, `${one} .card-body`, { dx: 0.3 });
   await st.click(S, `${one} button.share`); await sleep(rd(c) - 3200);
+  if (T.narrow) await st.untip(S); // le menu s'ouvre sous le bouton, là où était la bulle
   await st.click(S, `${one} button.share-more`); await sleep(200);
   c = say(['Ou chiffré, ou en .vcf', ''], ['Or encrypted, or as .vcf', '']);
   await tipW('#shareMenu', c, { place: 'right' }); await st.untip(S); await S.p.keyboard.press('Escape');
@@ -362,6 +371,8 @@ const CARNET = async (S) => {
   await tipClick('#lockNow', '#lockNow', c, { place: 'left' }); await st.untip(S); await sleep(300);
   await st.title(S, L({ fr: { k: '', h: 'Vos photographes, à côté de vos agences.', t: 'Plus d’aide sur tabulapix.com.' }, en: { k: '', h: 'Your photographers, next to your agencies.', t: 'More help at tabulapix.com.' } }), 2800);
 };
+// Fenêtre étroite : la carte entière à l'écran, attribution comprise (le défilement doux du carnet peut s'arrêter avant).
+const mapInView = async (S) => { await S.p.evaluate(() => document.getElementById('map').scrollIntoView({ block: 'end', behavior: 'smooth' })); await sleep(500); };
 // Passage de la petite fenêtre à l'onglet du carnet (coupe) : la page de l'extension devient carnet.html, dans le même faux navigateur.
 const toCarnet = async (S) => S.cut(async () => {
   const granted = await S.p.evaluate(() => [...window.__fbGrantedSet]);
@@ -369,7 +380,7 @@ const toCarnet = async (S) => S.cut(async () => {
   await S.p.evaluate((g) => { window.__fbGranted = g; }, granted);
   await st.inject(S.p, { ...T, tab: {} });
   S.tabPage = true;
-  await S.p.evaluate(() => { const c = document.getElementById('fb-cur'); c.style.left = '1150px'; c.style.top = '20px'; checkTilesPermission(); });
+  await S.p.evaluate(() => { const c = document.getElementById('fb-cur'); c.style.left = innerWidth - 130 + 'px'; c.style.top = '20px'; checkTilesPermission(); });
   await sleep(600);
 });
 // Les contacts du fichier .vcf déposé : fictifs, autour de Strasbourg. Les adresses donnent la ville ; Ruben Schaller
@@ -409,7 +420,7 @@ const colleagueCode = (S) => {
 // événements de glisser-déposer du carnet (dragenter, dragover, drop) avec le fichier.
 const dropVcf = async (S, c) => {
   const VCF = VCF_PEOPLE(), NAME = L({ fr: 'photographes.vcf', en: 'photographers.vcf' });
-  const [x0, y0, x1, y1] = [560, 690, 700, 330];
+  const [x0, y0, x1, y1] = T.narrow ? [250, 690, 330, 300] : [560, 690, 700, 330];
   await S.p.evaluate(([x0, y0, name]) => {
     const g = document.createElement('div'); g.id = 'fb-ghost'; g.className = 'fb'; g.textContent = name;
     Object.assign(g.style, { position: 'fixed', left: x0 + 14 + 'px', top: y0 + 10 + 'px', padding: '6px 11px 6px 30px', font: '600 13px Inter, system-ui, sans-serif', color: '#202124', background: '#fff url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M4 1.5h5.5L12.5 4.5V14.5H4z%27 fill=%27%23fff%27 stroke=%27%235F6368%27/%3E%3Cpath d=%27M9.5 1.5V4.5H12.5%27 fill=%27none%27 stroke=%27%235F6368%27/%3E%3C/svg%3E") no-repeat 9px 50% / 16px', border: '1px solid #C7CACF', borderRadius: '6px', boxShadow: '0 6px 18px rgba(0,0,0,.22)', pointerEvents: 'none', zIndex: 98, whiteSpace: 'nowrap' });
@@ -529,9 +540,10 @@ const PREP_DAILY = (lang) => {
 
 T.dark = process.env.DARK === '1'; // DARK=1 : version sombre (extension et navigateur en thème sombre)
 T.phone = process.env.PHONE === '1'; // PHONE=1 : prise téléphone (4:5), bulles adaptées au cadrage serré
+T.narrow = T.phone && video === 'carnet'; // carnet, prise téléphone : fenêtre de 600×720 px CSS filmée entière, le carnet dans sa mise en page étroite
 (async () => {
   const prep = video === 'carnet' ? `chrome.storage.local.set({ carnetUnit: 'km' })` : video === 'daily' ? `(${PREP_DAILY.toString()})(${JSON.stringify(lang)})` : video === 'organize' ? `(${PREP_ORG.toString()})(${JSON.stringify(lang)})` : video === 'promo' ? `(${PREP_PROMO.toString()})(${JSON.stringify(lang)})` : null;
-  const S = await st.launch({ lang, T, out: __dirname + `/out-${video}-${lang}${T.dark ? '-dark' : ''}${T.phone ? '-phone' : ''}`, storage: { undoSeconds: 10 }, prep });
+  const S = await st.launch({ lang, T, out: __dirname + `/out-${video}-${lang}${T.dark ? '-dark' : ''}${T.phone ? '-phone' : ''}`, storage: { undoSeconds: 10 }, prep, viewport: T.narrow ? { width: 600, height: 720 } : undefined });
   await S.ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: `chrome-extension://${S.id}` }).catch(() => {});
   await S.p.evaluate(() => {
     prefillFromActiveTab = async () => null; // tournage : pas de reprise de l'onglet actif

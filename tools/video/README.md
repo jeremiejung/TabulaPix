@@ -6,7 +6,7 @@ Cinq vidéos, en français et en anglais :
 
 | Vidéo | Contenu |
 |---|---|
-| `setup` | Première utilisation 1/2 : ouvrir TabulaPix (popup, puis colonne), autoriser, régler Pixpalace et Sirius, ajouter une agence (adresse détectée ou champ repéré sur le site) |
+| `setup` | Première utilisation 1/2 : ouvrir TabulaPix (popup, puis colonne), autoriser, groupes d'onglets (Options › Recherche), régler Pixpalace et Sirius (Sirius d'abord affiché avec l'œil en mode « Modifier », puis les deux sous-domaines dans Options › Sites d'agences : un champ reste grisé tant que son agence est masquée), ajouter une agence (adresse détectée ou champ repéré sur le site) |
 | `organize` | Première utilisation 2/2 : dossiers (glisser une agence dedans), modifier, masquer, supprimer, sélections |
 | `daily` | Au quotidien : choisir les agences, lancer la recherche (groupes d'onglets), partager des agences avec un collègue |
 | `carnet` | Carnet de photographes, en six étapes : l'activer (Options, autorisation de la carte, bouton « Photographes » de la petite fenêtre ; une bulle cite le clic droit sur l'icône et « Ouvrir le carnet » des Options ; phrase secrète, le carnet est vide), importer des contacts (un fichier .vcf de 8 contacts déposé sur la page, aperçu avec une ville trouvée dans les notes), créer une fiche (« + Ajouter une fiche »), modifier une fiche (« + Ajouter un lieu », une note, montrée dans l'onglet Notes), retrouver un photographe près d'une ville (trait, zoom, itinéraire, onglets Contacts et Réseaux), partager des fiches (code, menu, sélection, code reçu d'un collègue), verrouiller |
@@ -30,12 +30,13 @@ SPEED=1.2 node tools/video/tutos.js setup fr docs/assets/video/setup-fr.mp4
 - Chromium est lancé avec `--force-device-scale-factor=1.5` : le screencast donne des images de 1920×1080 (il ignore le `deviceScaleFactor` du contexte).
 - Carnet : les Options s'ouvrent dans la petite fenêtre ; le carnet s'ouvre ensuite (bouton « Photographes ») dans l'onglet du faux navigateur (même page Chromium, `carnet.html` à la place de `popup.html`, par une coupe : `S.cut` retire du montage le temps passé hors caméra, comme pour préparer le code reçu d'un collègue). Les contacts du fichier .vcf sont fictifs (e-mails example.org, numéros +33 6 39 98…). Bulles, cadre et curseur passent au-dessus des fenêtres modales du carnet (popover). Les tuiles OpenStreetMap viennent du cache de `store/visuels/capture.js` (`TABULAPIX_TILES`, `/tmp/tabulapix-tiles` par défaut), demandées une fois sinon.
 - Version téléphone (4:5, 1080×1350) : bulles plus étroites et texte plus grand, fenêtre de 600×720 px CSS qui garde la bulle et le panneau ensemble (calée à droite quand tout tient, sinon la bulle entière d'abord), barre d'étapes compacte avec le nom de l'étape en cours.
+- Carnet, version téléphone : la fenêtre du navigateur fait elle-même 600×720 px CSS (filmée entière, rien n'est rogné). Le carnet prend sa vraie mise en page étroite (moins de 860 px : la liste, puis la carte dessous, la page défile d'un bloc) ; ses fenêtres (import, code reçu) tiennent dans la largeur. Faute de place à côté, une bulle passe sous son élément, sinon au-dessus ; elle s'efface quand son élément sort de l'écran. Un clic sur une fiche amène la carte à l'écran : la bulle du trait rouge et celle du double-clic vont alors sur la carte.
 
 ## Fichiers
 
 - `tutos.js` : les scénarios (sections, bulles, actions), FR et EN.
 - `stage.js` : lancement de Chromium avec l'extension, curseur, clics, bulles, titres, enregistrement des images.
-- `montage.js` : montage ffmpeg (durées réelles des images, accélération, 1920×1080).
+- `montage.js` : montage ffmpeg (durées réelles des images, accélération, 1920×1080). Encodage H.264 à CRF 30 (variable `CRF` pour un essai) : le texte reste aussi net qu'à CRF 20 sur les images extraites (clair et sombre, bureau et téléphone), pour des fichiers environ deux fois plus légers.
 - `browser.js` : le faux navigateur injecté dans la page de l'extension.
 - `art.js` : les illustrations stylisées des faux sites d'agences.
 
