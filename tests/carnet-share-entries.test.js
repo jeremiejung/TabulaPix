@@ -30,7 +30,12 @@ const SHOTS = process.env.CARNET_SHOTS;
   const pick = (list, name) => JSON.stringify(FIELDS.map((k) => list.find((x) => x.lastName === name)[k]));
   const card = (name) => p.locator('#people li.card', { hasText: name });
   const dl = async (sel) => { const [d] = await Promise.all([p.waitForEvent('download', T), p.click(sel)]); return { name: d.suggestedFilename(), path: await d.path(), text: fs.readFileSync(await d.path(), 'utf8') }; };
-  const seal = async () => { await p.fill('#exPass', FILEPASS); await p.fill('#exPass2', FILEPASS); return dl('#exGo'); };
+  // Fiches choisies, fichier chiffré : la même fenêtre que l'export, « Choisir une autre phrase » coché d'abord (fichier à donner).
+  const seal = async () => {
+    await p.waitForSelector('#exportDialog[open]', T);
+    check('partage en fichier : « Phrase secrète du fichier », une autre phrase cochée, champs montrés', await p.evaluate(() => document.getElementById('exTitle').textContent === 'Phrase secrète du fichier' && document.getElementById('exMode-other').checked && !document.getElementById('exNew').hidden && document.activeElement.id === 'exPass'));
+    await p.fill('#exPass', FILEPASS); await p.fill('#exPass2', FILEPASS); return dl('#exGo');
+  };
 
   // Une fiche : fenêtre, avertissement, vCard.
   const menuPick = async (loc, item) => { await loc.click(); await p.click(item); };

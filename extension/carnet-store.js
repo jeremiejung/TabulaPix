@@ -337,7 +337,19 @@ const Carnet = (() => {
 
     async exists() { return (await readEnvelope()) !== null; },
 
-    // Fichier à partager : tout le carnet (ou les fiches `ids`), scellé avec la phrase du fichier (pas celle du carnet).
+    // Fichier qui s'ouvre avec la phrase du carnet : scellé avec la clé de la session (aucune phrase demandée), le sel
+    // et les réglages Argon2id du carnet dans son en-tête, un iv neuf. Même format qu'un fichier à sa propre phrase :
+    // à l'import, la phrase du carnet retrouve la même clé. Après un changement de phrase, il s'ouvre toujours avec l'ancienne.
+    exportKeep(ids = null) {
+      requireUnlocked();
+      return enqueue(async () => {
+        requireUnlocked();
+        const env = await seal({ people: people.filter((p) => !ids || ids.includes(p.id)).map((p) => ({ ...p })) }, sess);
+        return { kind: CARNET_FILE_KIND, ...env };
+      });
+    },
+
+    // Fichier à sa propre phrase : tout le carnet (ou les fiches `ids`), scellé avec la phrase du fichier (sel neuf).
     exportSealed(filePass, ids = null) {
       requireUnlocked();
       return enqueue(async () => {

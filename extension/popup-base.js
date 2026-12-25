@@ -279,12 +279,44 @@ function renderOptionFields(values) {
     const err = document.createElement("p");
     err.className = "status err field-err";
     err.id = `opt-${o.id}-err`;
-    field.setAttribute("aria-describedby", `${suffix.id} ${err.id}`);
+    const unused = document.createElement("span"); // agence absente de la liste : dit pourquoi le champ est grisé
+    unused.className = "sr-only";
+    unused.id = `opt-${o.id}-unused`;
+    field.setAttribute("aria-describedby", `${suffix.id} ${err.id} ${unused.id}`);
     field.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); field.blur(); } });
     field.addEventListener("input", () => { err.textContent = ""; field.removeAttribute("aria-invalid"); saved.textContent = ""; });
     field.addEventListener("change", () => saveOption(o, field, saved, err));
-    div.append(label, line, err);
+    div.append(label, line, err, unused);
     fields.append(div);
+  }
+  return renderOptionAvailability();
+}
+
+// Une option ne sert que si une agence de la liste (ni retirée, ni masquée) s'en sert : {opt:id} dans son adresse
+// ou sa page de connexion (agence fournie, modifiée ou ajoutée), ou option de son article (Sirius). Sinon son champ
+// reste affiché, grisé et désactivé, avec la raison (infobulle et description). Refait quand la liste change.
+async function usedOptionIds() {
+  const ag = await loadAgencies();
+  const used = new Set();
+  for (const a of ag.all) {
+    if (ag.hidden.has(a.id)) continue;
+    const text = [a.url, a.login, a.article && a.article.url].filter((x) => typeof x === "string").join(" ");
+    for (const m of text.matchAll(/\{opt:([A-Za-z0-9_]+)\}/g)) used.add(m[1]);
+    if (a.article && a.article.option) used.add(a.article.option);
+  }
+  return used;
+}
+async function renderOptionAvailability() {
+  const used = await usedOptionIds();
+  for (const o of OPTIONS) {
+    const input = document.getElementById("opt-" + o.id);
+    if (!input) continue;
+    const off = !used.has(o.id), why = off ? t(`opt.${o.id}.unused`) : "";
+    const box = input.closest(".field");
+    input.disabled = off;
+    box.classList.toggle("unused", off);
+    box.title = why;
+    document.getElementById(`opt-${o.id}-unused`).textContent = why;
   }
 }
 
@@ -308,7 +340,10 @@ function optionCheck(o, values) {
   help.className = "help";
   help.id = `opt-${o.id}-help`;
   help.textContent = t(`opt.${o.id}.help`);
-  box.setAttribute("aria-describedby", help.id);
+  const unused = document.createElement("span"); // agence absente de la liste (renderOptionAvailability)
+  unused.className = "sr-only";
+  unused.id = `opt-${o.id}-unused`;
+  box.setAttribute("aria-describedby", `${help.id} ${unused.id}`);
   box.addEventListener("change", async () => {
     const v = { ...(await loadOptions()), [o.id]: box.checked ? "on" : "off" };
     await chrome.storage.local.set({ [OPTIONS_KEY]: v });
@@ -316,7 +351,7 @@ function optionCheck(o, values) {
     saved.textContent = t("opt.saved");
     setTimeout(() => { if (saved.textContent === t("opt.saved")) saved.textContent = ""; }, 2500);
   });
-  div.append(label, help);
+  div.append(label, help, unused);
   return div;
 }
 

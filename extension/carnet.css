@@ -58,7 +58,6 @@ dialog.drawer { margin: 0 0 0 auto; width: min(360px, 100vw); max-width: none; h
 .share-paste { margin-top: 10px; }
 .share-paste .lbl { margin-top: 0; }
 .paste-agencies .link.inline { min-height: 0; vertical-align: baseline; }
-.set-block .help.small { margin-top: 8px; }
 #setMsg:not(:empty) { margin: 10px 0 0; }
 h2 { margin: 0; font-size: 16px; font-weight: 750; }
 
@@ -372,7 +371,7 @@ dialog::backdrop { background: rgb(20 20 20 / .35); }
 #imExportMsg:not(:empty) { margin: 8px 0 0; }
 
 /* Export et import */
-#exForm .acts, #imForm .acts, #erForm .acts { gap: 8px; margin-top: 12px; }
+#imForm .acts, #erForm .acts { gap: 8px; margin-top: 12px; }
 .summary { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
 .summary li { margin: 4px 0; overflow-wrap: anywhere; }
 .summary .note { font-size: 12px; color: var(--muted); }

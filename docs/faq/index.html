@@ -171,7 +171,7 @@
       "name": "Où sont gardées les fiches de mes photographes ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Sur votre ordinateur, dans Chrome, chiffrées. Aucune fiche n'est envoyée sur un serveur. La clé est tirée de votre phrase secrète par une méthode qui rend lent et coûteux l'essai de phrases en masse. Cette protection vaut ce que vaut la phrase : choisissez-la longue. La phrase n'est enregistrée nulle part. Si vous l'oubliez, aucune récupération n'est possible (voir phrase secrète oubliée). Le carnet est facultatif et désactivé par défaut. Il se verrouille après 1 heure sans activité (réglable), à la fermeture de son onglet, ou avec « Verrouiller ». Il ne sort que si vous l'exportez : « Exporter… » crée un fichier chiffré, avec sa propre phrase à envoyer à part. L'export complet de la configuration peut aussi l'inclure, toujours chiffré. Les codes de partage d'agences ne le contiennent jamais. Détail technique : chiffrement AES-256-GCM, la méthode de chiffrement standard, celle qui protège aussi les connexions https, avec une clé de 256 bits, jugée sûre même face aux futurs ordinateurs quantiques ; clé tirée de la phrase par Argon2id (64 Mo de mémoire). Avant le verrouillage, recharger la page ne redemande pas la phrase : la clé reste dans la mémoire de session de Chrome, jamais sur le disque."
+        "text": "Sur votre ordinateur, dans Chrome, chiffrées. Aucune fiche n'est envoyée sur un serveur. La clé est tirée de votre phrase secrète par une méthode qui rend lent et coûteux l'essai de phrases en masse. Cette protection vaut ce que vaut la phrase : choisissez-la longue. La phrase n'est enregistrée nulle part. Si vous l'oubliez, aucune récupération n'est possible (voir phrase secrète oubliée). Le carnet est facultatif et désactivé par défaut. Il se verrouille après 1 heure sans activité (réglable), à la fermeture de son onglet, ou avec « Verrouiller ». Il ne sort que si vous l'exportez : « Exporter… » crée un fichier chiffré, qui s'ouvre avec la phrase du carnet ou avec une autre phrase, à envoyer à part. L'export complet de la configuration peut aussi l'inclure, toujours chiffré. Les codes de partage d'agences ne le contiennent jamais. Détail technique : chiffrement AES-256-GCM, la méthode de chiffrement standard, celle qui protège aussi les connexions https, avec une clé de 256 bits, jugée sûre même face aux futurs ordinateurs quantiques ; clé tirée de la phrase par Argon2id (64 Mo de mémoire). Avant le verrouillage, recharger la page ne redemande pas la phrase : la clé reste dans la mémoire de session de Chrome, jamais sur le disque."
       }
     },
     {
@@ -187,7 +187,7 @@
       "name": "J'ai oublié ma phrase secrète. Que faire ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Les fiches ne peuvent pas être récupérées : la phrase n'est enregistrée nulle part, ni par TabulaPix ni ailleurs. Si vous avez un export du carnet, il s'ouvre avec la phrase choisie pour cet export. Sinon, l'écran de déverrouillage propose « Phrase secrète oubliée ? Effacer le carnet ». Vous repartez d'un carnet vide."
+        "text": "Les fiches ne peuvent pas être récupérées : la phrase n'est enregistrée nulle part, ni par TabulaPix ni ailleurs. Si vous avez un export du carnet, il s'ouvre avec la phrase choisie pour cet export (celle du carnet à ce moment-là, ou une autre). Sinon, l'écran de déverrouillage propose « Phrase secrète oubliée ? Effacer le carnet ». Vous repartez d'un carnet vide."
       }
     },
     {
@@ -351,7 +351,7 @@
         <li>La clé est tirée de votre phrase secrète par une méthode qui rend lent et coûteux l'essai de phrases en masse. Cette protection vaut ce que vaut la phrase : choisissez-la longue.</li>
         <li>La phrase n'est enregistrée nulle part. Si vous l'oubliez, aucune récupération n'est possible (voir <a href="#phrase-oubliee">phrase secrète oubliée</a>).</li>
         <li>Le carnet est facultatif et désactivé par défaut. Il se verrouille après 1 heure sans activité (réglable), à la fermeture de son onglet, ou avec « Verrouiller ».</li>
-        <li>Il ne sort que si vous l'exportez : « Exporter… » crée un fichier chiffré, avec sa propre phrase à envoyer à part. L'export complet de la configuration peut aussi l'inclure, toujours chiffré. Les codes de partage d'agences ne le contiennent jamais.</li>
+        <li>Il ne sort que si vous l'exportez : « Exporter… » crée un fichier chiffré, qui s'ouvre avec la phrase du carnet ou avec une autre phrase, à envoyer à part. L'export complet de la configuration peut aussi l'inclure, toujours chiffré. Les codes de partage d'agences ne le contiennent jamais.</li>
       </ul>
       <p class="faq-tech">Détail technique : chiffrement AES-256-GCM, la méthode de chiffrement standard, celle qui protège aussi les connexions https, avec une clé de 256 bits, jugée sûre même face aux futurs ordinateurs quantiques ; clé tirée de la phrase par Argon2id (64 Mo de mémoire). Avant le verrouillage, recharger la page ne redemande pas la phrase : la clé reste dans la mémoire de session de Chrome, jamais sur le disque.</p>
       <h3 id="photographe">Je suis photographe : que garde le carnet sur moi ?</h3>
@@ -367,7 +367,7 @@
       <h3 id="phrase-oubliee">J&#x27;ai oublié ma phrase secrète. Que faire ?</h3>
       <p><b>Les fiches ne peuvent pas être récupérées : la phrase n'est enregistrée nulle part, ni par TabulaPix ni ailleurs.</b></p>
       <ul>
-        <li>Si vous avez un export du carnet, il s'ouvre avec la phrase choisie pour cet export.</li>
+        <li>Si vous avez un export du carnet, il s'ouvre avec la phrase choisie pour cet export (celle du carnet à ce moment-là, ou une autre).</li>
         <li>Sinon, l'écran de déverrouillage propose « Phrase secrète oubliée ? Effacer le carnet ». Vous repartez d'un carnet vide.</li>
       </ul>
       <h3 id="collegue-carnet">Un collègue peut-il voir mon carnet ?</h3>

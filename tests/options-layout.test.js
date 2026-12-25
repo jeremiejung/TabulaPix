@@ -37,12 +37,46 @@ const [EXT] = process.argv.slice(2);
     const r = await p.evaluate((i) => { const f = document.getElementById('opt-' + i), s = document.getElementById(`opt-${i}-suffix`); const fr = f.getBoundingClientRect(), sr = s.getBoundingClientRect(); return { suffix: s.textContent, after: sr.left >= fr.right - 1 && Math.abs((sr.top + sr.bottom) / 2 - (fr.top + fr.bottom) / 2) < 6, described: f.getAttribute('aria-describedby').split(' ').includes(s.id), help: Boolean(document.querySelector('#fields .help')) }; }, sid);
     check(`sous-domaine : « ${suffix} » après le champ, sur la même ligne, lu avec le champ, sans paragraphe d’aide`, r.suffix === suffix && r.after && r.described && !r.help, JSON.stringify(r));
   }
+  // Grisés et désactivés quand aucune agence de la liste (ni masquée, ni retirée) ne s'en sert, avec la raison.
+  const state = (p) => p.evaluate(() => Object.fromEntries(['pixpalaceSubdomain', 'siriusSubdomain', 'siriusInArticle'].map((i) => {
+    const f = document.getElementById('opt-' + i), box = f.closest('.field'), why = document.getElementById(`opt-${i}-unused`);
+    return [i, { off: f.disabled, muted: box.classList.contains('unused'), title: box.title, why: why.textContent, described: f.getAttribute('aria-describedby').split(' ').includes(why.id) }];
+  })));
+  const waitOff = (p, i, off) => p.waitForFunction(([i, off]) => document.getElementById('opt-' + i).disabled === off, [i, off], { timeout: 3000 }).then(() => true, () => false);
+  let st = await state(p);
+  check('liste livrée : Pixpalace active, Sirius (masquée) grisée et désactivée', !st.pixpalaceSubdomain.off && !st.pixpalaceSubdomain.muted && st.pixpalaceSubdomain.title === '' && st.siriusSubdomain.off && st.siriusInArticle.off && st.siriusSubdomain.muted && st.siriusInArticle.muted, JSON.stringify(st));
+  check('Sirius grisée : « Aucune agence Sirius dans votre liste » en infobulle et lue avec le champ et la case', st.siriusSubdomain.title === 'Aucune agence Sirius dans votre liste' && st.siriusSubdomain.why === st.siriusSubdomain.title && st.siriusInArticle.why === st.siriusSubdomain.title && st.siriusSubdomain.described && st.siriusInArticle.described, JSON.stringify(st));
+  const look = await p.evaluate(() => { const c = (s) => getComputedStyle(document.querySelector(s)).color; return { off: c('#opt-siriusSubdomain'), offLabel: getComputedStyle(document.getElementById('opt-siriusSubdomain').closest('.field').querySelector('label')).color, onLabel: getComputedStyle(document.getElementById('opt-pixpalaceSubdomain').closest('.field').querySelector('label')).color, opacity: getComputedStyle(document.getElementById('opt-siriusSubdomain')).opacity }; });
+  check('grisé visible : libellé atténué, champ estompé', look.offLabel !== look.onLabel && Number(look.opacity) < 1, JSON.stringify(look));
+  // Sirius affichée (mode Modifier) : actifs, sans infobulle, en direct.
+  await setStore({ hiddenAgencies: [] });
+  check('Sirius affichée, options ouvertes : sous-domaine et case actifs, en direct', await waitOff(p, 'siriusSubdomain', false) && await waitOff(p, 'siriusInArticle', false));
+  st = await state(p);
+  check('Sirius affichée : plus de raison ni d’infobulle', st.siriusSubdomain.title === '' && st.siriusSubdomain.why === '' && !st.siriusInArticle.muted, JSON.stringify(st));
+  // Pixpalace masquée, puis retirée, puis restaurée.
+  await setStore({ hiddenAgencies: ['pixpalace'] });
+  check('Pixpalace masquée : sous-domaine Pixpalace désactivé en direct', await waitOff(p, 'pixpalaceSubdomain', true));
+  st = await state(p);
+  check('Pixpalace masquée : « Aucune agence Pixpalace dans votre liste »', st.pixpalaceSubdomain.title === 'Aucune agence Pixpalace dans votre liste' && st.pixpalaceSubdomain.muted && !st.siriusSubdomain.off, JSON.stringify(st));
+  await setStore({ hiddenAgencies: [], removedAgencies: ['pixpalace'] });
+  check('Pixpalace retirée : toujours désactivé', await waitOff(p, 'pixpalaceSubdomain', true) && (await state(p)).pixpalaceSubdomain.off);
+  await setStore({ removedAgencies: [] });
+  check('Pixpalace restaurée : réactivé en direct', await waitOff(p, 'pixpalaceSubdomain', false));
+  // Agence fournie modifiée dont l'adresse ne se sert plus de l'option : le champ est désactivé.
+  await setStore({ agencyOverrides: { pixpalace: { url: 'https://www.pixpalace.com/search?q={q}', login: false } } });
+  check('Pixpalace modifiée, adresse et connexion sans {opt:pixpalaceSubdomain} : champ désactivé', await waitOff(p, 'pixpalaceSubdomain', true));
+  await setStore({ agencyOverrides: {} });
+  check('modification retirée : réactivé', await waitOff(p, 'pixpalaceSubdomain', false));
+  await setStore({ hiddenAgencies: ['sirius'] }); await p.waitForTimeout(300);
+
   // Quelle que soit la liste, options ouvertes ou à l'ouverture.
   await setStore({ removedAgencies: ['pixpalace'], customAgencies: [{ id: 'custom-abcd', name: 'Photothèque', url: 'https://photos.example.net/s?q={q}' }] }); await p.waitForTimeout(400);
   check('Pixpalace retirée, options ouvertes : champs et case toujours là', await always());
   await p.close();
   p = await open();
   check('sans Pixpalace ni Sirius dans la liste, à l’ouverture : champs, case et « Sites d’agences » toujours là', await always() && JSON.stringify(await h2s(p)) === JSON.stringify(['Recherche', 'Photographes', 'Sauvegarde et partage', "Sites d'agences", 'Général']), JSON.stringify(await h2s(p)));
+  st = await state(p);
+  check('sans Pixpalace ni Sirius, à l’ouverture : les trois réglages grisés et désactivés', st.pixpalaceSubdomain.off && st.siriusSubdomain.off && st.siriusInArticle.off, JSON.stringify(st));
   check('aucune aide sous « Délai pour annuler » ni « Verrouillage automatique »', await p.evaluate(() => !document.getElementById('undoHelp') && !document.getElementById('carnetLockHelp')));
 
   // Général : une ligne par réglage, libellé visible à gauche.
@@ -68,6 +102,7 @@ const [EXT] = process.argv.slice(2);
   // EN
   await setStore({ removedAgencies: [], customAgencies: [] });
   p = await open('en');
+  check('EN : Sirius greyed out, “No Sirius agency in your list”', await p.evaluate(() => document.getElementById('opt-siriusSubdomain').disabled && document.getElementById('opt-siriusSubdomain').closest('.field').title === 'No Sirius agency in your list'));
   check('order of blocks (EN)', JSON.stringify(await h2s(p)) === JSON.stringify(['Search', 'Photographers', 'Backup and sharing', 'Agency sites', 'General']), JSON.stringify(await h2s(p)));
   check('EN : factory link “Restore factory settings…”', (await p.textContent('#factoryBtn')) === 'Restore factory settings…');
   await p.close();

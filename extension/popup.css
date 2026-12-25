@@ -287,6 +287,10 @@ input[type=search]:focus-visible, .new-folder input:focus-visible, .fname-input:
 }
 .field :is(input, textarea)[aria-invalid="true"]:focus-visible, .new-folder input[aria-invalid="true"]:focus-visible { outline-color: var(--err); border-color: var(--err); }
 .field input:disabled { opacity: .6; }
+/* Option dont aucune agence de la liste ne se sert (Pixpalace, Sirius masquée ou retirée) : grisée, désactivée */
+.field.unused > label, .field.unused .suffix, .field.unused .help { color: var(--muted); }
+.field.unused .suffixed input { cursor: not-allowed; background: color-mix(in srgb, CanvasText 5%, Canvas); }
+.field.unused .help { opacity: .75; }
 .field input:user-invalid { border-color: var(--err); outline-color: var(--err); }
 details { margin: 0 0 10px; }
 summary { min-height: 24px; line-height: 24px; cursor: pointer; font-size: 12px; font-weight: 600; margin-bottom: 4px; border-radius: var(--r-control); }
