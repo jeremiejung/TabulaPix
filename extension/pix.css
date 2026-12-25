@@ -167,3 +167,6 @@ input[type=search]::-webkit-search-cancel-button:hover { opacity: .9; }
 .cset summary { min-height: 24px; line-height: 24px; margin-bottom: 4px; font-size: 12px; font-weight: 600; cursor: pointer; }
 .cset .field-err { margin: 4px 0 0; font-size: 12px; }
 .cset .field-err:empty { display: none; }
+
+/* Lien d'effacement (Options, Réglages du carnet) : rouge éteint, action sans retour gardée à l'écart. */
+.link.erase-link { color: var(--err-muted); }

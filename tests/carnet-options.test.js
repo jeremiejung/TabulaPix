@@ -200,7 +200,14 @@ const TILE_HOSTS = ['tile.openstreetmap.org', 'tiles.example.org'];
   await c.fill('#pass1', PASS); await c.fill('#pass2', PASS); await c.click('#lockGo');
   await c.waitForSelector('body:not(.locked)', T);
   const keep = await all(); delete keep.carnet;
-  await c.click('#setBtn'); await c.click('#eraseBtn'); await c.waitForTimeout(200);
+  await c.click('#setBtn');
+  const end = await c.evaluate(() => {
+    const d = document.getElementById('setPanel'), b = document.getElementById('eraseBtn');
+    const visible = [...d.querySelectorAll('button, input, select, h3, p')].filter((e) => e.checkVisibility());
+    return { heading: [...d.querySelectorAll('h3')].some((h) => h.textContent === 'Zone sensible'), link: b.classList.contains('link') && b.classList.contains('erase-link') && !b.classList.contains('danger'), border: getComputedStyle(b).borderTopWidth, last: visible.at(-1) === b };
+  });
+  check('Réglages (carnet) : pas de « Zone sensible », « Effacer le carnet » en lien, tout au bout', !end.heading && end.link && end.border === '0px' && end.last, JSON.stringify(end));
+  await c.click('#eraseBtn'); await c.waitForTimeout(200);
   check('effacer (carnet) : [Exporter d’abord] [Effacer] [Annuler], Annuler sous le focus', await c.evaluate((ids) => { const box = document.getElementById(ids[0]).closest('.replace-actions, .acts'); return [...box.querySelectorAll('button:not([hidden])')].map((b) => b.id).join() === ids.join() && document.activeElement && document.activeElement.id === ids[2]; }, ['eraseExport', 'eraseGo', 'eraseCancel']));
   const dlg = await c.evaluate(() => ({ open: document.getElementById('eraseDialog').open, text: document.getElementById('eraseDialog').textContent, exp: !document.getElementById('eraseExport').hidden }));
   check('page : confirmation avec « Exporter d’abord »', dlg.open && dlg.exp && /définitif/.test(dlg.text) && /phrase secrète/.test(dlg.text), JSON.stringify(dlg));

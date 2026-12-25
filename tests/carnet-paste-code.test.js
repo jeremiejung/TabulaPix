@@ -22,7 +22,7 @@ const T = { timeout: 15000 };
       vcard: Boolean(document.getElementById('vcardBtn')), label: document.querySelector('label[for="pasteCode"]').textContent, help: document.querySelector('#setBackupT ~ .help').textContent }; });
   check('[Exporter…] [Importer…] à parts égales sur une ligne', lay.sameRow && lay.equal, JSON.stringify(lay));
   check('plus de bouton .vcf à part ; le champ en pleine largeur', !lay.vcard && lay.fieldFull, JSON.stringify(lay));
-  check('« Coller un code de partage » ; aide aux nouveaux libellés', lay.label === 'Coller un code de partage' && /Importer relit ce fichier, ou des contacts \.vcf \(plusieurs à la fois\)\. Un code de partage ajoute des fiches/.test(lay.help), JSON.stringify(lay));
+  check('« Coller un code de partage » ; aide aux nouveaux libellés', lay.label === 'Coller un code de partage' && lay.help === 'Le fichier est chiffré par sa propre phrase secrète.', JSON.stringify(lay));
 
   // Autre texte : erreur dans le style de la fenêtre (rien pendant la frappe, dit à Entrée).
   await p.fill('#pasteCode', 'bonjour');
@@ -93,7 +93,7 @@ const T = { timeout: 15000 };
   await p.reload(); await p.waitForSelector('body:not(.locked)', T);
   await p.click('#setBtn'); await p.waitForSelector('#setPanel[open]', T);
   const en = await p.evaluate(() => [document.querySelector('#setBackupT ~ .help').textContent, document.querySelector('label[for="pasteCode"]').textContent]);
-  check('EN : help says Import reads .vcf contacts, “Paste a share code”', /Import reads that file back, or \.vcf contacts/.test(en[0]) && en[1] === 'Paste a share code', JSON.stringify(en));
+  check('EN : one-line backup help, “Paste a share code”', en[0] === 'The file is encrypted with its own passphrase.' && en[1] === 'Paste a share code', JSON.stringify(en));
 
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();

@@ -48,6 +48,8 @@ const [EXT] = process.argv.slice(2);
   // Général : une ligne par réglage, libellé visible à gauche.
   const rows = await p.evaluate(() => ['langSelect', 'undoSelect'].map((i) => { const s = document.getElementById(i), l = s.labels[0]; const a = l.getBoundingClientRect(), b = s.getBoundingClientRect(); return { label: l.textContent, visible: l.checkVisibility() && !l.classList.contains('sr-only'), oneLine: a.right <= b.left && a.top < b.bottom && a.bottom > b.top }; }));
   check('Général : « Langue » et « Délai pour annuler » à gauche de leur liste, sur une ligne', rows[0].label === 'Langue' && rows[1].label === 'Délai pour annuler' && rows.every((r) => r.visible && r.oneLine), JSON.stringify(rows));
+  const sel = await p.evaluate(() => ['langSelect', 'undoSelect'].map((i) => { const r = document.getElementById(i).getBoundingClientRect(); return { x: r.left, w: r.width }; }));
+  check('Général : les deux listes ont la même largeur et le même bord gauche', Math.abs(sel[0].x - sel[1].x) < 0.5 && Math.abs(sel[0].w - sel[1].w) < 0.5, JSON.stringify(sel));
   check('Raccourcis : « TabulaPix : … » et « Modifier dans Chrome »', /^TabulaPix : /.test(await p.textContent('#shortcutText')) && (await p.textContent('#shortcutBtn')) === 'Modifier dans Chrome');
 
   // Configuration d'usine : un lien, le dernier élément visible de la vue, sans titre ni paragraphe.
@@ -60,7 +62,7 @@ const [EXT] = process.argv.slice(2);
   });
   check('usine : lien rouge éteint « Rétablir la configuration d’usine… », tout en bas, sans titre', fac.text === "Rétablir la configuration d'usine…" && fac.link && fac.last && fac.color && fac.prev !== 'H2', JSON.stringify(fac));
   const height = await p.evaluate(() => document.documentElement.scrollHeight);
-  check('options (carnet désactivé, popup 284 px) : moins d’un écran et trois quarts (≤ 1 000 px)', height <= 1000, String(height));
+  check('options (carnet désactivé, popup 284 px) : moins d’un écran et trois quarts (≤ 1 020 px, Raccourcis empilés sous leur libellé)', height <= 1020, String(height));
   await p.close();
 
   // EN

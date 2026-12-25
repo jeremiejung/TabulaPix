@@ -144,7 +144,7 @@
         <p id="pasteMsg" class="status" role="status"></p>
         <p id="pasteAgencies" class="status paste-agencies" role="status" hidden><span data-i18n="carnet.code.agenciesHere">Ce code contient des agences.</span> <button id="pasteAgenciesOpen" type="button" class="link inline" data-i18n="carnet.code.openAgencies">Ouvrir les agences</button></p>
       </div>
-      <p class="help small" data-i18n="carnet.settings.backupHelp">Exporter crée un fichier chiffré par sa propre phrase secrète. Importer relit ce fichier, ou des contacts .vcf (plusieurs à la fois). Un code de partage ajoute des fiches.</p>
+      <p class="help small" data-i18n="carnet.settings.backupHelp">Le fichier est chiffré par sa propre phrase secrète.</p>
       <!-- « Importer… » : un export du carnet, un fichier de configuration ou des contacts .vcf (plusieurs), reconnus au contenu -->
       <input id="importFile" type="file" accept=".json,application/json,.vcf,text/vcard,text/x-vcard" multiple hidden>
     </section>
@@ -152,10 +152,7 @@
       <h3 id="setSecT" data-i18n="carnet.settings.security">Sécurité</h3>
       <div class="set-acts"><button id="changePass" type="button" class="secondary" data-i18n="carnet.changePass.short">Phrase secrète…</button></div>
     </section>
-    <section class="set-block danger-zone" aria-labelledby="setDangerT">
-      <h3 id="setDangerT" data-i18n="carnet.settings.danger">Zone sensible</h3>
-      <div class="set-acts"><button id="eraseBtn" type="button" class="danger" data-i18n="carnet.erase">Effacer le carnet</button></div>
-    </section>
+    <p class="erase-line"><button id="eraseBtn" type="button" class="link inline erase-link" data-i18n="carnet.erase">Effacer le carnet</button></p>
   </dialog>
 
   <dialog id="passDialog" class="pix-box" aria-labelledby="cpTitle">
