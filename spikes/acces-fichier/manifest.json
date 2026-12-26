@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Essai accès fichier (jetable)",
+  "version": "0.1",
+  "description": "Essai jetable : Chrome garde-t-il l'accès à un fichier du lecteur réseau entre deux lancements ?",
+  "action": { "default_popup": "test.html", "default_title": "Essai accès fichier" },
+  "permissions": ["storage"]
+}

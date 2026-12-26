@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Essai accès fichier</title>
+<style>
+  body { font: 14px/1.45 system-ui, sans-serif; margin: 16px; min-width: 380px; max-width: 640px; color: #1a1a1a; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  p.where { margin: 0 0 12px; color: #666; font-size: 12px; }
+  ol { padding-left: 20px; margin: 0 0 12px; }
+  button { font: inherit; padding: 6px 12px; margin: 0 6px 6px 0; cursor: pointer; }
+  #state { padding: 8px 10px; background: #f3f3f1; border-radius: 4px; margin: 8px 0; }
+  #log { white-space: pre-wrap; font: 12px/1.4 ui-monospace, monospace; background: #fafafa; border: 1px solid #ddd; padding: 8px; max-height: 260px; overflow: auto; }
+  .muted { color: #666; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>Essai : accès à un fichier entre deux lancements</h1>
+<p class="where" id="where"></p>
+<ol>
+  <li><b>Choisir un fichier</b> sur le lecteur réseau (n'importe lequel, il est seulement lu).</li>
+  <li><b>Quitter complètement Chrome</b>, puis le rouvrir.</li>
+  <li>Rouvrir cette page et cliquer <b>Relire le fichier</b>. Noter si Chrome demande quelque chose, et quoi.</li>
+  <li>Recommencer l'étape 2 et 3 une deuxième fois.</li>
+  <li>Cliquer <b>Copier le résultat</b> et me l'envoyer.</li>
+</ol>
+<button id="pick">1. Choisir un fichier</button>
+<button id="reread">3. Relire le fichier</button>
+<button id="copy">Copier le résultat</button>
+<button id="tab">Ouvrir dans un onglet</button>
+<button id="reset">Tout effacer</button>
+<div id="state">…</div>
+<div id="log"></div>
+<p class="muted">Rien n'est envoyé nulle part. Le journal reste dans ce navigateur.</p>
+<script src="test.js"></script>
+</body>
+</html>
