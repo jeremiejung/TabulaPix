@@ -4,6 +4,15 @@ const inPopup = location.search !== "?tab";
 document.getElementById("where").textContent =
   (inPopup ? "Ouvert dans la fenêtre de l'icône." : "Ouvert dans un onglet.") + " " + navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0];
 
+const diag = () => [
+  "navigateur : " + (navigator.userAgentData?.brands || []).map((b) => b.brand + " " + b.version).join(", "),
+  "brave : " + (navigator.brave ? "oui" : "non"),
+  "plateforme : " + (navigator.userAgentData?.platform || navigator.platform),
+  "contexte sûr : " + isSecureContext,
+  "FileSystemHandle : " + (typeof FileSystemHandle),
+].join(" · ");
+document.getElementById("where").textContent += " · " + diag();
+
 const db = () => new Promise((ok, ko) => {
   const r = indexedDB.open("essai", 1);
   r.onupgradeneeded = () => r.result.createObjectStore("h");
@@ -33,7 +42,7 @@ async function show() {
 }
 
 document.getElementById("pick").onclick = async () => {
-  if (!window.showOpenFilePicker) return log("showOpenFilePicker n'existe pas ici");
+  if (!window.showOpenFilePicker) return log("showOpenFilePicker n'existe pas ici · " + diag());
   await log("ouverture du sélecteur");
   try {
     const [h] = await showOpenFilePicker({ multiple: false });
