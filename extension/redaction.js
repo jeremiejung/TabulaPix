@@ -1181,7 +1181,9 @@ $("takeBtn").addEventListener("click", () => adminRun($("takeMsg"), "admin.err.g
   if (p.version < (Number(admin.lastPublished) || 0)) { adminSay(msg, t("admin.take.older", { n: admin.lastPublished }), "err"); return; }
   const info = await inPlaceFromText(text, { newsroom: p.newsroom });
   takeFile = { payload: p };
-  $("takeInfo").textContent = t("admin.take.info", { name: p.newsroom.name, n: p.version, label: info.label, date: adminLongDate(p.publishedAt) });
+  // Seule garantie de la reprise : l'empreinte de la clé qui signe, que l'admin compare à celle qu'il connaît (le nom,
+  // le libellé et la version viennent du fichier lui-même).
+  $("takeInfo").textContent = t("admin.take.info", { name: p.newsroom.name, n: p.version, label: info.label, date: adminLongDate(p.publishedAt), fp: res.fingerprint });
   const config = redactionObj(p.config);
   const contains = Array.isArray(config.contains) ? config.contains : [];
   const parts = EXPORT_PARTS.filter((part) => contains.includes(part) || (part === "agencies" && Array.isArray(config.agencies)));
@@ -1199,6 +1201,17 @@ $("takeBtn").addEventListener("click", () => adminRun($("takeMsg"), "admin.err.g
   (p.carnet ? $("takeRead") : $("takeGo")).focus();
 }));
 $("takeCancel").addEventListener("click", () => { closeTake(); $("takeMsg").textContent = ""; $("takeBtn").focus(); });
+
+// Chaîne reprise : celle du fichier, plus ce que ce poste n'a pas encore publié (clés ajoutées en attente, retraits),
+// qui partira à la publication suivante. Un retrait local n'est jamais perdu par une reprise.
+function takenKeys(fileKeys, localKeys) {
+  const out = fileKeys.map((k) => {
+    const mine = localKeys.find((x) => x.pub === k.pub);
+    return mine && mine.revokedAt && !k.revokedAt ? { ...k, revokedAt: mine.revokedAt } : { ...k };
+  });
+  for (const k of localKeys) if (k.pending && !out.some((x) => x.pub === k.pub)) out.push({ ...k });
+  return out;
+}
 
 // Fiches du carnet publié : { people: [{ id, rev, … }] } ; rid et rev gardés, provenance « fichier publié ».
 function takenEntries(data) {
@@ -1252,7 +1265,7 @@ $("takeBox").addEventListener("submit", (e) => {
       } finally { raw.fill(0); }
     }
     const next = await adminUpdate(async (cur) => {
-      const out = { ...cur, newsroom: { id: p.newsroom.id, name: String(p.newsroom.name || "") }, keys: p.keys.map((k) => ({ ...k })),
+      const out = { ...cur, newsroom: { id: p.newsroom.id, name: String(p.newsroom.name || "") }, keys: takenKeys(p.keys, cur.keys),
         lastPublished: p.version, lastPublishedAt: Date.parse(p.publishedAt) || Date.now() };
       if (people) {
         openBook(cur, { ...s, data: { people, read, dismissed: [] } });

@@ -98,6 +98,7 @@ const VCF = [
   let a = await openAdmin(A);
   await createKey(a, 'Service photo — Exemple', 'Chef photo', PASS);
   const adminA = await A.store('redactionAdmin');
+  const made = { fp: await a.textContent('#keyFp') };
 
   // --- Carnet fermé : phrase d'admin ---
   check('carnet de la rédaction : fermé, phrase d’admin demandée', await visible(a, '#bookPass') && !(await visible(a, '#bookOpenView')));
@@ -269,6 +270,7 @@ const VCF = [
   await r.waitForSelector('#takeBox:not([hidden])');
   const takeInfo = await r.textContent('#takeInfo');
   const takeConfig = await r.textContent('#takeConfig');
+  check('reprendre : empreinte de la clé qui signe affichée, à vérifier', takeInfo.includes(made.fp) && takeInfo.includes('Vérifiez qu'), takeInfo);
   check('reprendre : fichier lu, version, signataire et configuration affichés pour information', takeInfo.includes('version 3') && takeInfo.includes('Chef photo')
     && takeConfig.includes('Agences'), takeInfo + ' | ' + takeConfig);
   await r.fill('#takeRead', READ); await r.fill('#takePass', PASS);
@@ -325,6 +327,21 @@ const VCF = [
   const onlyA = { newsroomId: adminA.newsroom.id, keys: [adminA.myPub], lastVersion: 3 };
   const res6 = await verify(v6.text, onlyA);
   check('ajouter un admin : une version publiée par B est acceptée par un poste qui ne connaissait que A', p6.version === 6 && res6.ok && res6.keys.includes(adminB.myPub), JSON.stringify(res6));
+
+  // --- reprise : un retrait pas encore publié sur ce poste n'est pas perdu ---
+  // R (clé de A) retire B sans publier, puis reprend la version 6 publiée par B : le retrait reste et part ensuite.
+  await r.click(`#adminList li[data-pub="${adminB.myPub}"] .adm-revoke`);
+  await waitStorage(R.sw, 'redactionAdmin', (v) => v.keys.find((k) => k.pub === adminB.myPub).revokedAt > 0);
+  await r.evaluate((t) => { __pickText = t; document.getElementById('takeMsg').textContent = ''; }, v6.text);
+  await r.click('#takeBtn');
+  await r.waitForSelector('#takeBox:not([hidden])');
+  await r.fill('#takeRead', READ2); await r.fill('#takePass', PASS);
+  await r.click('#takeGo');
+  const tookR = await waitStorage(R.sw, 'redactionAdmin', (v) => v.lastPublished === 6, { timeout: 30000 });
+  check('reprise : le retrait en attente survit (clé de B toujours retirée chez R)', tookR.keys.find((k) => k.pub === adminB.myPub).revokedAt > 0 && tookR.keys.length === 2, JSON.stringify(tookR.keys));
+  const v7r = await publish(R, r, v6.text);
+  const p7r = payloadOf(v7r.text);
+  check('reprise : le retrait est dans la publication suivante', p7r.version === 7 && p7r.keys.find((k) => k.pub === adminB.myPub).revokedAt > 0, JSON.stringify(p7r.keys));
 
   // --- retirer un admin : A retiré par B ---
   check('retirer un admin : pas de « Retirer » pour sa propre clé', !(await b.$(`#adminList li[data-pub="${adminB.myPub}"] .adm-revoke`)) && Boolean(await b.$(`#adminList li[data-pub="${adminA.myPub}"] .adm-revoke`)));
