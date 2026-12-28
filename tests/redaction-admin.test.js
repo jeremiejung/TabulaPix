@@ -61,6 +61,9 @@ const AGS = [
     if (double) await p.evaluate(() => { const open = openCarnet; openCarnet = (...a) => { __calls.push(['openCarnet']); return open(...a); }; });
     return p;
   };
+  // Phrase d'admin : demandée seulement si elle n'est pas déjà gardée pour la visite.
+  const unlocked = (p) => p.evaluate(() => !document.body.classList.contains('locked') && getComputedStyle(document.getElementById('lockNow')).visibility === 'visible');
+  const fillPass = async (p, pass = PASS) => { if (await visible(p, '#pubPass')) await p.fill('#pubPass', pass); };
   const writes = (p) => p.evaluate(() => __calls.filter((c) => c[0] === 'write' || c[0] === 'saveAs'));
   const order = (p) => p.evaluate(() => __calls.map((c) => c[0]));
 
@@ -91,7 +94,14 @@ const AGS = [
 
   // --- Créer ---
   p = await openAdmin();
-  check('sans clé : écran de création', await visible(p, '#createView') && !(await visible(p, '#adminView')));
+  check('sans clé : écran de création, d’abord le choix (nouvelle rédaction ou rédaction qui publie déjà)', await visible(p, '#createView') && !(await visible(p, '#adminView'))
+    && await visible(p, '#choiceNew') && await visible(p, '#choiceJoin') && !(await visible(p, '#nrName'))
+    && (await p.textContent('#choiceJoin')).includes('Je rejoins une rédaction qui publie déjà') && (await p.textContent('#choiceNew')).includes('Ma rédaction ne publie pas encore'));
+  await p.click('#choiceJoin');
+  check('choix « Je rejoins… » : pas de nom de rédaction, « Créer ma clé »', !(await visible(p, '#nrName')) && await visible(p, '#nrLabel') && (await p.textContent('#createGo')) === 'Créer ma clé');
+  await p.click('#createBack');
+  await p.click('#choiceNew');
+  check('choix « Ma rédaction ne publie pas encore » : nom de la rédaction demandé', await visible(p, '#nrName') && (await p.textContent('#createGo')) === 'Créer la clé');
   await p.fill('#nrName', 'Service photo — Exemple');
   await p.fill('#nrLabel', 'Chef photo');
   await p.fill('#adPass1', PASS);
@@ -102,6 +112,7 @@ const AGS = [
   await p.click('#createGo');
   const admin = await waitStorage(sw, 'redactionAdmin', (v) => v !== undefined, { timeout: 20000 });
   await p.waitForSelector('#adminView:not([hidden])');
+  await p.waitForFunction(() => document.getElementById('keyMsg').textContent !== '', null, { timeout: 30000 }); // clé créée, phrase gardée, carnet ouvert
   const made = await p.evaluate(async ([admin, pass]) => {
     const opened = await openCarnet(admin.privSealed, pass);
     return { priv: opened.priv, fp: await redactionFingerprint(admin.myPub), shown: document.getElementById('keyFp').textContent,
@@ -116,6 +127,12 @@ const AGS = [
   check('créer : empreinte affichée conforme, avec la consigne', made.shown === made.fp && /^[A-HJKMNP-Z2-9]{4}(-[A-HJKMNP-Z2-9]{4}){3}$/.test(made.fp)
     && made.note === 'Communiquez cette empreinte à votre équipe de vive voix ou par écrit.', JSON.stringify(made));
   check('créer : sauvegarde de la clé proposée, avec « Phrase oubliée = clé perdue »', await visible(p, '#backupKey') && made.warn.includes('Phrase oubliée = clé perdue'), made.warn);
+  check('créer : « Clé et admins » ouvert juste après la création, rappel « Clé non sauvegardée » dans la ligne d’édition',
+    await p.evaluate(() => document.getElementById('keySec').open) && await visible(p, '#keyUnsaved') && (await p.textContent('#keyUnsaved')).includes('Clé non sauvegardée'));
+  check('ligne d’édition en haut : « Pas encore publiée » et Publier…, avant la configuration', (await p.textContent('#pubState')) === 'Pas encore publiée' && await visible(p, '#publishBtn')
+    && await p.evaluate(() => Boolean(document.getElementById('edition').compareDocumentPosition(document.getElementById('configSec')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+  check('créer : la phrase d’admin est gardée pour la visite (Verrouiller visible), jamais dans le stockage',
+    await unlocked(p) && !JSON.stringify(await sw.evaluate(() => chrome.storage.local.get(null))).includes(PASS));
 
   // Sauvegarde de la clé : un téléchargement, jamais le fichier publié.
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#backupKey')]);
@@ -124,10 +141,22 @@ const AGS = [
     dl.suggestedFilename() === 'tabulapix-cle-redaction.json' && backup.kind === 'tabulapix-redaction-key' && backup.pub === admin.myPub
     && JSON.stringify(backup.newsroom) === JSON.stringify(admin.newsroom) && JSON.stringify(backup.privSealed) === JSON.stringify(admin.privSealed)
     && !(await p.evaluate(() => __calls.some((c) => c[0] === 'saveAs'))), JSON.stringify(backup));
+  await waitStorage(sw, 'redactionAdmin', (v) => v.backupAt > 0);
+  await p.waitForFunction(() => document.getElementById('keyUnsaved').hidden);
+  check('sauvegarde : notée (backupAt), le rappel « Clé non sauvegardée » disparaît', true);
 
   // Parties : comptes affichés.
-  const counts = await p.evaluate(() => [...document.querySelectorAll('#partList input')].map((b) => [b.value, b.checked]));
-  check('configuration : quatre parties, toutes cochées', JSON.stringify(counts) === JSON.stringify([['settings', true], ['agencies', true], ['folders', true], ['selections', true]]), JSON.stringify(counts));
+  const counts = await p.evaluate(async () => {
+    const c = await buildConfigExport([...EXPORT_PARTS]);
+    return [...document.querySelectorAll('#partList input')].map((b) => [b.value, b.checked, b.value === 'settings' || c[b.value].length > 0]);
+  });
+  check('configuration : quatre parties ; cochées si elles ont quelque chose, une partie vide (0 sélection) décochée',
+    counts.length === 4 && counts.every(([, on, full]) => on === full) && counts.some(([v, on]) => v === 'agencies' && on), JSON.stringify(counts));
+
+  // --- Verrouiller : la phrase est oubliée, redemandée ---
+  await p.click('#lockNow');
+  await p.waitForSelector('#bookPass', { state: 'visible' });
+  check('verrouiller : le bouton disparaît, le carnet de la rédaction se referme', !(await unlocked(p)) && await visible(p, '#bookPass') && !(await visible(p, '#bookOpenView')));
 
   // --- Emplacement inconnu : étape « Choisir le fichier publié actuellement… » / « Première publication » ---
   await p.click('#publishBtn');
@@ -139,8 +168,12 @@ const AGS = [
   await p.waitForSelector('#pubConfirm:not([hidden])');
   // --- Mauvaise phrase d'admin ---
   const summary = await p.textContent('#pubSummary');
-  check('publier… : résumé avant d’écrire (première version, agences comptées)', summary.includes('Agences') && /\+ \d+/.test(summary)
-    && (await p.textContent('#pubSummaryTitle')).includes('tout est nouveau'), summary);
+  check('publier… : résumé avant d’écrire (première version, agences comptées ; parties vides absentes, pas de « aucun changement »)', summary.includes('Agences') && /\+ \d+/.test(summary)
+    && (await p.textContent('#pubSummaryTitle')).includes('tout est nouveau') && !summary.includes('aucun changement') && !summary.includes('Sélections'), summary);
+  check('publier… : une seule action principale visible (Publier, dans la boîte), phrase d’admin demandée après Verrouiller',
+    !(await visible(p, '#publishBtn')) && await visible(p, '#publishGo') && await visible(p, '#pubPass')
+    && await p.evaluate(() => [...document.querySelectorAll('.pix-go')].filter((b) => b.checkVisibility()).length === 1));
+  check('publier… : boîte carrée à escalier (pix-box)', await p.evaluate(() => document.getElementById('publishBox').classList.contains('pix-box') && getComputedStyle(document.getElementById('publishBox')).borderRadius === '0px'));
   await p.evaluate(() => { __calls.length = 0; });
   await p.fill('#pubPass', 'mauvaise phrase de passe');
   await p.click('#publishGo');
@@ -152,14 +185,14 @@ const AGS = [
   await p.evaluate(() => { __calls.length = 0; });
 
   // --- Publier et relire ---
-  await p.fill('#pubPass', PASS);
+  await fillPass(p);
   await p.click('#publishGo');
   await waitStorage(sw, 'redactionAdmin', (v) => v.lastPublished === 1, { timeout: 20000 });
   let w = await writes(p);
   seq = await order(p);
   const published = w.length === 1 && w[0][0] === 'write' ? w[0][1] : null;
   const pickedName = await p.evaluate(() => (__calls.find((c) => c[0] === 'pickSave') || [])[1]);
-  check('première publication : pickSave, puis calcul de la clé, emplacement relu, puis write', JSON.stringify(seq) === JSON.stringify(['pickSave', 'openCarnet', 'readWritten', 'write']), JSON.stringify(seq));
+  check('première publication : pickSave, puis calcul de la clé, emplacement relu, puis write', JSON.stringify(seq.slice(0, 4)) === JSON.stringify(['pickSave', 'openCarnet', 'readWritten', 'write']), JSON.stringify(seq));
   const relu = await p.evaluate(async ([text, admin]) => {
     const file = JSON.parse(text);
     const res = await redactionVerify(file, { newsroomId: admin.newsroom.id, keys: [admin.myPub], lastVersion: 0 });
@@ -174,16 +207,27 @@ const AGS = [
   check('jamais la dernière recherche ni le carnet : ni lastQuery, ni carnet personnel, pas de payload.carnet',
     !published.includes('requête-très-secrète') && !published.includes('carnet-personnel-secret') && relu.hasCarnet === false
     && !relu.contains.includes('carnet'), JSON.stringify(relu.contains));
-  check('publier : message et ligne d’état', (await msgOf(p, '#pubMsg')) === '✓ Version 1 publiée.' && (await p.textContent('#pubState')).startsWith('Dernière publication depuis ce poste : version 1'), await p.textContent('#pubState'));
+  await p.waitForFunction(() => document.getElementById('pubState').textContent.includes('rien à publier'));
+  check('publier : message et ligne d’édition « Version 1 publiée le JJ/MM · rien à publier »', (await msgOf(p, '#pubMsg')) === '✓ Version 1 publiée.'
+    && /^Version 1 publiée le \d\d\/\d\d · rien à publier$/.test(await p.textContent('#pubState')), await p.textContent('#pubState'));
+  const doneText = await p.textContent('#pubDoneText');
+  check('après la publication : « À transmettre à l’équipe », avec l’empreinte et le fichier, à copier ; pas de phrase de lecture sans carnet',
+    await visible(p, '#pubDone') && (await p.textContent('#pubDone h3')) === "À transmettre à l'équipe" && doneText.includes(made.fp) && doneText.includes('version 1')
+    && doneText.includes('Service photo — Exemple') && !(await visible(p, '#pubDoneRead')) && await visible(p, '#pubDoneCopy'), doneText);
+  check('après la publication : la phrase d’admin reste gardée pour la visite', await unlocked(p));
 
   // --- Deuxième publication : write sur le fichier en place, résumé contre la version en place ---
   await sw.evaluate(() => chrome.storage.local.get('customAgencies').then((d) => chrome.storage.local.set({ customAgencies: [...d.customAgencies, { id: 'custom-cccc', name: 'Photothèque C', url: 'https://photos-c.example.org/s?q={q}' }] })));
+  await p.waitForFunction(() => document.getElementById('pubState').textContent.includes('1 changement à publier'));
+  check('ligne d’édition : la configuration changée dans la fenêtre compte « 1 changement à publier »', (await p.textContent('#pubState')).endsWith('· 1 changement à publier'), await p.textContent('#pubState'));
   await p.evaluate((t) => { __inPlace = t; __calls.length = 0; }, published);
   await p.click('#publishBtn');
   await p.waitForSelector('#publishBox:not([hidden])');
   const summary2 = { title: await p.textContent('#pubSummaryTitle'), text: await p.textContent('#pubSummary') };
-  check('deuxième publication : résumé depuis la version 1 (+ 1 agence)', summary2.title.includes('version 1') && summary2.text.includes('+ 1'), JSON.stringify(summary2));
-  await p.fill('#pubPass', PASS);
+  check('deuxième publication : résumé depuis la version 1 (+ 1 agence), parties inchangées absentes', summary2.title.includes('version 1') && summary2.text.includes('+ 1')
+    && !summary2.text.includes('Réglages') && !summary2.text.includes('aucun changement'), JSON.stringify(summary2));
+  check('deuxième publication : phrase d’admin pas redemandée (gardée pour la visite)', !(await visible(p, '#pubPass')) && await visible(p, '#publishGo'));
+  await fillPass(p);
   await p.click('#publishGo');
   await waitStorage(sw, 'redactionAdmin', (v) => v.lastPublished === 2, { timeout: 20000 });
   w = await writes(p);
@@ -199,7 +243,7 @@ const AGS = [
   await p.evaluate((t) => { __inPlace = t; __calls.length = 0; __writeRes = { ok: false, reason: 'missing' }; document.getElementById('pubMsg').textContent = ''; }, published2);
   await p.click('#publishBtn');
   await p.waitForSelector('#publishBox:not([hidden])');
-  await p.fill('#pubPass', PASS);
+  await fillPass(p);
   await p.click('#publishGo');
   const failMsg = await msgOf(p, '#pubMsg');
   check('échec d’écriture : message « n’a pas pu être écrit », lastPublished inchangé',
@@ -211,7 +255,7 @@ const AGS = [
   await p.click('#publishBtn');
   await p.waitForSelector('#pubManual:not([hidden])');
   await p.click('#pubSkipInPlace');
-  await p.fill('#pubPass', PASS);
+  await fillPass(p);
   await p.click('#publishGo');
   const saveMsg = await msgOf(p, '#pubMsg');
   check('emplacement annulé : message, phrase pas même vérifiée, lastPublished inchangé', saveMsg === "Le fichier n'a pas été enregistré (annulé ou impossible à écrire). Rien n'a été publié."
@@ -233,12 +277,24 @@ const AGS = [
   check('pas d’écrasement : arrêt avec le message, rien d’écrit, pas de phrase demandée',
     stop === 'Une version plus récente a été publiée par Adjoint le 3 janvier. Reprenez-la d\'abord.' && !(await writes(p)).length
     && !(await visible(p, '#publishBox')) && (await store('redactionAdmin')).lastPublished === 3, stop);
+  // « Reprendre cette version… » : la reprise s'ouvre sur le fichier lu, sans rien choisir ; l'empreinte seule en gras.
+  check('pas d’écrasement : le message a l’action « Reprendre cette version… »', await visible(p, '#pubTakeNewer') && (await p.textContent('#pubTakeNewer')).trim() === 'Reprendre cette version…');
+  await p.evaluate(() => { __calls.length = 0; });
+  await p.click('#pubTakeNewer');
+  await p.waitForSelector('#takeBox:not([hidden])');
+  const takeNewer = await p.evaluate(() => ({ info: document.getElementById('takeInfo').textContent, bold: [...document.querySelectorAll('#takeInfo strong')].map((b) => b.textContent),
+    weight: getComputedStyle(document.getElementById('takeInfo')).fontWeight, picked: __calls.some((c) => c[0] === 'pickText') }));
+  check('reprendre cette version : version 5 d’Adjoint, sans sélecteur, seule l’empreinte en gras', takeNewer.info.includes('version 5') && takeNewer.info.includes('Adjoint') && !takeNewer.picked
+    && takeNewer.bold.length === 1 && /^[A-HJKMNP-Z2-9]{4}(-[A-HJKMNP-Z2-9]{4}){3}$/.test(takeNewer.bold[0]) && Number(takeNewer.weight) < 600, JSON.stringify(takeNewer));
+  check('reprendre : boîte carrée à escalier, une seule action principale', await p.evaluate(() => document.getElementById('takeBox').classList.contains('pix-box')
+    && [...document.querySelectorAll('.pix-go')].filter((b) => b.checkVisibility()).length === 1));
+  await p.click('#takeCancel');
   // Le fichier en place devient plus récent entre le résumé et la confirmation : même arrêt.
   await p.evaluate((t) => { __inPlace = t; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; }, published2);
   await p.click('#publishBtn');
   await p.waitForSelector('#publishBox:not([hidden])');
   await p.evaluate((t) => { __inPlace = t; }, v5);
-  await p.fill('#pubPass', PASS);
+  await fillPass(p);
   await p.click('#publishGo');
   const stop2 = await msgOf(p, '#pubMsg');
   check('pas d’écrasement, version arrivée pendant la confirmation : arrêt, rien d’écrit', stop2.startsWith('Une version plus récente') && !(await writes(p)).length, stop2);
@@ -263,7 +319,7 @@ const AGS = [
   await p.waitForSelector('#pubConfirm:not([hidden])');
   const titleV2 = await p.textContent('#pubSummaryTitle');
   await p.evaluate(() => { __calls.length = 0; });
-  await p.fill('#pubPass', PASS);
+  await fillPass(p);
   await p.click('#publishGo');
   await waitStorage(sw, 'redactionAdmin', (v) => v.lastPublished === 3, { timeout: 20000 });
   w = await writes(p);
@@ -285,7 +341,7 @@ const AGS = [
   await p.click('#publishBtn');
   await p.waitForSelector('#pubManual:not([hidden])');
   await p.click('#pubSkipInPlace');
-  await p.fill('#pubPass', PASS);
+  await fillPass(p);
   await p.click('#publishGo');
   await waitStorage(sw, 'redactionAdmin', (v) => v.lastPublished === 1, { timeout: 20000 });
   w = await writes(p);
@@ -299,7 +355,7 @@ const AGS = [
   await p.click('#publishBtn');
   await p.waitForSelector('#pubConfirm:not([hidden])');
   await p.evaluate(() => { __inPlace = null; __askRes = { ok: false, reason: 'none' }; __calls.length = 0; });
-  await p.fill('#pubPass', PASS);
+  await fillPass(p);
   await p.click('#publishGo');
   const lost = await msgOf(p, '#pubMsg');
   check('descripteur perdu avant la confirmation : pas de pickSave, retour au choix, rien d’écrit, phrase pas vérifiée',
@@ -322,7 +378,7 @@ const AGS = [
   await p.click('#publishBtn');
   await p.waitForSelector('#publishBox:not([hidden])');
   await p.evaluate((t) => { __inPlace = t; }, published2.slice(0, 60));
-  await p.fill('#pubPass', PASS);
+  await fillPass(p);
   await p.click('#publishGo');
   const bad2 = await msgOf(p, '#pubMsg');
   check('fichier en place tronqué pendant la confirmation : refusé, rien d’écrit', bad2.startsWith("Le fichier en place n'est pas") && !(await writes(p)).length, bad2);
@@ -359,7 +415,8 @@ const AGS = [
   await pickInPlace(published2);
   await p.waitForSelector('#pubConfirm:not([hidden])');
   const titleB = await p.textContent('#pubSummaryTitle');
-  await p.fill('#pubPass', PASS);
+  check('sans API, nouvelle visite : phrase d’admin demandée', await visible(p, '#pubPass'));
+  await fillPass(p);
   const [dl2] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click('#publishGo')]);
   const downloaded = fs.readFileSync(await dl2.path(), 'utf8');
   const relu2 = await verifyDl(downloaded, 3);
@@ -372,11 +429,12 @@ const AGS = [
   await p.click('#pubSkipInPlace');
   await p.waitForSelector('#pubConfirm:not([hidden])');
   const titleC = await p.textContent('#pubSummaryTitle');
-  await p.fill('#pubPass', PASS);
+  await fillPass(p);
   const [dl3] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click('#publishGo')]);
   const relu3 = await verifyDl(fs.readFileSync(await dl3.path(), 'utf8'), 4);
   await waitStorage(sw, 'redactionAdmin', (v) => v.lastPublished === 5, { timeout: 20000 });
   check('sans API, étape passée : tout est nouveau, téléchargé en version 5', titleC.includes('tout est nouveau') && relu3.ok && relu3.version === 5, JSON.stringify({ titleC, relu3 }));
+  check('sans API : « À transmettre » dit le fichier téléchargé, à déposer sur le lecteur', (await p.textContent('#pubDoneText')).includes('téléchargé, à déposer sur le lecteur partagé'), await p.textContent('#pubDoneText'));
   await p.close();
 
   // --- Restaurer une clé (autre poste : redactionAdmin absent) ---
@@ -384,6 +442,7 @@ const AGS = [
   await sw.evaluate(() => chrome.storage.local.remove('redactionAdmin'));
   p = await openAdmin();
   await p.evaluate((t) => { __pickText = t; }, JSON.stringify(backup));
+  check('restaurer : proposé sur l’écran du choix', await visible(p, '#restoreBtn'));
   await p.click('#restoreBtn');
   await p.waitForSelector('#restoreBox:not([hidden])');
   await p.fill('#restorePass', 'mauvaise phrase de passe');
@@ -395,6 +454,8 @@ const AGS = [
   await p.waitForSelector('#adminView:not([hidden])');
   check('restaurer : même rédaction, même clé, empreinte affichée', restored.myPub === admin.myPub && JSON.stringify(restored.newsroom) === JSON.stringify(admin.newsroom)
     && restored.keys[0].pub === admin.myPub && (await p.textContent('#keyFp')) === made.fp, JSON.stringify(restored));
+  check('restaurer : la sauvegarde existe (backupAt, pas de rappel), « Clé et admins » replié', restored.backupAt > 0 && !(await visible(p, '#keyUnsaved'))
+    && !(await p.evaluate(() => document.getElementById('keySec').open)));
   await p.evaluate(() => { __pickText = '{"kind":"autre"}'; });
   await p.close();
   await sw.evaluate((a) => chrome.storage.local.set({ redactionAdmin: a }), saved);

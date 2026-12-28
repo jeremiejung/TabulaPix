@@ -56,11 +56,30 @@ const VCF = [
   // Message final d'un écran (« Un instant… » pendant le calcul de la clé ne compte pas).
   const msgOf = (p, sel) => p.waitForFunction((s) => !['', 'Un instant…'].includes(document.querySelector(s).textContent), sel, { timeout: 30000 }).then(() => p.textContent(sel));
   const visible = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); return Boolean(e && e.checkVisibility()); }, sel);
+  // Nouvelle rédaction (name) ou, sans nom, « Je rejoins une rédaction qui publie déjà ».
   const createKey = async (p, name, label, pass) => {
-    await p.fill('#nrName', name); await p.fill('#nrLabel', label);
+    await p.click(name ? '#choiceNew' : '#choiceJoin');
+    if (name) await p.fill('#nrName', name);
+    await p.fill('#nrLabel', label);
     await p.fill('#adPass1', pass); await p.fill('#adPass2', pass);
     await p.click('#createGo');
     await p.waitForSelector('#adminView:not([hidden])', { timeout: 30000 });
+    await p.waitForFunction(() => document.getElementById('keyMsg').textContent !== '', null, { timeout: 30000 });
+  };
+  // Phrase de la visite gardée : « Verrouiller » visible dans le bandeau.
+  const unlocked = (p) => p.evaluate(() => !document.body.classList.contains('locked'));
+  // Champ de phrase rempli seulement s'il est demandé (phrase d'admin gardée pour la visite).
+  const fillIf = async (p, sel, value) => { if (await visible(p, sel)) await p.fill(sel, value); };
+  // « Clé et admins » est replié : ouvert pour agir sur les admins.
+  const openKeys = (p) => p.evaluate(() => { document.getElementById('keySec').open = true; });
+  // Retirer un admin : « Retirer », puis la confirmation qui nomme la personne.
+  const revoke = async (p, pub) => {
+    await openKeys(p);
+    await p.click(`#adminList li[data-pub="${pub}"] .adm-revoke`);
+    await p.waitForSelector(`#adminList li[data-pub="${pub}"] .adm-confirm`);
+    const ask = await p.textContent(`#adminList li[data-pub="${pub}"] .adm-confirm-text`);
+    await p.click(`#adminList li[data-pub="${pub}"] .adm-revoke-go`);
+    return ask;
   };
   // Fiches du carnet de la rédaction gardé chez l'admin (déchiffré avec la phrase d'admin).
   const bookOf = async (P, p, pass) => p.evaluate(([admin, pass]) => (admin.carnetSealed ? openCarnet(admin.carnetSealed, pass).then((d) => d.people) : null), [await P.store('redactionAdmin'), pass]);
@@ -72,14 +91,15 @@ const VCF = [
     if (inPlace === null) { await p.waitForSelector('#pubManual:not([hidden])'); await p.click('#pubSkipInPlace'); }
     await p.waitForSelector('#pubConfirm:not([hidden])');
     const askedRead = await visible(p, '#pubRead1');
+    const summary = await p.textContent('#pubSummary');
     if (read) { await p.fill('#pubRead1', read); await p.fill('#pubRead2', read); }
-    await p.fill('#pubPass', pass);
+    await fillIf(p, '#pubPass', pass);
     await p.click('#publishGo');
     const msg = await msgOf(p, '#pubMsg');
-    if (!msg.startsWith('✓')) return { text: null, msg, askedRead };
+    if (!msg.startsWith('✓')) return { text: null, msg, askedRead, summary };
     await waitStorage(P.sw, 'redactionAdmin', (v) => v.lastPublished > before, { timeout: 30000 });
     const w = await p.evaluate(() => __calls.filter((c) => c[0] === 'write').map((c) => c[1]));
-    return { text: w[w.length - 1], msg, askedRead };
+    return { text: w[w.length - 1], msg, askedRead, summary };
   };
   const payloadOf = (text) => JSON.parse(JSON.parse(text).payload);
 
@@ -100,16 +120,19 @@ const VCF = [
   const adminA = await A.store('redactionAdmin');
   const made = { fp: await a.textContent('#keyFp') };
 
-  // --- Carnet fermé : phrase d'admin ---
-  check('carnet de la rédaction : fermé, phrase d’admin demandée', await visible(a, '#bookPass') && !(await visible(a, '#bookOpenView')));
+  // --- Phrase d'admin gardée pour la visite : carnet ouvert après la création ; Verrouiller la fait oublier ---
+  check('après la création : phrase gardée pour la visite, carnet de la rédaction ouvert', await unlocked(a) && await visible(a, '#bookOpenView') && !(await visible(a, '#bookPass')));
+  await a.click('#lockNow');
+  await a.waitForSelector('#bookPass', { state: 'visible' });
+  check('carnet de la rédaction : verrouillé, phrase d’admin demandée', !(await unlocked(a)) && await visible(a, '#bookPass') && !(await visible(a, '#bookOpenView')));
   await a.fill('#bookPass', 'mauvaise phrase de passe');
   await a.click('#bookOpen');
   check('ouvrir le carnet : mauvaise phrase → message', (await msgOf(a, '#bookLockMsg')) === "Phrase d'admin incorrecte.");
   await a.fill('#bookPass', PASS);
   await a.click('#bookOpen');
   await a.waitForSelector('#bookOpenView:not([hidden])', { timeout: 30000 });
-  check('ouvrir le carnet : vide, la phrase ne reste pas dans la page', (await a.inputValue('#bookPass')) === '' && (await a.$$('#bookTable tbody tr[data-rid]')).length === 0
-    && (await a.$$('#bookTable tbody tr.adm-new')).length === 1);
+  check('ouvrir le carnet : vide, la phrase ne reste pas dans le champ, gardée pour la visite', (await a.inputValue('#bookPass')) === '' && (await a.$$('#bookTable tbody tr[data-rid]')).length === 0
+    && (await a.$$('#bookTable tbody tr.adm-new')).length === 1 && await unlocked(a));
 
   // --- collecter : un code de partage (1 fiche) et un .vcf (2 contacts) ---
   const code = await a.evaluate((ana) => encodeCode(CARNET_CODE_PREFIX, 1, { people: [ana] }), ANA);
@@ -158,8 +181,13 @@ const VCF = [
   // Prénom et nom : ceux du .vcf ; e-mail : celui du code.
   const pick = (field, value) => a.check(`#dupList .adm-dup input[data-field="${field}"][value="${value}"]`);
   await pick('firstName', 'b'); await pick('lastName', 'b'); await pick('email', 'a');
+  // Une cellule en cours d'édition (la seconde fiche de la paire), puis un seul clic sur « Réunir » : la cellule est
+  // validée en quittant le champ, et le clic n'est pas perdu (la liste des doublons n'est pas reconstruite sous lui).
+  const annaRid = await a.$eval('#dupList .adm-dup', (d) => d.dataset.b);
+  await a.fill(`#bookTable tr[data-rid="${annaRid}"] [data-f="notes"]`, 'Portraits');
   await a.click('#dupList .dup-merge');
   await a.waitForFunction(() => !document.querySelector('#dupList .adm-dup'));
+  check('message de la collecte effacé à l’action suivante', (await a.textContent('#collectMsg')) === '' && (await a.textContent('#bookMsg')).startsWith('✓ Fiches réunies'));
   book = await bookOf(A, a, PASS);
   const merged = book.filter((x) => /quillev/i.test(x.lastName));
   check('doublons : réunies en une seule fiche, avec les champs choisis, rev 2',
@@ -175,6 +203,13 @@ const VCF = [
   let bruno;
   for (let i = 0; i < 80 && !((bruno = await brunoAfter()) && bruno.rev === 2); i++) await a.waitForTimeout(100);
   check('rev : modifier une cellule fait passer rev de 1 à 2', bruno.rev === 2 && bruno.notes === 'Sport, Bretagne', JSON.stringify(bruno));
+  // Échap : la cellule revient à la valeur enregistrée, rien n'est enregistré.
+  await a.fill(`#bookTable tr[data-rid="${brunoRid}"] [data-f="notes"]`, 'Texte à oublier');
+  await a.press(`#bookTable tr[data-rid="${brunoRid}"] [data-f="notes"]`, 'Escape');
+  check('tableau : Échap remet la cellule', (await a.inputValue(`#bookTable tr[data-rid="${brunoRid}"] [data-f="notes"]`)) === 'Sport, Bretagne');
+  await a.press(`#bookTable tr[data-rid="${brunoRid}"] [data-f="notes"]`, 'Tab');
+  await a.waitForTimeout(300);
+  check('tableau : après Échap, rev inchangé', (await brunoAfter()).rev === 2);
   // Nom vidé : refusé, la cellule revient, rev inchangé.
   await a.fill(`#bookTable tr[data-rid="${brunoRid}"] [data-f="lastName"]`, '');
   await a.press(`#bookTable tr[data-rid="${brunoRid}"] [data-f="lastName"]`, 'Tab');
@@ -190,11 +225,23 @@ const VCF = [
   check('tableau : tri par nom', JSON.stringify(sorted) === JSON.stringify(['Laurentin', 'Quillevère', 'Vasseur']), JSON.stringify(sorted));
   // Sélection multiple : supprimer Laurentin.
   const zoeRid = (await bookOf(A, a, PASS)).find((x) => x.lastName === 'Laurentin').id;
+  const zoeBefore = JSON.stringify((await bookOf(A, a, PASS)).find((x) => x.id === zoeRid));
+  await a.check(`#bookTable tr[data-rid="${zoeRid}"] .row-sel`);
+  await a.click('#bookDelete');
+  await a.waitForFunction((rid) => !document.querySelector(`#bookTable tr[data-rid="${rid}"]`), zoeRid);
+  // « Annuler » reste quelques secondes : vérifié tout de suite (chaque lecture du carnet chiffré prend du temps).
+  check('supprimer la sélection : « 1 fiche supprimée · Annuler »', (await a.textContent('#bookMsg')) === '1 fiche supprimée · Annuler' && await visible(a, '#bookMsg .adm-undo'), await a.textContent('#bookMsg'));
+  await a.click('#bookMsg .adm-undo');
+  await a.waitForSelector(`#bookTable tr[data-rid="${zoeRid}"]`);
+  let zoeBack;
+  for (let i = 0; i < 80 && !(zoeBack = (await bookOf(A, a, PASS)).find((x) => x.id === zoeRid)); i++) await a.waitForTimeout(100);
+  check('annuler la suppression : la fiche revient telle quelle (rid, rev, champs)', JSON.stringify(zoeBack) === zoeBefore, JSON.stringify(zoeBack));
   await a.check(`#bookTable tr[data-rid="${zoeRid}"] .row-sel`);
   await a.click('#bookDelete');
   await a.waitForFunction((rid) => !document.querySelector(`#bookTable tr[data-rid="${rid}"]`), zoeRid);
   for (let i = 0; i < 80 && (await bookOf(A, a, PASS)).length !== 2; i++) await a.waitForTimeout(100);
   check('tableau : sélection supprimée', (await bookOf(A, a, PASS)).length === 2);
+  check('ligne d’édition : pas encore publiée', (await a.textContent('#pubState')) === 'Pas encore publiée');
 
   // --- publier le carnet : phrase de lecture demandée (deux fois) à la première publication ---
   const parts = await a.$$eval('#partList input', (bs) => bs.map((b) => [b.value, b.checked]));
@@ -204,13 +251,17 @@ const VCF = [
   await a.waitForSelector('#pubManual:not([hidden])');
   await a.click('#pubSkipInPlace');
   await a.waitForSelector('#pubConfirm:not([hidden])');
-  await a.fill('#pubRead1', READ); await a.fill('#pubRead2', READ + 'x'); await a.fill('#pubPass', PASS);
+  check('première publication : le résumé compte les fiches (« + 2 fiches »)', (await a.textContent('#pubSummary')).includes('Carnet de la rédaction + 2 fiches'), await a.textContent('#pubSummary'));
+  await a.fill('#pubRead1', READ); await a.fill('#pubRead2', READ + 'x'); await fillIf(a, '#pubPass', PASS);
   await a.click('#publishGo');
   check('première publication avec carnet : phrases de lecture différentes → message, rien d’écrit, aucun sélecteur',
     (await msgOf(a, '#pubMsg')) === 'Les deux phrases de lecture ne sont pas identiques.' && !(await a.evaluate(() => __calls.some((c) => c[0] === 'write' || c[0] === 'pickSave'))));
   await a.click('#publishCancel');
   const v1 = await publish(A, a, null, { read: READ });
   check('publier : phrase de lecture demandée la première fois', v1.askedRead && v1.text !== null, v1.msg);
+  check('après la publication avec le carnet : « La phrase de lecture se donne à part. »', await visible(a, '#pubDoneRead') && (await a.textContent('#pubDoneRead')) === 'La phrase de lecture se donne à part.');
+  await a.waitForFunction(() => document.getElementById('pubState').textContent.endsWith('rien à publier'));
+  check('ligne d’édition après la publication : rien à publier', /^Version 1 publiée le \d\d\/\d\d · rien à publier$/.test(await a.textContent('#pubState')), await a.textContent('#pubState'));
   const p1 = payloadOf(v1.text);
   const opened1 = await a.evaluate(([env, read]) => openCarnet(env, read), [p1.carnet, READ]);
   check('publier : payload.carnet chiffré, { people: [{ id, rev, … }] } sans la provenance', p1.carnet && p1.carnet.v === 2 && p1.carnet.kdf.name === 'Argon2id'
@@ -233,6 +284,7 @@ const VCF = [
 
   // Publication suivante sans changer la phrase : même sel, l'iconographe applique sans la retaper.
   const v2 = await publish(A, a, v1.text);
+  check('publication sans changement : le résumé ne liste rien', v2.summary.trim() === '', v2.summary);
   const p2 = payloadOf(v2.text);
   const r2 = await apply(p2, undefined);
   check('publication suivante : phrase de lecture pas redemandée, même sel, appliquée sans phrase chez l’iconographe',
@@ -262,6 +314,7 @@ const VCF = [
   await r.evaluate((t) => { __pickText = t; }, JSON.stringify(backup));
   await r.click('#restoreBtn');
   await r.waitForSelector('#restoreBox:not([hidden])');
+  check('restaurer : boîte carrée à escalier', await r.evaluate(() => document.getElementById('restoreBox').classList.contains('pix-box')));
   await r.fill('#restorePass', PASS);
   await r.click('#restoreGo');
   await r.waitForSelector('#adminView:not([hidden])', { timeout: 30000 });
@@ -274,7 +327,8 @@ const VCF = [
   check('reprendre : empreinte de la clé qui signe affichée, à vérifier', takeInfo.includes(made.fp) && takeInfo.includes('Vérifiez qu'), takeInfo);
   check('reprendre : fichier lu, version, signataire et configuration affichés pour information', takeInfo.includes('version 3') && takeInfo.includes('Chef photo')
     && takeConfig.includes('Agences'), takeInfo + ' | ' + takeConfig);
-  await r.fill('#takeRead', READ); await r.fill('#takePass', PASS);
+  check('reprendre : phrase d’admin gardée pour la visite, pas redemandée', !(await visible(r, '#takePass')) && await visible(r, '#takeRead'));
+  await r.fill('#takeRead', READ); await fillIf(r, '#takePass', PASS);
   await r.click('#takeGo');
   check('reprendre : ancienne phrase de lecture → message, rien ne change', (await msgOf(r, '#takeMsg')) === 'Cette phrase de lecture ne permet pas de lire le carnet de la rédaction. Rien n\'a changé.'
     && (await R.store('redactionAdmin')).lastPublished === 0);
@@ -296,10 +350,15 @@ const VCF = [
   // --- ajouter un admin : B (adjoint) ---
   const B = await profile();
   let b = await openAdmin(B);
-  await createKey(b, 'Brouillon adjoint', 'Adjoint', PASS_B);
+  await createKey(b, null, 'Adjoint', PASS_B);
   const adminB = await B.store('redactionAdmin');
-  const codeB = (await b.textContent('#myCode')).trim();
-  check('mon code d’admin (adjoint)', codeB === `tabulapix-admin:${adminB.myPub}:Adjoint`, codeB);
+  const codeB = (await b.textContent('#joinCode')).trim();
+  check('« Je rejoins… » : clé sans nom de rédaction, en attente (joining)', adminB.joining === true && adminB.newsroom.name === '' && adminB.keys.length === 1);
+  check('« Je rejoins… » : mon code d’admin en évidence, la consigne, « Reprendre » en action principale, pas de Publier…', await visible(b, '#joinCode')
+    && codeB === `tabulapix-admin:${adminB.myPub}:Adjoint` && (await b.textContent('#myCode')).trim() === codeB && !(await visible(b, '#publishBtn'))
+    && await visible(b, '#joinTake') && await b.evaluate(() => document.getElementById('joinTake').classList.contains('pix-go'))
+    && (await b.textContent('#edJoin')).includes('Envoyez ce code à un admin de votre rédaction') && !(await visible(b, '#configSec')) && !(await visible(b, '#bookSec')), codeB);
+  await openKeys(r);
   await r.fill('#addAdminCode', 'tabulapix-admin:pas-une-cle:X');
   await r.click('#addAdminGo');
   check('ajouter un admin : code illisible → message', (await msgOf(r, '#adminMsg')) === "Ce code n'est pas un code d'admin TabulaPix.");
@@ -316,12 +375,16 @@ const VCF = [
     && typeof entB.endorsement === 'string' && !('pending' in entB), JSON.stringify(p5.keys));
   // B reprend depuis le fichier publié (sa clé est dans la chaîne), puis publie.
   await b.evaluate((t) => { __pickText = t; }, v5.text);
-  await b.click('#takeBtn');
+  await b.click('#joinTake');
   await b.waitForSelector('#takeBox:not([hidden])');
-  await b.fill('#takeRead', READ2); await b.fill('#takePass', PASS_B);
+  await b.fill('#takeRead', READ2); await fillIf(b, '#takePass', PASS_B);
   await b.click('#takeGo');
   const tookB = await waitStorage(B.sw, 'redactionAdmin', (v) => v.lastPublished === 5, { timeout: 30000 });
   check('ajouter un admin : B reprend (même rédaction, chaîne du fichier)', tookB.newsroom.id === adminA.newsroom.id && tookB.keys.length === 2);
+  await b.waitForSelector('#edNormal:not([hidden])');
+  check('« Je rejoins… » : après la reprise, la rédaction est rejointe (nom, Publier…, rien à publier)', !('joining' in tookB) && tookB.newsroom.name === 'Service photo — Exemple'
+    && (await b.textContent('#nrTitle')) === 'Service photo — Exemple' && await visible(b, '#publishBtn') && !(await visible(b, '#edJoin'))
+    && (await b.textContent('#pubState')).endsWith('rien à publier'), await b.textContent('#pubState'));
   const v6 = await publish(B, b, v5.text, { pass: PASS_B });
   const p6 = payloadOf(v6.text);
   const verify = (text, trust) => r.evaluate(([text, trust]) => redactionVerify(JSON.parse(text), trust).then((x) => ({ ok: x.ok, reason: x.reason, keys: x.keys, revoked: x.revoked })), [text, trust]);
@@ -347,12 +410,20 @@ const VCF = [
 
   // --- reprise : un retrait pas encore publié sur ce poste n'est pas perdu ---
   // R (clé de A) retire B sans publier, puis reprend la version 6 publiée par B : le retrait reste et part ensuite.
-  await r.click(`#adminList li[data-pub="${adminB.myPub}"] .adm-revoke`);
+  const askB = await revoke(r, adminB.myPub);
+  check('retirer un admin : confirmation qui nomme la personne et son empreinte', askB.includes('Adjoint') && askB.includes(fpB), askB);
+  await waitStorage(R.sw, 'redactionAdmin', (v) => v.keys.find((k) => k.pub === adminB.myPub).revokedAt > 0);
+  await r.waitForSelector(`#adminList li[data-pub="${adminB.myPub}"] .adm-unrevoke`);
+  check('retrait pas encore publié : « Annuler le retrait »', (await r.textContent(`#adminList li[data-pub="${adminB.myPub}"]`)).includes('retirée à la prochaine publication'));
+  await r.click(`#adminList li[data-pub="${adminB.myPub}"] .adm-unrevoke`);
+  const back = await waitStorage(R.sw, 'redactionAdmin', (v) => !v.keys.find((k) => k.pub === adminB.myPub).revokedAt);
+  check('annuler le retrait : la clé redevient active', !('revoking' in back.keys.find((k) => k.pub === adminB.myPub)) && Boolean(await r.$(`#adminList li[data-pub="${adminB.myPub}"] .adm-revoke`)));
+  await revoke(r, adminB.myPub);
   await waitStorage(R.sw, 'redactionAdmin', (v) => v.keys.find((k) => k.pub === adminB.myPub).revokedAt > 0);
   await r.evaluate((t) => { __pickText = t; document.getElementById('takeMsg').textContent = ''; }, v6.text);
   await r.click('#takeBtn');
   await r.waitForSelector('#takeBox:not([hidden])');
-  await r.fill('#takeRead', READ2); await r.fill('#takePass', PASS);
+  await r.fill('#takeRead', READ2); await fillIf(r, '#takePass', PASS);
   await r.click('#takeGo');
   const tookR = await waitStorage(R.sw, 'redactionAdmin', (v) => v.lastPublished === 6, { timeout: 30000 });
   check('reprise : le retrait en attente survit (clé de B toujours retirée chez R)', tookR.keys.find((k) => k.pub === adminB.myPub).revokedAt > 0 && tookR.keys.length === 2, JSON.stringify(tookR.keys));
@@ -362,13 +433,15 @@ const VCF = [
     && bookR7.find((x) => x.id === brunoRid).notes === 'Sport, Bretagne, Normandie' && bookR7.find((x) => x.id === brunoRid).rev === 3 && bookR7.some((x) => x.lastName === 'Tanguy'), takeMsgR + ' ' + JSON.stringify(bookR7.map((x) => [x.lastName, x.rev, x.notes])));
   const v7r = await publish(R, r, v6.text);
   const p7r = payloadOf(v7r.text);
-  check('reprise : le retrait est dans la publication suivante', p7r.version === 7 && p7r.keys.find((k) => k.pub === adminB.myPub).revokedAt > 0, JSON.stringify(p7r.keys));
+  check('reprise : le retrait est dans la publication suivante (sans le marqueur local)', p7r.version === 7 && p7r.keys.find((k) => k.pub === adminB.myPub).revokedAt > 0
+    && !p7r.keys.some((k) => 'revoking' in k), JSON.stringify(p7r.keys));
+  check('après la publication : le retrait publié ne s’annule plus', !(await r.$(`#adminList li[data-pub="${adminB.myPub}"] .adm-unrevoke`)));
   const opened7r = await r.evaluate(([env, read]) => openCarnet(env, read), [p7r.carnet, READ2]);
   check('reprise : la publication suivante porte les fiches gardées', opened7r.people.find((x) => x.id === brunoRid).notes === 'Sport, Bretagne, Normandie' && opened7r.people.some((x) => x.lastName === 'Tanguy'), JSON.stringify(opened7r.people.map((x) => [x.lastName, x.rev])));
 
   // --- retirer un admin : A retiré par B ---
   check('retirer un admin : pas de « Retirer » pour sa propre clé', !(await b.$(`#adminList li[data-pub="${adminB.myPub}"] .adm-revoke`)) && Boolean(await b.$(`#adminList li[data-pub="${adminA.myPub}"] .adm-revoke`)));
-  await b.click(`#adminList li[data-pub="${adminA.myPub}"] .adm-revoke`);
+  await revoke(b, adminA.myPub);
   check('retirer un admin : retiré à la prochaine publication', (await msgOf(b, '#adminMsg')).startsWith('✓') && (await B.store('redactionAdmin')).keys.find((k) => k.pub === adminA.myPub).revokedAt > 0);
   const v7 = await publish(B, b, v6.text, { pass: PASS_B });
   const p7 = payloadOf(v7.text);
@@ -399,6 +472,16 @@ const VCF = [
     await b.press(`${brunoRow} .adm-pl-add`, 'Enter');
     return opt;
   };
+  // Texte libre : pas enregistré en quittant le champ (le brouillon reste) ; Entrée dit de choisir dans la liste.
+  await b.fill(`${brunoRow} .adm-pl-add`, 'Zzyx-sur-Mer');
+  await b.click('#bookFilter');
+  await b.waitForTimeout(300);
+  check('lieux : un texte libre n’est pas enregistré en quittant le champ, il reste', (await bookB()).find((x) => x.id === brunoRid).rev === revB0
+    && (await b.inputValue(`${brunoRow} .adm-pl-add`)) === 'Zzyx-sur-Mer');
+  await b.press(`${brunoRow} .adm-pl-add`, 'Enter');
+  check('lieux : Entrée sur un texte qui n’est pas une proposition → choisir dans la liste, rien d’ajouté', (await msgOf(b, '#bookMsg')) === 'Choisissez un lieu dans la liste proposée.'
+    && (await bookB()).find((x) => x.id === brunoRid).rev === revB0);
+  await b.fill(`${brunoRow} .adm-pl-add`, '');
   const optMars = await addPlace('Marseille', 'Marseille (FR)');
   let bk = await waitB((l) => l && l.find((x) => x.id === brunoRid).rev === revB0 + 1);
   let br = bk.find((x) => x.id === brunoRid);
@@ -464,13 +547,43 @@ const VCF = [
   check('ajout rapide : la ligne se complète au clavier, téléphone normalisé, rev qui monte', lou2.firstName === 'Lou' && lou2.phone === '+33 6 39 98 00 13'
     && lou2.places.length === 1 && lou2.places[0].city === 'Bordeaux' && typeof lou2.places[0].lat === 'number' && lou2.rev === 5, JSON.stringify(lou2));
   check('ajout rapide : carnet toujours chiffré au repos', !JSON.stringify(await B.sw.evaluate(() => chrome.storage.local.get(null))).includes('Ferrand'));
+  // Ligne d'édition et résumé : les fiches changées depuis la version 7.
+  await b.waitForFunction(() => document.getElementById('pubState').textContent.endsWith('2 changements à publier'));
+  check('ligne d’édition : 2 changements à publier (1 fiche ajoutée, 1 modifiée)', /^Version 7 publiée le \d\d\/\d\d · 2 changements à publier$/.test(await b.textContent('#pubState')), await b.textContent('#pubState'));
   // Publication : la nouvelle fiche et tous les lieux.
   const v8b = await publish(B, b, v7.text, { pass: PASS_B });
+  check('résumé : « + 1 fiche · 1 modifiée »', v8b.summary.includes('Carnet de la rédaction + 1 fiche · 1 modifiée'), v8b.summary);
   const p8b = payloadOf(v8b.text);
   const opened8 = p8b.carnet ? await b.evaluate(([env, read]) => openCarnet(env, read), [p8b.carnet, READ2]) : null;
   const pubLou = opened8 && opened8.people.find((x) => x.id === lou.id), pubBruno = opened8 && opened8.people.find((x) => x.id === brunoRid);
   check('publier : la fiche ajoutée et tous les lieux sont dans le fichier', pubLou && pubLou.rev === 5 && !('from' in pubLou) && pubLou.places[0].city === 'Bordeaux'
     && pubBruno && pubBruno.places.map((x) => x.city).join() === 'Nice,Marseille,Lyon,Rennes,Brest' && pubBruno.rev === revB0 + 8, JSON.stringify(opened8 && opened8.people));
+
+  // --- Tableau à 760 px : rien de coupé sans le dire ---
+  await b.setViewportSize({ width: 760, height: 900 });
+  const narrow = await b.evaluate(() => {
+    const wrap = document.getElementById('bookWrap');
+    const x = document.querySelector('#bookTable .adm-pl-x'), up = document.querySelector('#bookTable .adm-pl-up');
+    const rx = x.getBoundingClientRect(), ru = up.getBoundingClientRect();
+    // Contraste du bord du filtre sur le papier (couleur calculée, mélange avec le fond).
+    const rgb = (c) => { const m = c.match(/[\d.]+/g).map(Number); return m; };
+    const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+    const paper = rgb(getComputedStyle(document.body).backgroundColor);
+    const bc = rgb(getComputedStyle(document.getElementById('bookFilter')).borderTopColor);
+    const a = bc.length > 3 ? bc[3] : 1;
+    const mix = [0, 1, 2].map((i) => bc[i] * a + paper[i] * (1 - a));
+    const L1 = lum(mix), L2 = lum(paper), ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    const cell = getComputedStyle(document.querySelector('#bookTable tr[data-rid] [data-f="email"]'));
+    const sel = document.querySelector('#bookTable tr[data-rid] .adm-sel input').getBoundingClientRect();
+    const first = document.querySelector('#bookTable tr[data-rid] [data-f="lastName"]').getBoundingClientRect();
+    return { scrolls: wrap.scrollWidth > wrap.clientWidth, overflow: getComputedStyle(wrap).overflowX, tab: wrap.tabIndex, label: wrap.getAttribute('aria-label'),
+      x: [rx.width, rx.height], up: [ru.width, ru.height], gap: rx.left - ru.right, ratio, cellBorder: cell.borderTopStyle !== 'none' && cell.borderTopColor !== 'rgba(0, 0, 0, 0)',
+      selTop: Math.abs(sel.top - first.top) < 8, notesMax: getComputedStyle(document.querySelector('#bookTable td.adm-notes')).maxWidth };
+  });
+  check('tableau à 760 px : la zone défile (focusable, nommée), rien de coupé en silence', narrow.scrolls && narrow.overflow === 'auto' && narrow.tab === 0
+    && narrow.label === 'Tableau des fiches (défile horizontalement)', JSON.stringify(narrow));
+  check('tableau : × et lieu secondaire d’au moins 24 px, séparés', narrow.x[0] >= 24 && narrow.x[1] >= 24 && narrow.up[1] >= 24, JSON.stringify(narrow));
+  check('tableau : cellules bordées au repos, bord du filtre ≥ 3:1, cases en haut des lignes, Notes limitées', narrow.cellBorder && narrow.ratio >= 3 && narrow.selTop && narrow.notesMax !== 'none', JSON.stringify(narrow));
 
   console.log('erreurs', JSON.stringify(errs));
   if (logged.length) console.log('console', JSON.stringify(logged));
