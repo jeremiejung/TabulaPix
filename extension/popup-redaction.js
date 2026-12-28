@@ -134,7 +134,9 @@ async function redactionRun(task) {
   const buttons = redactionBox.querySelectorAll(".redaction-actions button");
   buttons.forEach((b) => { b.disabled = true; });
   redactionMsg.textContent = "";
-  try { await task(); } catch (_) { redactionSay(redactionRefused("format"), "err"); }
+  // Une exception (stockage plein, erreur du dialogue d'application…) n'est pas un fichier refusé : elle est notée
+  // dans la console et dite sans accuser le fichier. refused.format reste aux résultats de redactionRead / redactionVerify.
+  try { await task(); } catch (e) { console.error("Configuration de la rédaction :", e); redactionSay(t("opt.redaction.error"), "err"); }
   finally { redactionBusy = false; buttons.forEach((b) => { b.disabled = false; }); }
 }
 

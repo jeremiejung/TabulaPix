@@ -32,10 +32,11 @@ const DOUBLE = () => {
 (async () => {
   const { ctx, sw, id } = await launch(EXT);
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done' })));
-  const errs = [];
+  const errs = [], logged = [];
   const open = async () => {
     const p = await ctx.newPage();
     p.on('pageerror', (e) => errs.push(e.message));
+    p.on('console', (m) => { if (m.type() === 'error') logged.push(m.text()); });
     await p.addInitScript(DOUBLE);
     await p.setViewportSize({ width: 284, height: 700 });
     await p.goto(`chrome-extension://${id}/popup.html`);
@@ -126,6 +127,23 @@ const DOUBLE = () => {
   await p.waitForFunction(() => document.getElementById('redactionMsg').textContent !== '');
   check('vérifier maintenant, lecteur absent : message calme', (await p.textContent('#redactionMsg')) === 'Lecteur de la rédaction introuvable (pas sur le réseau du bureau ?). Votre configuration actuelle reste en place.', await p.textContent('#redactionMsg'));
 
+  // Exception pendant le traitement (ici le dialogue d'application) : message générique et console, pas refused.format.
+  await p.evaluate(() => {
+    __redactionFileDouble.read = async () => ({ ok: true, text: __fileText, name: 'r', modified: 1 });
+    globalThis.redactionOpenApply = () => { throw new Error('panne du dialogue'); };
+    document.getElementById('redactionMsg').textContent = '';
+  });
+  const v5 = await forge(p, { version: 5 });
+  await sw.evaluate((pub) => chrome.storage.local.get('redactionTrust').then((d) => chrome.storage.local.set({ redactionTrust: { ...d.redactionTrust, keys: [pub] } })), v5.pub);
+  await p.evaluate((t) => { __fileText = t; }, v5.text);
+  await p.click('#redactionCheck');
+  await p.waitForFunction(() => document.getElementById('redactionMsg').textContent !== '');
+  const thrown = await p.evaluate(() => ({ msg: document.getElementById('redactionMsg').textContent, generic: t('opt.redaction.error'), format: t('opt.redaction.refused.format') }));
+  check('exception du dialogue : message générique (pas refused.format), erreur notée dans la console',
+    thrown.msg === thrown.generic && thrown.msg !== thrown.format && thrown.generic === "Une erreur s'est produite ; rien n'a été appliqué."
+    && logged.some((l) => l.includes('panne du dialogue')), JSON.stringify({ thrown, logged }));
+  await p.evaluate(() => { globalThis.redactionOpenApply = (payload, opts) => { __applied.push({ version: payload.version, first: opts && opts.first }); }; });
+
   // --- Décocher : encart masqué, confiance gardée ---
   await p.uncheck('#redactionOn');
   await waitStorage(sw, 'redactionEnabled', (v) => v === false);
@@ -134,7 +152,7 @@ const DOUBLE = () => {
     && !(await p.evaluate(() => [...document.querySelectorAll('[data-redaction]')].some((e) => e.checkVisibility()))));
   await p.check('#redactionOn');
   await p.waitForSelector('#redactionCheck:not([hidden])');
-  check('recocher : de nouveau relié', (await p.textContent('#redactionState')).startsWith('Service photo — Exemple · version 4'));
+  check('recocher : de nouveau relié (version 5 vue)', (await p.textContent('#redactionState')).startsWith('Service photo — Exemple · version 5'));
 
   // --- Délier : confiance et descripteur oubliés, agences et réglages intacts ---
   await sw.evaluate(() => chrome.storage.local.set({ customAgencies: [{ id: 'custom-abcd', name: 'Photothèque', url: 'https://photos.example.org/s?q={q}' }], undoDelay: 10 }));
