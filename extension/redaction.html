@@ -7,10 +7,14 @@
   <link rel="stylesheet" href="carnet.css">
   <link rel="stylesheet" href="pix.css">
 </head>
-<!-- Page Rédaction (côté admin) : clé de signature, admins, configuration publiée, carnet de la rédaction, publication et reprise. redaction.js -->
-<body class="adm">
+<!-- Page Rédaction (côté admin) : ligne d'édition (publication, reprise), configuration publiée, carnet de la rédaction, puis clé et admins repliés. redaction.js -->
+<body class="adm locked">
   <header class="mast">
     <h1 class="brand"><picture><source media="(prefers-color-scheme: dark)" srcset="icons/icon-16-dark.png 1x, icons/icon-32-dark.png 2x"><img src="icons/icon-16.png" srcset="icons/icon-16.png 1x, icons/icon-32.png 2x" width="16" height="16" alt=""></picture><span class="brand-name">TabulaPix</span><span class="mast-sep" aria-hidden="true">·</span><span data-i18n="admin.title">Rédaction</span></h1>
+    <!-- À droite, comme dans le carnet : « Verrouiller » oublie la phrase d'admin gardée en mémoire le temps de la visite -->
+    <div class="mast-lock">
+      <button id="lockNow" type="button" class="secondary mast-btn" data-i18n-title="carnet.lockNow" title="Verrouiller"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3" y="7.2" width="10" height="6.8" rx="1.4"/><path d="M5.4 7.2V5.1a2.6 2.6 0 0 1 5.2 0v2.1"/></svg><span class="btn-lbl" data-i18n="carnet.lockNow">Verrouiller</span></button>
+    </div>
   </header>
 
   <main class="adm-page">
@@ -20,13 +24,24 @@
       <p class="help" data-i18n="admin.off.text"></p>
     </section>
 
-    <!-- Pas encore de clé sur ce poste : la créer, ou la restaurer depuis sa sauvegarde -->
+    <!-- Pas encore de clé sur ce poste : d'abord le choix (nouvelle rédaction ou rédaction qui publie déjà), puis la
+         clé ; ou la restaurer depuis sa sauvegarde -->
     <section id="createView" class="adm-box pix-box" aria-labelledby="createTitle" hidden>
-      <form id="createForm" novalidate>
+      <div id="createChoice">
         <h2 id="createTitle" data-i18n="admin.create.title">Publier la configuration de votre rédaction</h2>
         <p class="help adm-lead" data-i18n="admin.create.help"></p>
-        <label for="nrName" class="lbl" data-i18n="admin.create.name">Nom de la rédaction</label>
-        <input id="nrName" maxlength="120" autocomplete="off" data-i18n-placeholder="admin.create.namePh">
+        <div class="adm-choices">
+          <button id="choiceNew" type="button" class="adm-choice"><strong data-i18n="admin.choice.new">Ma rédaction ne publie pas encore</strong><span class="help small" data-i18n="admin.choice.newHelp"></span></button>
+          <button id="choiceJoin" type="button" class="adm-choice"><strong data-i18n="admin.choice.join">Je rejoins une rédaction qui publie déjà</strong><span class="help small" data-i18n="admin.choice.joinHelp"></span></button>
+        </div>
+      </div>
+      <form id="createForm" novalidate hidden>
+        <h2 id="createFormTitle"></h2>
+        <p id="createFormHelp" class="help adm-lead"></p>
+        <div id="nrNameRow">
+          <label for="nrName" class="lbl" data-i18n="admin.create.name">Nom de la rédaction</label>
+          <input id="nrName" maxlength="120" autocomplete="off" data-i18n-placeholder="admin.create.namePh">
+        </div>
         <label for="nrLabel" class="lbl" data-i18n="admin.create.label">Signataire</label>
         <input id="nrLabel" maxlength="80" autocomplete="off" data-i18n-placeholder="admin.create.labelPh">
         <label for="adPass1" class="lbl" data-i18n="admin.create.pass">Phrase d'admin</label>
@@ -35,10 +50,11 @@
         <input id="adPass2" type="password" autocomplete="new-password" spellcheck="false">
         <p id="adPassHelp" class="help small" data-i18n="admin.create.passHelp"></p>
         <p id="createMsg" class="status err" role="alert"></p>
-        <button id="createGo" class="primary pix-go adm-go" type="submit" data-i18n="admin.create.go">Créer la clé</button>
+        <button id="createGo" class="primary pix-go adm-go" type="submit"></button>
+        <p class="adm-restore"><button id="createBack" type="button" class="link inline" data-i18n="admin.choice.back">← Retour</button></p>
       </form>
       <p class="adm-restore"><span data-i18n="admin.restore.ask">Vous avez déjà une clé ?</span> <button id="restoreBtn" type="button" class="link inline" data-i18n="admin.restore.open">Restaurer une clé…</button></p>
-      <form id="restoreBox" class="adm-sub" novalidate hidden>
+      <form id="restoreBox" class="adm-sub pix-box" novalidate hidden>
         <p id="restoreTitle" class="adm-sub-title"></p>
         <label for="restorePass" class="lbl" data-i18n="admin.create.pass">Phrase d'admin</label>
         <input id="restorePass" type="password" autocomplete="current-password" spellcheck="false">
@@ -50,43 +66,110 @@
       <p id="restoreMsg" class="status err" role="alert"></p>
     </section>
 
-    <!-- Clé présente : la clé, la configuration qui partira, la publication -->
+    <!-- Clé présente : la ligne d'édition (état de la publication, Publier…), la configuration, le carnet de la
+         rédaction, puis « Clé et admins » replié -->
     <div id="adminView" hidden>
-      <section class="adm-sec" aria-labelledby="nrTitle">
+      <section id="edition" class="adm-edition" aria-labelledby="nrTitle">
         <h2 id="nrTitle"></h2>
-        <p class="adm-fp"><span data-i18n="admin.key.fp">Empreinte de la clé :</span> <code id="keyFp"></code></p>
-        <p id="keyNote" class="help" data-i18n="admin.key.note"></p>
-        <p id="keyMsg" class="status" role="status"></p>
-        <div class="adm-acts"><button id="backupKey" type="button" class="secondary" data-i18n="admin.key.backup">Sauvegarder la clé…</button></div>
-        <p id="backupWarn" class="help small" data-i18n="admin.key.backupWarn"></p>
-      </section>
-
-      <!-- Admins : son propre code à transmettre, les clés de la chaîne, ajouter (endossée à la publication suivante), retirer -->
-      <section class="adm-sec" aria-labelledby="adminsTitle">
-        <h2 id="adminsTitle" data-i18n="admin.admins.title">Admins</h2>
-        <p class="help" data-i18n="admin.admins.help"></p>
-        <ul id="adminList" class="adm-admins"></ul>
-        <form id="addAdminForm" class="adm-inline" novalidate>
-          <label for="addAdminCode" class="lbl" data-i18n="admin.admins.add">Ajouter un admin</label>
-          <div class="adm-row">
-            <input id="addAdminCode" autocomplete="off" spellcheck="false" data-i18n-placeholder="admin.admins.addPh">
-            <button id="addAdminGo" class="secondary" type="submit" data-i18n="admin.admins.addGo">Ajouter</button>
+        <!-- Admin d'une rédaction qui publie : « Version N publiée le JJ/MM · K changements à publier · Publier… » -->
+        <div id="edNormal">
+          <div class="adm-ed-line">
+            <p id="pubState" class="adm-ed-state"></p>
+            <button id="publishBtn" type="button" class="primary pix-go adm-go" data-i18n="admin.pub.open">Publier…</button>
+          </div>
+          <form id="publishBox" class="adm-sub pix-box" novalidate hidden>
+            <!-- Emplacement inconnu de ce poste : le fichier publié actuellement (vérifié puis remplacé), ou « Première publication » -->
+            <div id="pubManual" hidden>
+              <p class="help" data-i18n="admin.pub.manual"></p>
+              <div class="adm-acts">
+                <button id="pubPickInPlace" class="secondary" type="button" data-i18n="admin.pub.pickInPlace">Choisir le fichier publié actuellement…</button>
+                <button id="pubSkipInPlace" class="secondary" type="button" data-i18n="admin.pub.skip">Première publication</button>
+              </div>
+            </div>
+            <div id="pubConfirm" hidden>
+              <p id="pubSummaryTitle" class="adm-sub-title"></p>
+              <ul id="pubSummary" class="adm-summary"></ul>
+              <p id="pubSummaryNone" class="help small" data-i18n="admin.pub.summaryNone" hidden></p>
+              <!-- Première publication avec le carnet : la phrase de lecture, deux fois -->
+              <div id="pubReadBox" hidden>
+                <p class="help small" data-i18n="admin.read.first"></p>
+                <label for="pubRead1" class="lbl" data-i18n="admin.read.label">Phrase de lecture</label>
+                <input id="pubRead1" type="password" autocomplete="new-password" spellcheck="false">
+                <label for="pubRead2" class="lbl" data-i18n="admin.read.confirm">Confirmer la phrase de lecture</label>
+                <input id="pubRead2" type="password" autocomplete="new-password" spellcheck="false">
+              </div>
+              <!-- Phrase d'admin : seulement si elle n'est pas déjà gardée pour la visite -->
+              <div id="pubPassRow">
+                <label for="pubPass" class="lbl" data-i18n="admin.pub.pass">Phrase d'admin</label>
+                <input id="pubPass" type="password" autocomplete="current-password" spellcheck="false">
+              </div>
+            </div>
+            <div class="adm-acts">
+              <button id="publishGo" class="primary pix-go" type="submit" data-i18n="admin.pub.go">Publier</button>
+              <button id="publishCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
+            </div>
+          </form>
+          <p id="pubMsg" class="status" role="status"></p>
+          <p id="pubTakeNewerLine" hidden><button id="pubTakeNewer" type="button" class="secondary" data-i18n="admin.pub.takeNewer">Reprendre cette version…</button></p>
+          <p id="pubElsewhereLine" hidden><button id="pubElsewhere" type="button" class="link inline" data-i18n="admin.pub.elsewhere">Publier à un autre emplacement…</button></p>
+          <!-- Après une publication : ce que l'équipe doit savoir (empreinte, fichier), à copier -->
+          <div id="pubDone" class="adm-done" hidden>
+            <h3 class="adm-h3" data-i18n="admin.done.title">À transmettre à l'équipe</h3>
+            <p id="pubDoneText" class="adm-done-text"></p>
+            <p id="pubDoneRead" class="help small" data-i18n="admin.done.read" hidden>La phrase de lecture se donne à part.</p>
+            <div class="adm-acts"><button id="pubDoneCopy" type="button" class="secondary" data-i18n="admin.done.copy">Copier le message</button></div>
+            <p id="pubDoneMsg" class="status" role="status"></p>
+          </div>
+          <!-- Reprendre depuis le fichier publié : nouvel ordinateur après restauration de la clé, version plus récente -->
+          <p class="adm-restore"><button id="takeBtn" type="button" class="link inline" data-i18n="admin.take.open">Reprendre depuis le fichier publié…</button></p>
+        </div>
+        <!-- Adjoint qui rejoint une rédaction : son code d'admin à envoyer, puis la reprise du fichier publié -->
+        <div id="edJoin" hidden>
+          <p class="lbl" data-i18n="admin.admins.mine">Mon code d'admin</p>
+          <div class="adm-row adm-code-row"><code id="joinCode" class="adm-code"></code><button id="copyJoinCode" type="button" class="secondary" data-i18n="admin.admins.copy">Copier</button></div>
+          <p class="help" data-i18n="admin.join.help">Envoyez ce code à l'admin de votre rédaction. Quand il a publié, reprenez le fichier publié.</p>
+          <p id="joinMsg" class="status" role="status"></p>
+          <button id="joinTake" type="button" class="primary pix-go adm-go" data-i18n="admin.take.open">Reprendre depuis le fichier publié…</button>
+          <p class="adm-restore"><button id="joinNew" type="button" class="link inline" data-i18n="admin.join.new">Ma rédaction ne publie pas encore…</button></p>
+          <form id="joinNewBox" class="adm-sub pix-box" novalidate hidden>
+            <label for="joinName" class="lbl" data-i18n="admin.create.name">Nom de la rédaction</label>
+            <input id="joinName" maxlength="120" autocomplete="off" data-i18n-placeholder="admin.create.namePh">
+            <div class="adm-acts">
+              <button id="joinNewGo" class="secondary" type="submit" data-i18n="admin.join.newGo">Publier sous ce nom</button>
+              <button id="joinNewCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
+            </div>
+          </form>
+        </div>
+        <!-- Rappel discret, tant que la clé de ce poste n'a pas été sauvegardée (redactionAdmin.backupAt) -->
+        <p id="keyUnsaved" class="adm-quiet" hidden><span data-i18n="admin.key.unsaved">Clé non sauvegardée</span> · <button id="keyUnsavedGo" type="button" class="link inline" data-i18n="admin.key.backup">Sauvegarder la clé…</button></p>
+        <form id="takeBox" class="adm-sub pix-box" novalidate hidden>
+          <p id="takeInfo" class="adm-take-info"></p>
+          <ul id="takeConfig" class="adm-summary"></ul>
+          <p class="help small" data-i18n="admin.take.help"></p>
+          <div id="takeReadRow">
+            <label for="takeRead" class="lbl" data-i18n="admin.read.label">Phrase de lecture</label>
+            <input id="takeRead" type="password" autocomplete="off" spellcheck="false">
+          </div>
+          <div id="takePassRow">
+            <label for="takePass" class="lbl" data-i18n="admin.create.pass">Phrase d'admin</label>
+            <input id="takePass" type="password" autocomplete="current-password" spellcheck="false">
+          </div>
+          <div class="adm-acts">
+            <button id="takeGo" class="primary pix-go" type="submit" data-i18n="admin.take.go">Reprendre</button>
+            <button id="takeCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
           </div>
         </form>
-        <p id="adminMsg" class="status" role="status"></p>
-        <p class="lbl" data-i18n="admin.admins.mine">Mon code d'admin</p>
-        <p class="help small" data-i18n="admin.admins.mineHelp"></p>
-        <div class="adm-row"><code id="myCode" class="adm-code"></code><button id="copyMyCode" type="button" class="secondary" data-i18n="admin.admins.copy">Copier</button></div>
+        <p id="takeMsg" class="status" role="status"></p>
       </section>
 
-      <section class="adm-sec" aria-labelledby="configTitle">
+      <section id="configSec" class="adm-sec" aria-labelledby="configTitle">
         <h2 id="configTitle" data-i18n="admin.config.title">Configuration</h2>
         <p class="help" data-i18n="admin.config.help"></p>
         <div id="partList" class="adm-parts"></div>
       </section>
 
-      <!-- Carnet de la rédaction : chiffré par la phrase d'admin (redactionAdmin.carnetSealed), ouvert ici le temps de la page -->
-      <section class="adm-sec" aria-labelledby="bookTitle">
+      <!-- Carnet de la rédaction : chiffré par la phrase d'admin (redactionAdmin.carnetSealed), ouvert ici le temps de la visite -->
+      <section id="bookSec" class="adm-sec" aria-labelledby="bookTitle">
         <h2 id="bookTitle" data-i18n="admin.book.title">Carnet de la rédaction</h2>
         <p class="help" data-i18n="admin.book.help"></p>
         <form id="bookLocked" novalidate>
@@ -111,7 +194,7 @@
             <input id="fileIn" type="file" accept=".vcf,.vcard,.tabulapix,.json,text/vcard,application/json" multiple hidden>
           </div>
           <!-- Phrase demandée par un code chiffré, un export de carnet ou le carnet personnel -->
-          <form id="askPassBox" class="adm-sub" novalidate hidden>
+          <form id="askPassBox" class="adm-sub pix-box" novalidate hidden>
             <label id="askPassLabel" for="askPass" class="lbl"></label>
             <input id="askPass" type="password" autocomplete="off" spellcheck="false">
             <div class="adm-acts">
@@ -119,7 +202,7 @@
               <button id="askPassCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
             </div>
           </form>
-          <form id="mineBox" class="adm-sub" novalidate hidden>
+          <form id="mineBox" class="adm-sub pix-box" novalidate hidden>
             <p class="adm-sub-title" data-i18n="admin.book.mineTitle">Fiches de votre carnet à copier</p>
             <div id="mineList" class="adm-mine"></div>
             <div class="adm-acts">
@@ -141,7 +224,8 @@
             <button id="bookDelete" type="button" class="secondary" data-i18n="admin.book.delete">Supprimer la sélection</button>
           </div>
           <p id="bookCount" class="help small"></p>
-          <div class="adm-table-wrap">
+          <!-- Plus large que la colonne ; à l'étroit, il défile (ombre au bord qui cache des colonnes), au clavier aussi -->
+          <div id="bookWrap" class="adm-table-wrap" tabindex="0" role="region" data-i18n-aria="admin.book.tableRegion">
             <table id="bookTable" class="adm-table">
               <thead><tr>
                 <th class="adm-sel"><input id="bookSelAll" type="checkbox" data-i18n-aria="admin.book.selAll"></th>
@@ -150,8 +234,8 @@
                 <th><button type="button" data-sort="place" data-i18n="admin.book.col.place">Lieux</button></th>
                 <th><button type="button" data-sort="phone" data-i18n="admin.book.col.phone">Téléphone</button></th>
                 <th><button type="button" data-sort="email" data-i18n="admin.book.col.email">E-mail</button></th>
-                <th><button type="button" data-sort="notes" data-i18n="admin.book.col.notes">Notes</button></th>
-                <th><button type="button" data-sort="from" data-i18n="admin.book.col.from">Provenance</button></th>
+                <th class="adm-notes-h"><button type="button" data-sort="notes" data-i18n="admin.book.col.notes">Notes</button></th>
+                <th class="adm-from-h"><button type="button" data-sort="from" data-i18n="admin.book.col.from">Provenance</button></th>
               </tr></thead>
               <tbody></tbody>
             </table>
@@ -162,7 +246,7 @@
           <h3 class="adm-h3" data-i18n="admin.read.title">Phrase de lecture</h3>
           <p id="readState" class="help"></p>
           <button id="readChange" type="button" class="secondary"></button>
-          <form id="readBox" class="adm-sub" novalidate hidden>
+          <form id="readBox" class="adm-sub pix-box" novalidate hidden>
             <p class="help small" data-i18n="admin.read.help"></p>
             <label for="read1" class="lbl" data-i18n="admin.read.new">Nouvelle phrase de lecture</label>
             <input id="read1" type="password" autocomplete="new-password" spellcheck="false">
@@ -178,61 +262,31 @@
         <p id="bookLockMsg" class="status" role="status"></p>
       </section>
 
-      <section class="adm-sec" aria-labelledby="pubTitle">
-        <h2 id="pubTitle" data-i18n="admin.pub.title">Publier</h2>
-        <p id="pubState" class="help"></p>
-        <button id="publishBtn" type="button" class="primary pix-go adm-go" data-i18n="admin.pub.open">Publier…</button>
-        <form id="publishBox" class="adm-sub" novalidate hidden>
-          <!-- Emplacement inconnu de ce poste : le fichier publié actuellement (vérifié puis remplacé), ou « Première publication » -->
-          <div id="pubManual" hidden>
-            <p class="help" data-i18n="admin.pub.manual"></p>
-            <div class="adm-acts">
-              <button id="pubPickInPlace" class="secondary" type="button" data-i18n="admin.pub.pickInPlace">Choisir le fichier publié actuellement…</button>
-              <button id="pubSkipInPlace" class="secondary" type="button" data-i18n="admin.pub.skip">Première publication</button>
-            </div>
-          </div>
-          <div id="pubConfirm" hidden>
-            <p id="pubSummaryTitle" class="adm-sub-title"></p>
-            <ul id="pubSummary" class="adm-summary"></ul>
-            <!-- Première publication avec le carnet : la phrase de lecture, deux fois -->
-            <div id="pubReadBox" hidden>
-              <p class="help small" data-i18n="admin.read.first"></p>
-              <label for="pubRead1" class="lbl" data-i18n="admin.read.label">Phrase de lecture</label>
-              <input id="pubRead1" type="password" autocomplete="new-password" spellcheck="false">
-              <label for="pubRead2" class="lbl" data-i18n="admin.read.confirm">Confirmer la phrase de lecture</label>
-              <input id="pubRead2" type="password" autocomplete="new-password" spellcheck="false">
-            </div>
-            <label for="pubPass" class="lbl" data-i18n="admin.pub.pass">Phrase d'admin</label>
-            <input id="pubPass" type="password" autocomplete="current-password" spellcheck="false">
-          </div>
-          <div class="adm-acts">
-            <button id="publishGo" class="primary" type="submit" data-i18n="admin.pub.go">Publier</button>
-            <button id="publishCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
+      <!-- Clé et admins, replié : ouvert seulement juste après la création de la clé, tant qu'elle n'est pas sauvegardée -->
+      <details id="keySec" class="adm-sec adm-keys">
+        <summary><h2 id="keySecTitle" data-i18n="admin.keys.title">Clé et admins</h2></summary>
+        <p class="adm-fp"><span data-i18n="admin.key.fp">Empreinte de la clé :</span> <code id="keyFp"></code></p>
+        <p id="keyNote" class="help" data-i18n="admin.key.note"></p>
+        <p id="keyMsg" class="status" role="status"></p>
+        <div class="adm-acts"><button id="backupKey" type="button" class="secondary" data-i18n="admin.key.backup">Sauvegarder la clé…</button></div>
+        <p id="backupWarn" class="help small" data-i18n="admin.key.backupWarn"></p>
+
+        <!-- Admins : son propre code à transmettre, les clés de la chaîne, ajouter (endossée à la publication suivante), retirer -->
+        <h3 id="adminsTitle" class="adm-h3" data-i18n="admin.admins.title">Admins</h3>
+        <p class="help" data-i18n="admin.admins.help"></p>
+        <ul id="adminList" class="adm-admins" aria-labelledby="adminsTitle"></ul>
+        <form id="addAdminForm" class="adm-inline" novalidate>
+          <label for="addAdminCode" class="lbl" data-i18n="admin.admins.add">Ajouter un admin</label>
+          <div class="adm-row">
+            <input id="addAdminCode" autocomplete="off" spellcheck="false" data-i18n-placeholder="admin.admins.addPh">
+            <button id="addAdminGo" class="secondary" type="submit" data-i18n="admin.admins.addGo">Ajouter</button>
           </div>
         </form>
-        <p id="pubMsg" class="status" role="status"></p>
-        <p id="pubElsewhereLine" hidden><button id="pubElsewhere" type="button" class="link inline" data-i18n="admin.pub.elsewhere">Publier à un autre emplacement…</button></p>
-        <!-- Reprendre depuis le fichier publié : adjoint, nouvel ordinateur après restauration de la clé -->
-        <p class="adm-restore"><button id="takeBtn" type="button" class="link inline" data-i18n="admin.take.open">Reprendre depuis le fichier publié…</button></p>
-        <form id="takeBox" class="adm-sub" novalidate hidden>
-          <p id="takeInfo" class="adm-sub-title"></p>
-          <ul id="takeConfig" class="adm-summary"></ul>
-          <p class="help small" data-i18n="admin.take.help"></p>
-          <div id="takeReadRow">
-            <label for="takeRead" class="lbl" data-i18n="admin.read.label">Phrase de lecture</label>
-            <input id="takeRead" type="password" autocomplete="off" spellcheck="false">
-          </div>
-          <div id="takePassRow">
-            <label for="takePass" class="lbl" data-i18n="admin.create.pass">Phrase d'admin</label>
-            <input id="takePass" type="password" autocomplete="current-password" spellcheck="false">
-          </div>
-          <div class="adm-acts">
-            <button id="takeGo" class="primary" type="submit" data-i18n="admin.take.go">Reprendre</button>
-            <button id="takeCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
-          </div>
-        </form>
-        <p id="takeMsg" class="status" role="status"></p>
-      </section>
+        <p id="adminMsg" class="status" role="status"></p>
+        <p class="lbl" data-i18n="admin.admins.mine">Mon code d'admin</p>
+        <p class="help small" data-i18n="admin.admins.mineHelp"></p>
+        <div class="adm-row adm-code-row"><code id="myCode" class="adm-code"></code><button id="copyMyCode" type="button" class="secondary" data-i18n="admin.admins.copy">Copier</button></div>
+      </details>
     </div>
   </main>
 

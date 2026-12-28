@@ -211,8 +211,11 @@ input[type=search]::-webkit-search-cancel-button:hover { opacity: .9; }
 .red-compare thead th { border-top: 0; font-weight: 650; color: var(--ink-2, var(--ink)); }
 .red-compare tbody th { width: 26%; font-weight: 600; color: var(--muted, GrayText); }
 
-/* Page Rédaction (redaction.html, côté admin) : sur le papier du carnet (carnet.css), une colonne de lecture ; sections
-   titrées comme celles des Options, séparées de filets fins ; écrans sans clé et désactivé dans une boîte (pix-box). */
+/* Page Rédaction (redaction.html, côté admin) : sur le papier du carnet (carnet.css), une colonne de lecture. En haut, la
+   ligne d'édition (nom de la rédaction, « Version N publiée le JJ/MM · K changements à publier », Publier…) sous un
+   filet d'encre ; puis Configuration et Carnet de la rédaction, sections titrées comme celles des Options, séparées de
+   filets fins ; « Clé et admins » replié en bas. Écrans sans clé et désactivé, sous-formulaires (publier, reprendre,
+   phrases, confirmation d'un retrait) : la boîte à escalier (pix-box). */
 body.adm { display: block; height: auto; min-height: 100%; }
 .adm-page { max-width: 560px; margin: 0 auto; padding: 18px 16px 40px; }
 .adm-box { margin: 24px 0 0; padding: 22px 24px 20px; border: 1px solid var(--hair); --pix-edge-c: var(--hair); }
@@ -227,7 +230,35 @@ body.adm { display: block; height: auto; min-height: 100%; }
 .adm-fp { margin: 8px 0 0; }
 #keyFp { font: 600 14px ui-monospace, monospace; letter-spacing: .05em; white-space: nowrap; }
 .adm-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.adm-sub { margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--hair); border-radius: var(--r-block); background: var(--card); }
+.adm-sub { margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--hair); } /* coins et fond : pix-box */
+/* Choix de l'écran de création : deux grandes cases, le titre et une ligne d'aide. */
+.adm-choices { display: grid; gap: 8px; margin-top: 14px; }
+.adm-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; padding: 11px 14px; text-align: start; border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: var(--r-control); background: var(--card); color: inherit; cursor: pointer; }
+.adm-choice:hover { background: var(--hover-bg); border-color: var(--ink); }
+.adm-choice strong { font-size: 14px; font-weight: 700; }
+.adm-choice .help.small { margin: 0; }
+/* Ligne d'édition */
+.adm-edition { padding: 16px 0 14px; border-bottom: 1px solid var(--ink); }
+.adm-edition h2 { margin: 0 0 6px; font-size: 20px; font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.adm-ed-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.adm-ed-state { flex: 1 1 16em; margin: 0; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.adm-ed-line .adm-go { margin-top: 0; }
+.adm-quiet { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+.adm-done { margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid var(--hair); }
+.adm-done .adm-h3 { margin-top: 0; }
+.adm-done-text { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.adm-take-info { margin: 0; overflow-wrap: anywhere; }
+.adm-take-fp { font: 700 13px ui-monospace, monospace; letter-spacing: .04em; white-space: nowrap; }
+#edJoin .adm-go { margin-top: 12px; }
+/* « Clé et admins », replié : le titre est le bouton, un chevron le précède. */
+.adm-keys > summary { display: flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; }
+.adm-keys > summary::-webkit-details-marker { display: none; }
+.adm-keys > summary::before { content: ""; flex: none; width: 6px; height: 6px; margin: 0 3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform .15s; }
+.adm-keys[open] > summary::before { transform: rotate(45deg); }
+.adm-keys > summary h2 { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .adm-keys > summary::before { transition: none; } }
+.adm-confirm { margin: 6px 0 4px; padding: 10px 12px; }
+.adm-confirm-text { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 .adm-sub-title { margin: 0; font-weight: 650; }
 .adm-summary { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
 .adm-parts { margin-top: 8px; }
@@ -238,7 +269,9 @@ body.adm { display: block; height: auto; min-height: 100%; }
 .adm-row { display: flex; gap: 8px; align-items: center; }
 .adm-row > input { flex: 1; min-width: 0; }
 .adm-inline { margin-top: 10px; }
-.adm-code { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--hair); border-radius: var(--r-control); background: var(--card); font: 12px ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; }
+.adm-code { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--hair); border-radius: var(--r-control); background: var(--card); font: 12px/1.45 ui-monospace, monospace; overflow-wrap: anywhere; word-break: break-all; user-select: all; }
+.adm-code-row { align-items: flex-start; }
+.adm-code-row .secondary { flex: none; }
 .adm-admins { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
 .adm-admins li { padding: 4px 0; border-top: 1px solid var(--line); }
 .adm-admins li:first-child { border-top: 0; }
@@ -251,32 +284,42 @@ body.adm { display: block; height: auto; min-height: 100%; }
 .adm-dup-field label { display: flex; align-items: baseline; gap: 6px; padding: 1px 0; overflow-wrap: anywhere; cursor: pointer; }
 .adm-dup-field input { flex: none; width: auto; margin: 0; accent-color: var(--ink); }
 .adm-tools { margin-top: 4px; }
-/* Tableau du carnet de la rédaction : plus large que la colonne de lecture, centré sur la page ; une cellule = un champ. */
-.adm-table-wrap { position: relative; left: 50%; width: min(1100px, calc(100vw - 32px)); transform: translateX(-50%); overflow-x: auto; margin-top: 6px; }
-.adm-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+/* Tableau du carnet de la rédaction : plus large que la colonne de lecture, centré sur la page ; une cellule = un champ.
+   À l'étroit, il défile : une ombre au bord dit qu'une partie est cachée (fond « local » qui la couvre aux extrémités),
+   et la zone prend le focus (défilement au clavier). */
+.adm-table-wrap { position: relative; left: 50%; width: min(1100px, calc(100vw - 32px)); transform: translateX(-50%); overflow-x: auto; margin-top: 6px;
+  background: linear-gradient(to right, var(--paper) 40%, transparent) left / 28px 100% no-repeat local, linear-gradient(to left, var(--paper) 40%, transparent) right / 28px 100% no-repeat local,
+    linear-gradient(to right, color-mix(in srgb, var(--ink) 24%, transparent), transparent) left / 12px 100% no-repeat scroll, linear-gradient(to left, color-mix(in srgb, var(--ink) 24%, transparent), transparent) right / 12px 100% no-repeat scroll; }
+.adm-table-wrap:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.adm-table { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 12px; }
+#bookFilter { border-color: color-mix(in srgb, var(--ink) 58%, transparent); } /* au moins 3:1 sur le papier */
 .adm-table th { padding: 0 4px 4px; text-align: start; border-bottom: 1px solid var(--ink); white-space: nowrap; }
 .adm-table th button { padding: 0; border: 0; background: none; color: inherit; font: 650 12px system-ui, sans-serif; cursor: pointer; }
 .adm-table th[aria-sort="ascending"] button::after { content: " ↑"; }
 .adm-table th[aria-sort="descending"] button::after { content: " ↓"; }
 .adm-table td { padding: 1px 2px; border-bottom: 1px solid var(--line); vertical-align: top; }
-.adm-table td input, .adm-table td textarea { box-sizing: border-box; width: 100%; min-width: 80px; margin: 0; padding: 3px 4px; border: 1px solid transparent; border-radius: var(--r-control); background: transparent; color: inherit; font: 12px system-ui, sans-serif; resize: none; field-sizing: content; max-height: 8em; }
-.adm-table td input:hover, .adm-table td textarea:hover { border-color: var(--line); }
+.adm-table td input, .adm-table td textarea { box-sizing: border-box; width: 100%; min-width: 80px; margin: 0; padding: 3px 4px; border: 1px solid var(--line); border-radius: var(--r-control); background: transparent; color: inherit; font: 12px system-ui, sans-serif; resize: none; field-sizing: content; max-height: 8em; }
+.adm-table td input:hover, .adm-table td textarea:hover { border-color: var(--line-35); }
 .adm-table td input:focus, .adm-table td textarea:focus { border-color: var(--ink); background: var(--card); }
-.adm-table .adm-sel { width: 22px; text-align: center; vertical-align: middle; }
-.adm-table .adm-sel input { width: auto; min-width: 0; accent-color: var(--ink); }
-.adm-table .adm-from { padding: 4px; color: var(--muted); white-space: nowrap; }
+.adm-table .adm-sel { width: 22px; text-align: center; vertical-align: top; }
+.adm-table td.adm-sel input { width: auto; min-width: 0; margin: 6px 0 0; accent-color: var(--ink); }
+.adm-table td.adm-notes { width: 15em; max-width: 15em; }
+.adm-table .adm-from-h, .adm-table .adm-from { width: 6.5em; max-width: 6.5em; }
+.adm-table .adm-from { padding: 5px 4px; color: var(--muted); font-size: 11.5px; line-height: 1.3; }
 /* Cellule Lieux : le principal, puis « aussi : … » (lieu secondaire : un bouton qui le rend principal), × pour
    retirer, champ d'ajout discret. Ligne d'ajout rapide : la dernière, nom seul. */
-.adm-table td.adm-places { min-width: 150px; padding: 2px 2px 1px 5px; line-height: 1.6; }
+.adm-table td.adm-places { min-width: 170px; padding: 1px 2px 1px 5px; line-height: 24px; }
 .adm-pl-list { display: inline; }
 .adm-pl { white-space: nowrap; }
 .adm-pl-also { color: var(--muted); }
-.adm-pl-up, .adm-pl-x { padding: 0 1px; border: 0; border-radius: var(--r-control); background: none; color: inherit; font: inherit; cursor: pointer; }
+/* Cibles d'au moins 24 px (lieu secondaire, ×), séparées l'une de l'autre. */
+.adm-pl-up, .adm-pl-x { display: inline-flex; align-items: center; justify-content: center; min-height: 24px; padding: 0 3px; border: 0; border-radius: var(--r-control); background: none; color: inherit; font: inherit; line-height: 1.2; vertical-align: top; cursor: pointer; }
 .adm-pl-up { text-decoration: underline dotted var(--muted); text-underline-offset: 2px; }
-.adm-pl-up:hover { text-decoration-color: currentColor; }
-.adm-pl-x { margin-inline-start: 1px; color: var(--muted); }
-.adm-pl-x:hover { color: var(--ink); }
+.adm-pl-up:hover { text-decoration-color: currentColor; background: var(--hover-bg); }
+.adm-pl-x { min-width: 24px; margin-inline: 2px; padding: 0; color: var(--muted); font-size: 14px; }
+.adm-pl-x:hover { color: var(--ink); background: var(--hover-bg); }
 .adm-table td input.adm-pl-add { display: inline-block; width: auto; min-width: 6em; max-width: 100%; margin-inline-start: -4px; vertical-align: baseline; }
 .adm-table td .adm-pl-list:not(:empty) + input.adm-pl-add { margin-inline-start: 2px; }
 .adm-table td input::placeholder { color: var(--muted); }
 .adm-table .adm-new td { border-bottom: 0; }
+.adm-table .adm-new td input { border: 1px dashed color-mix(in srgb, var(--ink) 40%, transparent); }

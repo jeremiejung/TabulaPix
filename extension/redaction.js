@@ -5,17 +5,26 @@
      clé ajoutée ici porte pending: true jusqu'à la publication qui l'endosse ; une clé retirée garde son entrée avec
      revokedAt), myPub, privSealed (sealCarnet({ priv: base64 pkcs8 }, phrase d'admin)), lastPublished (dernière
      version publiée depuis ce poste, 0 sinon), lastPublishedAt, carnetSealed? (carnet de la rédaction, voir plus bas),
-     readSalt? (sel de la phrase de lecture, en clair comme dans le fichier publié : dit seulement qu'elle est choisie) }.
+     readSalt? (sel de la phrase de lecture, en clair comme dans le fichier publié : dit seulement qu'elle est choisie),
+     joining? (clé créée par « Je rejoins une rédaction qui publie déjà » : rien à publier avant une reprise),
+     backupAt? (sauvegarde de la clé téléchargée, ou clé restaurée : sinon « Clé non sauvegardée » reste affiché),
+     publishedConfig? (parties de la configuration de la dernière version publiée ou reprise : { settings, agencies, … },
+     pour compter les changements à publier), bookChanges? ({ added, changed, removed } : fiches changées depuis, un
+     compte seulement, pour la ligne d'édition carnet fermé) }. Une clé retirée pas encore publiée porte aussi revoking.
    Carnet de la rédaction : carnetSealed = enveloppe du carnet (AES-GCM, clé tirée de la phrase d'admin par Argon2id),
      contenu { people: [{ id (rid stable), rev (monte à chaque modification), created, modified, from (provenance),
      …champs de Carnet.normalize }], read?: { salt, kdf, keyRaw } (clé tirée de la phrase de lecture), dismissed?:
-     ["ridA\nridB"] (paires écartées des doublons) }. Ouvert par la phrase d'admin le temps de la page (book), jamais en
+     ["ridA\nridB"] (paires écartées des doublons), published?: { rid: rev } (fiches de la dernière version publiée ou
+     reprise) }. Ouvert par la phrase d'admin le temps de la visite (book), jamais en
      clair dans le stockage. Publié chiffré par la clé de lecture, même sel tant que la phrase ne change pas (les postes
      gardent la clé) : payload.carnet = { people: [{ id, rev, created, modified, …champs }] } (sans la provenance).
    Mon code d'admin : « tabulapix-admin:<clé publique>:<libellé encodé> », collé chez un autre admin (Ajouter un admin).
    Reprendre depuis le fichier publié : la clé de ce poste doit être dans la chaîne du fichier ; reprend la rédaction,
      la chaîne de clés, la version, et le carnet (rid et rev compris) avec la phrase de lecture ; ce que ce poste n'a
      pas encore publié (clés ajoutées ou retirées, fiches du carnet : takenKeys, takenBook) est gardé.
+   Phrase d'admin : demandée une fois par visite, gardée en mémoire de la page seulement (adminPass, jamais sur le disque
+   ni dans chrome.storage) tant que l'onglet reste ouvert ; « Verrouiller » l'oublie. Le carnet de la rédaction s'ouvre
+   avec elle, et Publier… comme la reprise s'en servent sans la redemander.
    La clé privée n'existe en clair qu'en mémoire, le temps de signer. Sauvegarde de clé : tabulapix-cle-redaction.json
    = { kind: "tabulapix-redaction-key", newsroom, pub, privSealed }, téléchargée (jamais par saveAs, qui retiendrait le
    fichier comme celui de la publication).
@@ -36,6 +45,10 @@ const $ = (id) => document.getElementById(id);
 let adminBusy = false;
 let adminPending = null; // Publier… ouvert : { config, parts, manual, inPlace (une fois le résumé affiché ; first : emplacement à choisir par pickSave) }
 let restoreFile = null; // sauvegarde de clé choisie, en attente de la phrase
+let adminPass = null; // phrase d'admin de la visite (mémoire de la page seulement)
+let justCreated = false; // clé créée dans cette visite : « Clé et admins » ouvert tant qu'elle n'est pas sauvegardée
+let lastConfig = null; // configuration de ce TabulaPix, lue par renderParts (comptes de la ligne d'édition)
+let conflictText = null; // fichier en place plus récent, lu par Publier… : « Reprendre cette version… » le reprend
 
 const adminGet = async () => (await chrome.storage.local.get(REDACTION_ADMIN_KEY))[REDACTION_ADMIN_KEY] || null;
 // Écritures de redactionAdmin depuis cette page : l'une après l'autre (carnet enregistré à chaque modification,
@@ -77,20 +90,64 @@ async function render() {
   $("offView").hidden = on;
   $("createView").hidden = !on || Boolean(admin);
   $("adminView").hidden = !on || !admin;
-  if (!on || !admin) { closePublish(); return; }
-  $("nrTitle").textContent = admin.newsroom.name;
+  if (!on || !admin) { closePublish(); closeTake(); if (!admin) forgetPass(); renderLock(); return; }
+  const joining = Boolean(admin.joining);
+  $("nrTitle").textContent = joining ? t("admin.join.title") : admin.newsroom.name;
+  $("edNormal").hidden = joining;
+  $("edJoin").hidden = !joining;
+  $("configSec").hidden = joining;
+  $("bookSec").hidden = joining;
   $("keyFp").textContent = await redactionFingerprint(admin.myPub);
-  renderPubState(admin);
+  $("joinCode").textContent = myCodeOf(admin);
+  if (justCreated && !admin.backupAt) $("keySec").open = true;
   await renderAdmins(admin);
   renderBookView(admin);
+  renderLock();
   await renderParts();
 }
 
-function renderPubState(admin) {
-  $("pubState").textContent = admin.lastPublished > 0
-    ? t("admin.pub.last", { n: admin.lastPublished, date: adminLongDate(admin.lastPublishedAt) })
-    : t("admin.pub.never");
+const shortDate = (v) => {
+  const d = new Date(v);
+  return isNaN(d) ? "" : d.toLocaleDateString(LANG === "fr" ? "fr-FR" : "en-GB", { day: "2-digit", month: "2-digit" });
+};
+// Partie changée depuis la dernière version publiée : le même calcul que le résumé (redactionCountText).
+const partChanged = (part, base, next) => redactionCountText(part, base === undefined ? null : base, next) !== t("redaction.apply.none");
+// Fiches du carnet de la rédaction changées depuis la dernière version publiée (ou reprise) : carnet ouvert, le
+// calcul ; fermé, le compte gardé à la dernière écriture.
+function bookCounts(admin) {
+  if (book && book.myPub === admin.myPub) return bookChanges(book, admin);
+  return admin.bookChanges && typeof admin.bookChanges === "object" ? admin.bookChanges : null;
 }
+// Changements à publier : parties cochées de la configuration qui diffèrent de la dernière version, plus les fiches
+// ajoutées, modifiées ou retirées. null si on ne sait pas (rien de gardé de la dernière version).
+function pendingCount(admin) {
+  const parts = checkedParts();
+  let n = 0, known = false;
+  const snap = admin.publishedConfig && typeof admin.publishedConfig === "object" ? admin.publishedConfig : null;
+  if (snap && lastConfig) {
+    known = true;
+    for (const part of parts) if (part !== "carnet" && partChanged(part, snap[part], lastConfig[part])) n++;
+  }
+  if (parts.includes("carnet")) {
+    const c = bookCounts(admin);
+    if (c) { known = true; n += (c.added || 0) + (c.changed || 0) + (c.removed || 0); }
+  }
+  return known ? n : null;
+}
+// Ligne d'édition : « Version N publiée le JJ/MM · K changements à publier », ou « Pas encore publiée » ; le rappel de
+// sauvegarde de la clé.
+function renderEdition(admin) {
+  if (!admin) return;
+  let text = t("admin.ed.never");
+  if (Number(admin.lastPublished) > 0) {
+    text = t("admin.ed.published", { n: admin.lastPublished, date: shortDate(admin.lastPublishedAt) });
+    const k = pendingCount(admin);
+    if (k !== null) text += " · " + (k ? tn("admin.ed.pending", k, { n: k }) : t("admin.ed.upToDate"));
+  }
+  $("pubState").textContent = text;
+  $("keyUnsaved").hidden = Boolean(admin.backupAt);
+}
+const refreshEdition = () => adminGet().then(renderEdition).catch(() => {});
 
 // Ce que contient une partie d'une configuration (page et fichier repris) : « 12 agences »…
 function partDetail(part, c) {
@@ -100,12 +157,14 @@ function partDetail(part, c) {
   return tn("admin.config.count." + part, n(c[part]), { n: n(c[part]) });
 }
 
-// Parties de la configuration, avec ce qui partira ; le choix fait dans la page reste le temps de la page. La partie
-// Carnet de la rédaction existe dès que le carnet a des fiches enregistrées.
+// Parties de la configuration, avec ce qui partira ; le choix fait dans la page reste le temps de la page. Une partie
+// vide (0 dossier) est décochée tant que la personne n'y a pas touché. La partie Carnet de la rédaction existe dès que
+// le carnet a des fiches enregistrées.
+const partChoice = new Map();
 async function renderParts() {
   const box = $("partList");
-  const was = new Map([...box.querySelectorAll("input")].map((b) => [b.value, b.checked]));
   const c = await buildConfigExport([...EXPORT_PARTS]);
+  lastConfig = c;
   const admin = await adminGet();
   const parts = admin && admin.carnetSealed ? [...EXPORT_PARTS, "carnet"] : [...EXPORT_PARTS];
   box.replaceChildren(...parts.map((part) => {
@@ -114,8 +173,8 @@ async function renderParts() {
     const input = document.createElement("input");
     input.type = "checkbox";
     input.value = part;
-    input.checked = was.has(part) ? was.get(part) : true;
-    input.addEventListener("change", closePublish); // le résumé ouvert ne vaut plus
+    input.checked = partChoice.has(part) ? partChoice.get(part) : !(Array.isArray(c[part]) && !c[part].length);
+    input.addEventListener("change", () => { partChoice.set(part, input.checked); closePublish(); refreshEdition(); }); // le résumé ouvert ne vaut plus
     const name = document.createElement("strong");
     name.textContent = t(part === "carnet" ? "admin.book.title" : "redaction.apply.part." + part);
     const help = document.createElement("span");
@@ -126,16 +185,67 @@ async function renderParts() {
     row.append(input, " ", text);
     return row;
   }));
+  renderEdition(admin);
 }
 
+/* ---------- Phrase d'admin de la visite ---------- */
+// Gardée en mémoire de la page seulement ; le bouton « Verrouiller » du bandeau n'apparaît que lorsqu'elle l'est.
+function renderLock() { document.body.classList.toggle("locked", !adminPass); }
+function forgetPass() { adminPass = null; renderLock(); }
+// Phrase vérifiée (création, restauration, carnet, publication, reprise) : gardée pour la visite, le carnet de la
+// rédaction s'ouvre avec elle (s : session déjà calculée par bookSession, sinon calculée ici).
+async function unlock(pass, s = null) {
+  const admin = await adminGet();
+  if (!admin) return;
+  if (!book || book.myPub !== admin.myPub) openBook(admin, s || await bookSession(admin, pass));
+  adminPass = pass;
+  renderBookView(admin);
+  renderLock();
+  await renderParts();
+}
+$("lockNow").addEventListener("click", () => {
+  if (adminBusy) return;
+  forgetPass();
+  closeBook();
+  closePublish();
+  closeTake();
+  $("pubMsg").textContent = "";
+  render().then(() => { if (!$("bookSec").hidden) $("bookPass").focus(); }).catch(() => {});
+});
+
 /* ---------- Créer la clé ---------- */
+// D'abord le choix : « Ma rédaction ne publie pas encore » (nom de la rédaction, clé, première publication) ou « Je
+// rejoins une rédaction qui publie déjà » (ma clé seule, sans nom : son code part chez un admin, puis la reprise).
+let createMode = "new";
+function showCreateForm(mode) {
+  createMode = mode;
+  const join = mode === "join";
+  $("createChoice").hidden = true;
+  $("createForm").hidden = false;
+  $("nrNameRow").hidden = join;
+  $("createFormTitle").textContent = t(join ? "admin.join.formTitle" : "admin.create.title");
+  $("createFormHelp").textContent = t(join ? "admin.join.formHelp" : "admin.create.help");
+  $("createGo").textContent = t(join ? "admin.join.go" : "admin.create.go");
+  $("createMsg").textContent = "";
+  (join ? $("nrLabel") : $("nrName")).focus();
+}
+$("choiceNew").addEventListener("click", () => showCreateForm("new"));
+$("choiceJoin").addEventListener("click", () => showCreateForm("join"));
+$("createBack").addEventListener("click", () => {
+  $("createForm").reset();
+  $("createForm").hidden = true;
+  $("createChoice").hidden = false;
+  (createMode === "join" ? $("choiceJoin") : $("choiceNew")).focus();
+});
+
 $("createForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const msg = $("createMsg");
   adminRun(msg, "admin.err.generic", async () => {
-    const name = $("nrName").value.trim(), label = $("nrLabel").value.trim() || "Admin";
+    const join = createMode === "join";
+    const name = join ? "" : $("nrName").value.trim(), label = $("nrLabel").value.trim() || "Admin";
     const p1 = $("adPass1").value, p2 = $("adPass2").value;
-    if (!name) { adminSay(msg, t("admin.err.name"), "err"); $("nrName").focus(); return; }
+    if (!join && !name) { adminSay(msg, t("admin.err.name"), "err"); $("nrName").focus(); return; }
     if (p1.length < MIN_PASS) { adminSay(msg, t("admin.err.short"), "err"); $("adPass1").focus(); return; }
     if (p1 !== p2) { adminSay(msg, t("carnet.err.mismatch"), "err"); $("adPass2").focus(); return; }
     if (await adminGet()) { await render(); return; } // créée entre-temps dans un autre onglet
@@ -144,13 +254,42 @@ $("createForm").addEventListener("submit", (e) => {
     let privSealed;
     try { privSealed = await sealCarnet({ priv: bytesToBase64(priv) }, p1); } finally { priv.fill(0); }
     const admin = { newsroom: { id: crypto.randomUUID(), name }, keys: [{ pub, label, addedAt: Date.now() }], myPub: pub, privSealed, lastPublished: 0 };
+    if (join) admin.joining = true;
     await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: admin });
     $("createForm").reset();
+    $("createForm").hidden = true;
+    $("createChoice").hidden = false;
     msg.textContent = "";
+    justCreated = true;
     await render();
+    await unlock(p1);
     adminSay($("keyMsg"), t("admin.create.done"), "ok");
     $("backupKey").focus();
   });
+});
+
+// Adjoint qui a choisi par erreur « Je rejoins… » : la rédaction prend un nom, Publier… revient.
+$("joinNew").addEventListener("click", () => { $("joinNewBox").hidden = false; $("joinName").focus(); });
+$("joinNewCancel").addEventListener("click", () => { $("joinNewBox").reset(); $("joinNewBox").hidden = true; $("joinNew").focus(); });
+$("joinNewBox").addEventListener("submit", (e) => {
+  e.preventDefault();
+  adminRun($("joinMsg"), "admin.err.generic", async () => {
+    const name = $("joinName").value.trim();
+    if (!name) { adminSay($("joinMsg"), t("admin.err.name"), "err"); $("joinName").focus(); return; }
+    const next = await adminUpdate((cur) => {
+      if (!cur.joining) return null;
+      const out = { ...cur, newsroom: { ...cur.newsroom, name } };
+      delete out.joining;
+      return out;
+    });
+    $("joinNewBox").reset();
+    $("joinNewBox").hidden = true;
+    if (next) { await render(); $("publishBtn").focus(); }
+  });
+});
+$("copyJoinCode").addEventListener("click", async () => {
+  const ok = await copyText($("joinCode").textContent, { timeout: 1000 });
+  adminSay($("joinMsg"), t(ok ? "admin.admins.copied" : "admin.admins.copyFail"), ok ? "ok" : "err");
 });
 
 /* ---------- Sauvegarde et restauration de la clé ---------- */
@@ -159,8 +298,12 @@ $("backupKey").addEventListener("click", async () => {
   if (!admin) return;
   const file = { kind: REDACTION_KEY_KIND, newsroom: admin.newsroom, pub: admin.myPub, privSealed: admin.privSealed };
   downloadFile(REDACTION_KEY_FILE, JSON.stringify(file, null, 2), "application/json");
+  const next = await adminUpdate((cur) => ({ ...cur, backupAt: Date.now() }));
+  renderEdition(next);
   adminSay($("keyMsg"), t("admin.key.saved"), "ok");
 });
+// Rappel « Clé non sauvegardée » : ouvre « Clé et admins » sur la sauvegarde.
+$("keyUnsavedGo").addEventListener("click", () => { $("keySec").open = true; $("backupKey").focus(); });
 
 // Sauvegarde de clé lue sans confiance : rend { newsroom, pub, privSealed } ou null.
 function readKeyBackup(text) {
@@ -214,19 +357,21 @@ $("restoreBox").addEventListener("submit", (e) => {
     // La chaîne de clés complète et les libellés viennent du fichier publié (« Reprendre depuis le fichier publié ») ;
     // d'ici là, la clé seule.
     const { newsroom, pub, privSealed } = restoreFile;
-    await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: { newsroom, keys: [{ pub, label: "Admin", addedAt: Date.now() }], myPub: pub, privSealed, lastPublished: 0 } });
+    // Clé restaurée depuis sa sauvegarde : la sauvegarde existe.
+    await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: { newsroom, keys: [{ pub, label: "Admin", addedAt: Date.now() }], myPub: pub, privSealed, lastPublished: 0, backupAt: Date.now() } });
     restoreFile = null;
     $("restoreBox").hidden = true;
     msg.textContent = "";
     await render();
-    adminSay($("keyMsg"), t("admin.key.restored"), "ok");
+    await unlock(pass);
+    adminSay($("pubMsg"), t("admin.key.restored"), "ok");
   });
 });
 
 /* ---------- Publier ---------- */
-// Texte d'un fichier en place, lu sans confiance → { version, payload, label, publishedAt }, { version: 0 } pour un
-// fichier vide (tout juste créé par le sélecteur), ou { error: "unreadable" | "newsroom" }. Un fichier illisible n'est
-// jamais remplacé : il est peut-être en cours d'écriture par un autre poste, ou ce n'est pas un fichier de rédaction.
+// Texte d'un fichier en place, lu sans confiance → { version, payload, label, publishedAt, text }, { version: 0 } pour
+// un fichier vide (tout juste créé par le sélecteur), ou { error: "unreadable" | "newsroom" }. Un fichier illisible
+// n'est jamais remplacé : il est peut-être en cours d'écriture par un autre poste, ou ce n'est pas un fichier de rédaction.
 async function inPlaceFromText(text, admin) {
   if (!String(text || "").trim()) return { version: 0, payload: null };
   const read = redactionRead(text);
@@ -236,17 +381,18 @@ async function inPlaceFromText(text, admin) {
   // Qui l'a signé : l'entrée de la chaîne dont l'empreinte est sig.key.
   const signer = await redactionFindByFingerprint(p.keys.map((k) => k.pub), read.file.sig.key);
   const entry = p.keys.find((k) => k.pub === signer);
-  return { version: p.version, payload: p, label: (entry && entry.label) || read.file.sig.key, publishedAt: p.publishedAt };
+  return { version: p.version, payload: p, label: (entry && entry.label) || read.file.sig.key, publishedAt: p.publishedAt, text };
 }
 // Fichier en place, relu par le descripteur gardé : { first: true, version: 0 } (aucun descripteur : première
-// publication, ou sans l'API), { error: "denied" | "missing" }, ou ce que rend inPlaceFromText.
+// publication, ou sans l'API), { error: "denied" | "missing" }, ou ce que rend inPlaceFromText (avec le nom du fichier).
 async function readInPlace(admin) {
   const r = await RedactionFile.readWritten({ ask: true });
   if (!r.ok) return r.reason === "none" ? { first: true, version: 0 } : { error: r.reason === "denied" ? "denied" : "missing" };
-  return inPlaceFromText(r.text, admin);
+  return { ...(await inPlaceFromText(r.text, admin)), name: r.name };
 }
 
-// Arrêt si le fichier en place ne permet pas de publier ; rend vrai si on peut continuer.
+// Arrêt si le fichier en place ne permet pas de publier ; rend vrai si on peut continuer. Une version plus récente :
+// le message reste, avec « Reprendre cette version… » (le texte lu sert à la reprise, sans rien choisir).
 function inPlaceAllows(inPlace, admin, { elsewhere = true } = {}) {
   const msg = $("pubMsg");
   if (inPlace.error) {
@@ -256,7 +402,11 @@ function inPlaceAllows(inPlace, admin, { elsewhere = true } = {}) {
     return false;
   }
   if (inPlace.version > (Number(admin.lastPublished) || 0)) {
-    adminSay(msg, t("admin.pub.newer", { label: inPlace.label, date: adminLongDate(inPlace.publishedAt) }), "err");
+    clearTimeout(msg._msgTimer);
+    msg.className = "status err";
+    msg.textContent = t("admin.pub.newer", { label: inPlace.label, date: adminLongDate(inPlace.publishedAt) });
+    conflictText = inPlace.text || null;
+    $("pubTakeNewerLine").hidden = !conflictText;
     return false;
   }
   return true;
@@ -267,6 +417,7 @@ const checkedParts = () => [...$("partList").querySelectorAll("input:checked")].
 function closePublish() {
   adminPending = null;
   $("publishBox").hidden = true;
+  $("publishBtn").hidden = false;
   $("pubManual").hidden = true;
   $("pubConfirm").hidden = true;
   $("pubReadBox").hidden = true;
@@ -274,32 +425,64 @@ function closePublish() {
   $("pubRead1").value = "";
   $("pubRead2").value = "";
 }
+const clearPubLines = () => {
+  conflictText = null;
+  $("pubTakeNewerLine").hidden = true;
+  $("pubElsewhereLine").hidden = true;
+  $("pubDone").hidden = true;
+};
 
-// Résumé des changements contre la configuration en place (même rédaction), sinon tout est nouveau ; puis la phrase.
-function showSummary(inPlace) {
+// Fiches changées, dans les mots du dialogue de l'iconographe : « + 5 fiches · 2 modifiées · 1 retirée ».
+function bookCountText(c) {
+  const bits = [c.added && tn("admin.pub.bookAdded", c.added, { n: c.added }), c.changed && tn("redaction.apply.changedF", c.changed, { n: c.changed }),
+    c.removed && tn("admin.pub.bookRemoved", c.removed, { n: c.removed })];
+  return bits.filter(Boolean).join(" · ");
+}
+
+// Résumé des changements contre la configuration en place (même rédaction), sinon tout est nouveau ; une partie sans
+// changement (ou vide, la première fois) n'est pas listée. Carnet : les fiches changées depuis la dernière version
+// publiée ou reprise d'ici (le fichier en place n'est pas plus récent : sinon Publier… s'est arrêté). Puis la phrase
+// d'admin, si elle n'est pas déjà gardée pour la visite.
+async function showSummary(inPlace) {
   const { config, parts } = adminPending;
+  const admin = await adminGet();
   const before = inPlace && inPlace.payload ? redactionObj(inPlace.payload.config) : null;
   $("pubSummaryTitle").textContent = before ? t("admin.pub.summarySince", { n: inPlace.version }) : t("admin.pub.summaryFirst");
-  $("pubSummary").replaceChildren(...parts.map((part) => {
+  const items = [];
+  for (const part of parts) {
+    let text;
+    if (part === "carnet") {
+      const c = admin && bookCounts(admin);
+      text = c ? bookCountText(c) : t("redaction.apply.carnet");
+    } else {
+      if (!before && Array.isArray(config[part]) && !config[part].length) continue;
+      text = redactionCountText(part, before ? before[part] : null, config[part]);
+      if (text === t("redaction.apply.none")) text = "";
+    }
+    if (!text) continue;
     const li = document.createElement("li");
     const name = document.createElement("strong");
     name.textContent = t(part === "carnet" ? "admin.book.title" : "redaction.apply.part." + part);
-    li.append(name, " ", redactionCountText(part, before ? before[part] : null, config[part]));
-    return li;
-  }));
+    li.append(name, " ", text);
+    items.push(li);
+  }
+  $("pubSummary").replaceChildren(...items);
+  $("pubSummary").hidden = !items.length;
+  $("pubSummaryNone").hidden = Boolean(items.length);
   adminPending.inPlace = inPlace;
   $("pubManual").hidden = true;
   $("pubConfirm").hidden = false;
   $("pubReadBox").hidden = !adminPending.needRead;
+  $("pubPassRow").hidden = Boolean(adminPass);
   $("publishGo").hidden = false;
-  (adminPending.needRead ? $("pubRead1") : $("pubPass")).focus();
+  (adminPending.needRead ? $("pubRead1") : adminPass ? $("publishGo") : $("pubPass")).focus();
 }
 
 async function startPublish() {
   const msg = $("pubMsg");
   closePublish();
   msg.textContent = "";
-  $("pubElsewhereLine").hidden = true;
+  clearPubLines();
   const admin = await adminGet();
   if (!admin) return;
   const parts = checkedParts();
@@ -310,6 +493,7 @@ async function startPublish() {
   const needRead = parts.includes("carnet") && !admin.readSalt;
   adminPending = { config: await buildConfigExport(parts.filter((x) => x !== "carnet")), parts, manual: false, needRead };
   $("publishBox").hidden = false;
+  $("publishBtn").hidden = true; // une seule action principale : Publier, dans la boîte
   // Emplacement inconnu de ce poste (première publication d'ici, clé restaurée, autre emplacement, descripteur perdu) :
   // jamais le sélecteur d'enregistrement d'abord (Chromium vide un fichier existant dès « Remplacer »). L'admin choisit
   // le fichier publié actuellement (vérifié, puis réécrit), ou dit explicitement « Première publication ».
@@ -320,7 +504,7 @@ async function startPublish() {
     $("pubPickInPlace").focus();
     return;
   }
-  showSummary(inPlace);
+  await showSummary(inPlace);
 }
 
 // Avec l'API : le fichier choisi devient le fichier publié (descripteur « write », lu d'abord ; l'écriture est demandée
@@ -343,14 +527,22 @@ $("pubPickInPlace").addEventListener("click", () => adminRun($("pubMsg"), "admin
   if (refused && api) await RedactionFile.forget("write"); // fichier refusé : son descripteur n'est pas gardé
   if (inPlace.error === "unreadable" || inPlace.first) { adminSay($("pubMsg"), t("admin.pub.pickBad"), "err"); return; }
   if (refused) { closePublish(); return; }
-  showSummary(api ? inPlace : { ...inPlace, first: true });
+  await showSummary(api ? inPlace : { ...inPlace, first: true });
 }));
-$("pubSkipInPlace").addEventListener("click", () => { if (adminPending) { $("pubMsg").textContent = ""; showSummary({ first: true, version: 0 }); } });
+$("pubSkipInPlace").addEventListener("click", () => { if (adminPending) { $("pubMsg").textContent = ""; showSummary({ first: true, version: 0 }).catch(() => {}); } });
+
+// Parties publiées, gardées pour compter les changements suivants : celles de cette version, les autres comme avant.
+function publishedParts(prev, config, parts) {
+  const out = { ...(prev && typeof prev === "object" ? prev : {}) };
+  for (const part of parts) if (part !== "carnet" && part in config) out[part] = config[part];
+  return out;
+}
 
 async function confirmPublish() {
   const msg = $("pubMsg");
   if (!adminPending || !adminPending.inPlace) return;
-  const pass = $("pubPass").value;
+  const remembered = Boolean(adminPass);
+  const pass = adminPass || $("pubPass").value;
   let typedRead = null;
   if (adminPending.needRead) {
     typedRead = $("pubRead1").value;
@@ -383,10 +575,16 @@ async function confirmPublish() {
   let priv;
   try { priv = await openPriv(admin.privSealed, pass); } catch (err) {
     await dropPicked();
-    if (err && err.message === "bad-passphrase") { adminSay(msg, t("admin.pub.badPass"), "err"); $("pubPass").select(); return; }
+    if (err && err.message === "bad-passphrase") {
+      // Phrase gardée qui n'ouvre plus la clé (clé remplacée dans un autre onglet) : oubliée, redemandée.
+      if (remembered) { forgetPass(); closeBook(); renderBookView(admin); $("pubPassRow").hidden = false; }
+      adminSay(msg, t("admin.pub.badPass"), "err");
+      $("pubPass").select();
+      return;
+    }
     throw err;
   }
-  let text, version, keys, carnet = null;
+  let text, version, keys, carnet = null, writtenName = null;
   try {
     // Clés ajoutées endossées par la clé de ce poste ; carnet de la rédaction chiffré par la clé de lecture.
     try {
@@ -398,6 +596,7 @@ async function confirmPublish() {
     // choisi à la main (ou rien) tient lieu de fichier en place.
     const inPlace = target === "download" ? adminPending.inPlace : await readInPlace(admin);
     if (!inPlaceAllows(inPlace, admin)) { await dropPicked(); closePublish(); return; }
+    writtenName = inPlace.name || null;
     version = Math.max(Number(admin.lastPublished) || 0, inPlace.version || 0) + 1;
     const payload = { newsroom: admin.newsroom, version, publishedAt: new Date().toISOString(), keys, config: adminPending.config };
     if (carnet) payload.carnet = carnet.env;
@@ -415,24 +614,44 @@ async function confirmPublish() {
     }
   }
   // Publié : les clés endossées remplacent les entrées en attente ; une phrase de lecture tout juste choisie est
-  // gardée dans le carnet chiffré.
+  // gardée dans le carnet chiffré, avec les révisions publiées (compte des changements suivants).
+  const { config, parts } = adminPending;
   const next = await adminUpdate(async (now) => {
-    const out = { ...now, lastPublished: version, lastPublishedAt: Date.now(), keys: mergePublishedKeys(now.keys, keys) };
-    if (carnet && carnet.fresh && book) {
-      book.read = carnet.fresh;
+    const out = { ...now, lastPublished: version, lastPublishedAt: Date.now(), keys: mergePublishedKeys(now.keys, keys),
+      publishedConfig: publishedParts(now.publishedConfig, config, parts) };
+    if (carnet && book) {
+      if (carnet.fresh) book.read = carnet.fresh;
+      book.published = carnet.revs;
       out.carnetSealed = await sealBook(book);
-      out.readSalt = book.read.salt;
+      if (book.read) out.readSalt = book.read.salt;
+      out.bookChanges = bookChanges(book, out);
       book.known = out.carnetSealed.data;
     }
     return out;
   });
   closePublish();
-  renderPubState(next);
+  if (!remembered) await unlock(pass).catch(() => {});
   await renderAdmins(next);
   if (book) renderRead();
+  await renderParts();
   adminSay(msg, t("admin.pub.done", { n: version }), "ok");
+  await showDone(next, version, target === "download" ? null : writtenName, Boolean(carnet));
   $("publishBtn").focus();
 }
+
+// « À transmettre à l'équipe » : le message à copier (rédaction, version, fichier, empreinte) ; la phrase de lecture,
+// jamais dans ce message, se donne à part.
+async function showDone(admin, version, name, withCarnet) {
+  const file = name ? name : t("admin.done.downloaded", { file: REDACTION_FILE_NAME });
+  $("pubDoneText").textContent = t("admin.done.msg", { name: admin.newsroom.name, n: version, file, fp: await redactionFingerprint(admin.myPub) });
+  $("pubDoneRead").hidden = !withCarnet;
+  $("pubDoneMsg").textContent = "";
+  $("pubDone").hidden = false;
+}
+$("pubDoneCopy").addEventListener("click", async () => {
+  const ok = await copyText($("pubDoneText").textContent, { timeout: 1000 });
+  adminSay($("pubDoneMsg"), t(ok ? "admin.done.copied" : "admin.done.copyFail"), ok ? "ok" : "err");
+});
 
 $("publishBtn").addEventListener("click", () => adminRun($("pubMsg"), "admin.pub.error", startPublish));
 $("publishBox").addEventListener("submit", (e) => { e.preventDefault(); adminRun($("pubMsg"), "admin.pub.error", confirmPublish); });
@@ -442,6 +661,14 @@ $("publishBox").addEventListener("keydown", (e) => { if (e.key === "Escape") { e
 $("pubElsewhere").addEventListener("click", () => adminRun($("pubMsg"), "admin.pub.error", async () => {
   await RedactionFile.forget("write");
   await startPublish();
+}));
+// Version plus récente en place : la reprendre, depuis le texte déjà lu.
+$("pubTakeNewer").addEventListener("click", () => adminRun($("takeMsg"), "admin.err.generic", async () => {
+  const text = conflictText;
+  if (!text) return;
+  $("pubMsg").textContent = "";
+  clearPubLines();
+  await startTake(text);
 }));
 
 /* ---------- Admins : mon code, ajouter, retirer ---------- */
@@ -461,35 +688,77 @@ async function readAdminCode(text) {
   return { pub: m[1], label: label.replace(/\s+/g, " ").trim().slice(0, ADMIN_LABEL_MAX) || "Admin" };
 }
 
-// Liste des clés de la chaîne : libellé, empreinte (à vérifier de vive voix), état ; « Retirer » sauf pour sa clé.
+// Retrait pas encore publié (annulable) : revoking, ou, pour un retrait noté avant ce marqueur, daté d'après la
+// dernière publication.
+const revokePending = (k, admin) => Boolean(k.revokedAt) && (k.revoking === true || k.revokedAt > (Number(admin.lastPublishedAt) || 0));
+// Liste des clés de la chaîne : libellé, empreinte (à vérifier de vive voix), état ; « Retirer » (avec confirmation)
+// sauf pour sa clé, « Annuler le retrait » tant que le retrait n'est pas publié.
 async function renderAdmins(admin) {
   $("myCode").textContent = myCodeOf(admin);
-  const since = Number(admin.lastPublishedAt) || 0;
   const items = await Promise.all(admin.keys.map(async (k) => {
     const li = document.createElement("li");
     li.dataset.pub = k.pub;
+    const label = k.label || "Admin";
     const name = document.createElement("strong");
-    name.textContent = k.label || "Admin";
+    name.textContent = label;
     const fp = document.createElement("code");
     fp.textContent = await redactionFingerprint(k.pub);
     const state = document.createElement("span");
     state.className = "help small";
+    const undoable = revokePending(k, admin);
     if (k.pub === admin.myPub) state.textContent = t("admin.admins.me");
-    else if (k.revokedAt) state.textContent = k.revokedAt > since ? t("admin.admins.revoking") : t("admin.admins.revoked", { date: adminLongDate(k.revokedAt) });
+    else if (k.revokedAt) state.textContent = undoable ? t("admin.admins.revoking") : t("admin.admins.revoked", { date: adminLongDate(k.revokedAt) });
     else if (k.pending) state.textContent = t("admin.admins.pending");
     li.append(name, " ", fp, " ", state);
-    if (k.pub !== admin.myPub && !k.revokedAt) {
+    const action = (cls, text, aria, run) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "link inline adm-revoke";
-      b.textContent = t("admin.admins.revoke");
-      b.setAttribute("aria-label", t("admin.admins.revokeAria", { label: k.label || "Admin" }));
-      b.addEventListener("click", () => adminRun($("adminMsg"), "admin.err.generic", () => revokeAdmin(k.pub)));
+      b.className = "link inline " + cls;
+      b.textContent = text;
+      b.setAttribute("aria-label", aria);
+      b.addEventListener("click", run);
       li.append(" ", b);
+      return b;
+    };
+    if (k.pub !== admin.myPub && !k.revokedAt) {
+      const open = action("adm-revoke", t("admin.admins.revoke"), t("admin.admins.revokeAria", { label }), () => askRevoke(li, k, label, fp.textContent, open));
+    } else if (k.pub !== admin.myPub && undoable) {
+      action("adm-unrevoke", t("admin.admins.unrevoke"), t("admin.admins.unrevokeAria", { label }), () => adminRun($("adminMsg"), "admin.err.generic", () => unrevokeAdmin(k.pub)));
     }
     return li;
   }));
   $("adminList").replaceChildren(...items);
+}
+
+// Confirmation d'un retrait, dans la ligne : le nom et l'empreinte de la personne.
+function askRevoke(li, k, label, fp, opener) {
+  const had = li.querySelector(".adm-confirm");
+  if (had) { had.querySelector("button").focus(); return; }
+  const box = document.createElement("div");
+  box.className = "adm-sub pix-box adm-confirm";
+  box.setAttribute("role", "group");
+  const text = document.createElement("p");
+  text.className = "adm-confirm-text";
+  text.textContent = t("admin.admins.revokeAsk", { label, fp });
+  const acts = document.createElement("div");
+  acts.className = "adm-acts";
+  const go = document.createElement("button");
+  go.type = "button";
+  go.className = "secondary adm-revoke-go";
+  go.textContent = t("admin.admins.revokeGo");
+  const no = document.createElement("button");
+  no.type = "button";
+  no.className = "secondary adm-revoke-no";
+  no.textContent = t("backup.replace.cancel");
+  acts.append(go, no);
+  box.append(text, acts);
+  box.setAttribute("aria-label", text.textContent);
+  li.append(box);
+  const close = () => { box.remove(); opener.focus(); };
+  no.addEventListener("click", close);
+  box.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } });
+  go.addEventListener("click", () => adminRun($("adminMsg"), "admin.err.generic", () => revokeAdmin(k.pub)));
+  go.focus();
 }
 
 // Clé ajoutée : en attente, endossée par la clé de ce poste à la publication suivante (publishKeys).
@@ -514,20 +783,38 @@ $("addAdminForm").addEventListener("submit", (e) => {
   });
 });
 
-// Retirer : une clé pas encore publiée disparaît ; une clé publiée garde son entrée avec revokedAt (la chaîne est
-// cumulative, et une révocation est définitive chez les postes). Jamais la clé de ce poste (elle signe).
+// Retirer : la clé garde son entrée avec revokedAt et revoking (retrait pas encore publié, annulable) ; une clé pas
+// encore publiée ne part pas à la publication suivante, une clé publiée y part retirée (la chaîne est cumulative, et
+// une révocation publiée est définitive chez les postes). Jamais la clé de ce poste (elle signe).
 async function revokeAdmin(pub) {
   let label = "";
   const next = await adminUpdate((cur) => {
     const k = cur.keys.find((x) => x.pub === pub);
     if (!k || pub === cur.myPub || k.revokedAt) return null;
     label = k.label || "Admin";
-    const keys = k.pending ? cur.keys.filter((x) => x !== k) : cur.keys.map((x) => (x === k ? { ...x, revokedAt: Date.now() } : x));
-    return { ...cur, keys };
+    return { ...cur, keys: cur.keys.map((x) => (x === k ? { ...x, revokedAt: Date.now(), revoking: true } : x)) };
   });
   if (!next) return;
   await renderAdmins(next);
   adminSay($("adminMsg"), t("admin.admins.revokedNow", { label }), "ok");
+  const undo = $("adminList").querySelector(`li[data-pub="${pub}"] .adm-unrevoke`);
+  if (undo) undo.focus();
+}
+// Annuler un retrait pas encore publié : la clé redevient ce qu'elle était.
+async function unrevokeAdmin(pub) {
+  let label = "";
+  const next = await adminUpdate((cur) => {
+    const k = cur.keys.find((x) => x.pub === pub);
+    if (!k || !revokePending(k, cur)) return null;
+    label = k.label || "Admin";
+    const { revokedAt: _r, revoking: _g, ...rest } = k;
+    return { ...cur, keys: cur.keys.map((x) => (x === k ? rest : x)) };
+  });
+  if (!next) return;
+  await renderAdmins(next);
+  adminSay($("adminMsg"), t("admin.admins.unrevoked", { label }), "ok");
+  const again = $("adminList").querySelector(`li[data-pub="${pub}"] .adm-revoke`);
+  if (again) again.focus();
 }
 
 $("copyMyCode").addEventListener("click", async () => {
@@ -535,23 +822,26 @@ $("copyMyCode").addEventListener("click", async () => {
   adminSay($("adminMsg"), t(ok ? "admin.admins.copied" : "admin.admins.copyFail"), ok ? "ok" : "err");
 });
 
-// Publication : les clés en attente sont endossées (redactionEndorse) par la clé de ce poste, en gardant un retrait.
+// Publication : les clés en attente sont endossées (redactionEndorse) par la clé de ce poste, en gardant un retrait ;
+// une clé en attente déjà retirée ne part pas. Le marqueur local revoking ne part jamais.
 async function publishKeys(admin, priv) {
   const out = [];
   for (const k of admin.keys) {
-    if (!k.pending) { out.push(k); continue; }
-    const e = await redactionEndorse(k.pub, k.label, priv, admin.myPub);
-    out.push(k.revokedAt ? { ...e, revokedAt: k.revokedAt } : e);
+    const { revoking: _g, ...key } = k;
+    if (!k.pending) { out.push(key); continue; }
+    if (k.revokedAt) continue;
+    out.push(await redactionEndorse(k.pub, k.label, priv, admin.myPub));
   }
   return out;
 }
-// Après la publication : la chaîne publiée, avec ce qui a changé ici entre-temps (retrait, clé ajoutée).
+// Après la publication : la chaîne publiée, avec ce qui a changé ici entre-temps (retrait, clé ajoutée) ; une clé en
+// attente retirée avant la publication disparaît.
 function mergePublishedKeys(now, published) {
   const out = published.map((k) => {
     const n = now.find((x) => x.pub === k.pub);
-    return n && n.revokedAt && !k.revokedAt ? { ...k, revokedAt: n.revokedAt } : k;
+    return n && n.revokedAt && !k.revokedAt ? { ...k, revokedAt: n.revokedAt, revoking: true } : k;
   });
-  for (const n of now) if (!published.some((k) => k.pub === n.pub)) out.push(n);
+  for (const n of now) if (!published.some((k) => k.pub === n.pub) && !(n.pending && n.revokedAt)) out.push(n);
   return out;
 }
 
@@ -591,9 +881,30 @@ function openBook(admin, s) {
     people: Array.isArray(d.people) ? d.people.filter((p) => p && typeof p.id === "string") : [],
     read: d.read && typeof d.read.keyRaw === "string" && typeof d.read.salt === "string" ? d.read : null,
     dismissed: Array.isArray(d.dismissed) ? d.dismissed.filter((x) => typeof x === "string") : [],
+    published: d.published && typeof d.published === "object" && !Array.isArray(d.published) ? d.published : null,
   };
 }
-const sealBook = (b) => sealCarnetWithKey({ people: b.people, ...(b.read ? { read: b.read } : {}), ...(b.dismissed.length ? { dismissed: b.dismissed } : {}) }, b.key, b.salt, b.kdf);
+const sealBook = (b) => sealCarnetWithKey({ people: b.people, ...(b.read ? { read: b.read } : {}), ...(b.dismissed.length ? { dismissed: b.dismissed } : {}),
+  ...(b.published ? { published: b.published } : {}) }, b.key, b.salt, b.kdf);
+// Révisions des fiches publiées : { rid: rev }.
+const revsOf = (people) => Object.fromEntries(people.map((p) => [p.id, Number(p.rev) || 0]));
+// Fiches ajoutées, modifiées (rev différente) et retirées depuis la dernière version publiée ou reprise (b.published).
+// Carnet d'avant ce relevé : rien de publié encore, tout est ajouté ; déjà publié, les fiches modifiées depuis la
+// dernière publication comptent comme modifiées (les retraits ne se savent pas).
+function bookChanges(b, admin) {
+  let pub = b.published;
+  const since = Number(admin.lastPublishedAt) || 0;
+  if (!pub) pub = Number(admin.lastPublished) > 0 ? revsOf(b.people.map((p) => ((Number(p.modified) || 0) > since ? { id: p.id, rev: -1 } : p))) : {};
+  let added = 0, changed = 0;
+  const here = new Set();
+  for (const p of b.people) {
+    here.add(p.id);
+    if (!(p.id in pub)) added++;
+    else if (pub[p.id] !== (Number(p.rev) || 0)) changed++;
+  }
+  const removed = Object.keys(pub).filter((rid) => !here.has(rid)).length;
+  return { added, changed, removed };
+}
 function closeBook() {
   book = null;
   mineCache = null;
@@ -604,6 +915,8 @@ function closeBook() {
   $("askPassBox").hidden = true;
   $("mineBox").hidden = true;
   $("readBox").hidden = true;
+  clearUndo();
+  if ($("bookMsg").querySelector(".adm-undo")) $("bookMsg").textContent = "";
 }
 
 // Enveloppe réécrite à partir de book tel qu'il est au moment de l'écriture. Changée ailleurs (autre onglet) depuis
@@ -621,17 +934,25 @@ function persistBook() {
       return;
     }
     const env = await sealBook(b);
-    const next = { ...cur, carnetSealed: env };
+    const next = { ...cur, carnetSealed: env, bookChanges: bookChanges(b, cur) }; // un compte seulement, pas les fiches
     if (b.read) next.readSalt = b.read.salt; else delete next.readSalt;
     await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: next });
     b.known = env.data;
     if (!cur.carnetSealed) renderParts().catch(() => {}); // première fiche : la partie Carnet apparaît
-  }).catch((e) => { console.error("Page Rédaction :", e); adminSay($("bookMsg"), t("admin.book.saveFailed"), "err"); });
+    else renderEdition(next);
+  }).catch((e) => { console.error("Page Rédaction :", e); bookSay(t("admin.book.saveFailed"), "err"); });
 }
 
+// Carnet fermé alors que la phrase de la visite est gardée (changé dans un autre onglet, clé remplacée) : rouvert avec
+// elle ; si elle ne l'ouvre plus, elle est oubliée et redemandée.
+let reopening = false;
 function renderBookView(admin) {
   const open = Boolean(book) && book.myPub === admin.myPub;
   if (book && !open) closeBook();
+  if (!open && adminPass && !reopening) {
+    reopening = true;
+    unlock(adminPass).catch(() => { forgetPass(); }).finally(() => { reopening = false; });
+  }
   $("bookLocked").hidden = open;
   $("bookOpenView").hidden = !open;
   if (open) { renderBook(); renderRead(); }
@@ -653,12 +974,27 @@ $("bookLocked").addEventListener("submit", (e) => {
     }
     $("bookPass").value = "";
     msg.textContent = "";
-    openBook(admin, s);
-    renderBookView(admin);
-    await renderParts();
+    await unlock(pass, s);
     $("codeIn").focus();
   });
 });
+
+// Message du tableau ; celui de la collecte (au-dessus) ne vaut plus.
+function bookSay(text, kind) {
+  $("collectMsg").textContent = "";
+  adminSay($("bookMsg"), text, kind);
+}
+// Rendu remis après le clic en cours : une cellule validée en quittant le champ (mousedown sur « Réunir », Publier…)
+// ne reconstruit ni ne déplace rien sous le pointeur ; le clic arrive à son bouton, puis le rendu suit.
+let pointerDown = false, afterClick = [];
+document.addEventListener("pointerdown", () => { pointerDown = true; }, true);
+const flushAfterClick = () => {
+  pointerDown = false;
+  setTimeout(() => { const run = afterClick; afterClick = []; for (const fn of run) fn(); }, 0);
+};
+document.addEventListener("pointerup", flushAfterClick, true);
+document.addEventListener("pointercancel", flushAfterClick, true);
+function afterPointer(fn) { if (pointerDown) afterClick.push(fn); else fn(); }
 
 /* Collecter */
 // Fiche qui entre : champs de Carnet.normalize (texte nettoyé, numéro au format international, adresses https),
@@ -931,7 +1267,7 @@ function mergePair(box) {
     if (f === "places") { delete draft.city; delete draft.country; delete draft.lat; delete draft.lon; }
   }
   let f;
-  try { f = Carnet.normalize(draft); } catch (_) { adminSay($("bookMsg"), t("admin.book.nameRequired"), "err"); return; }
+  try { f = Carnet.normalize(draft); } catch (_) { bookSay(t("admin.book.nameRequired"), "err"); return; }
   delete f.origin;
   const merged = { ...f, id: a.id, rev: (Number(a.rev) || 0) + 1, created: a.created, modified: Date.now(), from: a.from };
   book.people = book.people.filter((p) => p !== b).map((p) => (p === a ? merged : p));
@@ -939,7 +1275,7 @@ function mergePair(box) {
   renderBook();
   persistBook();
   renderParts().catch(() => {});
-  adminSay($("bookMsg"), t("admin.book.merged", { name: fullName(merged) }), "ok");
+  bookSay(t("admin.book.merged", { name: fullName(merged) }), "ok");
 }
 function dismissPair(box) {
   if (!book) return;
@@ -1046,7 +1382,10 @@ function bookRow(p) {
       add.placeholder = t("admin.book.placeAddPh");
       add.setAttribute("aria-label", t("admin.book.placeAdd"));
       td.append(show, add);
-    } else td.append(fieldInput(f));
+    } else {
+      if (f === "notes") td.className = "adm-notes";
+      td.append(fieldInput(f));
+    }
     tr.append(td);
   }
   const from = document.createElement("td");
@@ -1115,16 +1454,19 @@ $("bookSelAll").addEventListener("change", () => {
   for (const tr of entryRows()) if (!tr.hidden) tr.querySelector(".row-sel").checked = $("bookSelAll").checked;
 });
 
-// Lieu tapé dans le champ d'ajout : une proposition de la recherche de lieux (pays entier ou ville, avec son point),
-// sinon « Ville (PAYS) » ou la ville seule, sans point.
+// Lieu du champ d'ajout : seulement une proposition de la recherche de lieux (pays entier ou ville, avec son point),
+// choisie telle quelle ; avec Entrée (exact), aussi le texte tapé qui est exactement une proposition ou sa ville,
+// sans tenir compte des majuscules ni des accents. Rien d'autre : un texte libre reste dans le champ (brouillon).
 let placeHits = [];
-function placeFromText(text) {
+function placeChosen(text, exact) {
   const s = text.trim();
   if (!s) return null;
   const hit = placeHits.find((h) => h.text === s);
   if (hit) return hit.place;
-  const m = /^(.*?)\s*\(([A-Za-z]{2})\)$/.exec(s);
-  return m ? { city: m[1].trim(), country: m[2].toUpperCase(), lat: null, lon: null } : { city: s, country: "", lat: null, lon: null };
+  if (!exact) return null;
+  const q = bare(s);
+  const near = placeHits.find((h) => bare(h.text) === q || (h.place.city && bare(h.place.city) === q));
+  return near ? near.place : null;
 }
 // Propositions dans l'ordre du carnet : un pays exact d'abord (« tout le pays »), puis les villes, puis les pays par préfixe.
 function placeSuggestions(q) {
@@ -1148,16 +1490,17 @@ bookBody.addEventListener("input", (e) => {
 function commitEdit(p, draft) {
   let n;
   try { n = Carnet.normalize(draft); } catch (_) {
-    adminSay($("bookMsg"), t("admin.book.nameRequired"), "err");
+    bookSay(t("admin.book.nameRequired"), "err");
     return null;
   }
   delete n.origin;
   $("bookMsg").textContent = "";
+  $("collectMsg").textContent = "";
   const same = Object.keys(n).every((k) => k === "id" || JSON.stringify(n[k]) === JSON.stringify(p[k] ?? (Array.isArray(n[k]) ? [] : typeof n[k] === "string" ? "" : null)));
   if (same) return p;
   const next = { ...n, id: p.id, rev: (Number(p.rev) || 0) + 1, created: p.created, modified: Date.now(), from: p.from };
   book.people = book.people.map((x) => (x === p ? next : x));
-  renderDups();
+  afterPointer(renderDups);
   persistBook();
   return next;
 }
@@ -1181,20 +1524,24 @@ function quickAdd(input, moveFocus) {
   const name = input.value.trim();
   if (!name) { input.value = ""; return; }
   let e;
-  try { e = bookEntry({ lastName: name }, "typed"); } catch (_) { adminSay($("bookMsg"), t("admin.book.nameRequired"), "err"); return; }
+  try { e = bookEntry({ lastName: name }, "typed"); } catch (_) { bookSay(t("admin.book.nameRequired"), "err"); return; }
   book.people.push(e);
-  const tr = bookRow(e);
-  input.closest("tr").before(tr);
   input.value = "";
-  showCount(null);
-  renderDups();
   persistBook();
-  renderParts().catch(() => {});
-  adminSay($("bookMsg"), t("admin.book.quickAdded", { name: fullName(e) }), "ok");
-  if (moveFocus) tr.querySelector('[data-f="firstName"]').focus();
+  const tr = bookRow(e);
+  const show = () => {
+    if (!input.isConnected) return;
+    input.closest("tr").before(tr);
+    showCount(null);
+    renderDups();
+    renderParts().catch(() => {});
+    bookSay(t("admin.book.quickAdded", { name: fullName(e) }), "ok");
+  };
+  if (moveFocus) { show(); tr.querySelector('[data-f="firstName"]').focus(); } else afterPointer(show); // sortie du champ par un clic : la ligne arrive après lui
 }
 
-// Cellule validée (sortie du champ, Entrée).
+// Cellule validée (sortie du champ, Entrée) : la fiche est enregistrée tout de suite, la ligne redessinée après le clic
+// en cours (afterPointer). Champ de lieu : seulement une proposition choisie (Entrée : exacte), sinon le brouillon reste.
 bookBody.addEventListener("change", (e) => {
   const input = e.target;
   if (!book || !input.dataset || !input.dataset.f) return;
@@ -1203,16 +1550,18 @@ bookBody.addEventListener("change", (e) => {
   const p = personOf(tr);
   if (!p) return;
   if (f === "place") {
-    const pl = placeFromText(input.value);
+    const pl = placeChosen(input.value, input._enter === true);
+    input._enter = false;
+    if (!pl) { if (input.value.trim() && input._wantPlace) bookSay(t("admin.book.placePick"), "info"); input._wantPlace = false; return; }
+    input._wantPlace = false;
     input.value = "";
-    if (!pl) return;
     const next = setPlaces(p, [...placesList(p), pl]);
-    if (next) fillRow(tr, next);
+    if (next) afterPointer(() => { if (tr.isConnected) fillRow(tr, next); });
     return;
   }
   const next = commitEdit(p, { ...p, [f]: input.value });
   if (!next) { input.value = cellValue(p, f); return; }
-  if (next === p) input.value = cellValue(p, f); else fillRow(tr, next);
+  if (next === p) input.value = cellValue(p, f); else afterPointer(() => { if (tr.isConnected) fillRow(tr, next); });
 });
 // Retirer un lieu, rendre principal un lieu secondaire : le focus reste dans la cellule.
 bookBody.addEventListener("click", (e) => {
@@ -1231,8 +1580,17 @@ bookBody.addEventListener("click", (e) => {
 });
 bookBody.addEventListener("keydown", (e) => {
   const input = e.target;
-  if (!input.dataset || !input.dataset.f || input.tagName !== "INPUT") return;
+  if (!input.dataset || !input.dataset.f) return;
   const quick = input.closest("tr").classList.contains("adm-new");
+  // Échap : la cellule revient à la valeur enregistrée (champ de lieu, ligne d'ajout : vidés), le focus reste.
+  if (e.key === "Escape") {
+    e.preventDefault();
+    e.stopPropagation();
+    const p = personOf(input.closest("tr"));
+    input.value = quick || input.dataset.f === "place" || !p ? "" : cellValue(p, input.dataset.f);
+    return;
+  }
+  if (input.tagName !== "INPUT") return;
   if (quick && ((e.key === "Tab" && !e.shiftKey) || e.key === "Enter") && input.value.trim()) {
     e.preventDefault();
     quickAdd(input, true);
@@ -1240,22 +1598,66 @@ bookBody.addEventListener("keydown", (e) => {
   }
   if (e.key !== "Enter" || quick) return;
   e.preventDefault();
-  // Champ d'ajout d'un lieu : Entrée avec un lieu l'ajoute (le champ reste, pour un autre) ; vide, passe à la suite.
-  const stay = input.dataset.f === "place" && input.value.trim();
+  // Champ d'ajout d'un lieu : Entrée sur une proposition exacte l'ajoute (le champ reste, pour un autre) ; un texte
+  // qui n'en est pas une reste, avec un mot ; vide, passe à la suite.
+  if (input.dataset.f === "place" && input.value.trim()) {
+    input._enter = true;
+    input._wantPlace = true;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    if (input.hidden) focusNext(input);
+    return;
+  }
   input.dispatchEvent(new Event("change", { bubbles: true }));
-  if (!stay || input.hidden) focusNext(input);
+  focusNext(input);
 });
 
+// Supprimer la sélection : tout de suite (enregistré), avec « Annuler » quelques secondes, qui remet les fiches telles
+// quelles (rid, rev, place dans la liste) et les paires écartées.
+const UNDO_MS = 8000;
+let undoDelete = null; // { removed: [{ p, i }], dismissed, timer }
+function clearUndo() {
+  if (!undoDelete) return;
+  clearTimeout(undoDelete.timer);
+  undoDelete = null;
+}
 $("bookDelete").addEventListener("click", () => {
   if (!book) return;
   const rids = new Set([...bookBody.querySelectorAll(".row-sel:checked")].map((b) => b.closest("tr").dataset.rid));
-  if (!rids.size) { adminSay($("bookMsg"), t("admin.book.deleteNone"), "err"); return; }
+  if (!rids.size) { bookSay(t("admin.book.deleteNone"), "err"); return; }
+  clearUndo();
+  const removed = book.people.map((p, i) => ({ p, i })).filter((x) => rids.has(x.p.id));
+  const dismissed = book.dismissed;
   book.people = book.people.filter((p) => !rids.has(p.id));
   book.dismissed = book.dismissed.filter((k) => !k.split("\n").some((r) => rids.has(r)));
   renderBook();
   persistBook();
   renderParts().catch(() => {});
-  adminSay($("bookMsg"), tn("admin.book.deleted", rids.size, { n: rids.size }), "ok");
+  const b = book;
+  undoDelete = { removed, dismissed, book: b, timer: setTimeout(() => { if (undoDelete && undoDelete.book === b) { undoDelete = null; if ($("bookMsg").querySelector(".adm-undo")) $("bookMsg").textContent = ""; } }, UNDO_MS) };
+  const msg = $("bookMsg");
+  clearTimeout(msg._msgTimer);
+  $("collectMsg").textContent = "";
+  msg.className = "status ok";
+  const undo = document.createElement("button");
+  undo.type = "button";
+  undo.className = "link inline adm-undo";
+  undo.textContent = t("admin.book.undo");
+  msg.replaceChildren(tn("admin.book.deleted", rids.size, { n: rids.size }) + " · ", undo);
+  undo.focus();
+});
+$("bookMsg").addEventListener("click", (e) => {
+  if (!e.target.closest(".adm-undo") || !undoDelete || undoDelete.book !== book || !book) return;
+  const { removed, dismissed } = undoDelete;
+  clearUndo();
+  const here = new Set(book.people.map((p) => p.id));
+  const list = [...book.people];
+  for (const { p, i } of removed) if (!here.has(p.id)) list.splice(Math.min(i, list.length), 0, p);
+  book.people = list;
+  book.dismissed = [...new Set([...book.dismissed, ...dismissed])];
+  renderBook();
+  persistBook();
+  renderParts().catch(() => {});
+  bookSay(tn("admin.book.restored", removed.length, { n: removed.length }), "ok");
 });
 
 /* Phrase de lecture */
@@ -1300,12 +1702,13 @@ $("readBox").addEventListener("submit", (e) => {
 // seulement une fois le fichier écrit). Carnet fermé : ouvert avec la phrase d'admin de la publication.
 async function publishCarnet(admin, pass, typedRead) {
   if (!book) { openBook(admin, await bookSession(admin, pass)); renderBookView(admin); }
+  const snap = book.people, revs = revsOf(snap); // les fiches publiées et leurs révisions : la base des changements suivants
   const fresh = typedRead ? await newRead(typedRead) : null;
   const read = fresh || book.read;
   if (!read) throw new Error("no-read");
   const key = await carnetImportKey(base64ToBytes(read.keyRaw));
-  const people = book.people.map(({ from: _f, ...p }) => p);
-  return { env: await sealCarnetWithKey({ people }, key, base64ToBytes(read.salt), read.kdf), fresh };
+  const people = snap.map(({ from: _f, ...p }) => p);
+  return { env: await sealCarnetWithKey({ people }, key, base64ToBytes(read.salt), read.kdf), fresh, revs };
 }
 
 /* ---------- Reprendre depuis le fichier publié ---------- */
@@ -1316,17 +1719,18 @@ function closeTake() {
   $("takeBox").reset();
   $("takeBox").hidden = true;
   $("takeConfig").replaceChildren();
+  $("joinTake").hidden = false;
+  if (!adminPending) $("publishBtn").hidden = false;
 }
 
-// Fichier choisi : signé par une clé de sa propre chaîne, où figure la clé de ce poste (non retirée). Une autre
-// rédaction n'est reprise que si ce poste n'a encore rien publié (adjoint qui vient de créer sa clé) ; une version
-// plus ancienne que la dernière publiée d'ici, jamais.
-$("takeBtn").addEventListener("click", () => adminRun($("takeMsg"), "admin.err.generic", async () => {
+// Fichier choisi (ou version plus récente lue par Publier…) : signé par une clé de sa propre chaîne, où figure la clé
+// de ce poste (non retirée). Une autre rédaction n'est reprise que si ce poste n'a encore rien publié (adjoint qui
+// vient de créer sa clé) ; une version plus ancienne que la dernière publiée d'ici, jamais.
+async function startTake(text) {
   const msg = $("takeMsg");
   closeTake();
+  closePublish();
   msg.textContent = "";
-  const text = await RedactionFile.pickText();
-  if (text === null) return;
   const read = redactionRead(text);
   const res = read.ok ? await redactionVerify(read.file, null) : read;
   if (!res.ok) { adminSay(msg, t("admin.take.bad"), "err"); return; }
@@ -1339,8 +1743,12 @@ $("takeBtn").addEventListener("click", () => adminRun($("takeMsg"), "admin.err.g
   const info = await inPlaceFromText(text, { newsroom: p.newsroom });
   takeFile = { payload: p };
   // Seule garantie de la reprise : l'empreinte de la clé qui signe, que l'admin compare à celle qu'il connaît (le nom,
-  // le libellé et la version viennent du fichier lui-même).
-  $("takeInfo").textContent = t("admin.take.info", { name: p.newsroom.name, n: p.version, label: info.label, date: adminLongDate(p.publishedAt), fp: res.fingerprint });
+  // le libellé et la version viennent du fichier lui-même). Elle seule en gras.
+  const [before, after = ""] = t("admin.take.info", { name: p.newsroom.name, n: p.version, label: info.label, date: adminLongDate(p.publishedAt), fp: "\u0000" }).split("\u0000");
+  const fp = document.createElement("strong");
+  fp.className = "adm-take-fp";
+  fp.textContent = res.fingerprint;
+  $("takeInfo").replaceChildren(before, fp, after);
   const config = redactionObj(p.config);
   const contains = Array.isArray(config.contains) ? config.contains : [];
   const parts = EXPORT_PARTS.filter((part) => contains.includes(part) || (part === "agencies" && Array.isArray(config.agencies)));
@@ -1353,18 +1761,31 @@ $("takeBtn").addEventListener("click", () => adminRun($("takeMsg"), "admin.err.g
     return li;
   }));
   $("takeReadRow").hidden = !p.carnet;
-  $("takePassRow").hidden = !p.carnet;
+  $("takePassRow").hidden = !p.carnet || Boolean(adminPass); // phrase d'admin gardée pour la visite : pas redemandée
   $("takeBox").hidden = false;
+  $("publishBtn").hidden = true; // une seule action principale : Reprendre
+  $("joinTake").hidden = true;
   (p.carnet ? $("takeRead") : $("takeGo")).focus();
-}));
-$("takeCancel").addEventListener("click", () => { closeTake(); $("takeMsg").textContent = ""; $("takeBtn").focus(); });
+}
+const pickTake = () => adminRun($("takeMsg"), "admin.err.generic", async () => {
+  $("takeMsg").textContent = "";
+  const text = await RedactionFile.pickText();
+  if (text !== null) await startTake(text);
+});
+$("takeBtn").addEventListener("click", pickTake);
+$("joinTake").addEventListener("click", pickTake);
+$("takeCancel").addEventListener("click", () => {
+  closeTake();
+  $("takeMsg").textContent = "";
+  ($("edJoin").hidden ? $("takeBtn") : $("joinTake")).focus();
+});
 
 // Chaîne reprise : celle du fichier, plus ce que ce poste n'a pas encore publié (clés ajoutées en attente, retraits),
 // qui partira à la publication suivante. Un retrait local n'est jamais perdu par une reprise.
 function takenKeys(fileKeys, localKeys) {
   const out = fileKeys.map((k) => {
     const mine = localKeys.find((x) => x.pub === k.pub);
-    return mine && mine.revokedAt && !k.revokedAt ? { ...k, revokedAt: mine.revokedAt } : { ...k };
+    return mine && mine.revokedAt && !k.revokedAt ? { ...k, revokedAt: mine.revokedAt, revoking: true } : { ...k };
   });
   for (const k of localKeys) if (k.pending && !out.some((x) => x.pub === k.pub)) out.push({ ...k });
   return out;
@@ -1410,16 +1831,22 @@ $("takeBox").addEventListener("submit", (e) => {
   adminRun(msg, "admin.err.generic", async () => {
     if (!takeFile) return;
     const p = takeFile.payload;
-    let s = null, read = null, people = null, kept = 0;
+    let s = null, read = null, people = null, kept = 0, pass = null;
     if (p.carnet) {
-      const readPass = $("takeRead").value, pass = $("takePass").value;
+      const readPass = $("takeRead").value;
+      pass = adminPass || $("takePass").value;
       if (!readPass) { adminSay(msg, t("admin.read.empty"), "err"); $("takeRead").focus(); return; }
       if (!pass) { adminSay(msg, t("admin.err.empty"), "err"); $("takePass").focus(); return; }
       adminSay(msg, t("admin.working"), "info");
       const admin = await adminGet();
       if (!admin) return;
       try { s = await bookSession(admin, pass); } catch (err) {
-        if (err && err.message === "bad-passphrase") { adminSay(msg, t("admin.err.badPass"), "err"); $("takePass").select(); return; }
+        if (err && err.message === "bad-passphrase") {
+          if (pass === adminPass) { forgetPass(); $("takePassRow").hidden = false; } // gardée, mais n'ouvre plus : redemandée
+          adminSay(msg, t("admin.err.badPass"), "err");
+          $("takePass").select();
+          return;
+        }
         throw err;
       }
       const env = p.carnet;
@@ -1438,9 +1865,13 @@ $("takeBox").addEventListener("submit", (e) => {
         read = { salt: env.kdf.salt, kdf, keyRaw: bytesToBase64(raw) };
       } finally { raw.fill(0); }
     }
+    // Parties de la configuration publiée : la base des changements à publier.
+    const config = redactionObj(p.config), contains = Array.isArray(config.contains) ? config.contains : [];
+    const fileParts = EXPORT_PARTS.filter((part) => (!Array.isArray(config.contains) || contains.includes(part)) && part in config);
     const next = await adminUpdate(async (cur) => {
       const out = { ...cur, newsroom: { id: p.newsroom.id, name: String(p.newsroom.name || "") }, keys: takenKeys(p.keys, cur.keys),
-        lastPublished: p.version, lastPublishedAt: Date.parse(p.publishedAt) || Date.now() };
+        lastPublished: p.version, lastPublishedAt: Date.parse(p.publishedAt) || Date.now(), publishedConfig: publishedParts(null, config, fileParts) };
+      delete out.joining; // adjoint : la rédaction est rejointe
       if (people) {
         // Le carnet d'ici : celui ouvert dans la page (le plus récent), sinon celui lu avec la phrase d'admin.
         const here = book && book.myPub === cur.myPub ? book : (s.data && typeof s.data === "object" ? s.data : {});
@@ -1448,15 +1879,17 @@ $("takeBox").addEventListener("submit", (e) => {
         kept = taken.kept;
         const rids = new Set(taken.people.map((x) => x.id));
         const dismissed = (Array.isArray(here.dismissed) ? here.dismissed : []).filter((d) => typeof d === "string" && d.split("\n").every((rid) => rids.has(rid)));
-        openBook(cur, { ...s, data: { people: taken.people, read, dismissed } });
+        openBook(cur, { ...s, data: { people: taken.people, read, dismissed, published: revsOf(people) } });
         out.carnetSealed = await sealBook(book);
         out.readSalt = read.salt;
+        out.bookChanges = bookChanges(book, out);
         book.known = out.carnetSealed.data;
       }
       return out;
     });
     if (!next) return;
     closeTake();
+    if (pass) adminPass = pass; // phrase vérifiée : gardée pour la visite
     await render();
     const done = t("admin.take.done", { n: p.version, next: p.version + 1 });
     adminSay(msg, kept ? done + " " + t("admin.take.kept", { n: kept }) : done, "ok");
@@ -1472,6 +1905,14 @@ chrome.storage.local.onChanged.addListener((c) => {
   if (c[REDACTION_ADMIN_KEY] && Boolean(c[REDACTION_ADMIN_KEY].oldValue) !== Boolean(c[REDACTION_ADMIN_KEY].newValue)) render().catch(() => {});
 });
 
+// Configuration changée dans la fenêtre pendant que la page est ouverte : les comptes des parties et de la ligne
+// d'édition suivent (une fois, après une courte pause).
+let configTimer = 0;
+chrome.storage.local.onChanged.addListener((c) => {
+  if (Object.keys(c).every((k) => k === REDACTION_ADMIN_KEY || k === LANG_KEY || k === REDACTION_ENABLED_KEY)) return;
+  clearTimeout(configTimer);
+  configTimer = setTimeout(() => { if (!$("adminView").hidden && !adminBusy) renderParts().catch(() => {}); }, 300);
+});
 // Retour sur l'onglet (configuration réglée entre-temps dans la fenêtre) : les comptes des parties suivent.
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && !$("adminView").hidden && !adminBusy) renderParts().catch(() => {});
