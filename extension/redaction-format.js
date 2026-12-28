@@ -5,6 +5,10 @@
 // La signature porte sur les octets UTF-8 exacts de la chaîne payload : rien à canonicaliser. sig.key est l'empreinte
 // de la clé qui signe (comme dans la spec) ; elle sert seulement à retrouver la clé parmi celles de confiance, la
 // preuve reste la signature vérifiée avec la clé publique de confiance elle-même.
+//
+// Confiance du poste : { newsroomId, keys: [pub…], revoked: [pub…], lastVersion } (revoked absent = []). Les
+// révocations sont définitives : une clé révoquée une fois ne revient jamais, même par un ancien endossement rejoué
+// dans un fichier qui omet sa révocation. redactionVerify rend la liste mise à jour (ancienne ∪ celles du fichier).
 const REDACTION_FORMAT = "tabulapix-redaction";
 const REDACTION_FORMAT_VERSION = 1;
 const REDACTION_FP_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // 31 signes, sans 0/O, 1/I/L
@@ -120,12 +124,16 @@ async function redactionFindByFingerprint(pubs, fp) {
 
 // Vérification, dans l'ordre : format → clés de confiance après la chaîne → clé inconnue → signature → rédaction →
 // version. Rien n'est déchiffré ici ; l'appelant ne déchiffre qu'après un ok.
-//   trust = null (première liaison) ou { newsroomId, keys: [pub…], lastVersion }.
+//   trust = null (première liaison) ou { newsroomId, keys: [pub…], revoked?: [pub…], lastVersion }.
+//   ok → { ok: true, payload, keys, revoked, fingerprint } ; sinon { ok: false, reason }.
 async function redactionVerify(file, trust) {
   const payload = redactionCheckShape(file);
   if (!payload) return { ok: false, reason: "format" };
   const entries = payload.keys;
-  const revoked = new Set(entries.filter((k) => k.revokedAt !== undefined && k.revokedAt !== null).map((k) => k.pub));
+  const fileRevoked = entries.filter((k) => k.revokedAt !== undefined && k.revokedAt !== null).map((k) => k.pub);
+  // Révocations déjà retenues par le poste : jamais réintégrées par la chaîne, jamais acceptées comme signataires.
+  const pastRevoked = new Set(trust && Array.isArray(trust.revoked) ? trust.revoked : []);
+  const revoked = new Set([...pastRevoked, ...fileRevoked]);
 
   // Clés de confiance. Première liaison : celles du fichier ; ensuite : celles du poste, puis, tant qu'il en vient,
   // toute entrée endossée par une clé déjà de confiance avec un endossement valide (un poste qui a manqué des
@@ -134,12 +142,12 @@ async function redactionVerify(file, trust) {
   if (trust === null || trust === undefined) {
     trusted = new Set(entries.map((k) => k.pub));
   } else {
-    trusted = new Set(Array.isArray(trust.keys) ? trust.keys : []);
+    trusted = new Set((Array.isArray(trust.keys) ? trust.keys : []).filter((pub) => !pastRevoked.has(pub)));
     let grew = true;
     while (grew) {
       grew = false;
       for (const k of entries) {
-        if (trusted.has(k.pub) || !trusted.has(k.endorsedBy) || !Number.isFinite(k.addedAt)) continue;
+        if (trusted.has(k.pub) || pastRevoked.has(k.pub) || !trusted.has(k.endorsedBy) || !Number.isFinite(k.addedAt)) continue;
         if (await redactionVerifyBytes(k.endorsedBy, k.endorsement, redactionUtf8(redactionEndorseText(k.pub, k.addedAt)))) {
           trusted.add(k.pub); grew = true;
         }
@@ -148,9 +156,10 @@ async function redactionVerify(file, trust) {
   }
 
   // Clé qui signe : retrouvée par son empreinte parmi les clés de confiance. Une clé révoquée dans ce même fichier
-  // ne signe pas (un fichier ne peut pas retirer la clé qui le signe).
+  // ne signe pas (un fichier ne peut pas retirer la clé qui le signe), ni une clé révoquée auparavant. La clé qui
+  // signe doit aussi figurer dans payload.keys (chaîne cumulative).
   const signer = await redactionFindByFingerprint([...trusted], file.sig.key);
-  if (!signer || revoked.has(signer)) return { ok: false, reason: "unknown-key" };
+  if (!signer || revoked.has(signer) || !entries.some((k) => k.pub === signer)) return { ok: false, reason: "unknown-key" };
   if (!(await redactionVerifyBytes(signer, file.sig.value, redactionUtf8(file.payload)))) return { ok: false, reason: "signature" };
 
   // Signature valide par une clé de confiance : les révocations du fichier s'appliquent.
@@ -162,5 +171,5 @@ async function redactionVerify(file, trust) {
     if (payload.version === last) return { ok: false, reason: "same" };
     if (payload.version < last) return { ok: false, reason: "older" };
   }
-  return { ok: true, payload, keys, fingerprint };
+  return { ok: true, payload, keys, revoked: [...revoked], fingerprint };
 }

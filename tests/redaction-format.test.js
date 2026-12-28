@@ -80,6 +80,22 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
     const fByBbad = { ...fByB, sig: { ...fByB.sig, value: f1.sig.value } };
     out.revokedBad = (await redactionVerify(fByBbad, trustA(1))).reason;
 
+    // révoquée puis rejouée : A endossée par B, révoquée en v4 ; v5 signée par la clé A volée rejoue l'ancien endossement
+    const eAbyB = await redactionEndorse(A.pub, 'Adjoint', B.priv, B.pub);
+    const fRev = await redactionSign(base([{ pub: B.pub, label: 'Chef photo', addedAt: 1 }, { ...eAbyB, revokedAt: 9 }], { version: 4 }), B.priv, B.pub);
+    const vRev = await redactionVerify(fRev, { newsroomId: 'n1', keys: [B.pub, A.pub], lastVersion: 3 });
+    const trustAfter = { newsroomId: 'n1', keys: vRev.keys, revoked: vRev.revoked, lastVersion: 4 };
+    const fReplay = await redactionSign(base([{ pub: B.pub, label: 'Chef photo', addedAt: 1 }, eAbyB], { version: 5 }), A.priv, A.pub);
+    const vReplay = await redactionVerify(fReplay, trustAfter);
+    // même rejeu si le poste a encore A dans keys par erreur : revoked l'emporte
+    const vReplay2 = await redactionVerify(fReplay, { ...trustAfter, keys: [B.pub, A.pub] });
+    out.replay = { revOk: vRev.ok, revKeys: vRev.keys, revRevoked: vRev.revoked, replay: vReplay.reason, replay2: vReplay2.reason, pubA: A.pub, pubB: B.pub };
+    out.revokedList = [v1.revoked, (await fv(4)).revoked];
+
+    // la clé qui signe doit figurer dans payload.keys
+    const fAbsent = await redactionSign(base([{ pub: B.pub, label: 'Autre', addedAt: 1 }], { version: 5 }), A.priv, A.pub);
+    out.absent = [(await redactionVerify(fAbsent, trustA(1))).reason, (await redactionVerify(fAbsent, null)).reason];
+
     // format inconnu
     const f2 = { ...f1, formatVersion: 2, minReaderVersion: 2 };
     out.fmt = [(await redactionVerify(f2, null)).reason, redactionRead(JSON.stringify(f2)).reason, redactionRead(JSON.stringify({ ...f1, formatVersion: 2, minReaderVersion: 1 })).ok, (await redactionVerify({ ...f1, sig: { ...f1.sig, alg: 'RSA' } }, null)).reason];
@@ -105,6 +121,10 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
   check('révoquée : un fichier ne retire pas sa propre clé', r.revoked[0] === 'unknown-key' && r.revoked[1] === 'unknown-key', JSON.stringify(r.revoked));
   check('révoquée : retirée par une autre clé de confiance', r.revoked[2] === true && r.revoked[3] === false && r.revoked[4] === true, JSON.stringify(r.revoked));
   check('révocation dans un fichier mal signé : fichier refusé', r.revokedBad === 'signature', r.revokedBad);
+  check('révoquée puis rejouée : la v4 retient la révocation', r.replay.revOk === true && JSON.stringify(r.replay.revKeys) === JSON.stringify([r.replay.pubB]) && JSON.stringify(r.replay.revRevoked) === JSON.stringify([r.replay.pubA]), JSON.stringify(r.replay));
+  check('révoquée puis rejouée : endossement ancien d\'une clé révoquée → unknown-key', r.replay.replay === 'unknown-key' && r.replay.replay2 === 'unknown-key', JSON.stringify(r.replay));
+  check('liste revoked rendue (vide sans révocation)', JSON.stringify(r.revokedList) === '[[],[]]', JSON.stringify(r.revokedList));
+  check('clé qui signe absente de payload.keys → unknown-key', JSON.stringify(r.absent) === '["unknown-key","unknown-key"]', JSON.stringify(r.absent));
   check('format inconnu', r.fmt[0] === 'format' && r.fmt[1] === 'format' && r.fmt[2] === true && r.fmt[3] === 'format', JSON.stringify(r.fmt));
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
