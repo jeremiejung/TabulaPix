@@ -106,6 +106,28 @@ const DOUBLE = () => {
   check('saveAs, write, readWritten', pub.saved === true && pub.suggested === 'redac.tabulapix' && pub.v1.text === 'version 1'
     && pub.write.ok === true && pub.v2.text === 'v2' && pub.readKey === 'none' && pub.after.reason === 'none', JSON.stringify(pub));
 
+  // Emplacement choisi d'abord (pickSave), écrit ensuite ; autorisation d'écrire demandée à part (askWrite).
+  const early = await p.evaluate(async () => {
+    const h = await (await navigator.storage.getDirectory()).getFileHandle('avant.tabulapix', { create: true });
+    window.showSaveFilePicker = async (o) => { window.__suggested = o.suggestedName; return h; };
+    const out = { picked: await RedactionFile.pickSave('redac.tabulapix'), suggested: window.__suggested };
+    out.before = await RedactionFile.readWritten({ ask: false });
+    out.ask = await RedactionFile.askWrite();
+    out.write = await RedactionFile.write('signé', { ask: false });
+    out.after = await RedactionFile.readWritten({ ask: false });
+    window.showSaveFilePicker = async () => { throw new DOMException('annulé', 'AbortError'); };
+    out.cancel = await RedactionFile.pickSave('x');
+    const keep = window.showSaveFilePicker; delete window.showSaveFilePicker;
+    out.noApi = await RedactionFile.pickSave('x');
+    window.showSaveFilePicker = keep;
+    await RedactionFile.forget('write');
+    out.askNone = await RedactionFile.askWrite();
+    return out;
+  });
+  check('pickSave : emplacement gardé sans rien écrire, puis write ; annulé : null ; sans API : download ; askWrite',
+    early.picked === 'picked' && early.suggested === 'redac.tabulapix' && early.before.ok && early.before.text === '' && early.ask.ok
+    && early.write.ok && early.after.text === 'signé' && early.cancel === null && early.noApi === 'download' && early.askNone.reason === 'none', JSON.stringify(early));
+
   // Autorisations : rien n'est demandé sans ask ; refus et erreurs DOM convertis.
   const perm = await p.evaluate(async () => {
     const proto = FileSystemHandle.prototype;
@@ -119,6 +141,8 @@ const DOUBLE = () => {
     proto.requestPermission = async (o) => { asked.push(o.mode); return answer; };
     const out = { state: await RedactionFile.state(), quiet: await RedactionFile.read({ ask: false }), quietWrite: await RedactionFile.write('b', { ask: false }) };
     out.quietAsked = asked.length;
+    out.askWrite = await RedactionFile.askWrite();
+    out.askWriteMode = asked.pop();
     out.read = await RedactionFile.read({ ask: true });
     out.write = await RedactionFile.write('b', { ask: true });
     out.asked = asked;
@@ -131,6 +155,7 @@ const DOUBLE = () => {
     out.notAllowed = await RedactionFile.read({ ask: false });
     return out;
   });
+  check('askWrite : demande en écriture', perm.askWrite.ok && perm.askWriteMode === 'readwrite', JSON.stringify(perm));
   check('sans ask : denied et aucune demande', perm.state === 'prompt' && perm.quiet.reason === 'denied' && perm.quietWrite.reason === 'denied' && perm.quietAsked === 0, JSON.stringify(perm));
   check('avec ask : demande en lecture puis en écriture', perm.read.ok && perm.write.ok && JSON.stringify(perm.asked.slice(0, 2)) === '["read","readwrite"]', JSON.stringify(perm));
   check('refus et exceptions DOM : denied', [perm.refused, perm.noGesture, perm.notAllowed].every((x) => x.ok === false && x.reason === 'denied'), JSON.stringify(perm));

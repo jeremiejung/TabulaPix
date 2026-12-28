@@ -8,16 +8,19 @@
    = { kind: "tabulapix-redaction-key", newsroom, pub, privSealed }, téléchargée (jamais par saveAs, qui retiendrait le
    fichier comme celui de la publication).
    Publier… : relit le fichier en place (RedactionFile.readWritten) ; une version plus récente que lastPublished arrête
-   tout. Sinon le résumé des changements (redactionCountText contre la configuration en place) et la phrase d'admin ;
-   à la confirmation : clé déchiffrée, fichier en place relu une seconde fois, version = max(lastPublished, en place) + 1,
-   signature, puis write (saveAs la première fois, téléchargement sans l'API). Le payload ne porte que la configuration
+   tout. Sans accès direct au lecteur (pas de showOpenFilePicker), l'admin choisit à la main le fichier publié
+   actuellement pour cette vérification, ou passe l'étape (première publication). Puis le résumé des changements
+   (redactionCountText contre la configuration en place) et la phrase d'admin. À la confirmation, dans le geste du clic
+   et avant le calcul de la clé : l'emplacement la première fois (pickSave), sinon l'autorisation d'écrire (askWrite) ;
+   ensuite clé déchiffrée, fichier en place relu une seconde fois, version = max(lastPublished, en place) + 1,
+   signature, puis write (téléchargement par saveAs sans showSaveFilePicker). Le payload ne porte que la configuration
    des parties cochées (buildConfigExport, jamais la dernière recherche ni le carnet personnel). */
 const REDACTION_ADMIN_KEY = "redactionAdmin", REDACTION_ENABLED_KEY = "redactionEnabled";
 const REDACTION_KEY_KIND = "tabulapix-redaction-key", REDACTION_KEY_FILE = "tabulapix-cle-redaction.json";
 const REDACTION_FILE_NAME = "tabulapix-redaction.tabulapix";
 const $ = (id) => document.getElementById(id);
 let adminBusy = false;
-let adminPending = null; // Publier… ouvert : { config, parts }
+let adminPending = null; // Publier… ouvert : { config, parts, manual, inPlace (une fois le résumé affiché) }
 let restoreFile = null; // sauvegarde de clé choisie, en attente de la phrase
 
 const adminGet = async () => (await chrome.storage.local.get(REDACTION_ADMIN_KEY))[REDACTION_ADMIN_KEY] || null;
@@ -184,13 +187,11 @@ $("restoreBox").addEventListener("submit", (e) => {
 });
 
 /* ---------- Publier ---------- */
-// Fichier en place, lu sans confiance : { first: true } (aucun descripteur : première publication, ou sans l'API),
-// { error: "denied" | "missing" | "newsroom" }, ou { version, payload, label, publishedAt } (version 0 : illisible).
-async function readInPlace(admin) {
-  const r = await RedactionFile.readWritten({ ask: true });
-  if (!r.ok) return r.reason === "none" ? { first: true, version: 0 } : { error: r.reason === "denied" ? "denied" : "missing" };
-  const read = redactionRead(r.text || "");
-  if (!read.ok) return { version: 0, payload: null }; // pas un fichier de rédaction lisible : remplacé
+// Texte d'un fichier en place, lu sans confiance → { version, payload, label, publishedAt } (version 0 : pas un fichier
+// de rédaction lisible) ou { error: "newsroom" }.
+async function inPlaceFromText(text, admin) {
+  const read = redactionRead(text || "");
+  if (!read.ok) return { version: 0, payload: null, unreadable: true };
   const p = read.payload;
   if (p.newsroom.id !== admin.newsroom.id) return { error: "newsroom" };
   // Qui l'a signé : l'entrée de la chaîne dont l'empreinte est sig.key.
@@ -198,14 +199,22 @@ async function readInPlace(admin) {
   const entry = p.keys.find((k) => k.pub === signer);
   return { version: p.version, payload: p, label: (entry && entry.label) || read.file.sig.key, publishedAt: p.publishedAt };
 }
+// Fichier en place, relu par le descripteur gardé : { first: true, version: 0 } (aucun descripteur : première
+// publication, ou sans l'API), { error: "denied" | "missing" | "newsroom" }, ou ce que rend inPlaceFromText (un fichier
+// illisible est remplacé).
+async function readInPlace(admin) {
+  const r = await RedactionFile.readWritten({ ask: true });
+  if (!r.ok) return r.reason === "none" ? { first: true, version: 0 } : { error: r.reason === "denied" ? "denied" : "missing" };
+  return inPlaceFromText(r.text, admin);
+}
 
 // Arrêt si le fichier en place ne permet pas de publier ; rend vrai si on peut continuer.
-function inPlaceAllows(inPlace, admin) {
+function inPlaceAllows(inPlace, admin, { elsewhere = true } = {}) {
   const msg = $("pubMsg");
   if (inPlace.error) {
     const key = { denied: "admin.pub.denied", missing: "admin.pub.readFailed", newsroom: "admin.pub.otherNewsroom" }[inPlace.error];
     adminSay(msg, t(key), "err");
-    $("pubElsewhereLine").hidden = false;
+    $("pubElsewhereLine").hidden = !elsewhere;
     return false;
   }
   if (inPlace.version > (Number(admin.lastPublished) || 0)) {
@@ -220,7 +229,28 @@ const checkedParts = () => [...$("partList").querySelectorAll("input:checked")].
 function closePublish() {
   adminPending = null;
   $("publishBox").hidden = true;
+  $("pubManual").hidden = true;
+  $("pubConfirm").hidden = true;
   $("pubPass").value = "";
+}
+
+// Résumé des changements contre la configuration en place (même rédaction), sinon tout est nouveau ; puis la phrase.
+function showSummary(inPlace) {
+  const { config, parts } = adminPending;
+  const before = inPlace && inPlace.payload ? redactionObj(inPlace.payload.config) : null;
+  $("pubSummaryTitle").textContent = before ? t("admin.pub.summarySince", { n: inPlace.version }) : t("admin.pub.summaryFirst");
+  $("pubSummary").replaceChildren(...parts.map((part) => {
+    const li = document.createElement("li");
+    const name = document.createElement("strong");
+    name.textContent = t("redaction.apply.part." + part);
+    li.append(name, " ", redactionCountText(part, before ? before[part] : null, config[part]));
+    return li;
+  }));
+  adminPending.inPlace = inPlace;
+  $("pubManual").hidden = true;
+  $("pubConfirm").hidden = false;
+  $("publishGo").hidden = false;
+  $("pubPass").focus();
 }
 
 async function startPublish() {
@@ -234,57 +264,89 @@ async function startPublish() {
   if (!parts.length) { adminSay(msg, t("admin.pub.noPart"), "err"); return; }
   const inPlace = await readInPlace(admin);
   if (!inPlaceAllows(inPlace, admin)) return;
-  const config = await buildConfigExport(parts);
-  // Résumé : contre la configuration en place (même rédaction), sinon tout est nouveau.
-  const before = inPlace.payload ? redactionObj(inPlace.payload.config) : null;
-  $("pubSummaryTitle").textContent = before ? t("admin.pub.summarySince", { n: inPlace.version }) : t("admin.pub.summaryFirst");
-  $("pubSummary").replaceChildren(...parts.map((part) => {
-    const li = document.createElement("li");
-    const name = document.createElement("strong");
-    name.textContent = t("redaction.apply.part." + part);
-    li.append(name, " ", redactionCountText(part, before ? before[part] : null, config[part]));
-    return li;
-  }));
-  adminPending = { config, parts };
+  adminPending = { config: await buildConfigExport(parts), parts, manual: false };
   $("publishBox").hidden = false;
-  $("pubPass").focus();
+  // Sans accès direct au lecteur (pas de showOpenFilePicker : Brave) : le fichier publié actuellement est choisi à la
+  // main pour la vérification, ou l'étape est passée (première publication).
+  if (inPlace.first && !RedactionFile.supported()) {
+    adminPending.manual = true;
+    $("pubManual").hidden = false;
+    $("publishGo").hidden = true;
+    $("pubPickInPlace").focus();
+    return;
+  }
+  showSummary(inPlace);
 }
+
+$("pubPickInPlace").addEventListener("click", () => adminRun($("pubMsg"), "admin.pub.error", async () => {
+  if (!adminPending) return;
+  $("pubMsg").textContent = "";
+  const text = await RedactionFile.pickText();
+  if (text === null) return; // annulé : l'étape reste
+  const admin = await adminGet();
+  const inPlace = await inPlaceFromText(text, admin);
+  if (inPlace.unreadable) { adminSay($("pubMsg"), t("admin.pub.pickBad"), "err"); return; }
+  if (!inPlaceAllows(inPlace, admin, { elsewhere: false })) { closePublish(); return; }
+  showSummary({ ...inPlace, first: true });
+}));
+$("pubSkipInPlace").addEventListener("click", () => { if (adminPending) { $("pubMsg").textContent = ""; showSummary({ first: true, version: 0 }); } });
 
 async function confirmPublish() {
   const msg = $("pubMsg");
-  if (!adminPending) return;
+  if (!adminPending || !adminPending.inPlace) return;
   const pass = $("pubPass").value;
   if (!pass) { adminSay(msg, t("admin.err.empty"), "err"); $("pubPass").focus(); return; }
+  // Dans le geste du clic, avant le calcul de la clé (Argon2id) : l'emplacement (première publication) ou
+  // l'autorisation d'écrire. Chrome n'ouvre ces fenêtres que peu après un clic.
+  let target = "write";
+  if (adminPending.inPlace.first) {
+    target = await RedactionFile.pickSave(REDACTION_FILE_NAME);
+    if (!target) { adminSay(msg, t("admin.pub.notSaved"), "err"); return; }
+  } else {
+    const allowed = await RedactionFile.askWrite();
+    if (!allowed.ok) {
+      if (allowed.reason !== "none") { adminSay(msg, t(allowed.reason === "denied" ? "admin.pub.denied" : "admin.pub.writeFailed"), "err"); $("pubElsewhereLine").hidden = false; return; }
+      target = await RedactionFile.pickSave(REDACTION_FILE_NAME); // descripteur perdu entre-temps
+      if (!target) { adminSay(msg, t("admin.pub.notSaved"), "err"); return; }
+    }
+  }
+  // Emplacement choisi pour rien (phrase fausse, publication arrêtée) : oublié, la prochaine fois le redemande.
+  const dropPicked = () => (target === "picked" ? RedactionFile.forget("write") : null);
   const admin = await adminGet();
   if (!admin) return;
   adminSay(msg, t("admin.working"), "info");
   let priv;
   try { priv = await openPriv(admin.privSealed, pass); } catch (err) {
+    await dropPicked();
     if (err && err.message === "bad-passphrase") { adminSay(msg, t("admin.pub.badPass"), "err"); $("pubPass").select(); return; }
     throw err;
   }
-  let text, version, inPlace;
+  let text, version;
   try {
-    // Relu juste avant d'écrire : un autre admin a pu publier depuis le résumé.
-    inPlace = await readInPlace(admin);
+    // Relu juste avant d'écrire : un autre admin a pu publier depuis le résumé. Première publication : le fichier
+    // choisi à la main (ou rien) tient lieu de fichier en place.
+    const inPlace = target === "write" ? await readInPlace(admin) : adminPending.inPlace;
     if (!inPlaceAllows(inPlace, admin)) { closePublish(); return; }
     version = Math.max(Number(admin.lastPublished) || 0, inPlace.version || 0) + 1;
     const payload = { newsroom: admin.newsroom, version, publishedAt: new Date().toISOString(), keys: admin.keys, config: adminPending.config };
     text = JSON.stringify(await redactionSign(payload, priv, admin.myPub));
   } finally { priv.fill(0); }
 
-  let res = inPlace.first ? { ok: false, reason: "none" } : await RedactionFile.write(text, { ask: true });
-  if (!res.ok && res.reason === "none") res = { ok: await RedactionFile.saveAs(text, REDACTION_FILE_NAME), reason: "save" };
-  if (!res.ok) {
-    const key = { save: "admin.pub.notSaved", denied: "admin.pub.denied" }[res.reason] || "admin.pub.writeFailed";
-    adminSay(msg, t(key), "err");
-    if (res.reason !== "save") $("pubElsewhereLine").hidden = false;
-    return;
+  if (target === "download") {
+    if (!(await RedactionFile.saveAs(text, REDACTION_FILE_NAME))) { adminSay(msg, t("admin.pub.notSaved"), "err"); return; }
+  } else {
+    const res = await RedactionFile.write(text, { ask: true });
+    if (!res.ok) {
+      adminSay(msg, t(res.reason === "denied" ? "admin.pub.denied" : "admin.pub.writeFailed"), "err");
+      $("pubElsewhereLine").hidden = false;
+      return;
+    }
   }
   const now = await adminGet();
-  await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: { ...now, lastPublished: version, lastPublishedAt: Date.now() } });
+  const next = { ...now, lastPublished: version, lastPublishedAt: Date.now() };
+  await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: next });
   closePublish();
-  renderPubState({ ...now, lastPublished: version, lastPublishedAt: Date.now() });
+  renderPubState(next);
   adminSay(msg, t("admin.pub.done", { n: version }), "ok");
   $("publishBtn").focus();
 }

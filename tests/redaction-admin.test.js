@@ -13,6 +13,8 @@ const DOUBLE = () => {
   globalThis.__inPlace = null;
   globalThis.__saveAsOk = true;
   globalThis.__writeRes = { ok: true };
+  globalThis.__pickSaveRes = 'picked';
+  globalThis.__askRes = { ok: true };
   globalThis.__redactionFileDouble = {
     supported() { return true; },
     async pick() { calls.push(['pick']); return { name: 'redaction.tabulapix' }; },
@@ -20,6 +22,8 @@ const DOUBLE = () => {
     async read(o) { calls.push(['read', o]); return { ok: true, text: globalThis.__fileText, name: 'redaction.tabulapix', modified: 1 }; },
     async pickText() { calls.push(['pickText']); return globalThis.__pickText; },
     async saveAs(text, name) { calls.push(['saveAs', text, name]); return globalThis.__saveAsOk; },
+    async pickSave(name) { calls.push(['pickSave', name]); return globalThis.__pickSaveRes; },
+    async askWrite() { calls.push(['askWrite']); return globalThis.__askRes; },
     async write(text, o) { calls.push(['write', text, o]); return globalThis.__writeRes; },
     async readWritten(o) { calls.push(['readWritten', o]); return globalThis.__inPlace ? { ok: true, text: globalThis.__inPlace, name: 'r', modified: 1 } : { ok: false, reason: 'none' }; },
     async forget(w) { calls.push(['forget', w]); },
@@ -50,9 +54,12 @@ const AGS = [
     if (double) await p.addInitScript(DOUBLE);
     await p.goto(`chrome-extension://${id}/redaction.html`);
     await p.waitForFunction(() => document.body.dataset.ready === '1');
+    // Calcul de la clé (Argon2id) noté dans le journal des appels : l'ordre geste → calcul se vérifie.
+    if (double) await p.evaluate(() => { const open = openCarnet; openCarnet = (...a) => { __calls.push(['openCarnet']); return open(...a); }; });
     return p;
   };
   const writes = (p) => p.evaluate(() => __calls.filter((c) => c[0] === 'write' || c[0] === 'saveAs'));
+  const order = (p) => p.evaluate(() => __calls.map((c) => c[0]));
 
   // --- Bouton dans les Options : seulement case cochée ; ouvre la page dans un onglet ---
   let pop = await ctx.newPage();
@@ -125,17 +132,25 @@ const AGS = [
   const summary = await p.textContent('#pubSummary');
   check('publier… : résumé avant d’écrire (première version, agences comptées)', summary.includes('Agences') && /\+ \d+/.test(summary)
     && (await p.textContent('#pubSummaryTitle')).includes('tout est nouveau'), summary);
+  await p.evaluate(() => { __calls.length = 0; });
   await p.fill('#pubPass', 'mauvaise phrase de passe');
   await p.click('#publishGo');
   check('mauvaise phrase d’admin : message, rien d’écrit', (await msgOf(p, '#pubMsg')) === "Phrase d'admin incorrecte. Rien n'a été publié."
     && !(await writes(p)).length && (await store('redactionAdmin')).lastPublished === 0, await p.textContent('#pubMsg'));
+  let seq = await order(p);
+  check('première publication : l’emplacement est choisi dans le clic, avant le calcul de la clé ; oublié après une phrase fausse',
+    JSON.stringify(seq) === JSON.stringify(['pickSave', 'openCarnet', 'forget']) && (await p.evaluate(() => __calls[2][1])) === 'write', JSON.stringify(seq));
+  await p.evaluate(() => { __calls.length = 0; });
 
   // --- Publier et relire ---
   await p.fill('#pubPass', PASS);
   await p.click('#publishGo');
   await waitStorage(sw, 'redactionAdmin', (v) => v.lastPublished === 1, { timeout: 20000 });
   let w = await writes(p);
-  const published = w.length === 1 && w[0][0] === 'saveAs' ? w[0][1] : null;
+  seq = await order(p);
+  const published = w.length === 1 && w[0][0] === 'write' ? w[0][1] : null;
+  const pickedName = await p.evaluate(() => (__calls.find((c) => c[0] === 'pickSave') || [])[1]);
+  check('première publication : pickSave, puis calcul de la clé, puis write', JSON.stringify(seq) === JSON.stringify(['pickSave', 'openCarnet', 'write']), JSON.stringify(seq));
   const relu = await p.evaluate(async ([text, admin]) => {
     const file = JSON.parse(text);
     const res = await redactionVerify(file, { newsroomId: admin.newsroom.id, keys: [admin.myPub], lastVersion: 0 });
@@ -144,9 +159,9 @@ const AGS = [
       same: res.ok && JSON.stringify(res.payload.config.agencies) === JSON.stringify(mine.agencies), n: res.ok && res.payload.config.agencies.length,
       hasCarnet: res.ok && 'carnet' in res.payload, contains: res.ok && res.payload.config.contains };
   }, [published, admin]);
-  check('publier : première fois par saveAs, fichier vérifié (version 1, agences = celles de l’admin)',
+  check('publier : première fois par l’emplacement choisi, fichier vérifié (version 1, agences = celles de l’admin)',
     published && relu.ok && relu.version === 1 && relu.same && relu.n > 2 && JSON.stringify(relu.keys) === JSON.stringify(admin.keys)
-    && w[0][2].endsWith('.tabulapix'), JSON.stringify({ w: w.map((c) => [c[0], c[2]]), relu }));
+    && pickedName.endsWith('.tabulapix'), JSON.stringify({ w: w.map((c) => [c[0], c[2]]), relu }));
   check('jamais la dernière recherche ni le carnet : ni lastQuery, ni carnet personnel, pas de payload.carnet',
     !published.includes('requête-très-secrète') && !published.includes('carnet-personnel-secret') && relu.hasCarnet === false
     && !relu.contains.includes('carnet'), JSON.stringify(relu.contains));
@@ -166,6 +181,9 @@ const AGS = [
   const v2 = w.length === 1 && w[0][0] === 'write' ? JSON.parse(JSON.parse(w[0][1]).payload) : null;
   check('deuxième publication : write (avec autorisation), version 2', v2 && v2.version === 2 && JSON.stringify(w[0][2]) === '{"ask":true}'
     && v2.config.agencies.some((a) => a.id === 'custom-cccc'), JSON.stringify(w.map((c) => c[0])));
+  seq = (await order(p)).filter((n) => n !== 'readWritten');
+  check('deuxième publication : autorisation d’écrire demandée dans le clic, avant le calcul de la clé ; pas de pickSave',
+    JSON.stringify(seq) === JSON.stringify(['askWrite', 'openCarnet', 'write']), JSON.stringify(await order(p)));
   const published2 = w[0][1];
 
   // --- Échec d'écriture : le fichier n'a pas pu être écrit ---
@@ -179,16 +197,16 @@ const AGS = [
     failMsg === "Le fichier de la rédaction n'a pas pu être écrit (lecteur absent ou fichier introuvable). Rien n'a été publié." && (await store('redactionAdmin')).lastPublished === 2, failMsg);
   await p.evaluate(() => { __writeRes = { ok: true }; });
   // saveAs annulé ou en échec (première écriture) : même prudence.
-  await p.evaluate(() => { __inPlace = null; __saveAsOk = false; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; });
+  await p.evaluate(() => { __inPlace = null; __pickSaveRes = null; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; });
   await p.click('#publishCancel');
   await p.click('#publishBtn');
   await p.waitForSelector('#publishBox:not([hidden])');
   await p.fill('#pubPass', PASS);
   await p.click('#publishGo');
   const saveMsg = await msgOf(p, '#pubMsg');
-  check('saveAs annulé ou en échec : message, lastPublished inchangé', saveMsg === "Le fichier n'a pas été enregistré (annulé ou impossible à écrire). Rien n'a été publié."
-    && (await store('redactionAdmin')).lastPublished === 2, saveMsg);
-  await p.evaluate(() => { __saveAsOk = true; });
+  check('emplacement annulé : message, phrase pas même vérifiée, lastPublished inchangé', saveMsg === "Le fichier n'a pas été enregistré (annulé ou impossible à écrire). Rien n'a été publié."
+    && (await store('redactionAdmin')).lastPublished === 2 && JSON.stringify(await order(p)) === '["readWritten","pickSave"]', saveMsg + ' ' + JSON.stringify(await order(p)));
+  await p.evaluate(() => { __pickSaveRes = 'picked'; });
   await p.click('#publishCancel');
 
   // --- Pas d'écrasement : version 5 en place, lastPublished 3 ---
@@ -216,24 +234,55 @@ const AGS = [
   check('pas d’écrasement, version arrivée pendant la confirmation : arrêt, rien d’écrit', stop2.startsWith('Une version plus récente') && !(await writes(p)).length, stop2);
   await p.close();
 
-  // --- Sans API : téléchargement, le contenu se vérifie ---
+  // --- Sans API (Brave) : fichier en place choisi à la main ou étape passée, puis téléchargement ---
   p = await ctx.newPage();
   watch(p);
   await p.addInitScript(() => { delete window.showSaveFilePicker; delete window.showOpenFilePicker; });
   await p.goto(`chrome-extension://${id}/redaction.html`);
   await p.waitForFunction(() => document.body.dataset.ready === '1');
+  const pickInPlace = async (text) => {
+    const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('#pubPickInPlace')]);
+    await fc.setFiles({ name: 'tabulapix-redaction.tabulapix', mimeType: 'application/json', buffer: Buffer.from(text) });
+  };
+  const verifyDl = (text, last) => p.evaluate(async ([text, admin, last]) => {
+    const r = redactionRead(text);
+    const res = r.ok ? await redactionVerify(r.file, { newsroomId: admin.newsroom.id, keys: [admin.myPub], lastVersion: last }) : r;
+    return { ok: res.ok, reason: res.reason, version: res.payload && res.payload.version };
+  }, [text, admin, last]);
+  // Fichier choisi plus récent (version 5, lastPublished 3) : arrêt.
   await p.click('#publishBtn');
-  await p.waitForSelector('#publishBox:not([hidden])');
+  await p.waitForSelector('#pubManual:not([hidden])');
+  check('sans API : étape « Choisir le fichier publié actuellement… » / « Passer », sans phrase ni Publier',
+    (await p.textContent('#pubPickInPlace')).trim() === 'Choisir le fichier publié actuellement…' && (await p.textContent('#pubSkipInPlace')).trim() === 'Passer (première publication)'
+    && !(await visible(p, '#pubPass')) && !(await visible(p, '#publishGo')));
+  await pickInPlace(v5);
+  const stop3 = await msgOf(p, '#pubMsg');
+  check('sans API, fichier choisi plus récent : arrêt avec le message', stop3.startsWith('Une version plus récente a été publiée par Adjoint') && !(await visible(p, '#publishBox')), stop3);
+  // Fichier choisi en version 2 : résumé depuis la version 2, téléchargement en version 4.
+  await p.evaluate(() => { document.getElementById('pubMsg').textContent = ''; });
+  await p.click('#publishBtn');
+  await p.waitForSelector('#pubManual:not([hidden])');
+  await pickInPlace(published2);
+  await p.waitForSelector('#pubConfirm:not([hidden])');
+  const titleB = await p.textContent('#pubSummaryTitle');
   await p.fill('#pubPass', PASS);
   const [dl2] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click('#publishGo')]);
   const downloaded = fs.readFileSync(await dl2.path(), 'utf8');
-  const relu2 = await p.evaluate(async ([text, admin]) => {
-    const r = redactionRead(text);
-    const res = r.ok ? await redactionVerify(r.file, { newsroomId: admin.newsroom.id, keys: [admin.myPub], lastVersion: 3 }) : r;
-    return { ok: res.ok, reason: res.reason, version: res.payload && res.payload.version };
-  }, [downloaded, admin]);
+  const relu2 = await verifyDl(downloaded, 3);
   await waitStorage(sw, 'redactionAdmin', (v) => v.lastPublished === 4, { timeout: 20000 });
-  check('sans API : fichier téléchargé (.tabulapix), vérifié, version 4', relu2.ok && relu2.version === 4 && dl2.suggestedFilename().endsWith('.tabulapix'), JSON.stringify(relu2));
+  check('sans API, fichier choisi (version 2) : résumé depuis la version 2, fichier téléchargé (.tabulapix), vérifié, version 4',
+    titleB.includes('version 2') && relu2.ok && relu2.version === 4 && dl2.suggestedFilename().endsWith('.tabulapix'), JSON.stringify({ titleB, relu2 }));
+  // Étape passée : tout est nouveau, version 5.
+  await p.click('#publishBtn');
+  await p.waitForSelector('#pubManual:not([hidden])');
+  await p.click('#pubSkipInPlace');
+  await p.waitForSelector('#pubConfirm:not([hidden])');
+  const titleC = await p.textContent('#pubSummaryTitle');
+  await p.fill('#pubPass', PASS);
+  const [dl3] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click('#publishGo')]);
+  const relu3 = await verifyDl(fs.readFileSync(await dl3.path(), 'utf8'), 4);
+  await waitStorage(sw, 'redactionAdmin', (v) => v.lastPublished === 5, { timeout: 20000 });
+  check('sans API, étape passée : tout est nouveau, téléchargé en version 5', titleC.includes('tout est nouveau') && relu3.ok && relu3.version === 5, JSON.stringify({ titleC, relu3 }));
   await p.close();
 
   // --- Restaurer une clé (autre poste : redactionAdmin absent) ---

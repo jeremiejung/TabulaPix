@@ -72,10 +72,20 @@
         <p id="pubState" class="help"></p>
         <button id="publishBtn" type="button" class="primary pix-go adm-go" data-i18n="admin.pub.open">Publier…</button>
         <form id="publishBox" class="adm-sub" novalidate hidden>
-          <p id="pubSummaryTitle" class="adm-sub-title"></p>
-          <ul id="pubSummary" class="adm-summary"></ul>
-          <label for="pubPass" class="lbl" data-i18n="admin.pub.pass">Phrase d'admin</label>
-          <input id="pubPass" type="password" autocomplete="current-password" spellcheck="false">
+          <!-- Sans accès direct au lecteur : le fichier publié actuellement, choisi à la main pour la vérification -->
+          <div id="pubManual" hidden>
+            <p class="help" data-i18n="admin.pub.manual"></p>
+            <div class="adm-acts">
+              <button id="pubPickInPlace" class="secondary" type="button" data-i18n="admin.pub.pickInPlace">Choisir le fichier publié actuellement…</button>
+              <button id="pubSkipInPlace" class="secondary" type="button" data-i18n="admin.pub.skip">Passer</button>
+            </div>
+          </div>
+          <div id="pubConfirm" hidden>
+            <p id="pubSummaryTitle" class="adm-sub-title"></p>
+            <ul id="pubSummary" class="adm-summary"></ul>
+            <label for="pubPass" class="lbl" data-i18n="admin.pub.pass">Phrase d'admin</label>
+            <input id="pubPass" type="password" autocomplete="current-password" spellcheck="false">
+          </div>
           <div class="adm-acts">
             <button id="publishGo" class="primary" type="submit" data-i18n="admin.pub.go">Publier</button>
             <button id="publishCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>

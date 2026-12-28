@@ -109,6 +109,21 @@ const RedactionFile = (() => {
       } catch (_) { return false; }
     },
 
+    // Choix de l'emplacement seul, sans rien écrire : à appeler dans le geste du clic, avant un long calcul (la
+    // signature attend la phrase d'admin). Le descripteur est gardé sous « write » ; write() écrit ensuite.
+    // Rend "picked", "download" (pas de showSaveFilePicker : saveAs téléchargera) ou null (annulé, échec).
+    async pickSave(suggestedName) {
+      if (typeof showSaveFilePicker !== "function") return "download";
+      try {
+        const handle = await showSaveFilePicker({ suggestedName });
+        await putHandle("write", handle);
+        return "picked";
+      } catch (_) { return null; }
+    },
+
+    // Autorisation d'écrire dans le fichier publié, demandée au besoin (dans le geste du clic) : { ok } ou { ok: false, reason }.
+    askWrite: () => withHandle("write", "readwrite", true, async () => ({})),
+
     async write(text, { ask } = {}) {
       return withHandle("write", "readwrite", ask, async (handle) => { await writeText(handle, text); });
     },
