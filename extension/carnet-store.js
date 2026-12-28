@@ -14,10 +14,15 @@
  * n'écrit que si l'enveloppe est encore celle que cette page a lue ou écrite en dernier ; sinon
  * rien n'est écrit (stale, ou erased si le carnet a été effacé) et le carnet se verrouille.
  * Carnet de la rédaction : ses fiches vivent dans les mêmes données chiffrées, marquées source "redaction", avec leur
- * identifiant d'origine (rid) et leur révision (rev) ; la clé de lecture est gardée dans les métadonnées chiffrées
- * (meta.redaction). Elles sont en lecture seule, n'entrent dans aucun export ni aucune opération sur les fiches
- * personnelles (imports, contacts), et une nouvelle version les remplace toutes. Une fiche personnelle qui porte
- * `origin` (version personnelle ou fiche liée) masque la fiche de la rédaction dont elle vient.
+ * identifiant d'origine (rid), leur révision (rev) et, si le fichier la donne, la date de publication de cette
+ * révision (revAt) ; la clé de lecture du code d'invitation (32 octets bruts, pas de phrase) est gardée dans les
+ * métadonnées chiffrées (meta.redaction). Elles sont en lecture seule, n'entrent dans aucun export ni aucune opération
+ * sur les fiches personnelles (imports, contacts), et une nouvelle version les remplace toutes. Une fiche personnelle
+ * qui porte `origin` (version personnelle, kind "copy", ou fiche liée, kind "link") masque la fiche de la rédaction
+ * dont elle vient.
+ * Secrets de l'admin d'une rédaction : meta.admin = { priv, readKey, book, bookPublished? } (clé privée de signature,
+ * clé de lecture, carnet de la rédaction), dans les mêmes données chiffrées. Déverrouiller son carnet ouvre donc
+ * l'administration ; changer de phrase les rechiffre avec le reste. meta n'entre dans aucun export ni partage.
  */
 
 const Carnet = (() => {
@@ -25,7 +30,7 @@ const Carnet = (() => {
   const SESSION_KEY = "carnetSessionKey"; // dans chrome.storage.session
   let savedAt = 0;
   let people = null;
-  let meta = null; // métadonnées chiffrées avec les fiches ({ redaction? }) ; null = verrouillé
+  let meta = null; // métadonnées chiffrées avec les fiches ({ redaction?, admin? }) ; null = verrouillé
   let timer = null;
   let gen = 0; // incrémenté à chaque lock() : une écriture lancée avant ne repeuple pas la mémoire
   let chain = Promise.resolve(); // file unique : toutes les écritures passent l'une après l'autre
@@ -93,13 +98,16 @@ const Carnet = (() => {
   // Fiche qui entre (formulaire, fichier, code) : longueurs plafonnées comme à l'import vCard, pour qu'aucune
   // entrée n'apporte un texte démesuré. Une fiche déjà enregistrée ("keep") n'est jamais rognée.
   const FIELD_MAX = { name: 200, email: 200, phone: 50, notes: 10000 };
-  // Origine d'une version personnelle (ou d'une fiche liée) : la rédaction, l'identifiant de sa fiche et la révision vue.
+  // Origine d'une version personnelle (ou d'une fiche liée) : la rédaction, l'identifiant de sa fiche, la révision vue
+  // et d'où vient la version : kind "copy" (copie modifiée) ou "link" (fiche personnelle liée) ; sans kind : "copy".
   function cleanOrigin(o) {
     if (!o || typeof o !== "object") return null;
     const newsroom = str(o.newsroom).slice(0, 100), id = str(o.id);
     if (!id || id.length > 100) return null;
-    return { newsroom, id, rev: Number.isInteger(o.rev) && o.rev >= 0 ? o.rev : 0 };
+    return { newsroom, id, rev: Number.isInteger(o.rev) && o.rev >= 0 ? o.rev : 0, kind: o.kind === "link" ? "link" : "copy" };
   }
+  // Date de publication de la révision d'une fiche de la rédaction (ms) : gardée seulement si c'est un nombre valable.
+  const cleanRevAt = (v) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? { revAt: v } : {});
   function normalize(src, phones = "entry") {
     const s = src || {};
     const cap = phones === "entry" ? (v, n) => v.slice(0, FIELD_MAX[n]) : (v) => v;
@@ -136,7 +144,7 @@ const Carnet = (() => {
       const f = { ...normalize(raw, "keep"), id: raw.id, created: raw.created, modified: raw.modified };
       if (!isRed(raw)) return f;
       delete f.origin;
-      return { ...f, source: CARNET_REDACTION_SOURCE, rid: raw.rid, rev: raw.rev };
+      return { ...f, source: CARNET_REDACTION_SOURCE, rid: raw.rid, rev: raw.rev, ...cleanRevAt(raw.revAt) };
     } catch { return raw; }
   }
   const isRed = (p) => Boolean(p) && p.source === CARNET_REDACTION_SOURCE;
@@ -145,7 +153,7 @@ const Carnet = (() => {
   const cleanMeta = (m) => (m && typeof m === "object" && !Array.isArray(m) ? m : {});
   const withoutOrigin = (p) => { const { origin: _o, ...rest } = p; return rest; };
   // Fiche qui sort du carnet (export, partage d'une fiche choisie) : sans les marques internes de la rédaction.
-  const outward = (p) => { const { source: _s, rid: _r, rev: _v, redaction: _x, ...rest } = p; return rest; };
+  const outward = (p) => { const { source: _s, rid: _r, rev: _v, revAt: _t, redaction: _x, ...rest } = p; return rest; };
 
   function arm() {
     lastActivity = Date.now();
@@ -183,11 +191,12 @@ const Carnet = (() => {
     const raw = await carnetArgon2Raw(pass, salt, kdf);
     return { key: await carnetImportKey(raw), raw, salt, kdf };
   }
-  // L'enveloppe d'un carnet qui contient la rédaction (fiches ou clé de lecture) porte redaction: true, seule chose dite
-  // en clair : l'export de configuration sait qu'il doit la déchiffrer pour les retirer (carnetExportEnvelope, shared.js).
+  // L'enveloppe d'un carnet qui contient la rédaction (fiches, clé de lecture ou secrets d'admin) porte redaction: true,
+  // seule chose dite en clair : l'export de configuration sait qu'il doit la déchiffrer pour les retirer
+  // (carnetExportEnvelope, shared.js).
   async function seal(data, s) {
     const env = await sealCarnetWithKey(data, s.key, s.salt, s.kdf);
-    if ((Array.isArray(data.people) && data.people.some(isRed)) || (data.meta && data.meta.redaction)) env.redaction = true;
+    if ((Array.isArray(data.people) && data.people.some(isRed)) || (data.meta && (data.meta.redaction || data.meta.admin))) env.redaction = true;
     return env;
   }
   const sealData = (list, m, s) => seal(m && Object.keys(m).length ? { people: list, meta: m } : { people: list }, s);
@@ -383,11 +392,27 @@ const Carnet = (() => {
       delete f.origin;
       seen.add(rid);
       const modified = ts(raw.modified, 0);
-      out.push({ ...f, id: "r-" + rid, created: ts(raw.created, modified), modified, source: CARNET_REDACTION_SOURCE, rid, rev: Number.isInteger(raw.rev) && raw.rev >= 0 ? raw.rev : 0 });
+      out.push({ ...f, id: "r-" + rid, created: ts(raw.created, modified), modified, source: CARNET_REDACTION_SOURCE, rid, rev: Number.isInteger(raw.rev) && raw.rev >= 0 ? raw.rev : 0, ...cleanRevAt(raw.revAt) });
     }
     return out;
   }
   const REDACTION_PENDING_KEY = "redactionPendingCarnet"; // écrit par popup-redaction.js (partie Carnet cochée)
+  // Clé de lecture collée sans carnet ouvert : { newsroomId, keyId, keyRaw (base64url) } dans chrome.storage.session
+  // (mémoire de Chrome, jamais sur le disque). Passée dans meta.redaction à la première application réussie.
+  const REDACTION_SESSION_KEY = "redactionReadKey";
+  // Clé de lecture en base64url → 32 octets, ou null.
+  const readKeyOf = (text) => {
+    if (typeof text !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(text)) return null;
+    try { const k = fromB64url(text); return k.length === 32 ? k : null; } catch { return null; }
+  };
+  // Secrets d'admin : forme vérifiée avant d'écrire (clé privée en base64, clé de lecture en base64url, carnet).
+  function cleanAdmin(a) {
+    if (!a || typeof a !== "object" || Array.isArray(a)) throw new Error("bad-admin");
+    if (typeof a.priv !== "string" || !a.priv || !readKeyOf(a.readKey)) throw new Error("bad-admin");
+    if (!a.book || typeof a.book !== "object" || !Array.isArray(a.book.people)) throw new Error("bad-admin");
+    if (a.bookPublished !== undefined && (!a.bookPublished || typeof a.bookPublished !== "object")) throw new Error("bad-admin");
+    return JSON.parse(JSON.stringify(a)); // copie : rien de la page appelante n'est gardé par référence
+  }
   const findRed = (list, rid) => list.find((p) => isRed(p) && p.rid === rid);
   const findPersonal = (list, id) => list.find((p) => !isRed(p) && p.id === id);
   // rid des fiches de la rédaction masquées par une fiche personnelle (version personnelle ou fiche liée).
@@ -649,17 +674,41 @@ const Carnet = (() => {
       });
     },
 
+    /* ---------- Secrets de l'admin d'une rédaction (meta.admin) ---------- */
+
+    // { priv, readKey, book, bookPublished? } (copie), ou null ; carnet verrouillé : Error("locked").
+    async adminGet() {
+      requireUnlocked();
+      return enqueue(async () => {
+        requireUnlocked();
+        return meta.admin ? JSON.parse(JSON.stringify(meta.admin)) : null;
+      });
+    },
+
+    // Écrit (ou retire, null) les secrets de l'admin, par la file ordinaire : même scellement, même garde que les fiches.
+    // Forme vérifiée (bad-admin) ; carnet verrouillé : Error("locked").
+    async adminSet(next) {
+      const admin = next === null ? null : cleanAdmin(next);
+      return mutate((base, m) => {
+        const { admin: _a, ...rest } = m;
+        return { next: base, meta: admin ? { ...rest, admin } : rest, result: undefined };
+      });
+    },
+
     /* ---------- Carnet de la rédaction ---------- */
 
-    // Applique la partie Carnet d'un fichier de rédaction (`pending` : { newsroomId, version, envelope } ; absent : celle
-    // en attente dans chrome.storage.local). Clé : tirée de `readPass` (phrase de lecture), sinon la clé gardée si la
-    // rédaction, le sel et les réglages de l'enveloppe sont les mêmes ; sinon need-pass. Carnet verrouillé : locked, rien
-    // n'est lu (la partie attend le déverrouillage). Mauvaise phrase : bad-pass, rien ne change, l'attente reste.
+    // Applique la partie Carnet d'un fichier de rédaction (`pending` : { newsroomId, version, envelope v3 } ; absent :
+    // celle en attente dans chrome.storage.local). Clé de lecture : `readKey` (Uint8Array de 32 octets, tirée du code
+    // d'invitation) si elle est passée ; sinon celle de meta.redaction, puis celle de chrome.storage.session, chacune
+    // seulement pour la même rédaction et si son keyId est celui de l'enveloppe. Aucune clé : need-code ; une clé qui ne
+    // correspond pas (code changé par l'admin) : code-changed ; dans les deux cas rien ne change et l'attente reste.
+    // Carnet verrouillé : locked, rien n'est lu (la partie attend le déverrouillage).
     // Attente d'une autre rédaction que celle de redactionTrust : other-newsroom, l'attente est retirée.
     // Succès : tout l'ensemble « Rédaction » est remplacé (les fiches personnelles ne changent pas, sauf une version
-    // personnelle dont la fiche d'origine a disparu, qui perd son lien), la clé de lecture est gardée dans
-    // meta.redaction, l'attente est effacée ; links : les doublons à proposer au lien (redactionMatches).
-    async applyRedaction(pending, readPass) {
+    // personnelle dont la fiche d'origine a disparu, qui perd son lien), la clé est gardée dans meta.redaction
+    // ({ newsroomId, keyId, keyRaw, dismissed }), l'entrée de session et l'attente sont effacées ; links : les doublons
+    // à proposer au lien (redactionMatches).
+    async applyRedaction(pending, readKey) {
       if (pending === undefined || pending === null) pending = (await chrome.storage.local.get(REDACTION_PENDING_KEY))[REDACTION_PENDING_KEY];
       if (sess === null) return { ok: false, reason: "locked" };
       if (!pending || typeof pending !== "object" || typeof pending.newsroomId !== "string" || !pending.newsroomId) throw new Error("bad-envelope");
@@ -671,23 +720,27 @@ const Carnet = (() => {
         return { ok: false, reason: "other-newsroom" };
       }
       const env = pending.envelope, newsroomId = pending.newsroomId;
-      const { salt } = carnetEnvelopeParts(env); // forme vérifiée avant tout calcul ; bad-envelope sinon
-      if (env.v !== 2) throw new Error("bad-envelope");
-      const kdf = { m: env.kdf.m, t: env.kdf.t, p: env.kdf.p };
-      const kept = meta && meta.redaction;
-      const typed = typeof readPass === "string" && readPass !== "";
-      let raw;
-      if (typed) raw = await carnetArgon2Raw(readPass, salt, kdf);
-      else if (kept && kept.newsroomId === newsroomId && kept.salt === env.kdf.salt && kept.kdf && kept.kdf.m === kdf.m && kept.kdf.t === kdf.t && kept.kdf.p === kdf.p && typeof kept.keyRaw === "string") raw = base64ToBytes(kept.keyRaw);
-      else return { ok: false, reason: "need-pass" };
+      if (!env || typeof env !== "object" || env.v !== 3 || typeof env.keyId !== "string") throw new Error("bad-envelope");
+      // Clés candidates, dans l'ordre : passée (seule si elle l'est), gardée, en session.
+      let candidates;
+      if (readKey instanceof Uint8Array && readKey.length === 32) candidates = [readKey];
+      else {
+        const kept = meta && meta.redaction;
+        let st = null;
+        try { st = (await chrome.storage.session.get(REDACTION_SESSION_KEY))[REDACTION_SESSION_KEY]; } catch { st = null; }
+        candidates = [kept, st].filter((x) => x && typeof x === "object" && x.newsroomId === newsroomId).map((x) => readKeyOf(x.keyRaw)).filter(Boolean);
+      }
+      if (!candidates.length) return { ok: false, reason: "need-code" };
+      let key = null;
+      for (const k of candidates) if ((await redactionReadKeyId(k)) === env.keyId) { key = k; break; }
+      if (!key) return { ok: false, reason: "code-changed" };
       let data;
-      try { data = await openCarnetWithKey(env, await carnetImportKey(raw)); } catch (e) {
-        if (e && e.message === "bad-passphrase") return { ok: false, reason: typed ? "bad-pass" : "need-pass" };
-        throw e;
+      try { data = await redactionOpenBook(env, key); } catch (e) {
+        if (e && e.message === "bad-key") return { ok: false, reason: "code-changed" };
+        throw e; // bad-envelope : enveloppe abîmée ou altérée
       }
       const entries = readRedactionEntries(data);
-      const keyRaw = bytesToBase64(raw);
-      raw.fill(0);
+      const keyRaw = toB64url(key), keyId = env.keyId;
       let counts;
       try {
         counts = await mutate((base, m) => {
@@ -703,14 +756,16 @@ const Carnet = (() => {
           const mine = personalOf(base).map((p) => (p.origin && (!rids.has(p.origin.id) || p.origin.newsroom !== newsroomId) ? withoutOrigin(p) : p));
           const prev = m.redaction && m.redaction.newsroomId === newsroomId ? m.redaction : null;
           const dismissed = (prev && Array.isArray(prev.dismissed) ? prev.dismissed : []).filter((d) => d && rids.has(d.rid) && mine.some((p) => p.id === d.personalId));
-          const redaction = { newsroomId, salt: env.kdf.salt, kdf, keyRaw, dismissed };
+          const redaction = { newsroomId, keyId, keyRaw, dismissed };
           return { next: [...mine, ...entries], meta: { ...m, redaction }, result: { added, updated, removed } };
         });
       } catch (e) {
         if (e && e.message === "locked") return { ok: false, reason: "locked" };
         throw e;
       }
-      // L'attente appliquée est effacée (pas une version arrivée entre-temps).
+      // La clé est désormais dans le carnet : l'entrée de session part. L'attente appliquée est effacée (pas une version
+      // arrivée entre-temps).
+      await chrome.storage.session.remove(REDACTION_SESSION_KEY).catch(() => {});
       const cur = (await chrome.storage.local.get(REDACTION_PENDING_KEY))[REDACTION_PENDING_KEY];
       if (cur && cur.newsroomId === newsroomId && cur.version === pending.version) await chrome.storage.local.remove(REDACTION_PENDING_KEY);
       return { ok: true, ...counts, links: sess !== null ? api.redactionMatches() : [] };
@@ -728,7 +783,7 @@ const Carnet = (() => {
         let id;
         do id = newPersonId(); while (ids.has(id));
         const now = Date.now();
-        const person = { ...outward(r), id, created: now, modified: now, origin: { newsroom: m.redaction ? m.redaction.newsroomId : "", id: rid, rev: r.rev } };
+        const person = { ...outward(r), id, created: now, modified: now, origin: { newsroom: m.redaction ? m.redaction.newsroomId : "", id: rid, rev: r.rev, kind: "copy" } };
         return { next: [...base, person], result: { ...person } };
       });
     },
@@ -751,14 +806,17 @@ const Carnet = (() => {
       return r ? { ...r, redaction: true } : null;
     },
 
-    // Reprendre la fiche de la rédaction : la version personnelle est retirée, la fiche de la rédaction revient.
-    takeRedaction(personalId) {
+    // Revenir à la version de la rédaction (copie, kind "copy") ou utiliser la fiche de la rédaction (fiche liée, kind
+    // "link"), avec ou sans mise à jour : la version personnelle est supprimée, la fiche de la rédaction réapparaît.
+    revertToRedaction(personalId) {
       return mutate((base) => {
         const p = findPersonal(base, personalId);
         if (!p || !p.origin || !findRed(base, p.origin.id)) throw new Error("not-found");
         return { next: base.filter((x) => x !== p), result: undefined };
       });
     },
+    // Reprendre la fiche de la rédaction mise à jour (comparaison) : même chose.
+    takeRedaction(personalId) { return api.revertToRedaction(personalId); },
 
     // Garder la sienne : la révision vue suit celle de la rédaction, rien d'autre ne change.
     keepMine(personalId) {
@@ -794,7 +852,7 @@ const Carnet = (() => {
       return mutate((base, m) => {
         const p = findPersonal(base, personalId), r = findRed(base, rid);
         if (!p || !r) throw new Error("not-found");
-        const origin = { newsroom: m.redaction ? m.redaction.newsroomId : "", id: rid, rev: r.rev };
+        const origin = { newsroom: m.redaction ? m.redaction.newsroomId : "", id: rid, rev: r.rev, kind: "link" };
         return { next: base.map((x) => (x === p ? { ...p, origin } : x)), result: undefined };
       });
     },

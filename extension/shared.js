@@ -704,12 +704,14 @@ function cleanCarnetEnvelope(env) {
     : { name: "Argon2id", m: env.kdf.m, t: env.kdf.t, p: env.kdf.p, salt: env.kdf.salt };
   return { v: env.v, kdf, cipher: { name: "AES-GCM", iv: env.cipher.iv }, data: env.data };
 }
-// Carnet de la rédaction : ses fiches (source "redaction") et la clé de lecture (meta) vivent dans les données
+// Carnet de la rédaction : ses fiches (source "redaction"), la clé de lecture (meta.redaction) et, chez l'admin, les
+// secrets de la rédaction (meta.admin : clé privée, clé de lecture, carnet de la rédaction) vivent dans les données
 // chiffrées du carnet, mais ne partent jamais dans un export ou une sauvegarde. Le carnet qui en contient porte
 // `redaction: true` dans son enveloppe enregistrée (rien d'autre n'est dit en clair) : l'export sait alors qu'il doit
 // la déchiffrer pour les retirer.
 const CARNET_REDACTION_SOURCE = "redaction";
-// Contenu déchiffré du carnet → ce qui peut en sortir : les fiches personnelles seules, sans métadonnées.
+// Contenu déchiffré du carnet → ce qui peut en sortir : les fiches personnelles seules, sans métadonnées (ni
+// meta.redaction ni meta.admin).
 function carnetPersonalOnly(data) {
   const people = data && Array.isArray(data.people) ? data.people : [];
   return { people: people.filter((p) => !(p && p.source === CARNET_REDACTION_SOURCE)) };

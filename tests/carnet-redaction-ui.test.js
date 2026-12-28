@@ -1,9 +1,10 @@
 // Carnet de la rédaction dans l'interface du carnet : marqueur « Rédaction », Modifier qui crée la version personnelle
-// (« votre version »), mise à jour de la rédaction et comparaison, phrase de lecture au déverrouillage, liens proposés
-// pour les doublons, « Retirer les fiches de la rédaction » dans les Réglages. Données fictives.
+// (« votre version »), mise à jour de la rédaction et comparaison, application au déverrouillage avec la clé de lecture
+// en session, liens proposés pour les doublons, « Retirer les fiches de la rédaction » dans les Réglages. Données
+// fictives. La fenêtre qui demande le code d'invitation (need-code, code-changed) est réécrite à la tâche 5.
 const { check, PNG, launch, waitStorage } = require('./helpers');
 const [EXT] = process.argv.slice(2);
-const PASS = 'phrase du carnet assez longue', READ = 'phrase de lecture de la rédaction';
+const PASS = 'phrase du carnet assez longue';
 const T = { timeout: 15000 };
 
 (async () => {
@@ -23,18 +24,22 @@ const T = { timeout: 15000 };
     await p.click('#lockGo');
   };
 
-  // Fiches de la rédaction (fictives), scellées avec la phrase de lecture ; trois fiches personnelles, dont deux doublons.
-  const v1 = await ev(async (read) => {
+  // Fiches de la rédaction (fictives), scellées en v3 avec la clé de lecture du code ; trois fiches personnelles, dont
+  // deux doublons. sessionKey() pose la clé en session, comme un code collé sans carnet ouvert.
+  const v1 = await ev(async () => {
     const R1 = { id: 'R1', rev: 1, firstName: 'Ana', lastName: 'Quillevere', email: 'ana.q@example.org', phone: '+33639980010', places: [{ city: 'Lyon', country: 'FR', lat: 45.76, lon: 4.83 }] };
     const R2 = { id: 'R2', rev: 1, firstName: 'Bruno', lastName: 'Vasseur', phone: '+33639980011' };
     const R3 = { id: 'R3', rev: 1, firstName: 'Chloé', lastName: 'Bérangier', email: 'chloe.berangier@example.org', notes: 'Sport' };
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    const key = await carnetImportKey(await carnetArgon2Raw(read, salt, CARNET_ARGON2));
-    const seal = (people) => sealCarnetWithKey({ people }, key, salt, CARNET_ARGON2);
+    const key = redactionNewReadKey();
+    const seal = (people) => redactionSealBook({ people }, key);
+    window.__sess = { newsroomId: 'nr-test', keyId: await redactionReadKeyId(key), keyRaw: toB64url(key) };
     window.__v2 = { newsroomId: 'nr-test', version: 2, envelope: await seal([{ ...R1, rev: 2, notes: 'Nouvelle notice de la rédaction' }, R2, R3]) };
     return { newsroomId: 'nr-test', version: 1, envelope: await seal([R1, R2, R3]) };
-  }, READ);
+  });
   const v2 = await ev(() => window.__v2);
+  const SESS = await ev(() => window.__sess); // gardée ici : la page est rechargée
+  const sessionKey = () => sw.evaluate((v) => chrome.storage.session.set({ redactionReadKey: v }), SESS);
+  const sessionEntry = () => sw.evaluate(() => chrome.storage.session.get('redactionReadKey').then((x) => x.redactionReadKey));
   await ev(async (pass) => {
     await Carnet.create(pass);
     await Carnet.save({ firstName: 'Zoé', lastName: 'Laurentin', email: 'zoe@example.org' });
@@ -43,21 +48,16 @@ const T = { timeout: 15000 };
     Carnet.lock();
   }, PASS);
   await setPending(v1);
+  await sessionKey();
   await p.reload();
 
-  // Phrase de lecture au déverrouillage : need-pass ouvre la fenêtre ; une phrase fausse le dit ; la bonne applique.
+  // Clé de lecture en session : appliquée au déverrouillage, sans rien demander ; l'entrée de session part.
+  // Fenêtre du code (aucune clé, clé fausse) : réécrit à la tâche 5. La clé fausse qui ne change rien est vérifiée
+  // dans carnet-redaction-store (« code changé »).
   await unlock();
-  await p.waitForSelector('#redPassDialog[open]', T);
-  check('phrase de lecture au déverrouillage : la fenêtre s’ouvre', /Phrase de lecture de la rédaction/.test(await p.textContent('#redPassDialog')));
-  await p.fill('#rpPass', 'pas la bonne phrase');
-  await p.click('#rpGo');
-  await p.waitForFunction(() => document.querySelector('#rpMsg').textContent.trim() !== '', null, T);
-  check('phrase de lecture fausse : message, la fenêtre reste, l’attente aussi', (await p.isVisible('#redPassDialog')) && (await local()).redactionPendingCarnet?.version === 1, await p.textContent('#rpMsg'));
-  await p.fill('#rpPass', READ);
-  await p.click('#rpGo');
   await waitStorage(sw, 'redactionPendingCarnet', (v) => v === undefined, T);
-  await p.waitForSelector('#redPassDialog', { state: 'hidden', ...T });
-  check('phrase de lecture au déverrouillage : la bonne phrase applique', (await ev(() => Carnet.list())).filter((x) => x.redaction).length === 3);
+  check('clé en session au déverrouillage : appliquée, aucune fenêtre', (await ev(() => Carnet.list())).filter((x) => x.redaction).length === 3 && !(await p.isVisible('#redPassDialog')));
+  check('clé en session au déverrouillage : l’entrée de session disparaît', (await sessionEntry()) === undefined);
 
   // Liens proposés : deux doublons, avec les différences.
   await p.waitForSelector('#redLinksDialog[open]', T);
@@ -127,13 +127,13 @@ const T = { timeout: 15000 };
   await waitStorage(sw, 'redactionPendingCarnet', (v) => v === undefined, T);
   check('formulaire fermé : la version en attente est appliquée', true);
 
-  // Verrou puis déverrouillage avec une nouvelle version : appliquée sans phrase, aucune fenêtre.
+  // Verrou puis déverrouillage avec une nouvelle version : appliquée avec la clé gardée, aucune fenêtre.
   await p.click('#lockNow');
   const v3 = { ...v2, version: 4 };
   await setPending(v3);
   await unlock();
   await waitStorage(sw, 'redactionPendingCarnet', (v) => v === undefined, T);
-  check('déverrouillage, clé gardée : appliquée sans demander la phrase', !(await p.isVisible('#redPassDialog')));
+  check('déverrouillage, clé gardée : appliquée sans demander le code', !(await p.isVisible('#redPassDialog')));
 
   // Retirer : après confirmation, plus aucun badge.
   await p.click('#setBtn');
@@ -152,26 +152,17 @@ const T = { timeout: 15000 };
   check('retirer : le lien disparaît des réglages', !(await p.isVisible('#redRemove')));
   await p.keyboard.press('Escape');
 
-  // Partager une sélection faite seulement de fiches de la rédaction : un message, pas un silence.
-  await setPending(v3); // carnet ouvert : appliquée dès son arrivée ; clé retirée avec les fiches, la phrase est redemandée
-  await p.waitForSelector('#redPassDialog[open]', T);
-  await p.click('#rpCancel');
-  await p.waitForTimeout(300);
-  check('plus tard : l’attente reste, la fenêtre ne revient pas tout de suite', !(await p.isVisible('#redPassDialog')) && (await local()).redactionPendingCarnet?.version === 4);
+  // Clé retirée avec les fiches : une nouvelle version arrivée carnet ouvert attend (need-code), rien n'est appliqué.
+  // « Plus tard », redemandé au déverrouillage, échec dans la fenêtre du code : réécrit à la tâche 5.
+  await setPending(v3);
+  await p.waitForTimeout(500);
+  check('sans clé : l’attente reste, rien n’est appliqué', (await local()).redactionPendingCarnet?.version === 4 && !(await ev(() => Carnet.list())).some((x) => x.redaction));
+  // Le code redonné (clé en session) : appliquée au déverrouillage suivant.
+  await sessionKey();
   await p.click('#lockNow');
   await unlock();
-  await p.waitForSelector('#redPassDialog[open]', T);
-  check('plus tard : redemandée au déverrouillage suivant', true);
-  // Échec autre qu'une phrase fausse (calcul de la clé) : dit dans la fenêtre, qui reste ouverte.
-  await ev(() => { const o = Carnet.applyRedaction; Carnet.applyRedaction = async () => { Carnet.applyRedaction = o; throw new Error('kdf-failed'); }; });
-  await p.fill('#rpPass', READ);
-  await p.click('#rpGo');
-  await p.waitForFunction(() => document.querySelector('#rpMsg').textContent.trim() !== '', null, T);
-  await p.waitForTimeout(300);
-  check('phrase de lecture, échec de calcul : message, la fenêtre reste, l’attente aussi', (await p.isVisible('#redPassDialog')) && /calcul de la clé/.test(await p.textContent('#rpMsg')) && (await local()).redactionPendingCarnet?.version === 4, await p.textContent('#rpMsg'));
-  await p.fill('#rpPass', READ);
-  await p.click('#rpGo');
-  await p.waitForSelector('#redPassDialog', { state: 'hidden', ...T });
+  await waitStorage(sw, 'redactionPendingCarnet', (v) => v === undefined, T);
+  check('code redonné : appliquée au déverrouillage suivant', (await ev(() => Carnet.list())).some((x) => x.redaction));
 
   // Lier qui échoue : message dans la fenêtre, boutons de nouveau utilisables, la proposition reste.
   await p.waitForSelector('#redLinksDialog[open]', T);

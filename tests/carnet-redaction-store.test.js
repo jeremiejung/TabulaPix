@@ -1,8 +1,9 @@
-// Carnet de la rédaction dans le stockage du carnet (évalué dans carnet.html) : application de la partie Carnet,
-// phrase de lecture, versions personnelles, liens, exports sans les fiches de la rédaction, jamais en clair.
+// Carnet de la rédaction dans le stockage du carnet (évalué dans carnet.html) : application de la partie Carnet
+// (enveloppe v3, clé de lecture brute du code d'invitation : passée, gardée dans meta.redaction ou en session),
+// versions personnelles (kind copie ou lien, revenir), liens, exports sans les fiches de la rédaction, jamais en clair.
 const { check, PNG, launch } = require('./helpers');
 const [EXT] = process.argv.slice(2);
-const PASS = 'phrase du carnet assez longue', READ = 'phrase de lecture de la rédaction';
+const PASS = 'phrase du carnet assez longue';
 const NAMES = ['Quillevere', 'Vasseur', 'Bérangier'];
 
 (async () => {
@@ -16,17 +17,21 @@ const NAMES = ['Quillevere', 'Vasseur', 'Bérangier'];
   const local = () => sw.evaluate(() => chrome.storage.local.get(null));
   const pendingOf = async () => (await local()).redactionPendingCarnet;
 
-  // Fiches de la rédaction (fictives) et fabrique d'enveloppes : un sel tiré une fois (mêmes réglages que le carnet).
-  await ev(async (read) => {
+  // Fiches de la rédaction (fictives) et fabrique d'enveloppes v3 : la clé de lecture du code (key), une autre clé
+  // (key2 : code changé par l'admin), une clé sans rapport (stray).
+  await ev(async () => {
     const R1 = { id: 'R1', rev: 1, firstName: 'Ana', lastName: 'Quillevere', email: 'ana.q@example.org', phone: '+33639980010', places: [{ city: 'Lyon', country: 'FR', lat: 45.76, lon: 4.83 }] };
     const R2 = { id: 'R2', rev: 1, firstName: 'Bruno', lastName: 'Vasseur', phone: '+33639980011' };
     const R3 = { id: 'R3', rev: 1, firstName: 'Chloé', lastName: 'Bérangier', email: 'chloe.berangier@example.org', notes: 'Sport' };
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    const raw = await carnetArgon2Raw(read, salt, CARNET_ARGON2);
-    const key = await carnetImportKey(raw);
-    window.__nr = { R1, R2, R3, keyB64: bytesToBase64(raw), seal: (people) => sealCarnetWithKey({ people }, key, salt, CARNET_ARGON2) };
-  }, READ);
-  const pending = (version, ids, patch = {}) => ev(async ([version, ids, patch]) => ({ newsroomId: 'nr-test', version, envelope: await window.__nr.seal(ids.map((k) => ({ ...window.__nr[k], ...(patch[k] || {}) }))) }), [version, ids, patch]);
+    const key = redactionNewReadKey(), key2 = redactionNewReadKey(), stray = redactionNewReadKey();
+    window.__nr = { R1, R2, R3, key, key2, stray, keyTexts: [bytesToBase64(key), toB64url(key), bytesToBase64(key2), toB64url(key2)],
+      seal: (people, k = key) => redactionSealBook({ people }, k) };
+  });
+  const pending = (version, ids, patch = {}, k = 'key') => ev(async ([version, ids, patch, k]) => ({ newsroomId: 'nr-test', version, envelope: await window.__nr.seal(ids.map((x) => ({ ...window.__nr[x], ...(patch[x] || {}) })), window.__nr[k]) }), [version, ids, patch, k]);
+  // Applique `pd` (absent : l'attente du stockage) avec la clé `k` de window.__nr (absente : aucune clé passée).
+  const apply = (pd, k) => ev(([pd, k]) => Carnet.applyRedaction(pd, k ? window.__nr[k] : undefined), [pd ?? null, k ?? null]);
+  const sessionKey = (k, newsroomId = 'nr-test') => ev(async ([k, newsroomId]) => chrome.storage.session.set({ redactionReadKey: { newsroomId, keyId: await redactionReadKeyId(window.__nr[k]), keyRaw: toB64url(window.__nr[k]) } }), [k, newsroomId]);
+  const sessionEntry = () => sw.evaluate(() => chrome.storage.session.get('redactionReadKey').then((x) => x.redactionReadKey));
   const setPending = (pd) => sw.evaluate((v) => chrome.storage.local.set({ redactionPendingCarnet: v }), pd);
 
   await ev(async (pass) => {
@@ -39,60 +44,77 @@ const NAMES = ['Quillevere', 'Vasseur', 'Bérangier'];
   const ids = Object.fromEntries((await ev(() => Carnet.list())).map((x) => [x.lastName, x.id]));
   const reds = async () => (await ev(() => Carnet.list())).filter((x) => x.redaction).map((x) => x.rid).sort().join();
 
-  // Phrase de lecture fausse : rien ne change, l'attente reste.
+  // Aucune clé : need-code ; une clé passée qui n'est pas celle du fichier : code-changed. Rien ne change, l'attente reste.
   const v1 = await pending(1, ['R1', 'R2', 'R3']);
   await setPending(v1);
   const before = await personal(), envBefore = JSON.stringify((await local()).carnet);
-  const bad = await ev((pd) => Carnet.applyRedaction(pd, 'pas la bonne phrase'), v1);
-  check('phrase de lecture fausse : bad-pass', bad.ok === false && bad.reason === 'bad-pass', JSON.stringify(bad));
-  check('phrase de lecture fausse : liste et carnet enregistré inchangés', (await personal()) === before && (await reds()) === '' && JSON.stringify((await local()).carnet) === envBefore);
-  check('phrase de lecture fausse : l’attente est gardée', (await pendingOf())?.version === 1);
-  const first = await ev(() => Carnet.applyRedaction()); // l'attente lue dans le stockage, sans phrase : demandée
-  check('première fois sans phrase : need-pass', first.ok === false && first.reason === 'need-pass', JSON.stringify(first));
+  const first = await apply(); // l'attente lue dans le stockage, sans aucune clé
+  check('need-code : sans aucune clé', first.ok === false && first.reason === 'need-code', JSON.stringify(first));
+  const bad = await apply(v1, 'stray');
+  check('code changé : une clé passée qui ne correspond pas au keyId', bad.ok === false && bad.reason === 'code-changed', JSON.stringify(bad));
+  check('clé refusée : liste et carnet enregistré inchangés', (await personal()) === before && (await reds()) === '' && JSON.stringify((await local()).carnet) === envBefore);
+  check('clé refusée : l’attente est gardée', (await pendingOf())?.version === 1);
+  await sessionKey('stray');
+  check('code changé : une clé en session qui ne correspond pas', (await apply()).reason === 'code-changed');
+  check('clé en session refusée : l’entrée reste', (await sessionEntry())?.newsroomId === 'nr-test');
+  await sessionKey('key', 'nr-autre');
+  check('clé en session d’une autre rédaction : ignorée (need-code)', (await apply()).reason === 'need-code');
+  const tampered = await ev((pd) => ({ ...pd, envelope: { ...pd.envelope, data: pd.envelope.data.slice(0, -8) + 'AAAAAAA=' } }), v1);
+  check('enveloppe abîmée avec la bonne clé : bad-envelope', (await errOf(async (pd) => { const r = await Carnet.applyRedaction(pd, window.__nr.key); if (!r.ok) throw new Error(r.reason); }, tampered)) === 'bad-envelope');
 
-  // Application.
-  const a1 = await ev((pd) => Carnet.applyRedaction(pd, 'phrase de lecture de la rédaction'), v1);
+  // Application : clé en session, puis gardée dans meta.redaction ; l'entrée de session est effacée.
+  await sessionKey('key');
+  const a1 = await apply();
   check('application : added 3', a1.ok === true && a1.added === 3 && a1.updated === 0 && a1.removed === 0, JSON.stringify(a1));
   const l1 = await ev(() => Carnet.list());
   check('application : 3 fiches redaction:true dans list()', l1.filter((x) => x.redaction).length === 3 && l1.filter((x) => x.redaction).every((x) => x.source === 'redaction' && x.rid && x.rev === 1), JSON.stringify(l1));
   check('application : l’attente est effacée', (await pendingOf()) === undefined);
+  check('clé en session : l’entrée de session disparaît', (await sessionEntry()) === undefined);
   check('application : fiches personnelles identiques', (await personal()) === before);
   check('application : doublons proposés (e-mail, téléphone)', a1.links.length === 2 && a1.links.some((m) => m.personalId === ids.Roussel && m.rid === 'R3') && a1.links.some((m) => m.personalId === ids.Moreau && m.rid === 'R2'), JSON.stringify(a1.links));
   check('fiche de la rédaction en lecture seule', (await errOf((i) => Carnet.save({ id: i, lastName: 'X' }), 'r-R1')) === 'read-only' && (await errOf((i) => Carnet.remove(i), 'r-R1')) === 'read-only');
 
-  // Sans retaper, puis remplacement (v2 sans R2) ; un autre sel redemande la phrase.
+  // Clé gardée (meta.redaction), puis remplacement (v2 sans R2) ; un code changé (autre keyId) est signalé.
   const mid = await personal();
   const v2 = await pending(2, ['R1', 'R3']);
   await setPending(v2);
-  const a2 = await ev((pd) => Carnet.applyRedaction(pd), v2);
-  check('sans retaper : même sel, appliquée sans phrase', a2.ok === true, JSON.stringify(a2));
+  const a2 = await apply(v2);
+  check('clé gardée : appliquée sans redonner le code', a2.ok === true, JSON.stringify(a2));
   check('remplacement : R2 retirée', a2.removed === 1 && a2.added === 0 && (await reds()) === 'R1,R3', (await reds()) + ' ' + JSON.stringify(a2));
   check('remplacement : fiches personnelles identiques à l’octet', (await personal()) === mid);
-  const other = await ev(async (read) => ({ newsroomId: 'nr-test', version: 3, envelope: await sealCarnet({ people: [window.__nr.R1] }, read) }), READ);
-  const np = await ev((pd) => Carnet.applyRedaction(pd), other);
-  check('sel différent : need-pass', np.ok === false && np.reason === 'need-pass', JSON.stringify(np));
+  const changed = await pending(3, ['R1'], {}, 'key2');
+  const envMid = JSON.stringify((await local()).carnet);
+  const cc = await apply(changed);
+  check('code changé : keyId différent donne code-changed', cc.ok === false && cc.reason === 'code-changed', JSON.stringify(cc));
+  check('code changé : rien ne change', JSON.stringify((await local()).carnet) === envMid && (await reds()) === 'R1,R3');
   const otherRoom = await ev(async () => ({ newsroomId: 'nr-autre', version: 1, envelope: await window.__nr.seal([window.__nr.R1]) }));
-  check('autre rédaction : need-pass', (await ev((pd) => Carnet.applyRedaction(pd), otherRoom)).reason === 'need-pass');
+  check('autre rédaction, aucune clé pour elle : need-code', (await apply(otherRoom)).reason === 'need-code');
 
   // Version personnelle : une seule ligne, avec origin.
   const mine = await ev(() => Carnet.copyFromRedaction('R1'));
   const l2 = await ev(() => Carnet.list());
   const rows = l2.filter((x) => x.lastName === 'Quillevere');
-  check('version personnelle masque : une seule ligne, avec origin', rows.length === 1 && !rows[0].redaction && rows[0].id === mine.id && JSON.stringify(rows[0].origin) === JSON.stringify({ newsroom: 'nr-test', id: 'R1', rev: 1 }) && !('source' in rows[0]), JSON.stringify(rows));
+  check('version personnelle masque : une seule ligne, avec origin (kind copie)', rows.length === 1 && !rows[0].redaction && rows[0].id === mine.id && JSON.stringify(rows[0].origin) === JSON.stringify({ newsroom: 'nr-test', id: 'R1', rev: 1, kind: 'copy' }) && !('source' in rows[0]), JSON.stringify(rows));
+  check('kind : une origine sans kind vaut « copy »', (await ev(() => Carnet.normalize({ lastName: 'X', origin: { newsroom: 'nr-test', id: 'R1', rev: 1 } }).origin.kind)) === 'copy');
+  check('kind : une valeur inconnue vaut « copy »', (await ev(() => Carnet.normalize({ lastName: 'X', origin: { newsroom: 'nr-test', id: 'R1', rev: 1, kind: 'autre' } }).origin.kind)) === 'copy');
   check('version personnelle : champs repris', rows[0].email === 'ana.q@example.org' && rows[0].places[0].city === 'Lyon' && /^p-/.test(rows[0].id));
   check('copie une seconde fois : la même version', (await ev(() => Carnet.copyFromRedaction('R1'))).id === mine.id && (await ev(() => Carnet.list())).length === l2.length);
   const edited = await ev((i) => Carnet.save({ id: i, firstName: 'Ana', lastName: 'Quillevere', notes: 'à moi' }), mine.id);
   check('version personnelle modifiée : origin gardée', edited.origin && edited.origin.id === 'R1' && edited.notes === 'à moi', JSON.stringify(edited));
 
-  // En attente au déverrouillage : verrouillé, rien ; déverrouillé, appliquée.
-  const v3 = await pending(3, ['R1', 'R2', 'R3'], { R1: { rev: 2, notes: 'Nouvelle notice' } });
+  // En attente au déverrouillage : verrouillé, rien ; déverrouillé, appliquée. R1 porte revAt (date de sa publication).
+  const v3 = await pending(3, ['R1', 'R2', 'R3'], { R1: { rev: 2, notes: 'Nouvelle notice', revAt: 1767225600000 } });
   await setPending(v3);
   await ev(() => Carnet.lock());
   const lk = await ev(() => Carnet.applyRedaction());
   check('en attente au déverrouillage : locked', lk.ok === false && lk.reason === 'locked' && (await pendingOf())?.version === 3, JSON.stringify(lk));
   await ev((pass) => Carnet.unlock(pass), PASS);
   const a3 = await ev(() => Carnet.applyRedaction());
-  check('en attente au déverrouillage : appliquée après unlock, sans phrase', a3.ok === true && a3.updated === 1 && a3.added === 1 && (await pendingOf()) === undefined, JSON.stringify(a3));
+  check('en attente au déverrouillage : appliquée après unlock, sans code', a3.ok === true && a3.updated === 1 && a3.added === 1 && (await pendingOf()) === undefined, JSON.stringify(a3));
+  const r1 = await ev(() => Carnet.redactionEntry('R1')), r2 = await ev(() => Carnet.redactionEntry('R2'));
+  check('revAt : gardée si le fichier la fournit, absente sinon', r1.revAt === 1767225600000 && !('revAt' in r2), JSON.stringify([r1.revAt, r2.revAt]));
+  await ev(() => Carnet.lock()); await ev((pass) => Carnet.unlock(pass), PASS);
+  check('revAt : gardée après verrou', (await ev(() => Carnet.redactionEntry('R1'))).revAt === 1767225600000);
 
   // Mise à jour : rev 2 > 1.
   const up = await ev(() => Carnet.redactionUpdates());
@@ -105,6 +127,15 @@ const NAMES = ['Quillevere', 'Vasseur', 'Bérangier'];
   await ev((i) => Carnet.takeRedaction(i), mine.id);
   const back = (await ev(() => Carnet.list())).filter((x) => x.lastName === 'Quillevere');
   check('takeRedaction : la fiche de la rédaction revient, la copie est retirée', back.length === 1 && back[0].redaction === true && back[0].notes === 'Nouvelle notice', JSON.stringify(back));
+
+  // Revenir à la version de la rédaction, même sans mise à jour : la version personnelle est supprimée.
+  const mine2 = await ev(() => Carnet.copyFromRedaction('R1'));
+  await ev((i) => Carnet.save({ id: i, firstName: 'Ana', lastName: 'Quillevere', notes: 'encore à moi' }), mine2.id);
+  check('revenir : avant, aucune mise à jour en cours', (await ev(() => Carnet.redactionUpdates())).length === 0);
+  await ev((i) => Carnet.revertToRedaction(i), mine2.id);
+  const back2 = (await ev(() => Carnet.list())).filter((x) => x.lastName === 'Quillevere');
+  check('revenir : revertToRedaction fait réapparaître la fiche de la rédaction', back2.length === 1 && back2[0].redaction === true && back2[0].notes === 'Nouvelle notice' && !(await ev(() => Carnet.list())).some((x) => x.id === mine2.id), JSON.stringify(back2));
+  check('revenir : fiche personnelle sans origine refusée (not-found)', (await errOf((i) => Carnet.revertToRedaction(i), ids.Laurentin)) === 'not-found');
 
   // Doublons : même e-mail (casse), même téléphone (national contre E.164), même nom sans accents.
   const same = await ev(() => [
@@ -120,6 +151,7 @@ const NAMES = ['Quillevere', 'Vasseur', 'Bérangier'];
   await ev(([pid, rid]) => Carnet.link(pid, rid), [ids.Roussel, 'R3']);
   const l3 = await ev(() => Carnet.list());
   check('link : R masquée, la fiche personnelle reste avec origin', !l3.some((x) => x.rid === 'R3') && l3.find((x) => x.id === ids.Roussel).origin.id === 'R3' && l3.find((x) => x.id === ids.Roussel).firstName === 'Claire');
+  check('kind : une fiche liée porte « link »', l3.find((x) => x.id === ids.Roussel).origin.kind === 'link', JSON.stringify(l3.find((x) => x.id === ids.Roussel).origin));
   await ev(([pid, rid]) => Carnet.dismissLink(pid, rid), [ids.Moreau, 'R2']);
   const l4 = await ev(() => Carnet.list());
   check('dismissLink : plus reproposé, les deux lignes restent', (await ev(() => Carnet.redactionMatches())).length === 0 && l4.some((x) => x.rid === 'R2') && l4.some((x) => x.id === ids.Moreau));
@@ -161,13 +193,14 @@ const NAMES = ['Quillevere', 'Vasseur', 'Bérangier'];
 
   // Jamais en clair.
   const all = JSON.stringify(await local()), sess = JSON.stringify(await sw.evaluate(() => chrome.storage.session.get(null)));
-  const keyB64 = await ev(() => window.__nr.keyB64);
-  check('jamais en clair : aucun nom de la rédaction ni clé de lecture dans chrome.storage', NAMES.concat(['Berangier', 'ana.q@example.org', '639980011', keyB64, READ]).every((s) => !all.includes(s) && !sess.includes(s)));
+  const keyTexts = await ev(() => window.__nr.keyTexts);
+  check('jamais en clair : aucun nom de la rédaction ni clé de lecture dans chrome.storage', NAMES.concat(['Berangier', 'ana.q@example.org', '639980011', ...keyTexts]).every((s) => !all.includes(s) && !sess.includes(s)));
 
   // Une fiche retirée par la rédaction : la version personnelle reste, sans lien.
   const cp = await ev(() => Carnet.copyFromRedaction('R2'));
   const v4 = await pending(4, ['R1', 'R3']);
-  await ev((pd) => Carnet.applyRedaction(pd), v4);
+  const a4 = await apply(v4);
+  check('remplacer garde aussi meta.redaction : la clé gardée applique encore', a4.ok === true, JSON.stringify(a4));
   const kept = (await ev(() => Carnet.list())).find((x) => x.id === cp.id);
   check('fiche retirée : la version personnelle reste, sans lien', kept && !kept.origin && kept.lastName === 'Vasseur', JSON.stringify(kept));
 
@@ -175,8 +208,16 @@ const NAMES = ['Quillevere', 'Vasseur', 'Bérangier'];
   await ev(() => Carnet.removeRedaction());
   const l5 = await ev(() => Carnet.list());
   check('removeRedaction : plus aucune fiche ni lien', !l5.some((x) => x.redaction || x.origin) && l5.length === 4, JSON.stringify(l5.map((x) => x.lastName)));
-  check('removeRedaction : la clé de lecture est retirée', (await ev((pd) => Carnet.applyRedaction(pd), v4)).reason === 'need-pass');
+  check('removeRedaction : la clé de lecture est retirée', (await apply(v4)).reason === 'need-code');
   check('removeRedaction : l’enveloppe ne porte plus la marque', (await local()).carnet.redaction === undefined);
+
+  // Code changé, puis le nouveau code passé : appliqué, et la nouvelle clé est gardée à la place.
+  const w1 = await pending(5, ['R1'], {}, 'key2');
+  const cw = await apply(w1, 'key2');
+  check('nouveau code passé : appliqué', cw.ok === true && (await reds()) === 'R1', JSON.stringify(cw));
+  const w2 = await pending(6, ['R1', 'R3'], {}, 'key2');
+  check('nouveau code : gardé, la publication suivante s’applique sans lui', (await apply(w2)).ok === true && (await reds()) === 'R1,R3');
+  check('ancien code : le fichier d’avant donne code-changed', (await apply(v4)).reason === 'code-changed');
 
   check('aucune erreur de page', errs.length === 0, errs.join(' | '));
   await ctx.close();

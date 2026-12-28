@@ -3,7 +3,7 @@
 // autre rédaction retirée sans être appliquée ; `origin` absent des fiches partagées une à une. Données fictives.
 const { check, PNG, launch, waitStorage } = require('./helpers');
 const [EXT] = process.argv.slice(2);
-const PASS = 'phrase du carnet assez longue', READ = 'phrase de lecture de la rédaction';
+const PASS = 'phrase du carnet assez longue';
 const T = { timeout: 15000 };
 
 (async () => {
@@ -24,16 +24,18 @@ const T = { timeout: 15000 };
   };
   const proposals = () => p.$$eval('#rlList > li', (ls) => ls.map((l) => l.querySelector('.red-pair').textContent));
 
-  const v1 = await ev(async (read) => {
+  // Enveloppes v3 scellées avec la clé de lecture du code d'invitation ; la clé est posée en session comme après un
+  // code collé sans carnet ouvert (la fenêtre qui demande le code arrive à la tâche 5).
+  const v1 = await ev(async () => {
     const R1 = { id: 'R1', rev: 1, firstName: 'Ana', lastName: 'Quillevere', email: 'ana.q@example.org' };
     const R2 = { id: 'R2', rev: 1, firstName: 'Bruno', lastName: 'Vasseur', phone: '+33639980011' };
     const R3 = { id: 'R3', rev: 1, firstName: 'Chloé', lastName: 'Bérangier', email: 'chloe.berangier@example.org', notes: 'Sport' };
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    const key = await carnetImportKey(await carnetArgon2Raw(read, salt, CARNET_ARGON2));
-    const seal = (people) => sealCarnetWithKey({ people }, key, salt, CARNET_ARGON2);
+    const key = redactionNewReadKey();
+    const seal = (people) => redactionSealBook({ people }, key);
+    await chrome.storage.session.set({ redactionReadKey: { newsroomId: 'nr-test', keyId: await redactionReadKeyId(key), keyRaw: toB64url(key) } });
     window.__v2 = { newsroomId: 'nr-test', version: 2, envelope: await seal([R1, R2, { ...R3, rev: 2, notes: 'Sport, montagne' }]) };
     return { newsroomId: 'nr-test', version: 1, envelope: await seal([R1, R2, R3]) };
-  }, READ);
+  });
   const v2 = await ev(() => window.__v2);
   await ev(async (pass) => {
     await Carnet.create(pass);
@@ -43,10 +45,7 @@ const T = { timeout: 15000 };
   }, PASS);
   await setPending(v1);
   await p.reload();
-  await unlock();
-  await p.waitForSelector('#redPassDialog[open]', T);
-  await p.fill('#rpPass', READ);
-  await p.click('#rpGo');
+  await unlock(); // clé en session : appliquée au déverrouillage, sans rien demander
   await p.waitForSelector('#redLinksDialog[open]', T);
   check('première application : deux doublons proposés', (await proposals()).length === 2, JSON.stringify(await proposals()));
 

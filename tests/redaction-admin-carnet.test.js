@@ -269,25 +269,33 @@ const VCF = [
   const st1 = await A.store('redactionAdmin');
   check('publier : la phrase de lecture n’est gardée que chiffrée (sel en clair seulement)', st1.readSalt === p1.carnet.kdf.salt && !JSON.stringify(st1).includes(READ));
 
-  // Poste d'iconographe (profil R, carnet personnel) : applyRedaction avec la phrase de lecture.
+  // Poste d'iconographe (profil R, carnet personnel). Pont provisoire, réécrit à la tâche 3 : la page d'administration
+  // publie encore l'enveloppe v2 (phrase de lecture), alors que le carnet n'applique plus que l'enveloppe v3 (clé de
+  // lecture du code d'invitation). Le pont ouvre l'enveloppe publiée avec la phrase, la re-scelle en v3 avec une clé de
+  // lecture tirée par sel (même phrase = même sel = même clé, comme un code inchangé), et passe la clé seulement si
+  // `give` (code collé). Le contenu publié par l'admin arrive donc bien tel quel chez l'iconographe.
   const R = await profile();
   const ico = await R.ctx.newPage();
   watch(ico);
   await ico.goto(`chrome-extension://${R.id}/carnet.html`);
   await ico.evaluate((pass) => Carnet.create(pass), PERSO);
-  const apply = (payload, read) => ico.evaluate(([pd, read]) => Carnet.applyRedaction(pd, read).then((r) => ({ ok: r.ok, reason: r.reason, added: r.added, updated: r.updated,
-    names: r.ok ? Carnet.list().filter((x) => x.redaction).map((x) => x.firstName + ' ' + x.lastName).sort() : null })),
-  [{ newsroomId: payload.newsroom.id, version: payload.version, envelope: payload.carnet }, read]);
-  const r1 = await apply(p1, READ);
-  check('publier le carnet : chez un iconographe, applyRedaction avec la phrase de lecture donne les fiches de l’admin',
+  const apply = (payload, read, give) => ico.evaluate(async ([pd, read, give]) => {
+    const keys = (window.__bridgeKeys ||= {});
+    const key = (keys[pd.envelope.kdf.salt] ||= redactionNewReadKey());
+    const envelope = await redactionSealBook(await openCarnet(pd.envelope, read), key);
+    const r = await Carnet.applyRedaction({ ...pd, envelope }, give ? key : undefined);
+    return { ok: r.ok, reason: r.reason, added: r.added, updated: r.updated, names: r.ok ? Carnet.list().filter((x) => x.redaction).map((x) => x.firstName + ' ' + x.lastName).sort() : null };
+  }, [{ newsroomId: payload.newsroom.id, version: payload.version, envelope: payload.carnet }, read, give]);
+  const r1 = await apply(p1, READ, true);
+  check('publier le carnet : chez un iconographe, applyRedaction avec la clé de lecture donne les fiches de l’admin',
     r1.ok && r1.added === 2 && JSON.stringify(r1.names) === JSON.stringify(['Anna Quillevère', 'Bruno Vasseur']), JSON.stringify(r1));
 
   // Publication suivante sans changer la phrase : même sel, l'iconographe applique sans la retaper.
   const v2 = await publish(A, a, v1.text);
   check('publication sans changement : le résumé ne liste rien', v2.summary.trim() === '', v2.summary);
   const p2 = payloadOf(v2.text);
-  const r2 = await apply(p2, undefined);
-  check('publication suivante : phrase de lecture pas redemandée, même sel, appliquée sans phrase chez l’iconographe',
+  const r2 = await apply(p2, READ, false);
+  check('publication suivante : même sel, appliquée sans redonner le code chez l’iconographe',
     !v2.askedRead && p2.version === 2 && p2.carnet.kdf.salt === p1.carnet.kdf.salt && p2.carnet.cipher.iv !== p1.carnet.cipher.iv && r2.ok, JSON.stringify(r2));
 
   // --- changer la phrase de lecture ---
@@ -298,11 +306,11 @@ const VCF = [
   check('changer la phrase de lecture : confirmé', (await msgOf(a, '#readMsg')).startsWith('✓'), await a.textContent('#readMsg'));
   const v3 = await publish(A, a, v2.text);
   const p3 = payloadOf(v3.text);
-  const r3 = await apply(p3, undefined);
-  check('changer la phrase de lecture : la publication suivante a un autre sel ; l’iconographe reçoit need-pass',
-    p3.carnet.kdf.salt !== p2.carnet.kdf.salt && r3.ok === false && r3.reason === 'need-pass', JSON.stringify(r3));
-  const r3b = await apply(p3, READ2);
-  check('changer la phrase de lecture : la nouvelle phrase ouvre le carnet', r3b.ok, JSON.stringify(r3b));
+  const r3 = await apply(p3, READ2, false);
+  check('changer la phrase de lecture : la publication suivante a un autre sel ; l’iconographe reçoit code-changed',
+    p3.carnet.kdf.salt !== p2.carnet.kdf.salt && r3.ok === false && r3.reason === 'code-changed', JSON.stringify(r3));
+  const r3b = await apply(p3, READ2, true);
+  check('changer la phrase de lecture : le nouveau code ouvre le carnet', r3b.ok, JSON.stringify(r3b));
 
   // --- Mon code d'admin ---
   const myCodeA = (await a.textContent('#myCode')).trim();
