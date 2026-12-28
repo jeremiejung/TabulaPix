@@ -9,10 +9,20 @@
 // Confiance du poste : { newsroomId, keys: [pub…], revoked: [pub…], lastVersion } (revoked absent = []). Les
 // révocations sont définitives : une clé révoquée une fois ne revient jamais, même par un ancien endossement rejoué
 // dans un fichier qui omet sa révocation. redactionVerify rend la liste mise à jour (ancienne ∪ celles du fichier).
+// Première liaison par un code d'invitation : { newsroomId, keys: [], revoked: [], lastVersion: 0, pinFp } — la
+// confiance de départ est la clé du fichier dont l'empreinte vaut pinFp (celle du code), puis sa chaîne.
+//
+// Code d'invitation : « TabulaPix-redaction:1:<base64url du JSON { v: 1, newsroom: { id, name }, fp, readKey }> ».
+// readKey (32 octets aléatoires) ouvre le carnet de la rédaction, scellé dans l'enveloppe v3
+// { v: 3, cipher: { name: "AES-GCM", iv }, data, keyId } ; keyId (8 premiers octets de SHA-256(readKey)) permet de
+// reconnaître un code qui ne correspond plus au fichier. Dépend aussi de toB64url / fromB64url (shared.js).
 const REDACTION_FORMAT = "tabulapix-redaction";
 const REDACTION_FORMAT_VERSION = 1;
 const REDACTION_FP_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // 31 signes, sans 0/O, 1/I/L
 const REDACTION_ALG = { name: "Ed25519" };
+const REDACTION_INVITE_PREFIX = "TabulaPix-redaction";
+const REDACTION_INVITE_VERSION = 1;
+const REDACTION_FP_RE = /^[A-HJKMNP-Z2-9]{4}(-[A-HJKMNP-Z2-9]{4}){3}$/;
 
 const redactionUtf8 = (s) => new TextEncoder().encode(s);
 const redactionIsObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
@@ -124,7 +134,8 @@ async function redactionFindByFingerprint(pubs, fp) {
 
 // Vérification, dans l'ordre : format → clés de confiance après la chaîne → clé inconnue → signature → rédaction →
 // version. Rien n'est déchiffré ici ; l'appelant ne déchiffre qu'après un ok.
-//   trust = null (première liaison) ou { newsroomId, keys: [pub…], revoked?: [pub…], lastVersion }.
+//   trust = null (première liaison sans code), { newsroomId, keys: [pub…], revoked?: [pub…], lastVersion }, ou, à
+//   la liaison par un code, { newsroomId, keys: [], revoked: [], lastVersion: 0, pinFp } (newsroomId du code).
 //   ok → { ok: true, payload, keys, revoked, fingerprint } ; sinon { ok: false, reason }.
 async function redactionVerify(file, trust) {
   const payload = redactionCheckShape(file);
@@ -138,11 +149,19 @@ async function redactionVerify(file, trust) {
   // Clés de confiance. Première liaison : celles du fichier ; ensuite : celles du poste, puis, tant qu'il en vient,
   // toute entrée endossée par une clé déjà de confiance avec un endossement valide (un poste qui a manqué des
   // versions suit ainsi le relais). Une entrée sans endossement valide n'ajoute rien.
+  // Code d'invitation (aucune clé connue, pinFp) : la seule clé de départ est celle du fichier dont l'empreinte est
+  // celle du code ; sa chaîne d'endossements s'ajoute ensuite comme d'habitude.
   let trusted;
   if (trust === null || trust === undefined) {
     trusted = new Set(entries.map((k) => k.pub));
   } else {
-    trusted = new Set((Array.isArray(trust.keys) ? trust.keys : []).filter((pub) => !pastRevoked.has(pub)));
+    const known = Array.isArray(trust.keys) ? trust.keys : [];
+    let start = known;
+    if (!known.length && typeof trust.pinFp === "string" && trust.pinFp) {
+      const pinned = await redactionFindByFingerprint(entries.map((k) => k.pub), trust.pinFp);
+      start = pinned ? [pinned] : [];
+    }
+    trusted = new Set(start.filter((pub) => !pastRevoked.has(pub)));
     let grew = true;
     while (grew) {
       grew = false;
@@ -172,4 +191,64 @@ async function redactionVerify(file, trust) {
     if (payload.version < last) return { ok: false, reason: "older" };
   }
   return { ok: true, payload, keys, revoked: [...revoked], fingerprint };
+}
+
+// --- Code d'invitation et carnet de la rédaction (enveloppe v3) ---
+
+// Clé de lecture du carnet de la rédaction : 32 octets aléatoires (AES-256), sans dérivation.
+function redactionNewReadKey() {
+  return crypto.getRandomValues(new Uint8Array(32));
+}
+
+// Identifiant court de la clé de lecture : 8 premiers octets de SHA-256(readKey), en base64url.
+async function redactionReadKeyId(readKey) {
+  return toB64url(new Uint8Array(await crypto.subtle.digest("SHA-256", readKey)).slice(0, 8));
+}
+
+function redactionInviteEncode({ newsroom, fp, readKey }) {
+  const obj = { v: REDACTION_INVITE_VERSION, newsroom: { id: newsroom.id, name: newsroom.name }, fp, readKey: toB64url(readKey) };
+  return `${REDACTION_INVITE_PREFIX}:${REDACTION_INVITE_VERSION}:${toB64url(redactionUtf8(JSON.stringify(obj)))}`;
+}
+
+// Texte collé → { ok: true, invite: { newsroom, fp, readKey } } ou { ok: false, reason: "format" }. Les blancs
+// (espaces, retours à la ligne d'un message coupé) sont ignorés ; tout le reste est vérifié strictement : préfixe et
+// version, base64url, UTF-8, JSON, forme de l'empreinte, clé de 32 octets. Un code tronqué ou abîmé échoue ici.
+function redactionInviteDecode(text) {
+  const bad = { ok: false, reason: "format" };
+  const m = String(text ?? "").replace(/\s+/g, "").match(/^TabulaPix-redaction:(\d+):([A-Za-z0-9_-]+)$/);
+  if (!m || Number(m[1]) !== REDACTION_INVITE_VERSION) return bad;
+  let obj, readKey;
+  try {
+    obj = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(fromB64url(m[2])));
+    if (!redactionIsObj(obj) || obj.v !== REDACTION_INVITE_VERSION) return bad;
+    if (!redactionIsObj(obj.newsroom) || typeof obj.newsroom.id !== "string" || !obj.newsroom.id || typeof obj.newsroom.name !== "string") return bad;
+    if (typeof obj.fp !== "string" || !REDACTION_FP_RE.test(obj.fp)) return bad;
+    if (typeof obj.readKey !== "string" || !/^[A-Za-z0-9_-]+$/.test(obj.readKey)) return bad;
+    readKey = fromB64url(obj.readKey);
+  } catch (_) { return bad; }
+  if (readKey.length !== 32 || toB64url(readKey) !== obj.readKey) return bad;
+  return { ok: true, invite: { newsroom: { id: obj.newsroom.id, name: obj.newsroom.name }, fp: obj.fp, readKey } };
+}
+
+const redactionBookKey = (readKey, usage) => crypto.subtle.importKey("raw", readKey, { name: "AES-GCM" }, false, [usage]);
+
+// Carnet de la rédaction → enveloppe v3, iv neuf à chaque appel.
+async function redactionSealBook(data, readKey) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await redactionBookKey(readKey, "encrypt");
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, redactionUtf8(JSON.stringify(data))));
+  return { v: 3, cipher: { name: "AES-GCM", iv: bytesToBase64(iv) }, data: bytesToBase64(cipher), keyId: await redactionReadKeyId(readKey) };
+}
+
+// Enveloppe v3 → données. Lève Error("bad-key") si le keyId n'est pas celui de cette clé (code d'une autre
+// rédaction, ou code changé depuis), Error("bad-envelope") si l'enveloppe est mal formée ou altérée.
+async function redactionOpenBook(env, readKey) {
+  if (!redactionIsObj(env) || env.v !== 3 || !redactionIsObj(env.cipher) || env.cipher.name !== "AES-GCM"
+    || typeof env.cipher.iv !== "string" || typeof env.data !== "string" || typeof env.keyId !== "string") throw new Error("bad-envelope");
+  if (env.keyId !== (await redactionReadKeyId(readKey))) throw new Error("bad-key");
+  const iv = base64ToBytes(env.cipher.iv), data = base64ToBytes(env.data); // lèvent bad-envelope
+  if (iv.length !== 12) throw new Error("bad-envelope");
+  let plain;
+  try { plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, await redactionBookKey(readKey, "decrypt"), data); } catch (_) { throw new Error("bad-envelope"); }
+  try { return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(plain)); } catch (_) { throw new Error("bad-envelope"); }
 }

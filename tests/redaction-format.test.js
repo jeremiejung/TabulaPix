@@ -99,6 +99,68 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
     // format inconnu
     const f2 = { ...f1, formatVersion: 2, minReaderVersion: 2 };
     out.fmt = [(await redactionVerify(f2, null)).reason, redactionRead(JSON.stringify(f2)).reason, redactionRead(JSON.stringify({ ...f1, formatVersion: 2, minReaderVersion: 1 })).ok, (await redactionVerify({ ...f1, sig: { ...f1.sig, alg: 'RSA' } }, null)).reason];
+
+    // --- deuxième passe : code d'invitation, enveloppe v3, confiance par l'empreinte ---
+    out.v2fns = ['redactionNewReadKey', 'redactionReadKeyId', 'redactionInviteEncode', 'redactionInviteDecode', 'redactionSealBook', 'redactionOpenBook'].filter((n) => typeof globalThis[n] !== 'function');
+    if (out.v2fns.length) return out;
+    const rk = redactionNewReadKey(), rk2 = redactionNewReadKey();
+    out.rk = [rk instanceof Uint8Array, rk.length, rk.some((b, i) => b !== rk2[i])];
+    const nr = { id: 'n1', name: 'Rédaction exemple' };
+    const code = redactionInviteEncode({ newsroom: nr, fp: out.fpA, readKey: rk });
+    const dec = redactionInviteDecode('  \n' + code + '\n  ');
+    out.invite = {
+      prefix: code.startsWith('TabulaPix-redaction:1:'), oneLine: !/\s/.test(code), ok: dec.ok,
+      newsroom: dec.ok && JSON.stringify(dec.invite.newsroom) === JSON.stringify(nr), fp: dec.ok && dec.invite.fp === out.fpA,
+      key: dec.ok && dec.invite.readKey instanceof Uint8Array && dec.invite.readKey.length === 32 && dec.invite.readKey.every((b, i) => b === rk[i]),
+    };
+    const body = code.slice('TabulaPix-redaction:1:'.length);
+    const b64 = (o) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    out.inviteBad = [
+      redactionInviteDecode(code.slice(0, 22 + Math.floor(body.length / 2)) + code.slice(23 + Math.floor(body.length / 2))),
+      redactionInviteDecode(code.slice(0, -1)),
+      redactionInviteDecode('TabulaPix-carnet:1:' + body),
+      redactionInviteDecode('TabulaPix-redaction:2:' + body),
+      redactionInviteDecode('TabulaPix-redaction:1:' + b64({ v: 1, newsroom: nr }).slice(0, 20)),
+      redactionInviteDecode('TabulaPix-redaction:1:' + b64({ v: 1, newsroom: nr, fp: out.fpA, readKey: 'AAAA' })),
+      redactionInviteDecode(''), redactionInviteDecode(null),
+    ].map((x) => x.ok === false && x.reason);
+
+    // enveloppe v3
+    const book = { entries: [{ id: 'e1', name: 'Photographe Exemple', phone: '+33 6 39 98 00 01', email: 'p@example.org' }] };
+    const env1 = await redactionSealBook(book, rk), env2 = await redactionSealBook(book, rk);
+    const opened = await redactionOpenBook(env1, rk);
+    const dig = new Uint8Array(await crypto.subtle.digest('SHA-256', rk)).slice(0, 8);
+    const expId = btoa(String.fromCharCode(...dig)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    out.v3 = {
+      shape: [env1.v, env1.cipher && env1.cipher.name, typeof env1.cipher.iv, typeof env1.data, env1.keyId],
+      expId, keyIdFn: await redactionReadKeyId(rk), same: JSON.stringify(opened) === JSON.stringify(book),
+      ivDiff: env1.cipher.iv !== env2.cipher.iv, plain: JSON.stringify(env1).includes('example.org'),
+    };
+    const err = async (f) => { try { await f(); return 'pas d\'erreur'; } catch (e) { return e.message; } };
+    out.badKey = await err(() => redactionOpenBook(env1, rk2));
+    out.badEnv = [
+      await err(() => redactionOpenBook(null, rk)),
+      await err(() => redactionOpenBook({ ...env1, v: 2 }, rk)),
+      await err(() => redactionOpenBook({ ...env1, data: env1.data.slice(0, 8) }, rk)),
+      await err(() => redactionOpenBook({ ...env1, cipher: {} }, rk)),
+    ];
+
+    // épinglage : confiance de départ donnée par l'empreinte du code
+    const pin = (fp, extra = {}) => ({ newsroomId: 'n1', keys: [], revoked: [], lastVersion: 0, pinFp: fp, ...extra });
+    const vPin = await redactionVerify(f1, pin(out.fpA));
+    out.pin = { ok: vPin.ok, reason: vPin.reason, keys: vPin.keys };
+    const fBonly = await redactionSign(base([{ pub: B.pub, label: 'Autre', addedAt: 1 }]), B.priv, B.pub);
+    const fBwithA = await redactionSign(base([eA, { pub: B.pub, label: 'Autre', addedAt: 1 }]), B.priv, B.pub);
+    out.pinUnknown = [(await redactionVerify(fB, pin(out.fpA))).reason, (await redactionVerify(fBonly, pin(out.fpA))).reason, (await redactionVerify(fBwithA, pin(out.fpA))).reason];
+    out.pinNewsroom = (await redactionVerify(fN2, pin(out.fpA))).reason;
+    // relais depuis la clé du code : B endossée par A, fichier signé par B
+    const vPinRelay = await redactionVerify(f3, pin(out.fpA));
+    out.pinRelay = [vPinRelay.ok, (vPinRelay.keys || []).includes(A.pub), (vPinRelay.keys || []).includes(B.pub)];
+    // A absente de payload.keys : refus ; empreinte du code révoquée dans le fichier : refus
+    out.pinAbsent = (await redactionVerify(fAbsent, pin(out.fpA))).reason;
+    out.pinSelfRevoked = (await redactionVerify(fSelf, pin(out.fpA))).reason;
+    // pinFp ignoré quand des clés sont déjà connues
+    out.pinIgnored = (await redactionVerify(fB, { ...trustA(0), pinFp: await redactionFingerprint(B.pub) })).reason;
     return out;
   });
 
@@ -126,6 +188,22 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
   check('liste revoked rendue (vide sans révocation)', JSON.stringify(r.revokedList) === '[[],[]]', JSON.stringify(r.revokedList));
   check('clé qui signe absente de payload.keys → unknown-key', JSON.stringify(r.absent) === '["unknown-key","unknown-key"]', JSON.stringify(r.absent));
   check('format inconnu', r.fmt[0] === 'format' && r.fmt[1] === 'format' && r.fmt[2] === true && r.fmt[3] === 'format', JSON.stringify(r.fmt));
+  check('deuxième passe : fonctions présentes', !r.v2fns.length, JSON.stringify(r.v2fns));
+  if (!r.v2fns.length) {
+    check('clé de lecture : 32 octets aléatoires', r.rk[0] && r.rk[1] === 32 && r.rk[2], JSON.stringify(r.rk));
+    check('invitation aller-retour', Object.values(r.invite).every(Boolean), JSON.stringify(r.invite));
+    check('invitation abîmée (caractère retiré, fin coupée, autre préfixe, autre version, JSON incomplet, clé courte, vide)', r.inviteBad.every((x) => x === 'format'), JSON.stringify(r.inviteBad));
+    check('enveloppe v3 : forme et keyId', r.v3.shape[0] === 3 && r.v3.shape[1] === 'AES-GCM' && r.v3.shape[2] === 'string' && r.v3.shape[3] === 'string' && r.v3.shape[4] === r.v3.expId && r.v3.keyIdFn === r.v3.expId, JSON.stringify(r.v3));
+    check('enveloppe v3 aller-retour, iv neuf, rien en clair', r.v3.same && r.v3.ivDiff && !r.v3.plain, JSON.stringify(r.v3));
+    check('mauvaise clé → bad-key', r.badKey === 'bad-key', r.badKey);
+    check('enveloppe mal formée → bad-envelope', r.badEnv.every((x) => x === 'bad-envelope'), JSON.stringify(r.badEnv));
+    check('épinglage : fichier signé par la clé du code', r.pin.ok === true && JSON.stringify(r.pin.keys) === JSON.stringify([r.pubA]), JSON.stringify(r.pin));
+    check('épinglage : signé par une autre clé → unknown-key', r.pinUnknown.every((x) => x === 'unknown-key'), JSON.stringify(r.pinUnknown));
+    check('épinglage : autre rédaction que le code → newsroom', r.pinNewsroom === 'newsroom', r.pinNewsroom);
+    check('épinglage : relais endossé par la clé du code', r.pinRelay.every(Boolean), JSON.stringify(r.pinRelay));
+    check('épinglage : clé du code absente ou révoquée → unknown-key', r.pinAbsent === 'unknown-key' && r.pinSelfRevoked === 'unknown-key', JSON.stringify([r.pinAbsent, r.pinSelfRevoked]));
+    check('épinglage : ignoré quand des clés sont connues', r.pinIgnored === 'unknown-key', r.pinIgnored);
+  }
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
   if (failed) process.exitCode = 1;
