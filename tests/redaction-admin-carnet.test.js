@@ -328,6 +328,22 @@ const VCF = [
   const res6 = await verify(v6.text, onlyA);
   check('ajouter un admin : une version publiée par B est acceptée par un poste qui ne connaissait que A', p6.version === 6 && res6.ok && res6.keys.includes(adminB.myPub), JSON.stringify(res6));
 
+  // --- reprise : les fiches du carnet pas encore publiées sur ce poste ne sont pas perdues ---
+  // R modifie Bruno (rev 2 → 3) et ajoute une fiche, puis veut publier : refusé (v6 de B plus récente) ; la reprise de
+  // la v6 garde les deux (et la publication suivante les porte).
+  await r.fill(`#bookTable tr[data-rid="${brunoRid}"] [data-f="notes"]`, 'Sport, Bretagne, Normandie');
+  await r.press(`#bookTable tr[data-rid="${brunoRid}"] [data-f="notes"]`, 'Tab');
+  const cloeCode = await r.evaluate(() => encodeCode(CARNET_CODE_PREFIX, 1, { people: [{ firstName: 'Cloé', lastName: 'Tanguy', email: 'cloe.t@example.org' }] }));
+  await r.evaluate(() => { document.getElementById('collectMsg').textContent = ''; });
+  await r.fill('#codeIn', cloeCode);
+  await r.click('#codeGo');
+  await msgOf(r, '#collectMsg');
+  for (let i = 0; i < 80; i++) { const bk = await bookOf(R, r, PASS); if (bk.some((x) => x.lastName === 'Tanguy') && bk.find((x) => x.id === brunoRid).rev === 3) break; await r.waitForTimeout(100); }
+  await r.evaluate((t) => { __inPlace = t; document.getElementById('pubMsg').textContent = ''; }, v6.text);
+  await r.click('#publishBtn');
+  check('carnet modifié ici, publication refusée : une version plus récente existe', /plus récente/.test(await msgOf(r, '#pubMsg')), await r.textContent('#pubMsg'));
+  await r.evaluate(() => closePublish());
+
   // --- reprise : un retrait pas encore publié sur ce poste n'est pas perdu ---
   // R (clé de A) retire B sans publier, puis reprend la version 6 publiée par B : le retrait reste et part ensuite.
   await r.click(`#adminList li[data-pub="${adminB.myPub}"] .adm-revoke`);
@@ -339,9 +355,15 @@ const VCF = [
   await r.click('#takeGo');
   const tookR = await waitStorage(R.sw, 'redactionAdmin', (v) => v.lastPublished === 6, { timeout: 30000 });
   check('reprise : le retrait en attente survit (clé de B toujours retirée chez R)', tookR.keys.find((k) => k.pub === adminB.myPub).revokedAt > 0 && tookR.keys.length === 2, JSON.stringify(tookR.keys));
+  const takeMsgR = await msgOf(r, '#takeMsg');
+  const bookR7 = await bookOf(R, r, PASS);
+  check('reprise : les fiches pas encore publiées sont gardées, et dites', /Fiches du carnet pas encore publiées, gardées : 2\./.test(takeMsgR)
+    && bookR7.find((x) => x.id === brunoRid).notes === 'Sport, Bretagne, Normandie' && bookR7.find((x) => x.id === brunoRid).rev === 3 && bookR7.some((x) => x.lastName === 'Tanguy'), takeMsgR + ' ' + JSON.stringify(bookR7.map((x) => [x.lastName, x.rev, x.notes])));
   const v7r = await publish(R, r, v6.text);
   const p7r = payloadOf(v7r.text);
   check('reprise : le retrait est dans la publication suivante', p7r.version === 7 && p7r.keys.find((k) => k.pub === adminB.myPub).revokedAt > 0, JSON.stringify(p7r.keys));
+  const opened7r = await r.evaluate(([env, read]) => openCarnet(env, read), [p7r.carnet, READ2]);
+  check('reprise : la publication suivante porte les fiches gardées', opened7r.people.find((x) => x.id === brunoRid).notes === 'Sport, Bretagne, Normandie' && opened7r.people.some((x) => x.lastName === 'Tanguy'), JSON.stringify(opened7r.people.map((x) => [x.lastName, x.rev])));
 
   // --- retirer un admin : A retiré par B ---
   check('retirer un admin : pas de « Retirer » pour sa propre clé', !(await b.$(`#adminList li[data-pub="${adminB.myPub}"] .adm-revoke`)) && Boolean(await b.$(`#adminList li[data-pub="${adminA.myPub}"] .adm-revoke`)));

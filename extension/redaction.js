@@ -14,7 +14,8 @@
      gardent la clé) : payload.carnet = { people: [{ id, rev, created, modified, …champs }] } (sans la provenance).
    Mon code d'admin : « tabulapix-admin:<clé publique>:<libellé encodé> », collé chez un autre admin (Ajouter un admin).
    Reprendre depuis le fichier publié : la clé de ce poste doit être dans la chaîne du fichier ; reprend la rédaction,
-     la chaîne de clés, la version, et le carnet (rid et rev compris) avec la phrase de lecture.
+     la chaîne de clés, la version, et le carnet (rid et rev compris) avec la phrase de lecture ; ce que ce poste n'a
+     pas encore publié (clés ajoutées ou retirées, fiches du carnet : takenKeys, takenBook) est gardé.
    La clé privée n'existe en clair qu'en mémoire, le temps de signer. Sauvegarde de clé : tabulapix-cle-redaction.json
    = { kind: "tabulapix-redaction-key", newsroom, pub, privSealed }, téléchargée (jamais par saveAs, qui retiendrait le
    fichier comme celui de la publication).
@@ -1230,13 +1231,30 @@ function takenEntries(data) {
   return out;
 }
 
+// Carnet repris : celui du fichier, plus ce que ce poste n'a pas encore publié (une publication refusée parce qu'une
+// version plus récente existe mène ici) : une fiche absente du fichier et modifiée depuis la dernière publication (ou
+// reprise) de ce poste, ou une fiche dont la révision d'ici est plus haute que celle du fichier. Une fiche absente du
+// fichier et pas touchée depuis a été retirée par un autre admin : elle ne revient pas. Rend { people, kept }.
+function takenBook(fileEntries, localEntries, since) {
+  const local = Array.isArray(localEntries) ? localEntries.filter((x) => x && typeof x.id === "string") : [];
+  let kept = 0;
+  const people = fileEntries.map((f) => {
+    const mine = local.find((x) => x.id === f.id);
+    if (mine && (Number(mine.rev) || 0) > f.rev) { kept++; return { ...mine }; }
+    return f;
+  });
+  const inFile = new Set(fileEntries.map((f) => f.id));
+  for (const x of local) if (!inFile.has(x.id) && (Number(x.modified) || 0) > since) { kept++; people.push({ ...x }); }
+  return { people, kept };
+}
+
 $("takeBox").addEventListener("submit", (e) => {
   e.preventDefault();
   const msg = $("takeMsg");
   adminRun(msg, "admin.err.generic", async () => {
     if (!takeFile) return;
     const p = takeFile.payload;
-    let s = null, read = null, people = null;
+    let s = null, read = null, people = null, kept = 0;
     if (p.carnet) {
       const readPass = $("takeRead").value, pass = $("takePass").value;
       if (!readPass) { adminSay(msg, t("admin.read.empty"), "err"); $("takeRead").focus(); return; }
@@ -1268,7 +1286,13 @@ $("takeBox").addEventListener("submit", (e) => {
       const out = { ...cur, newsroom: { id: p.newsroom.id, name: String(p.newsroom.name || "") }, keys: takenKeys(p.keys, cur.keys),
         lastPublished: p.version, lastPublishedAt: Date.parse(p.publishedAt) || Date.now() };
       if (people) {
-        openBook(cur, { ...s, data: { people, read, dismissed: [] } });
+        // Le carnet d'ici : celui ouvert dans la page (le plus récent), sinon celui lu avec la phrase d'admin.
+        const here = book && book.myPub === cur.myPub ? book : (s.data && typeof s.data === "object" ? s.data : {});
+        const taken = takenBook(people, here.people, Number(cur.lastPublishedAt) || 0);
+        kept = taken.kept;
+        const rids = new Set(taken.people.map((x) => x.id));
+        const dismissed = (Array.isArray(here.dismissed) ? here.dismissed : []).filter((d) => typeof d === "string" && d.split("\n").every((rid) => rids.has(rid)));
+        openBook(cur, { ...s, data: { people: taken.people, read, dismissed } });
         out.carnetSealed = await sealBook(book);
         out.readSalt = read.salt;
         book.known = out.carnetSealed.data;
@@ -1278,7 +1302,8 @@ $("takeBox").addEventListener("submit", (e) => {
     if (!next) return;
     closeTake();
     await render();
-    adminSay(msg, t("admin.take.done", { n: p.version, next: p.version + 1 }), "ok");
+    const done = t("admin.take.done", { n: p.version, next: p.version + 1 });
+    adminSay(msg, kept ? done + " " + t("admin.take.kept", { n: kept }) : done, "ok");
   });
 });
 $("takeBox").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); $("takeCancel").click(); } });
