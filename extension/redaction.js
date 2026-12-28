@@ -9,7 +9,9 @@
    fichier comme celui de la publication).
    Publier… : relit le fichier en place (RedactionFile.readWritten) ; une version plus récente que lastPublished arrête
    tout. Sans accès direct au lecteur (pas de showOpenFilePicker), l'admin choisit à la main le fichier publié
-   actuellement pour cette vérification, ou passe l'étape (première publication). Puis le résumé des changements
+   actuellement pour cette vérification, ou passe l'étape (première publication). Il en va de même avec l'API quand
+   l'emplacement est inconnu : le fichier choisi (pickWrite) devient le fichier publié ; le sélecteur d'enregistrement
+   (pickSave, qui vide un fichier existant) ne sert qu'après « Première publication ». Puis le résumé des changements
    (redactionCountText contre la configuration en place) et la phrase d'admin. À la confirmation, dans le geste du clic
    et avant le calcul de la clé : l'emplacement la première fois (pickSave), sinon l'autorisation d'écrire (askWrite) ;
    ensuite clé déchiffrée, fichier en place relu une seconde fois, version = max(lastPublished, en place) + 1,
@@ -20,7 +22,7 @@ const REDACTION_KEY_KIND = "tabulapix-redaction-key", REDACTION_KEY_FILE = "tabu
 const REDACTION_FILE_NAME = "tabulapix-redaction.tabulapix";
 const $ = (id) => document.getElementById(id);
 let adminBusy = false;
-let adminPending = null; // Publier… ouvert : { config, parts, manual, inPlace (une fois le résumé affiché) }
+let adminPending = null; // Publier… ouvert : { config, parts, manual, inPlace (une fois le résumé affiché ; first : emplacement à choisir par pickSave) }
 let restoreFile = null; // sauvegarde de clé choisie, en attente de la phrase
 
 const adminGet = async () => (await chrome.storage.local.get(REDACTION_ADMIN_KEY))[REDACTION_ADMIN_KEY] || null;
@@ -267,9 +269,10 @@ async function startPublish() {
   if (!inPlaceAllows(inPlace, admin)) return;
   adminPending = { config: await buildConfigExport(parts), parts, manual: false };
   $("publishBox").hidden = false;
-  // Sans accès direct au lecteur (pas de showOpenFilePicker : Brave) : le fichier publié actuellement est choisi à la
-  // main pour la vérification, ou l'étape est passée (première publication).
-  if (inPlace.first && !RedactionFile.supported()) {
+  // Emplacement inconnu de ce poste (première publication d'ici, clé restaurée, autre emplacement, descripteur perdu) :
+  // jamais le sélecteur d'enregistrement d'abord (Chromium vide un fichier existant dès « Remplacer »). L'admin choisit
+  // le fichier publié actuellement (vérifié, puis réécrit), ou dit explicitement « Première publication ».
+  if (inPlace.first) {
     adminPending.manual = true;
     $("pubManual").hidden = false;
     $("publishGo").hidden = true;
@@ -279,16 +282,27 @@ async function startPublish() {
   showSummary(inPlace);
 }
 
+// Avec l'API : le fichier choisi devient le fichier publié (descripteur « write », lu d'abord ; l'écriture est demandée
+// au clic sur Publier). Sans l'API (Brave) : son texte sert seulement à la vérification, la publication se télécharge.
 $("pubPickInPlace").addEventListener("click", () => adminRun($("pubMsg"), "admin.pub.error", async () => {
   if (!adminPending) return;
   $("pubMsg").textContent = "";
-  const text = await RedactionFile.pickText();
-  if (text === null) return; // annulé : l'étape reste
+  const api = RedactionFile.supported();
+  let inPlace;
+  if (api) {
+    if (!(await RedactionFile.pickWrite())) return; // annulé : l'étape reste
+    inPlace = await readInPlace(await adminGet());
+  } else {
+    const text = await RedactionFile.pickText();
+    if (text === null) return;
+    inPlace = await inPlaceFromText(text, await adminGet());
+  }
   const admin = await adminGet();
-  const inPlace = await inPlaceFromText(text, admin);
-  if (inPlace.error === "unreadable") { adminSay($("pubMsg"), t("admin.pub.pickBad"), "err"); return; }
-  if (!inPlaceAllows(inPlace, admin, { elsewhere: false })) { closePublish(); return; }
-  showSummary({ ...inPlace, first: true });
+  const refused = inPlace.error === "unreadable" || inPlace.first || !inPlaceAllows(inPlace, admin, { elsewhere: false });
+  if (refused && api) await RedactionFile.forget("write"); // fichier refusé : son descripteur n'est pas gardé
+  if (inPlace.error === "unreadable" || inPlace.first) { adminSay($("pubMsg"), t("admin.pub.pickBad"), "err"); return; }
+  if (refused) { closePublish(); return; }
+  showSummary(api ? inPlace : { ...inPlace, first: true });
 }));
 $("pubSkipInPlace").addEventListener("click", () => { if (adminPending) { $("pubMsg").textContent = ""; showSummary({ first: true, version: 0 }); } });
 

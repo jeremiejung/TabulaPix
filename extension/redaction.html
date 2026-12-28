@@ -72,12 +72,12 @@
         <p id="pubState" class="help"></p>
         <button id="publishBtn" type="button" class="primary pix-go adm-go" data-i18n="admin.pub.open">Publier…</button>
         <form id="publishBox" class="adm-sub" novalidate hidden>
-          <!-- Sans accès direct au lecteur : le fichier publié actuellement, choisi à la main pour la vérification -->
+          <!-- Emplacement inconnu de ce poste : le fichier publié actuellement (vérifié puis remplacé), ou « Première publication » -->
           <div id="pubManual" hidden>
             <p class="help" data-i18n="admin.pub.manual"></p>
             <div class="adm-acts">
               <button id="pubPickInPlace" class="secondary" type="button" data-i18n="admin.pub.pickInPlace">Choisir le fichier publié actuellement…</button>
-              <button id="pubSkipInPlace" class="secondary" type="button" data-i18n="admin.pub.skip">Passer</button>
+              <button id="pubSkipInPlace" class="secondary" type="button" data-i18n="admin.pub.skip">Première publication</button>
             </div>
           </div>
           <div id="pubConfirm" hidden>

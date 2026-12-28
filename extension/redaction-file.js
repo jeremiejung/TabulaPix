@@ -109,7 +109,18 @@ const RedactionFile = (() => {
       } catch (_) { return false; }
     },
 
-    // Choix de l'emplacement seul, sans rien écrire : à appeler dans le geste du clic, avant un long calcul (la
+    // Fichier déjà publié, choisi par le sélecteur d'ouverture (qui ne touche pas au contenu) : gardé comme fichier de
+    // publication (« write »), lu d'abord par readWritten ; l'écriture se demande ensuite (askWrite). { name } ou null.
+    async pickWrite() {
+      try {
+        const [handle] = await showOpenFilePicker();
+        await putHandle("write", handle);
+        return { name: handle.name };
+      } catch (_) { return null; }
+    },
+
+    // Choix de l'emplacement seul, sans rien écrire (Chromium vide un fichier existant dès « Remplacer » : seulement
+    // pour une première publication déclarée) : à appeler dans le geste du clic, avant un long calcul (la
     // signature attend la phrase d'admin). Le descripteur est gardé sous « write » ; write() écrit ensuite.
     // Rend "picked", "download" (pas de showSaveFilePicker : saveAs téléchargera) ou null (annulé, échec).
     async pickSave(suggestedName) {

@@ -128,6 +128,25 @@ const DOUBLE = () => {
     early.picked === 'picked' && early.suggested === 'redac.tabulapix' && early.before.ok && early.before.text === '' && early.ask.ok
     && early.write.ok && early.after.text === 'signé' && early.cancel === null && early.noApi === 'download' && early.askNone.reason === 'none', JSON.stringify(early));
 
+  // Fichier déjà publié choisi par le sélecteur d'ouverture (pickWrite) : gardé comme « write », contenu intact.
+  const opened = await p.evaluate(async () => {
+    const h = await (await navigator.storage.getDirectory()).getFileHandle('existant.tabulapix', { create: true });
+    const out0 = await h.createWritable(); await out0.write('version 5'); await out0.close();
+    const keepOpen = window.showOpenFilePicker;
+    window.showOpenFilePicker = async () => [h];
+    const out = { picked: await RedactionFile.pickWrite(), read: await RedactionFile.readWritten({ ask: false }), readKey: await RedactionFile.state() };
+    out.write = await RedactionFile.write('version 6', { ask: true });
+    out.after = (await (await h.getFile()).text());
+    window.showOpenFilePicker = async () => { throw new DOMException('annulé', 'AbortError'); };
+    out.cancel = await RedactionFile.pickWrite();
+    window.showOpenFilePicker = keepOpen;
+    await RedactionFile.forget('write');
+    return out;
+  });
+  check('pickWrite : fichier existant gardé comme fichier publié, intact, puis réécrit ; annulé : null ; clé « read » non touchée',
+    opened.picked && opened.picked.name === 'existant.tabulapix' && opened.read.text === 'version 5' && opened.readKey === 'none'
+    && opened.write.ok && opened.after === 'version 6' && opened.cancel === null, JSON.stringify(opened));
+
   // Autorisations : rien n'est demandé sans ask ; refus et erreurs DOM convertis.
   const perm = await p.evaluate(async () => {
     const proto = FileSystemHandle.prototype;

@@ -22,12 +22,14 @@ const DOUBLE = () => {
     async read(o) { calls.push(['read', o]); return { ok: true, text: globalThis.__fileText, name: 'redaction.tabulapix', modified: 1 }; },
     async pickText() { calls.push(['pickText']); return globalThis.__pickText; },
     async saveAs(text, name) { calls.push(['saveAs', text, name]); return globalThis.__saveAsOk; },
-    // __pickedContent : contenu de l'emplacement choisi (déjà un fichier publié), relu ensuite par readWritten.
-    async pickSave(name) { calls.push(['pickSave', name]); if (globalThis.__pickedContent !== undefined) globalThis.__inPlace = globalThis.__pickedContent; return globalThis.__pickSaveRes; },
+    // Comme Chromium : un emplacement choisi par le sélecteur d'enregistrement est vidé dès la confirmation.
+    async pickSave(name) { calls.push(['pickSave', name]); if (globalThis.__pickSaveRes === 'picked') globalThis.__inPlace = ''; return globalThis.__pickSaveRes; },
+    // Sélecteur d'ouverture : le fichier choisi (__openedContent, null : annulé) devient le fichier publié, intact.
+    async pickWrite() { calls.push(['pickWrite']); if (globalThis.__openedContent == null) return null; globalThis.__inPlace = globalThis.__openedContent; return { name: 'tabulapix-redaction.tabulapix' }; },
     async askWrite() { calls.push(['askWrite']); return globalThis.__askRes; },
     async write(text, o) { calls.push(['write', text, o]); return globalThis.__writeRes; },
     async readWritten(o) { calls.push(['readWritten', o]); return typeof globalThis.__inPlace === 'string' ? { ok: true, text: globalThis.__inPlace, name: 'r', modified: 1 } : { ok: false, reason: 'none' }; },
-    async forget(w) { calls.push(['forget', w]); },
+    async forget(w) { calls.push(['forget', w]); if (w === 'write') globalThis.__inPlace = null; },
   };
 };
 
@@ -127,9 +129,15 @@ const AGS = [
   const counts = await p.evaluate(() => [...document.querySelectorAll('#partList input')].map((b) => [b.value, b.checked]));
   check('configuration : quatre parties, toutes cochées', JSON.stringify(counts) === JSON.stringify([['settings', true], ['agencies', true], ['folders', true], ['selections', true]]), JSON.stringify(counts));
 
-  // --- Mauvaise phrase d'admin ---
+  // --- Emplacement inconnu : étape « Choisir le fichier publié actuellement… » / « Première publication » ---
   await p.click('#publishBtn');
-  await p.waitForSelector('#publishBox:not([hidden])');
+  await p.waitForSelector('#pubManual:not([hidden])');
+  check('emplacement inconnu : choisir le fichier publié ou « Première publication », sans phrase ni Publier, aucun sélecteur ouvert',
+    (await p.textContent('#pubSkipInPlace')).trim() === 'Première publication' && !(await visible(p, '#pubPass')) && !(await visible(p, '#publishGo'))
+    && !(await p.evaluate(() => __calls.some((c) => c[0] === 'pickSave' || c[0] === 'pickWrite'))));
+  await p.click('#pubSkipInPlace');
+  await p.waitForSelector('#pubConfirm:not([hidden])');
+  // --- Mauvaise phrase d'admin ---
   const summary = await p.textContent('#pubSummary');
   check('publier… : résumé avant d’écrire (première version, agences comptées)', summary.includes('Agences') && /\+ \d+/.test(summary)
     && (await p.textContent('#pubSummaryTitle')).includes('tout est nouveau'), summary);
@@ -201,7 +209,8 @@ const AGS = [
   await p.evaluate(() => { __inPlace = null; __pickSaveRes = null; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; });
   await p.click('#publishCancel');
   await p.click('#publishBtn');
-  await p.waitForSelector('#publishBox:not([hidden])');
+  await p.waitForSelector('#pubManual:not([hidden])');
+  await p.click('#pubSkipInPlace');
   await p.fill('#pubPass', PASS);
   await p.click('#publishGo');
   const saveMsg = await msgOf(p, '#pubMsg');
@@ -234,27 +243,55 @@ const AGS = [
   const stop2 = await msgOf(p, '#pubMsg');
   check('pas d’écrasement, version arrivée pendant la confirmation : arrêt, rien d’écrit', stop2.startsWith('Une version plus récente') && !(await writes(p)).length, stop2);
 
-  // Emplacement choisi par le sélecteur qui contient déjà la version 5 (nouveau poste : lastPublished 0) : arrêt.
+  // Emplacement inconnu (nouveau poste : lastPublished 0), fichier publié choisi qui porte la version 5 : arrêt.
   await patchAdmin({ lastPublished: 0 });
-  await p.evaluate((t) => { __inPlace = null; __pickedContent = t; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; }, v5);
+  await p.evaluate((t) => { __inPlace = null; __openedContent = t; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; }, v5);
   await p.click('#publishBtn');
-  await p.waitForSelector('#publishBox:not([hidden])');
+  await p.waitForSelector('#pubManual:not([hidden])');
+  await p.click('#pubPickInPlace');
+  const stop4 = await msgOf(p, '#pubMsg');
+  check('emplacement inconnu, fichier publié choisi en version 5 (lastPublished 0) : arrêt, rien d’écrit ni vidé, descripteur oublié',
+    stop4.startsWith('Une version plus récente a été publiée par Adjoint') && !(await writes(p)).length && !(await visible(p, '#publishBox'))
+    && JSON.stringify(await order(p)) === JSON.stringify(['readWritten', 'pickWrite', 'readWritten', 'forget']), stop4 + ' ' + JSON.stringify(await order(p)));
+  // Fichier choisi en version 2 (déjà publiée depuis ce poste, descripteur perdu) : résumé depuis la version 2, écriture
+  // demandée dans le clic, version 3 sur ce fichier.
+  await patchAdmin({ lastPublished: 2 });
+  await p.evaluate((t) => { __inPlace = null; __openedContent = t; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; }, published2);
+  await p.click('#publishBtn');
+  await p.waitForSelector('#pubManual:not([hidden])');
+  await p.click('#pubPickInPlace');
+  await p.waitForSelector('#pubConfirm:not([hidden])');
+  const titleV2 = await p.textContent('#pubSummaryTitle');
+  await p.evaluate(() => { __calls.length = 0; });
   await p.fill('#pubPass', PASS);
   await p.click('#publishGo');
-  const stop4 = await msgOf(p, '#pubMsg');
-  check('emplacement choisi qui contient déjà la version 5 (lastPublished 0) : relu, arrêt, rien d’écrit, emplacement oublié',
-    stop4.startsWith('Une version plus récente a été publiée par Adjoint') && !(await writes(p)).length
-    && JSON.stringify(await order(p)) === JSON.stringify(['readWritten', 'pickSave', 'openCarnet', 'readWritten', 'forget']) && (await store('redactionAdmin')).lastPublished === 0,
-    stop4 + ' ' + JSON.stringify(await order(p)));
-  // Emplacement choisi vide (tout juste créé par le sélecteur) : écrit normalement.
-  await p.evaluate(() => { __inPlace = null; __pickedContent = ''; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; });
+  await waitStorage(sw, 'redactionAdmin', (v) => v.lastPublished === 3, { timeout: 20000 });
+  w = await writes(p);
+  check('emplacement inconnu, fichier choisi en version 2 : résumé depuis la version 2, askWrite avant le calcul de la clé, version 3 écrite sur ce fichier, sans pickSave',
+    titleV2.includes('version 2') && JSON.stringify(await order(p)) === JSON.stringify(['askWrite', 'openCarnet', 'readWritten', 'write'])
+    && JSON.parse(JSON.parse(w[0][1]).payload).version === 3, titleV2 + ' ' + JSON.stringify(await order(p)));
+  // Fichier choisi illisible : refusé, descripteur oublié, l'étape reste.
+  await p.evaluate((t) => { __inPlace = null; __openedContent = t; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; }, published2.slice(0, 60));
   await p.click('#publishBtn');
-  await p.waitForSelector('#publishBox:not([hidden])');
+  await p.waitForSelector('#pubManual:not([hidden])');
+  await p.click('#pubPickInPlace');
+  const badPick = await msgOf(p, '#pubMsg');
+  check('emplacement inconnu, fichier choisi illisible : refusé, descripteur oublié, rien d’écrit', badPick.startsWith("Ce fichier n'est pas un fichier de rédaction")
+    && await visible(p, '#pubManual') && (await order(p)).includes('forget') && !(await writes(p)).length, badPick);
+  // « Première publication » : sélecteur d'enregistrement (emplacement vidé), version 1.
+  await patchAdmin({ lastPublished: 0 });
+  await p.evaluate(() => { __inPlace = null; __openedContent = null; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; });
+  await p.click('#publishCancel');
+  await p.click('#publishBtn');
+  await p.waitForSelector('#pubManual:not([hidden])');
+  await p.click('#pubSkipInPlace');
   await p.fill('#pubPass', PASS);
   await p.click('#publishGo');
   await waitStorage(sw, 'redactionAdmin', (v) => v.lastPublished === 1, { timeout: 20000 });
-  check('emplacement choisi vide : écrit (version 1)', (await writes(p)).length === 1 && JSON.parse(JSON.parse((await writes(p))[0][1]).payload).version === 1);
-  await p.evaluate(() => { __inPlace = null; __pickedContent = undefined; });
+  w = await writes(p);
+  check('« Première publication » : pickSave dans le clic, puis version 1 écrite', JSON.stringify((await order(p)).filter((n) => n !== 'readWritten')) === JSON.stringify(['pickSave', 'openCarnet', 'write'])
+    && JSON.parse(JSON.parse(w[0][1]).payload).version === 1, JSON.stringify(await order(p)));
+  await p.evaluate(() => { __inPlace = null; });
 
   // Fichier en place illisible (JSON tronqué : un autre poste l'écrit peut-être) : refusé, rien d'écrit.
   await patchAdmin({ lastPublished: 3 });
@@ -293,8 +330,8 @@ const AGS = [
   // Fichier choisi plus récent (version 5, lastPublished 3) : arrêt.
   await p.click('#publishBtn');
   await p.waitForSelector('#pubManual:not([hidden])');
-  check('sans API : étape « Choisir le fichier publié actuellement… » / « Passer », sans phrase ni Publier',
-    (await p.textContent('#pubPickInPlace')).trim() === 'Choisir le fichier publié actuellement…' && (await p.textContent('#pubSkipInPlace')).trim() === 'Passer (première publication)'
+  check('sans API : étape « Choisir le fichier publié actuellement… » / « Première publication », sans phrase ni Publier',
+    (await p.textContent('#pubPickInPlace')).trim() === 'Choisir le fichier publié actuellement…' && (await p.textContent('#pubSkipInPlace')).trim() === 'Première publication'
     && !(await visible(p, '#pubPass')) && !(await visible(p, '#publishGo')));
   await pickInPlace(v5);
   const stop3 = await msgOf(p, '#pubMsg');
