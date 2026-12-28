@@ -349,6 +349,17 @@ async function redactionCompute(payload, { parts, take = {} }) {
   }
   const nextBase = { ...base };
   for (const p of config) nextBase[p] = redactionNextOf(payload, p);
+  // Agence de la rédaction rangée dans un dossier qui n'existe pas ici (Dossiers décoché) : elle arrive hors dossier.
+  // La base retient ce qui est arrivé, pour que le rangement reste à faire (et ne passe pas pour une modification
+  // d'ici) quand Dossiers sera appliqué.
+  if (config.includes("agencies") && Array.isArray(nextBase.agencies)) {
+    const landed = new Set(cleanFolders(file.folders).map((f) => f.id));
+    nextBase.agencies = nextBase.agencies.map((a) => {
+      if (!a || a.folder === undefined || landed.has(a.folder)) return a;
+      const { folder: _f, ...rest } = a;
+      return rest;
+    });
+  }
   write[REDACTION_BASE_KEY] = nextBase;
   write[REDACTION_TRUST_KEY] = { ...trust, lastVersion: payload.version, appliedAt: Date.now() };
   if (parts.includes("carnet") && payload.carnet) {

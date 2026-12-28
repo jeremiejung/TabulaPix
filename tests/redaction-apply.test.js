@@ -32,7 +32,7 @@ const CONFIG = ({ agencies, folders = [], selections = [], settings = { language
   format: 'tabulapix-config', formatVersion: 8, minReaderVersion: 2, contains: ['settings', 'agencies', 'folders', 'selections'],
   settings, folders, agencies, selections, removedBuiltins: [] });
 const A = AG('aaaa', 'Photothèque A'), B = AG('bbbb', 'Photothèque B'), C = AG('cccc', 'Photothèque C'), D = AG('dddd', 'Photothèque D');
-const E = AG('eeee', 'Photothèque E'), F = AG('ffff', 'Photothèque F'), G = AG('gggg', 'Photothèque G');
+const E = AG('eeee', 'Photothèque E'), F = AG('ffff', 'Photothèque F'), G = AG('gggg', 'Photothèque G', { folder: 'nr-dossier' }); // G : dans le dossier de la rédaction
 const FOLDER = { id: 'nr-dossier', name: 'Dossier de la rédaction' };
 const V1 = CONFIG({ agencies: [A, B, C, D] });
 const V2 = CONFIG({ agencies: [{ ...A, name: 'Photothèque A2' }, { ...B, name: 'Photothèque B2' }, C, E, F, G], folders: [FOLDER], settings: { language: 'en', options: {} } });
@@ -72,7 +72,9 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
     const payload = { newsroom: { id: 'nr-exemple', name: 'Service photo — Exemple' }, version, publishedAt: '2026-12-28T10:00:00Z', keys: [{ pub, label: 'Chef photo' }], config, ...extra };
     return JSON.stringify(await redactionSign(payload, priv, pub));
   }, [version, config, extra]);
-  const f1 = await sign(1, V1), f2 = await sign(2, V2), f3 = await sign(3, V3), f4 = await sign(4, V4), f5 = await sign(5, V4, { carnet: CARNET });
+  // v6 : dossier renommé et recoloré, F renommée (l'état d'affichage d'ici doit rester).
+  const V6 = CONFIG({ agencies: V4.agencies.map((a) => (a.id === 'custom-ffff' ? { ...a, name: 'Photothèque F2' } : a)), folders: [{ ...FOLDER, name: 'Dossier renommé', color: 'red' }], settings: V4.settings });
+  const f1 = await sign(1, V1), f2 = await sign(2, V2), f3 = await sign(3, V3), f4 = await sign(4, V4), f5 = await sign(5, V4, { carnet: CARNET }), f6 = await sign(6, V6);
 
   // --- Première liaison : le même dialogue, tout compté comme nouveau, Réglages décochés ---
   await sw.evaluate(() => chrome.storage.local.set({ redactionEnabled: true }));
@@ -182,6 +184,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   check('même site : pas de doublon ; la sélection et la case décochée suivent le nouvel id',
     !s2.customAgencies.some((a) => a.id === 'custom-perso1') && !s2.checkedAgencies.includes('custom-eeee') && s2.checkedAgencies.includes('custom-ffff')
     && s2.selections.length === 1 && s2.selections[0].id === 'sel-perso' && s2.selections[0].agencies.join() === 'custom-eeee,custom-aaaa', JSON.stringify({ checked: s2.checkedAgencies, sel: s2.selections }));
+  check('dossiers décochés : G arrive hors dossier, la base retient ce qui est arrivé', !(s2.agencyFolderOf || {})['custom-gggg'] && s2.redactionBase.agencies.find((a) => a.id === 'custom-gggg').folder === undefined, JSON.stringify(s2.redactionBase.agencies));
   check('dossiers décochés : pas de dossier, base des dossiers inchangée', !(s2.agencyFolders || []).some((f) => f.id === 'nr-dossier') && JSON.stringify(s2.redactionBase.folders) === '[]' && !('settings' in s2.redactionBase), JSON.stringify(s2.redactionBase));
   await p.close();
 
@@ -192,11 +195,13 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await p.click('#redactionBannerSee');
   await p.waitForSelector('#redactionApply:not([hidden])');
   const c3 = { fo: await partDetail(p, 'folders'), ag: await partDetail(p, 'agencies') };
-  check('partie décochée revient : la v3 propose encore le nouveau dossier', c3.fo.text === '1 nouveau' && c3.ag.text === 'aucun changement', JSON.stringify(c3));
+  check('partie décochée revient : la v3 propose encore le nouveau dossier (et le rangement de G, en attente)', c3.fo.text === '1 nouveau' && c3.ag.text === '1 modifiée', JSON.stringify(c3));
+  check('agence dans un dossier absent ici : aucun conflit à la v3', await p.evaluate(() => document.getElementById('redactionApplyConflicts').hidden && !document.querySelectorAll('#redactionApplyConflictList input').length));
   await p.check('#redactionApplyParts input[value="settings"]');
   await p.click('#redactionApplyOk');
   await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 3);
   const s3 = await all();
+  check('Dossiers cochés à la v3 : G rangée dans le dossier de la rédaction', s3.agencyFolderOf['custom-gggg'] === 'nr-dossier' && s3.redactionBase.agencies.find((a) => a.id === 'custom-gggg').folder === 'nr-dossier', JSON.stringify(s3.agencyFolderOf));
   check('Réglages cochés : la langue change ; dossier ajouté', s3.lang === 'en' && s3.agencyFolders.some((f) => f.id === 'nr-dossier') && s3.redactionBase.settings.language === 'en', JSON.stringify({ lang: s3.lang, folders: s3.agencyFolders }));
   await p.close();
   await sw.evaluate(() => chrome.storage.local.set({ lang: 'fr' }));
@@ -265,6 +270,24 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await p.click('#redactionApplyOk');
   const pending = await waitStorage(sw, 'redactionPendingCarnet', (v) => v !== undefined);
   check('carnet coché : redactionPendingCarnet avec l’enveloppe du fichier', pending.newsroomId === 'nr-exemple' && pending.version === 5 && pending.envelope.data === CARNET.data && pending.envelope.kdf.salt === CARNET.kdf.salt && pending.envelope.cipher.iv === CARNET.cipher.iv, JSON.stringify(pending));
+  await p.close();
+
+  // --- État d'affichage d'ici gardé : dossier replié, agence masquée, malgré les changements de la rédaction ---
+  await sw.evaluate(() => chrome.storage.local.get(['agencyFolders', 'hiddenAgencies']).then((d) => chrome.storage.local.set({
+    agencyFolders: d.agencyFolders.map((f) => (f.id === 'nr-dossier' ? { ...f, collapsed: true } : f)),
+    hiddenAgencies: [...(d.hiddenAgencies || []), 'custom-ffff'] })));
+  await patchTrust({ lastCheck: 0 });
+  p = await open({ text: f6 });
+  await p.waitForSelector('#redactionBanner:not([hidden])');
+  await p.click('#redactionBannerSee');
+  await p.waitForSelector('#redactionApply:not([hidden])');
+  const c6 = await p.evaluate(() => document.querySelectorAll('#redactionApplyConflictList input').length);
+  await p.click('#redactionApplyOk');
+  await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 6);
+  const s6 = await all();
+  const f6local = s6.agencyFolders.find((f) => f.id === 'nr-dossier');
+  check('dossier renommé et recoloré par la rédaction : nom et couleur suivent, replié reste', c6 === 0 && f6local.name === 'Dossier renommé' && f6local.color === 'red' && f6local.collapsed === true, JSON.stringify({ c6, f6local }));
+  check('agence renommée par la rédaction : nom suit, masquée reste', s6.customAgencies.find((a) => a.id === 'custom-ffff').name === 'Photothèque F2' && s6.hiddenAgencies.includes('custom-ffff'), JSON.stringify(s6.hiddenAgencies));
   await p.close();
 
   // --- Import de configuration ordinaire d'un fichier de rédaction : chemin de la rédaction ---
