@@ -293,6 +293,22 @@ const AGS = [
     && JSON.parse(JSON.parse(w[0][1]).payload).version === 1, JSON.stringify(await order(p)));
   await p.evaluate(() => { __inPlace = null; });
 
+  // Descripteur perdu entre le résumé et la confirmation (autre onglet) : pas de sélecteur d'enregistrement, retour au choix.
+  await patchAdmin({ lastPublished: 3 });
+  await p.evaluate((t) => { __inPlace = t; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; }, published2);
+  await p.click('#publishBtn');
+  await p.waitForSelector('#pubConfirm:not([hidden])');
+  await p.evaluate(() => { __inPlace = null; __askRes = { ok: false, reason: 'none' }; __calls.length = 0; });
+  await p.fill('#pubPass', PASS);
+  await p.click('#publishGo');
+  const lost = await msgOf(p, '#pubMsg');
+  check('descripteur perdu avant la confirmation : pas de pickSave, retour au choix, rien d’écrit, phrase pas vérifiée',
+    lost === "Ce poste ne connaît plus le fichier de la rédaction. Choisissez le fichier publié actuellement, ou « Première publication ». Rien n'a été publié."
+    && await visible(p, '#pubManual') && !(await visible(p, '#pubPass')) && !(await writes(p)).length
+    && JSON.stringify(await order(p)) === JSON.stringify(['askWrite', 'readWritten']) && (await store('redactionAdmin')).lastPublished === 3, lost + ' ' + JSON.stringify(await order(p)));
+  await p.evaluate(() => { __askRes = { ok: true }; });
+  await p.click('#publishCancel');
+
   // Fichier en place illisible (JSON tronqué : un autre poste l'écrit peut-être) : refusé, rien d'écrit.
   await patchAdmin({ lastPublished: 3 });
   await p.evaluate((t) => { __inPlace = t; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; }, published2.slice(0, 60));

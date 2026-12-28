@@ -314,15 +314,18 @@ async function confirmPublish() {
   // Dans le geste du clic, avant le calcul de la clé (Argon2id) : l'emplacement (première publication) ou
   // l'autorisation d'écrire. Chrome n'ouvre ces fenêtres que peu après un clic.
   let target = "write";
-  if (adminPending.inPlace.first) {
+  if (adminPending.inPlace.first) { // seulement après « Première publication » dans ce même parcours (ou sans l'API)
     target = await RedactionFile.pickSave(REDACTION_FILE_NAME);
     if (!target) { adminSay(msg, t("admin.pub.notSaved"), "err"); return; }
   } else {
     const allowed = await RedactionFile.askWrite();
     if (!allowed.ok) {
       if (allowed.reason !== "none") { adminSay(msg, t(allowed.reason === "denied" ? "admin.pub.denied" : "admin.pub.writeFailed"), "err"); $("pubElsewhereLine").hidden = false; return; }
-      target = await RedactionFile.pickSave(REDACTION_FILE_NAME); // descripteur perdu entre-temps
-      if (!target) { adminSay(msg, t("admin.pub.notSaved"), "err"); return; }
+      // Descripteur perdu entre le résumé et la confirmation (autre onglet) : jamais le sélecteur d'enregistrement ici
+      // (il viderait le fichier publié s'il était choisi) ; retour au choix du fichier publié ou « Première publication ».
+      await startPublish();
+      adminSay(msg, t("admin.pub.lost"), "err");
+      return;
     }
   }
   // Emplacement choisi pour rien (phrase fausse, publication arrêtée) : oublié, la prochaine fois le redemande.
