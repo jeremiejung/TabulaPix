@@ -259,7 +259,9 @@ function openBook() {
   map.invalidateSize();
   $("where").focus();
   warmPlacesIndex(() => carnetOff); // sans effet si l'index est prêt ou déjà en préparation
-  redactionPending().finally(takePendingCode); // la partie Carnet en attente d'abord : sa fenêtre passe avant un code collé
+  // La partie Carnet en attente d'abord : sa fenêtre passe avant un code collé. Puis les doublons encore à proposer
+  // (remis à plus tard, ou fiche personnelle ajoutée depuis) ; les refus restent retenus.
+  redactionPending().then(redactionOfferLinks).finally(takePendingCode);
 }
 
 // Carnet d'un fichier importé par les Options en « Ajouter » (enveloppe en session) : une fois le carnet ouvert et au
@@ -1530,6 +1532,7 @@ async function onSave(e) {
   closeForm();
   focusRow(saved.id);
   say(t("carnet.saved"), "ok");
+  if (!input.id) redactionOfferLinks(); // nouvelle fiche personnelle : peut-être déjà dans le carnet de la rédaction
 }
 
 async function onDelete() {
@@ -1834,6 +1837,17 @@ async function redactionPending() {
   } finally { redBusy = false; }
 }
 
+// Doublons à proposer au lien (redactionMatches), hors partie Carnet tout juste appliquée (redactionApplied les montre) :
+// à l'ouverture du carnet et après l'ajout d'une fiche personnelle. Rien si l'option est décochée, si une fenêtre ou
+// le formulaire est ouvert. « Fermer » les remet à la prochaine ouverture ; « Ce n'est pas la même personne » est retenu.
+async function redactionOfferLinks() {
+  if (!isOpen || !Carnet.isUnlocked()) return;
+  if ((await chrome.storage.local.get(RED_ON_KEY))[RED_ON_KEY] !== true) return;
+  if (!isOpen || !Carnet.isUnlocked() || !$("personForm").hidden || document.querySelector("dialog[open]")) return;
+  const matches = Carnet.redactionMatches();
+  if (matches.length) openLinks(matches);
+}
+
 function redactionApplied(r) {
   if (!Carnet.isUnlocked()) return lockedAfterWrite(t("carnet.lock.checkAfter"));
   people = Carnet.list();
@@ -1867,6 +1881,7 @@ async function onRedPass(e) {
   } finally { busyDialog(dlg, false); btn.disabled = false; btn.textContent = t("carnet.redaction.pass.go"); }
   if (r.ok) { dlg.close(); return redactionApplied(r); }
   if (r.reason === "locked") return onLocked();
+  if (r.reason === "other-newsroom") { dlg.close(); return; } // attente d'une autre rédaction : retirée, rien d'appliqué
   msg.textContent = t("carnet.redaction.pass.bad");
   $("rpPass").select();
 }

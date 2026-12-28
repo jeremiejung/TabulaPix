@@ -211,7 +211,7 @@ async function buildCarnetCode(ids, pass) {
     const { kind: _k, ...env } = await Carnet.exportSealed(pass, ids);
     v = 2; payload = env;
   } else {
-    v = 1; payload = { people: Carnet.list().filter((p) => ids.includes(p.id)).map(({ source: _s, rid: _r, rev: _v, redaction: _x, ...p }) => p) };
+    v = 1; payload = { people: Carnet.list().filter((p) => ids.includes(p.id)).map(({ source: _s, rid: _r, rev: _v, redaction: _x, origin: _o, ...p }) => p) }; // origin : lien propre à ce carnet
   }
   const code = await encodeCode(CARNET_CODE_PREFIX, v, payload);
   return code.length > CARNET_CODE_MAX ? { error: "carnet.code.tooBig" } : { code };

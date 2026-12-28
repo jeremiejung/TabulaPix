@@ -365,7 +365,8 @@ const Carnet = (() => {
 
   // Fiches d'un export : tout le carnet (ids null) = les fiches personnelles seules ; des fiches choisies : celles-là
   // (une fiche de la rédaction choisie se partage), sans les marques internes.
-  const exportList = (ids) => (ids ? people.filter((p) => ids.includes(p.id)) : personalOf(people)).map(outward);
+  // Fiches choisies (partage, code) : sans origin non plus ; le carnet entier (sauvegarde) garde le lien.
+  const exportList = (ids) => (ids ? people.filter((p) => ids.includes(p.id)).map((p) => withoutOrigin(outward(p))) : personalOf(people).map(outward));
 
   // Fiches de la rédaction lues dans l'enveloppe déchiffrée : { people: [...] }, chacune avec son identifiant `id`
   // (devient rid) et sa révision `rev`. Une fiche sans nom, sans identifiant ou en double est laissée de côté.
@@ -654,6 +655,7 @@ const Carnet = (() => {
     // en attente dans chrome.storage.local). Clé : tirée de `readPass` (phrase de lecture), sinon la clé gardée si la
     // rédaction, le sel et les réglages de l'enveloppe sont les mêmes ; sinon need-pass. Carnet verrouillé : locked, rien
     // n'est lu (la partie attend le déverrouillage). Mauvaise phrase : bad-pass, rien ne change, l'attente reste.
+    // Attente d'une autre rédaction que celle de redactionTrust : other-newsroom, l'attente est retirée.
     // Succès : tout l'ensemble « Rédaction » est remplacé (les fiches personnelles ne changent pas, sauf une version
     // personnelle dont la fiche d'origine a disparu, qui perd son lien), la clé de lecture est gardée dans
     // meta.redaction, l'attente est effacée ; links : les doublons à proposer au lien (redactionMatches).
@@ -661,6 +663,13 @@ const Carnet = (() => {
       if (pending === undefined || pending === null) pending = (await chrome.storage.local.get(REDACTION_PENDING_KEY))[REDACTION_PENDING_KEY];
       if (sess === null) return { ok: false, reason: "locked" };
       if (!pending || typeof pending !== "object" || typeof pending.newsroomId !== "string" || !pending.newsroomId) throw new Error("bad-envelope");
+      // Attente laissée par une autre rédaction (poste relié depuis à une autre) : retirée, jamais appliquée.
+      const trustNow = (await chrome.storage.local.get("redactionTrust")).redactionTrust;
+      if (trustNow && trustNow.newsroomId !== pending.newsroomId) {
+        const cur = (await chrome.storage.local.get(REDACTION_PENDING_KEY))[REDACTION_PENDING_KEY];
+        if (cur && cur.newsroomId === pending.newsroomId && cur.version === pending.version) await chrome.storage.local.remove(REDACTION_PENDING_KEY);
+        return { ok: false, reason: "other-newsroom" };
+      }
       const env = pending.envelope, newsroomId = pending.newsroomId;
       const { salt } = carnetEnvelopeParts(env); // forme vérifiée avant tout calcul ; bad-envelope sinon
       if (env.v !== 2) throw new Error("bad-envelope");
