@@ -96,7 +96,8 @@ const [EXT] = process.argv.slice(2);
   });
   check('usine : lien rouge éteint « Rétablir la configuration d’usine… », tout en bas, sans titre', fac.text === "Rétablir la configuration d'usine…" && fac.link && fac.last && fac.color && fac.prev !== 'H2', JSON.stringify(fac));
   const height = await p.evaluate(() => document.documentElement.scrollHeight);
-  check('options (carnet désactivé, popup 284 px) : moins d’un écran et trois quarts (≤ 1 020 px, Raccourcis empilés sous leur libellé)', height <= 1020, String(height));
+  // 1 020 px jusqu'à la case « Configuration de la rédaction » et sa ligne d'aide (+ 73 px).
+  check('options (carnet et rédaction désactivés, popup 284 px) : moins d’un écran et quatre cinquièmes (≤ 1 100 px, Raccourcis empilés sous leur libellé)', height <= 1100, String(height));
   await p.close();
 
   // EN

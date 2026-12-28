@@ -295,6 +295,29 @@
       </div>
     </div>
     <p id="backupMsg" class="status" role="status"></p>
+    <!-- Configuration de la rédaction (facultative, décochée par défaut) : popup-redaction.js -->
+    <label class="check-line redaction-on"><input type="checkbox" id="redactionOn" aria-describedby="redactionOnHelp"> <span data-i18n="opt.redaction.enable">Configuration de la rédaction</span> <span id="redactionSaved" class="saved" role="status"></span></label>
+    <p id="redactionKeep" class="status" role="status"></p>
+    <!-- Seulement tant que la case est décochée -->
+    <p id="redactionOnHelp" class="help" data-i18n="opt.redaction.help">Recevoir la configuration publiée par votre rédaction. Vous choisissez ce que vous appliquez.</p>
+    <div id="redactionBox" class="redaction-box" data-redaction hidden>
+      <p id="redactionState" class="help" data-redaction hidden></p>
+      <p id="redactionManualNote" class="help" data-redaction data-i18n="opt.redaction.manualNote" hidden>Importez à nouveau le fichier quand votre rédaction annonce une nouvelle version.</p>
+      <div class="redaction-actions">
+        <button type="button" id="redactionLink" class="secondary" data-redaction>Relier…</button>
+        <button type="button" id="redactionCheck" class="secondary" data-redaction data-i18n="opt.redaction.check" hidden>Vérifier maintenant</button>
+        <button type="button" id="redactionUnlink" class="secondary" data-redaction data-i18n="opt.redaction.unlink" hidden>Délier</button>
+      </div>
+      <div id="redactionConfirm" class="replace-box adding" role="alertdialog" aria-labelledby="redactionConfirmTitle" aria-describedby="redactionConfirmText" data-redaction hidden>
+        <p id="redactionConfirmTitle" class="replace-title"><span data-i18n="opt.redaction.confirm.title">Relier à la rédaction</span></p>
+        <p id="redactionConfirmText"></p>
+        <div class="replace-actions">
+          <button type="button" id="redactionConfirmOk" class="primary" data-i18n="opt.redaction.confirm.ok">C'est la bonne</button>
+          <button type="button" id="redactionConfirmCancel" class="secondary" data-i18n="backup.replace.cancel">Annuler</button>
+        </div>
+      </div>
+      <p id="redactionMsg" class="status" role="status" data-redaction></p>
+    </div>
 
     <h2 data-i18n="opt.agencies">Sites d'agences</h2>
     <form id="settingsForm" novalidate>
@@ -356,6 +379,7 @@
   <script src="popup-editor.js"></script>
   <script src="popup-folders.js"></script>
   <script src="popup-backup.js"></script>
+  <script src="popup-redaction.js"></script>
   <script src="popup-status.js"></script>
   <script src="popup-urls.js"></script>
   <script src="popup-rows.js"></script>

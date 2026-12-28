@@ -613,6 +613,11 @@ async function showSettings() {
   document.getElementById("carnetMsg").textContent = "";
   document.getElementById("carnetKeep").textContent = "";
   await renderCarnet(true);
+  // Configuration de la rédaction (popup-redaction.js) : confirmation laissée ouverte refermée, messages effacés.
+  redactionCloseConfirm(false);
+  document.getElementById("redactionMsg").textContent = "";
+  document.getElementById("redactionKeep").textContent = "";
+  await renderRedaction();
   renderOptionFields(await loadOptions());
   document.getElementById("restoreMsg").textContent = "";
   hideImportConfirm();

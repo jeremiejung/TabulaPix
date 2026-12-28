@@ -657,3 +657,9 @@ html.sel-editing #go { display: none; }
 .erase-word { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 8px; }
 .erase-word input { width: 100%; box-sizing: border-box; letter-spacing: .04em; }
 #carnetLockField select { display: block; width: 100%; margin-top: 3px; }
+
+/* Configuration de la rédaction (Options) : encart sous sa case, boutons empilés comme dans les boîtes. */
+.redaction-box { margin: 2px 0 8px; }
+.redaction-box > .help { margin-top: 0; }
+.redaction-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+#redactionFp { font: 600 12.5px ui-monospace, monospace; letter-spacing: .04em; white-space: nowrap; }
