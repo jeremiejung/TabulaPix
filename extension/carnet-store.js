@@ -13,6 +13,11 @@
  * Deux écrivains (deux onglets, les Options) : juste avant d'écrire, la file relit le stockage et
  * n'écrit que si l'enveloppe est encore celle que cette page a lue ou écrite en dernier ; sinon
  * rien n'est écrit (stale, ou erased si le carnet a été effacé) et le carnet se verrouille.
+ * Carnet de la rédaction : ses fiches vivent dans les mêmes données chiffrées, marquées source "redaction", avec leur
+ * identifiant d'origine (rid) et leur révision (rev) ; la clé de lecture est gardée dans les métadonnées chiffrées
+ * (meta.redaction). Elles sont en lecture seule, n'entrent dans aucun export ni aucune opération sur les fiches
+ * personnelles (imports, contacts), et une nouvelle version les remplace toutes. Une fiche personnelle qui porte
+ * `origin` (version personnelle ou fiche liée) masque la fiche de la rédaction dont elle vient.
  */
 
 const Carnet = (() => {
@@ -20,6 +25,7 @@ const Carnet = (() => {
   const SESSION_KEY = "carnetSessionKey"; // dans chrome.storage.session
   let savedAt = 0;
   let people = null;
+  let meta = null; // métadonnées chiffrées avec les fiches ({ redaction? }) ; null = verrouillé
   let timer = null;
   let gen = 0; // incrémenté à chaque lock() : une écriture lancée avant ne repeuple pas la mémoire
   let chain = Promise.resolve(); // file unique : toutes les écritures passent l'une après l'autre
@@ -87,6 +93,13 @@ const Carnet = (() => {
   // Fiche qui entre (formulaire, fichier, code) : longueurs plafonnées comme à l'import vCard, pour qu'aucune
   // entrée n'apporte un texte démesuré. Une fiche déjà enregistrée ("keep") n'est jamais rognée.
   const FIELD_MAX = { name: 200, email: 200, phone: 50, notes: 10000 };
+  // Origine d'une version personnelle (ou d'une fiche liée) : la rédaction, l'identifiant de sa fiche et la révision vue.
+  function cleanOrigin(o) {
+    if (!o || typeof o !== "object") return null;
+    const newsroom = str(o.newsroom).slice(0, 100), id = str(o.id);
+    if (!id || id.length > 100) return null;
+    return { newsroom, id, rev: Number.isInteger(o.rev) && o.rev >= 0 ? o.rev : 0 };
+  }
   function normalize(src, phones = "entry") {
     const s = src || {};
     const cap = phones === "entry" ? (v, n) => v.slice(0, FIELD_MAX[n]) : (v) => v;
@@ -95,6 +108,7 @@ const Carnet = (() => {
     const places = normPlaces(s);
     const main = places[0] || { city: "", country: "", lat: null, lon: null };
     const { website, links } = cleanLinks(s.website, s.links); // https seulement ; le reste est écarté
+    const origin = cleanOrigin(s.origin);
     return {
       id: str(s.id),
       firstName: cap(str(s.firstName), "name"),
@@ -111,13 +125,27 @@ const Carnet = (() => {
       website,
       links,
       notes: typeof s.notes === "string" ? cap(s.notes.trim(), "notes") : "",
+      ...(origin ? { origin } : {}),
     };
   }
   // Fiche lue dans le carnet enregistré : mise à la forme du jour en mémoire seulement (la prochaine
   // écriture l'enregistre). id, created et modified sont gardés tels quels ; une fiche illisible reste telle quelle.
+  // Fiche de la rédaction : source, rid et rev gardés (jamais d'origin).
   function migrate(raw) {
-    try { return { ...normalize(raw, "keep"), id: raw.id, created: raw.created, modified: raw.modified }; } catch { return raw; }
+    try {
+      const f = { ...normalize(raw, "keep"), id: raw.id, created: raw.created, modified: raw.modified };
+      if (!isRed(raw)) return f;
+      delete f.origin;
+      return { ...f, source: CARNET_REDACTION_SOURCE, rid: raw.rid, rev: raw.rev };
+    } catch { return raw; }
   }
+  const isRed = (p) => Boolean(p) && p.source === CARNET_REDACTION_SOURCE;
+  const personalOf = (list) => list.filter((p) => !isRed(p));
+  const redactionOf = (list) => list.filter(isRed);
+  const cleanMeta = (m) => (m && typeof m === "object" && !Array.isArray(m) ? m : {});
+  const withoutOrigin = (p) => { const { origin: _o, ...rest } = p; return rest; };
+  // Fiche qui sort du carnet (export, partage d'une fiche choisie) : sans les marques internes de la rédaction.
+  const outward = (p) => { const { source: _s, rid: _r, rev: _v, redaction: _x, ...rest } = p; return rest; };
 
   function arm() {
     lastActivity = Date.now();
@@ -155,7 +183,14 @@ const Carnet = (() => {
     const raw = await carnetArgon2Raw(pass, salt, kdf);
     return { key: await carnetImportKey(raw), raw, salt, kdf };
   }
-  const seal = (data, s) => sealCarnetWithKey(data, s.key, s.salt, s.kdf);
+  // L'enveloppe d'un carnet qui contient la rédaction (fiches ou clé de lecture) porte redaction: true, seule chose dite
+  // en clair : l'export de configuration sait qu'il doit la déchiffrer pour les retirer (carnetExportEnvelope, shared.js).
+  async function seal(data, s) {
+    const env = await sealCarnetWithKey(data, s.key, s.salt, s.kdf);
+    if ((Array.isArray(data.people) && data.people.some(isRed)) || (data.meta && data.meta.redaction)) env.redaction = true;
+    return env;
+  }
+  const sealData = (list, m, s) => seal(m && Object.keys(m).length ? { people: list, meta: m } : { people: list }, s);
   async function readEnvelope() {
     const data = await chrome.storage.local.get(CARNET_KEY);
     return data[CARNET_KEY] || null;
@@ -193,11 +228,15 @@ const Carnet = (() => {
     if (!data || !Array.isArray(data.people)) throw new Error("bad-envelope");
     return data.people;
   }
-  const openPeople = async (env, pass) => (await openList(env, pass)).map(migrate);
-  async function openPeopleKey(env, s) {
+  async function openData(env, pass) {
+    const data = await openCarnet(env, pass);
+    if (!data || !Array.isArray(data.people)) throw new Error("bad-envelope");
+    return { people: data.people.map(migrate), meta: cleanMeta(data.meta) };
+  }
+  async function openDataKey(env, s) {
     const data = await openCarnetWithKey(env, s.key);
     if (!data || !Array.isArray(data.people)) throw new Error("bad-envelope");
-    return data.people.map(migrate);
+    return { people: data.people.map(migrate), meta: cleanMeta(data.meta) };
   }
   // Migration v1 → v2 : seulement si le carnet est toujours ouvert dans la même session et inchangé ailleurs (guard).
   // Re-scelle le contenu déchiffré tel quel (`raw`), pas la liste mise à la forme du jour : déverrouiller seul ne
@@ -212,7 +251,7 @@ const Carnet = (() => {
   }
 
   // Modification validée : exécutée dans la file, à partir de la liste à jour.
-  // `fn(base)` renvoie { next, result }. L'écriture a lieu même si le verrou d'inactivité est
+  // `fn(base, baseMeta)` renvoie { next, result, meta? } (meta absent : inchangées ; next === base sans meta : rien à écrire). L'écriture a lieu même si le verrou d'inactivité est
   // tombé entre-temps, mais seulement si le carnet enregistré n'a pas changé ailleurs (guard) ;
   // la mémoire n'est mise à jour que si rien n'a verrouillé.
   function mutate(fn) {
@@ -222,19 +261,22 @@ const Carnet = (() => {
       const sameSession = gen === myGen && sess !== null;
       const s = sameSession ? sess : mySess;
       const expect = known;
-      let base;
-      if (sameSession && people) base = people;
+      let base, baseMeta;
+      if (sameSession && people) { base = people; baseMeta = meta; }
       else {
         const env = await readEnvelope();
         if (!env) throw new Error("erased");
         if (dataOf(env) !== expect) { api.lock(); throw new Error("stale"); }
-        base = await openPeopleKey(env, s);
+        ({ people: base, meta: baseMeta } = await openDataKey(env, s));
       }
-      const { next, result } = fn(base);
-      const env = await seal({ people: next }, s);
+      const out = fn(base, baseMeta);
+      const { next, result } = out;
+      const nextMeta = out.meta || baseMeta;
+      if (next === base && nextMeta === baseMeta) return result;
+      const env = await sealData(next, nextMeta, s);
       await guard(expect);
       await write(env);
-      if (gen === myGen && sess !== null) { people = next; arm(); }
+      if (gen === myGen && sess !== null) { people = next; meta = nextMeta; arm(); }
       return result;
     });
   }
@@ -252,7 +294,7 @@ const Carnet = (() => {
       try { f = normalize(raw); } catch { throw new Error("bad-envelope"); }
       const modified = ts(raw.modified, 0);
       let id = f.id;
-      if (!id || seen.has(id)) id = newPersonId();
+      if (!id || seen.has(id) || id.startsWith("r-")) id = newPersonId(); // « r- » : réservé aux fiches de la rédaction
       seen.add(id);
       return { ...f, id, created: ts(raw.created, modified), modified };
     });
@@ -321,6 +363,35 @@ const Carnet = (() => {
     return list.map((raw) => { const f = normalize(raw); return { ...f, id: "" }; });
   };
 
+  // Fiches d'un export : tout le carnet (ids null) = les fiches personnelles seules ; des fiches choisies : celles-là
+  // (une fiche de la rédaction choisie se partage), sans les marques internes.
+  const exportList = (ids) => (ids ? people.filter((p) => ids.includes(p.id)) : personalOf(people)).map(outward);
+
+  // Fiches de la rédaction lues dans l'enveloppe déchiffrée : { people: [...] }, chacune avec son identifiant `id`
+  // (devient rid) et sa révision `rev`. Une fiche sans nom, sans identifiant ou en double est laissée de côté.
+  function readRedactionEntries(data) {
+    const list = data && Array.isArray(data.people) ? data.people : null;
+    if (!list) throw new Error("bad-envelope");
+    const out = [], seen = new Set();
+    for (const raw of list) {
+      if (!raw || typeof raw !== "object") continue;
+      const rid = str(raw.id);
+      if (!rid || rid.length > 100 || seen.has(rid)) continue;
+      let f;
+      try { f = normalize(raw); } catch { continue; }
+      delete f.origin;
+      seen.add(rid);
+      const modified = ts(raw.modified, 0);
+      out.push({ ...f, id: "r-" + rid, created: ts(raw.created, modified), modified, source: CARNET_REDACTION_SOURCE, rid, rev: Number.isInteger(raw.rev) && raw.rev >= 0 ? raw.rev : 0 });
+    }
+    return out;
+  }
+  const REDACTION_PENDING_KEY = "redactionPendingCarnet"; // écrit par popup-redaction.js (partie Carnet cochée)
+  const findRed = (list, rid) => list.find((p) => isRed(p) && p.rid === rid);
+  const findPersonal = (list, id) => list.find((p) => !isRed(p) && p.id === id);
+  // rid des fiches de la rédaction masquées par une fiche personnelle (version personnelle ou fiche liée).
+  const maskedRids = (list) => new Set(list.filter((p) => !isRed(p) && p.origin).map((p) => p.origin.id));
+
   const api = {
     LOCK_MS: CARNET_LOCK_DEFAULT * 60 * 1000, // réglable (carnetLockMinutes) : setLockMinutes ; 0 = jamais par inactivité
 
@@ -344,7 +415,7 @@ const Carnet = (() => {
       requireUnlocked();
       return enqueue(async () => {
         requireUnlocked();
-        const env = await seal({ people: people.filter((p) => !ids || ids.includes(p.id)).map((p) => ({ ...p })) }, sess);
+        const env = await seal({ people: exportList(ids) }, sess);
         return { kind: CARNET_FILE_KIND, ...env };
       });
     },
@@ -354,7 +425,7 @@ const Carnet = (() => {
       requireUnlocked();
       return enqueue(async () => {
         requireUnlocked();
-        const env = await sealCarnet({ people: people.filter((p) => !ids || ids.includes(p.id)).map((p) => ({ ...p })) }, filePass);
+        const env = await sealCarnet({ people: exportList(ids) }, filePass);
         return { kind: CARNET_FILE_KIND, ...env };
       });
     },
@@ -369,19 +440,20 @@ const Carnet = (() => {
         requireUnlocked();
         const incoming = await openShared(env, filePass);
         requireUnlocked();
-        const { added, updated, unchanged } = mergeAdd(people, incoming);
+        const mine = personalOf(people); // les fiches de la rédaction ne sont ni rapprochées ni retirées
+        const { added, updated, unchanged } = mergeAdd(mine, incoming);
         const match = new Map(), rest = []; // rang local → fiche du fichier
         for (const p of incoming) {
-          const i = people.findIndex((x) => x.id === p.id);
+          const i = mine.findIndex((x) => x.id === p.id);
           if (i >= 0 && !match.has(i)) match.set(i, p); else rest.push(p);
         }
         let brought = 0;
         for (const p of rest) {
-          const i = findDuplicate(people, p);
+          const i = findDuplicate(mine, p);
           if (i >= 0 && !match.has(i)) match.set(i, p); else brought++;
         }
-        const lost = people.filter((_, i) => !match.has(i)).map((p) => ({ ...p }));
-        const reverted = people.filter((p, i) => match.has(i) && !sameFields(p, match.get(i))).map((p) => ({ ...p }));
+        const lost = mine.filter((_, i) => !match.has(i)).map((p) => ({ ...p }));
+        const reverted = mine.filter((p, i) => match.has(i) && !sameFields(p, match.get(i))).map((p) => ({ ...p }));
         return { added, updated, unchanged, removed: lost.length, lost, reverted, brought, total: incoming.length };
       });
     },
@@ -392,7 +464,8 @@ const Carnet = (() => {
       if (mode !== "add" && mode !== "replace") throw new Error("bad-mode");
       requireUnlocked();
       const incoming = await openShared(env, filePass);
-      return mutate((base) => ({ next: mode === "replace" ? incoming : mergeAdd(base, incoming).next, result: undefined }));
+      // Les fiches de la rédaction restent, dans les deux cas (même « Remplacer »).
+      return mutate((base) => ({ next: [...(mode === "replace" ? incoming : mergeAdd(personalOf(base), incoming).next), ...redactionOf(base)], result: undefined }));
     },
 
     // Aperçu d'un import de contacts : ce qui serait ajouté, ce qui est déjà présent. N'écrit rien.
@@ -401,7 +474,7 @@ const Carnet = (() => {
       const incoming = normalizeContacts(list);
       return enqueue(async () => {
         requireUnlocked();
-        const { added, duplicates, inFile } = splitContacts(people, incoming);
+        const { added, duplicates, inFile } = splitContacts(personalOf(people), incoming);
         return { added: added.map((p) => ({ ...p })), duplicates: duplicates.map((p) => ({ ...p })), inFile };
       });
     },
@@ -412,7 +485,7 @@ const Carnet = (() => {
       requireUnlocked();
       const incoming = normalizeContacts(list);
       return mutate((base) => {
-        const { added, duplicates } = splitContacts(base, incoming);
+        const { added, duplicates } = splitContacts(personalOf(base), incoming);
         const now = Date.now();
         const ids = new Set(base.map((p) => p.id));
         const fresh = added.map((p) => {
@@ -434,6 +507,7 @@ const Carnet = (() => {
         await write(env);
         sess = s;
         people = [];
+        meta = {};
         arm();
         saveSession(true);
       });
@@ -454,6 +528,7 @@ const Carnet = (() => {
         if (!raw || !Array.isArray(raw.people)) throw new Error("bad-envelope");
         sess = s;
         people = raw.people.map(migrate); // fiches mises à la forme du jour en mémoire seulement
+        meta = cleanMeta(raw.meta);
         known = dataOf(env);
         arm();
         saveSession(true);
@@ -470,6 +545,7 @@ const Carnet = (() => {
       timer = null;
       sess = null;
       people = null;
+      meta = null;
       if (!keepSession) clearSession();
     },
 
@@ -490,9 +566,9 @@ const Carnet = (() => {
           const raw = base64ToBytes(st.k);
           if (raw.length !== 32) throw new Error("bad");
           const s = { key: await carnetImportKey(raw), raw, salt: base64ToBytes(st.salt), kdf: { m: st.m, t: st.t, p: st.p } };
-          const list = await openPeopleKey(env, s);
+          const d = await openDataKey(env, s);
           if (sess !== null) return true;
-          sess = s; people = list; known = dataOf(env);
+          sess = s; people = d.people; meta = d.meta; known = dataOf(env);
           arm();
           saveSession(true);
           return true;
@@ -500,22 +576,28 @@ const Carnet = (() => {
       });
     },
 
+    // Une ligne par photographe : une fiche de la rédaction masquée par une fiche personnelle (origin.id = son rid)
+    // n'y est pas. Les fiches de la rédaction portent redaction: true ; les versions personnelles et fiches liées, origin.
     list() {
       requireUnlocked();
-      return people.map((p) => ({ ...p }));
+      const masked = maskedRids(people);
+      return people.filter((p) => !(isRed(p) && masked.has(p.rid))).map((p) => (isRed(p) ? { ...p, redaction: true } : { ...p }));
     },
 
     async save(input) {
       const f = normalize(input);
       return mutate((base) => {
         const prev = f.id ? base.find((p) => p.id === f.id) : null;
+        if (isRed(prev)) throw new Error("read-only"); // fiche de la rédaction : copyFromRedaction d'abord
         const now = Date.now();
         const person = {
-          ...f,
+          ...withoutOrigin(f),
           id: prev ? prev.id : (f.id || newPersonId()),
           created: prev ? prev.created : now,
           modified: prev ? Math.max(now, prev.modified + 1) : now,
         };
+        const origin = prev ? prev.origin : f.origin; // le formulaire ne la connaît pas : celle de la fiche reste
+        if (origin) person.origin = origin;
         const next = prev ? base.map((p) => (p.id === prev.id ? person : p)) : [...base, person];
         return { next, result: { ...person } };
       });
@@ -525,6 +607,7 @@ const Carnet = (() => {
       return mutate((base) => {
         const found = base.find((p) => p.id === id);
         if (!found) throw new Error("not-found");
+        if (isRed(found)) throw new Error("read-only");
         return { next: base.filter((p) => p.id !== id), result: { ...found } };
       });
     },
@@ -534,7 +617,10 @@ const Carnet = (() => {
       if (!f.id) throw new Error("bad-person");
       const now = Date.now();
       const full = { ...f, created: ts(person.created, now), modified: ts(person.modified, now) };
-      return mutate((base) => ({ next: [...base.filter((p) => p.id !== full.id), full], result: undefined }));
+      return mutate((base) => {
+        if (isRed(base.find((p) => p.id === full.id))) throw new Error("read-only");
+        return { next: [...base.filter((p) => p.id !== full.id), full], result: undefined };
+      });
     },
 
     // Carnet ouvert : la phrase change sur l'enveloppe que la page connaît, sinon stale.
@@ -545,12 +631,12 @@ const Carnet = (() => {
         if (!env) throw new Error(sess !== null || known !== null ? "erased" : "bad-envelope");
         const open = gen === myGen && sess !== null;
         if (open && dataOf(env) !== known) { api.lock(); throw new Error("stale"); }
-        const list = await openPeople(env, oldP);
+        const d = await openData(env, oldP);
         const ns = await newSession(newP);
-        const sealed = await seal({ people: list }, ns);
+        const sealed = await sealData(d.people, d.meta, ns); // la clé de lecture de la rédaction reste (elle ne dépend pas de cette phrase)
         await guard(dataOf(env));
         await write(sealed);
-        if (gen === myGen && sess !== null) { sess = ns; people = list; arm(); saveSession(true); } // la nouvelle clé gardée à la place
+        if (gen === myGen && sess !== null) { sess = ns; people = d.people; meta = d.meta; arm(); saveSession(true); } // la nouvelle clé gardée à la place
       });
     },
 
@@ -559,6 +645,159 @@ const Carnet = (() => {
         await chrome.storage.local.remove(CARNET_KEY);
         known = null;
         api.lock();
+      });
+    },
+
+    /* ---------- Carnet de la rédaction ---------- */
+
+    // Applique la partie Carnet d'un fichier de rédaction (`pending` : { newsroomId, version, envelope } ; absent : celle
+    // en attente dans chrome.storage.local). Clé : tirée de `readPass` (phrase de lecture), sinon la clé gardée si la
+    // rédaction, le sel et les réglages de l'enveloppe sont les mêmes ; sinon need-pass. Carnet verrouillé : locked, rien
+    // n'est lu (la partie attend le déverrouillage). Mauvaise phrase : bad-pass, rien ne change, l'attente reste.
+    // Succès : tout l'ensemble « Rédaction » est remplacé (les fiches personnelles ne changent pas, sauf une version
+    // personnelle dont la fiche d'origine a disparu, qui perd son lien), la clé de lecture est gardée dans
+    // meta.redaction, l'attente est effacée ; links : les doublons à proposer au lien (redactionMatches).
+    async applyRedaction(pending, readPass) {
+      if (pending === undefined || pending === null) pending = (await chrome.storage.local.get(REDACTION_PENDING_KEY))[REDACTION_PENDING_KEY];
+      if (sess === null) return { ok: false, reason: "locked" };
+      if (!pending || typeof pending !== "object" || typeof pending.newsroomId !== "string" || !pending.newsroomId) throw new Error("bad-envelope");
+      const env = pending.envelope, newsroomId = pending.newsroomId;
+      const { salt } = carnetEnvelopeParts(env); // forme vérifiée avant tout calcul ; bad-envelope sinon
+      if (env.v !== 2) throw new Error("bad-envelope");
+      const kdf = { m: env.kdf.m, t: env.kdf.t, p: env.kdf.p };
+      const kept = meta && meta.redaction;
+      const typed = typeof readPass === "string" && readPass !== "";
+      let raw;
+      if (typed) raw = await carnetArgon2Raw(readPass, salt, kdf);
+      else if (kept && kept.newsroomId === newsroomId && kept.salt === env.kdf.salt && kept.kdf && kept.kdf.m === kdf.m && kept.kdf.t === kdf.t && kept.kdf.p === kdf.p && typeof kept.keyRaw === "string") raw = base64ToBytes(kept.keyRaw);
+      else return { ok: false, reason: "need-pass" };
+      let data;
+      try { data = await openCarnetWithKey(env, await carnetImportKey(raw)); } catch (e) {
+        if (e && e.message === "bad-passphrase") return { ok: false, reason: typed ? "bad-pass" : "need-pass" };
+        throw e;
+      }
+      const entries = readRedactionEntries(data);
+      const keyRaw = bytesToBase64(raw);
+      raw.fill(0);
+      let counts;
+      try {
+        counts = await mutate((base, m) => {
+          const old = new Map(redactionOf(base).map((p) => [p.rid, p]));
+          const rids = new Set(entries.map((e) => e.rid));
+          let added = 0, updated = 0;
+          for (const e of entries) {
+            const o = old.get(e.rid);
+            if (!o) added++; else if (o.rev !== e.rev || !sameFields(o, e)) updated++;
+          }
+          const removed = [...old.keys()].filter((r) => !rids.has(r)).length;
+          // Fiche d'origine retirée (ou autre rédaction) : la version personnelle reste, sans lien.
+          const mine = personalOf(base).map((p) => (p.origin && (!rids.has(p.origin.id) || p.origin.newsroom !== newsroomId) ? withoutOrigin(p) : p));
+          const prev = m.redaction && m.redaction.newsroomId === newsroomId ? m.redaction : null;
+          const dismissed = (prev && Array.isArray(prev.dismissed) ? prev.dismissed : []).filter((d) => d && rids.has(d.rid) && mine.some((p) => p.id === d.personalId));
+          const redaction = { newsroomId, salt: env.kdf.salt, kdf, keyRaw, dismissed };
+          return { next: [...mine, ...entries], meta: { ...m, redaction }, result: { added, updated, removed } };
+        });
+      } catch (e) {
+        if (e && e.message === "locked") return { ok: false, reason: "locked" };
+        throw e;
+      }
+      // L'attente appliquée est effacée (pas une version arrivée entre-temps).
+      const cur = (await chrome.storage.local.get(REDACTION_PENDING_KEY))[REDACTION_PENDING_KEY];
+      if (cur && cur.newsroomId === newsroomId && cur.version === pending.version) await chrome.storage.local.remove(REDACTION_PENDING_KEY);
+      return { ok: true, ...counts, links: sess !== null ? api.redactionMatches() : [] };
+    },
+
+    // Modifier une fiche de la rédaction : sa version personnelle, qui retient origin { newsroom, id, rev } et la masque.
+    // Une version existe déjà : elle est rendue telle quelle.
+    copyFromRedaction(rid) {
+      return mutate((base, m) => {
+        const r = findRed(base, rid);
+        if (!r) throw new Error("not-found");
+        const mineAlready = base.find((p) => !isRed(p) && p.origin && p.origin.id === rid);
+        if (mineAlready) return { next: base, result: { ...mineAlready } };
+        const ids = new Set(base.map((p) => p.id));
+        let id;
+        do id = newPersonId(); while (ids.has(id));
+        const now = Date.now();
+        const person = { ...outward(r), id, created: now, modified: now, origin: { newsroom: m.redaction ? m.redaction.newsroomId : "", id: rid, rev: r.rev } };
+        return { next: [...base, person], result: { ...person } };
+      });
+    },
+
+    // Versions personnelles (ou fiches liées) dont la fiche de la rédaction a une révision plus récente.
+    redactionUpdates() {
+      requireUnlocked();
+      const out = [];
+      for (const p of personalOf(people)) {
+        const r = p.origin && findRed(people, p.origin.id);
+        if (r && r.rev > p.origin.rev) out.push({ personalId: p.id, rid: r.rid, rev: r.rev });
+      }
+      return out;
+    },
+
+    // Reprendre la fiche de la rédaction : la version personnelle est retirée, la fiche de la rédaction revient.
+    takeRedaction(personalId) {
+      return mutate((base) => {
+        const p = findPersonal(base, personalId);
+        if (!p || !p.origin || !findRed(base, p.origin.id)) throw new Error("not-found");
+        return { next: base.filter((x) => x !== p), result: undefined };
+      });
+    },
+
+    // Garder la sienne : la révision vue suit celle de la rédaction, rien d'autre ne change.
+    keepMine(personalId) {
+      return mutate((base) => {
+        const p = findPersonal(base, personalId);
+        const r = p && p.origin && findRed(base, p.origin.id);
+        if (!r) throw new Error("not-found");
+        return { next: base.map((x) => (x === p ? { ...p, origin: { ...p.origin, rev: r.rev } } : x)), result: undefined };
+      });
+    },
+
+    // Doublons à proposer au lien : une fiche de la rédaction visible et une fiche personnelle sans origine qui décrivent
+    // la même personne (carnetSamePerson, carnet-fields.js), hors liens refusés. diffs : les champs qui diffèrent.
+    redactionMatches() {
+      requireUnlocked();
+      const masked = maskedRids(people);
+      const dismissed = new Set((meta.redaction && Array.isArray(meta.redaction.dismissed) ? meta.redaction.dismissed : []).map((d) => d.personalId + "\n" + d.rid));
+      const mine = personalOf(people).filter((p) => !p.origin);
+      const out = [];
+      for (const r of redactionOf(people)) {
+        if (masked.has(r.rid)) continue;
+        for (const p of mine) {
+          if (dismissed.has(p.id + "\n" + r.rid)) continue;
+          const diffs = carnetSamePerson(p, r);
+          if (diffs) out.push({ personalId: p.id, rid: r.rid, diffs });
+        }
+      }
+      return out;
+    },
+
+    // Lier : la fiche personnelle reste, avec origin (comme une version personnelle) ; celle de la rédaction est masquée.
+    link(personalId, rid) {
+      return mutate((base, m) => {
+        const p = findPersonal(base, personalId), r = findRed(base, rid);
+        if (!p || !r) throw new Error("not-found");
+        const origin = { newsroom: m.redaction ? m.redaction.newsroomId : "", id: rid, rev: r.rev };
+        return { next: base.map((x) => (x === p ? { ...p, origin } : x)), result: undefined };
+      });
+    },
+
+    // Refuser le lien : les deux lignes restent, le refus est retenu (meta.redaction.dismissed) pour ne plus le proposer.
+    dismissLink(personalId, rid) {
+      return mutate((base, m) => {
+        if (!m.redaction || !findPersonal(base, personalId) || !findRed(base, rid)) throw new Error("not-found");
+        const list = Array.isArray(m.redaction.dismissed) ? m.redaction.dismissed : [];
+        if (list.some((d) => d.personalId === personalId && d.rid === rid)) return { next: base, result: undefined };
+        return { next: base, meta: { ...m, redaction: { ...m.redaction, dismissed: [...list, { personalId, rid }] } }, result: undefined };
+      });
+    },
+
+    // « Retirer les fiches de la rédaction » : l'ensemble et la clé de lecture ; les versions personnelles restent, sans lien.
+    removeRedaction() {
+      return mutate((base, m) => {
+        const { redaction: _r, ...rest } = m;
+        return { next: personalOf(base).map((p) => (p.origin ? withoutOrigin(p) : p)), meta: rest, result: undefined };
       });
     },
 

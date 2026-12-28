@@ -702,6 +702,34 @@ function cleanCarnetEnvelope(env) {
     : { name: "Argon2id", m: env.kdf.m, t: env.kdf.t, p: env.kdf.p, salt: env.kdf.salt };
   return { v: env.v, kdf, cipher: { name: "AES-GCM", iv: env.cipher.iv }, data: env.data };
 }
+// Carnet de la rédaction : ses fiches (source "redaction") et la clé de lecture (meta) vivent dans les données
+// chiffrées du carnet, mais ne partent jamais dans un export ou une sauvegarde. Le carnet qui en contient porte
+// `redaction: true` dans son enveloppe enregistrée (rien d'autre n'est dit en clair) : l'export sait alors qu'il doit
+// la déchiffrer pour les retirer.
+const CARNET_REDACTION_SOURCE = "redaction";
+// Contenu déchiffré du carnet → ce qui peut en sortir : les fiches personnelles seules, sans métadonnées.
+function carnetPersonalOnly(data) {
+  const people = data && Array.isArray(data.people) ? data.people : [];
+  return { people: people.filter((p) => !(p && p.source === CARNET_REDACTION_SOURCE)) };
+}
+// Enveloppe enregistrée → enveloppe exportable, qui s'ouvre toujours avec la phrase du carnet (même sel, même clé,
+// iv neuf). Sans fiches de la rédaction : telle quelle. Sinon déchiffrée en mémoire avec la clé de la session du carnet
+// ouvert (chrome.storage.session) et re-scellée sans elles ; carnet verrouillé : Error("carnet-locked"), rien n'est exporté.
+async function carnetExportEnvelope(env) {
+  if (!env || env.redaction !== true) return env;
+  let st = null;
+  try { st = (await chrome.storage.session.get("carnetSessionKey")).carnetSessionKey; } catch (_) { st = null; }
+  if (!st || !(st.exp > Date.now()) || env.v !== 2 || !env.kdf || env.kdf.salt !== st.salt || env.kdf.m !== st.m || env.kdf.t !== st.t || env.kdf.p !== st.p) throw new Error("carnet-locked");
+  const raw = base64ToBytes(st.k);
+  let key;
+  try { key = await crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]); } catch (_) { throw new Error("carnet-locked"); } finally { raw.fill(0); }
+  const { iv, data } = carnetEnvelopeParts(env);
+  let plain;
+  try { plain = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data))); } catch (_) { throw new Error("carnet-locked"); }
+  const iv2 = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv2 }, key, new TextEncoder().encode(JSON.stringify(carnetPersonalOnly(plain)))));
+  return { v: 2, kdf: { name: "Argon2id", m: env.kdf.m, t: env.kdf.t, p: env.kdf.p, salt: env.kdf.salt }, cipher: { name: "AES-GCM", iv: bytesToBase64(iv2) }, data: bytesToBase64(cipher) };
+}
 // Fichier exporté depuis la page du carnet (kind "tabulapix-carnet") : importable aussi par les Options, comme un
 // fichier de configuration qui ne contiendrait que le carnet. L'enveloppe est gardée telle quelle : elle s'ouvre avec
 // la phrase de ce fichier. Le serveur de cartes d'ici ne change pas (tiles: undefined), le carnet est activé.
@@ -833,8 +861,9 @@ async function buildConfigExport(parts = [...EXPORT_PARTS, CARNET_PART], { carne
   file.agencies = agencies;
   if (want.has("selections")) file.selections = cleanSelections(data[SELECTIONS_KEY], kept);
   file.removedBuiltins = want.has("agencies") ? AGENCIES.filter((a) => removed.has(a.id)).map((a) => a.id) : [];
-  // Carnet : l'enveloppe chiffrée (telle qu'enregistrée, ou re-scellée), jamais les fiches en clair ni la phrase secrète.
-  const envelope = parts.includes(CARNET_PART) ? cleanCarnetEnvelope(carnetEnvelope || data[CARNET_KEY]) : null;
+  // Carnet : l'enveloppe chiffrée (telle qu'enregistrée, ou re-scellée), jamais les fiches en clair ni la phrase secrète,
+  // ni les fiches de la rédaction (carnetExportEnvelope ; carnet verrouillé qui en contient : Error("carnet-locked")).
+  const envelope = parts.includes(CARNET_PART) ? cleanCarnetEnvelope(carnetEnvelope || await carnetExportEnvelope(data[CARNET_KEY])) : null;
   if (envelope) {
     file.contains.push(CARNET_PART);
     file.carnet = { envelope, enabled: data[CARNET_ON_KEY] === true, ...(typeof data[CARNET_TILES_KEY] === "string" && data[CARNET_TILES_KEY] ? { tiles: data[CARNET_TILES_KEY] } : {}), lockMinutes: carnetLockMinutes(data[CARNET_LOCK_KEY]), unit: carnetUnit(data[CARNET_UNIT_KEY]) };
@@ -1544,7 +1573,7 @@ async function decodeCode(re, text, { max, min = 0 }) {
 // Code d'une ou plusieurs agences (agencyIds), ou d'un dossier et de ses agences
 // visibles (folderId). Renvoie { code, agencies, name } ou null (rien à partager).
 async function buildShareCode({ agencyIds, folderId }) {
-  const cfg = await buildConfigExport();
+  const cfg = await buildConfigExport(EXPORT_PARTS); // les agences et les dossiers seulement : jamais le carnet
   let folders = [], agencies;
   if (folderId) {
     const f = cfg.folders.find((x) => x.id === folderId);

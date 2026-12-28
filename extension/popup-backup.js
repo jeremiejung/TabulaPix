@@ -31,6 +31,16 @@ async function exportConfig(parts = [...EXPORT_PARTS, CARNET_PART], carnetEnvelo
   downloadFile(name, JSON.stringify(config, null, 2) + "\n", "application/json");
   return name;
 }
+// « Exporter d'abord » (import, configuration d'usine) : tout, carnet compris. Carnet verrouillé qui contient les fiches
+// de la rédaction (elles n'en sortent pas, il faut l'ouvrir pour les retirer) : dit, aucun fichier.
+async function exportAllFirst(msgEl) {
+  let file;
+  try { file = await exportConfig(); } catch (err) {
+    if (err && err.message === "carnet-locked") return flash(t("backup.err.carnetLocked"), msgEl, "err");
+    throw err;
+  }
+  flash(t("backup.exported", { file }), msgEl, "ok");
+}
 // « Exporter » : on choisit d'abord ce qu'on met dans le fichier (dernier choix gardé).
 const exportBox = $id("exportBox");
 const exportBoxes = () => [...exportBox.querySelectorAll('input[type="checkbox"]')].filter((b) => !b.closest(".import-part").hidden); // la ligne du carnet, sans carnet, ne compte pas
@@ -127,7 +137,7 @@ async function resealedCarnet(pass, current) {
   if (!key && !current) throw new Error("locked");
   const data = key ? await openCarnetWithKey(env, key) : await openCarnet(env, current);
   if (!data || !Array.isArray(data.people)) throw new Error("bad-envelope");
-  return cleanCarnetEnvelope(await sealCarnet(data, pass));
+  return cleanCarnetEnvelope(await sealCarnet(carnetPersonalOnly(data), pass)); // sans les fiches de la rédaction
 }
 async function exportWithCarnet(parts) {
   const env = (await chrome.storage.local.get(CARNET_KEY))[CARNET_KEY];
@@ -145,7 +155,10 @@ async function exportWithCarnet(parts) {
           return { error: t(code === "kdf-failed" ? "carnet.err.kdf" : code === "bad-envelope" ? "carnet.err.badEnvelope" : "carnet.err.export") };
         }
       }
-      file = await exportConfig(parts, envelope);
+      try { file = await exportConfig(parts, envelope); } catch (err) {
+        if (err && err.message === "carnet-locked") return { error: t("backup.err.carnetLocked") };
+        throw err;
+      }
     },
     onClose: () => {
       if (!file) return; // Annuler : la boîte du choix reste ouverte
@@ -474,9 +487,7 @@ async function showImportConfirm(result, { focus = true } = {}) {
 }
 for (const r of importConfirm.querySelectorAll('input[name="importMode"]')) r.addEventListener("change", renderImportChoice);
 $id("importCarnetPart").addEventListener("change", renderImportChoice);
-$id("importExport").addEventListener("click", async () => {
-  flash(t("backup.exported", { file: await exportConfig() }), $id("importExportMsg"), "ok");
-});
+$id("importExport").addEventListener("click", () => exportAllFirst($id("importExportMsg")));
 // La boîte vit dans les options ; pour un code collé dans l'éditeur, elle y est déplacée le temps du choix.
 const importHome = { parent: importConfirm.parentElement, next: importConfirm.nextSibling };
 let importOrigin = "settings"; // "settings" | "editor"
@@ -666,9 +677,7 @@ $id("importOk").addEventListener("click", () => {
 });
 $id("importCarnetGo").addEventListener("click", () => runImport());
 $id("importCarnetBack").addEventListener("click", () => { showCarnetStep(false); $id("importOk").focus(); });
-$id("importCarnetExport").addEventListener("click", async () => {
-  flash(t("backup.exported", { file: await exportConfig() }), $id("importExportMsg"), "ok");
-});
+$id("importCarnetExport").addEventListener("click", () => exportAllFirst($id("importExportMsg")));
 async function runImport() {
   if (!pendingImport || !importChoice || (!importChoice.parts.length && !importChoice.carnet)) return;
   const result = pendingImport, choice = importChoice, origin = importOrigin;
@@ -808,9 +817,7 @@ $id("factoryBtn").addEventListener("click", async () => {
 });
 $id("factoryCancel").addEventListener("click", closeFactory);
 factoryBox.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); closeFactory(); } });
-$id("factoryExport").addEventListener("click", async () => {
-  flash(t("backup.exported", { file: await exportConfig() }), $id("factoryMsg"), "ok");
-});
+$id("factoryExport").addEventListener("click", () => exportAllFirst($id("factoryMsg")));
 $id("factoryOk").addEventListener("click", async () => {
   // Un carnet créé depuis l'ouverture de la boîte (autre onglet) : le mot est demandé avant d'effacer.
   if ($id("factoryWordLine").hidden && (await chrome.storage.local.get(CARNET_KEY))[CARNET_KEY] !== undefined) {

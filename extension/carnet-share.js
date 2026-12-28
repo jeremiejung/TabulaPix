@@ -55,9 +55,14 @@ let shareIds = null;    // fiches de la fenêtre « Partager »
 let exportIds = null;   // fiches de l'export chiffré ; null : tout le carnet
 let shareOpener = null; // bouton qui a ouvert la fenêtre
 
+// Plusieurs fiches (sélection, « tout partager ») : sans les fiches de la rédaction, qui viennent du fichier de
+// rédaction et s'y reprennent. Une seule fiche choisie se partage, qu'elle soit de la rédaction ou non.
+const shareableIds = (ids) => (ids && ids.length > 1 ? ids.filter((id) => !people.some((p) => p.id === id && p.redaction)) : ids);
+
 // Un clic : le code en clair des fiches `ids`, dans le presse-papiers (jamais affiché).
 let sharing = false;
 async function shareNow(ids) {
+  ids = shareableIds(ids);
   if (!Carnet.isUnlocked() || !ids.length || sharing) return;
   sharing = true;
   try {
@@ -146,6 +151,7 @@ function pickShareMenu(what) {
 
 // Fenêtre « Partager » : code chiffré (step "code") ou fiche contact (step "vcf").
 function openShare(ids, opener, step) {
+  ids = shareableIds(ids);
   if (!Carnet.isUnlocked() || !ids.length) return;
   shareIds = ids; shareOpener = opener;
   $("shTitle").textContent = t(step === "code" ? "carnet.share.shTitle.code" : "carnet.share.shTitle.vcf");
@@ -162,7 +168,8 @@ let exportOpener = null; // bouton où revient le focus après l'export
 let exportDone = null;   // { opener, text } : fichier enregistré, dit à la fermeture de la fenêtre
 // Tout le carnet : la phrase du carnet proposée d'abord ; des fiches à partager : une autre phrase d'abord.
 function openExport(ids, opener = null) {
-  if (!Carnet.isUnlocked()) return;
+  ids = shareableIds(ids); // null : tout le carnet, sans les fiches de la rédaction (Carnet.exportKeep / exportSealed)
+  if (!Carnet.isUnlocked() || (ids && !ids.length)) return;
   exportIds = ids; exportOpener = opener; exportDone = null;
   openFilePass({ keep: !ids, onExport: exportFile, onClose: () => {
     const done = exportDone;
@@ -199,7 +206,7 @@ async function buildCarnetCode(ids, pass) {
     const { kind: _k, ...env } = await Carnet.exportSealed(pass, ids);
     v = 2; payload = env;
   } else {
-    v = 1; payload = { people: Carnet.list().filter((p) => ids.includes(p.id)) };
+    v = 1; payload = { people: Carnet.list().filter((p) => ids.includes(p.id)).map(({ source: _s, rid: _r, rev: _v, redaction: _x, ...p }) => p) };
   }
   const code = await encodeCode(CARNET_CODE_PREFIX, v, payload);
   return code.length > CARNET_CODE_MAX ? { error: "carnet.code.tooBig" } : { code };

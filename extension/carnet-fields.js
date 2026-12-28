@@ -129,3 +129,24 @@ function phoneIntl(raw) {
   try { n = PHONE_LIB.parsePhoneNumberFromString(text.replace(/^00/, "+")); } catch { n = null; }
   return n && n.isValid() ? n.formatInternational() : text;
 }
+
+/* ---------- Même photographe ? ---------- */
+
+// Deux fiches décrivent-elles la même personne ? null si non ; sinon la liste des champs qui diffèrent (vide : identiques).
+// Même personne : même e-mail (sans casse ni espaces autour), ou même téléphone au format E.164 (pays par défaut : le
+// lieu principal de la fiche, sinon la langue de l'interface), ou mêmes prénom et nom sans casse ni accents.
+// Fonction pure, commune au carnet de l'iconographe (liens proposés) et à la fusion côté admin.
+const SAME_PERSON_FIELDS = ["firstName", "lastName", "email", "phone", "places", "website", "links", "notes"];
+function carnetSamePerson(a, b) {
+  if (!a || !b) return null;
+  const txt = (v) => (typeof v === "string" ? v.trim() : v == null ? "" : String(v).trim());
+  const mail = (p) => txt(p.email).toLowerCase();
+  const tel = (p) => { const t = txt(p.phone); if (!t) return ""; const i = phoneInfo(t, p.country || (Array.isArray(p.places) && p.places[0] ? p.places[0].country : "")); return i.e164 || t.replace(/[^0-9+]/g, ""); };
+  const bare = (v) => txt(v).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const sameMail = mail(a) !== "" && mail(a) === mail(b);
+  const samePhone = tel(a) !== "" && tel(a) === tel(b);
+  const sameName = bare(a.lastName) !== "" && bare(a.lastName) === bare(b.lastName) && bare(a.firstName) === bare(b.firstName);
+  if (!sameMail && !samePhone && !sameName) return null;
+  const val = (p, k) => (k === "email" ? mail(p) : k === "phone" ? tel(p) : k === "places" || k === "links" ? JSON.stringify(Array.isArray(p[k]) ? p[k] : []) : txt(p[k]));
+  return SAME_PERSON_FIELDS.filter((k) => val(a, k) !== val(b, k));
+}
