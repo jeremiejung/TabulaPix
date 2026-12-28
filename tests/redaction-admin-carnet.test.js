@@ -108,7 +108,8 @@ const VCF = [
   await a.fill('#bookPass', PASS);
   await a.click('#bookOpen');
   await a.waitForSelector('#bookOpenView:not([hidden])', { timeout: 30000 });
-  check('ouvrir le carnet : vide, la phrase ne reste pas dans la page', (await a.inputValue('#bookPass')) === '' && (await a.$$('#bookTable tbody tr')).length === 0);
+  check('ouvrir le carnet : vide, la phrase ne reste pas dans la page', (await a.inputValue('#bookPass')) === '' && (await a.$$('#bookTable tbody tr[data-rid]')).length === 0
+    && (await a.$$('#bookTable tbody tr.adm-new')).length === 1);
 
   // --- collecter : un code de partage (1 fiche) et un .vcf (2 contacts) ---
   const code = await a.evaluate((ana) => encodeCode(CARNET_CODE_PREFIX, 1, { people: [ana] }), ANA);
@@ -123,7 +124,7 @@ const VCF = [
     && new Set(book.map((x) => x.id)).size === 3 && book.filter((x) => x.from === 'code').length === 1 && book.filter((x) => x.from === 'vcf').length === 2, JSON.stringify(book));
   const local = JSON.stringify(await A.sw.evaluate(() => chrome.storage.local.get(null)));
   check('collecter : carnet de la rédaction chiffré (aucun nom en clair dans le stockage)', !local.includes('Quillevere') && !local.includes('Vasseur'));
-  check('tableau : 3 lignes, provenance affichée', (await a.$$('#bookTable tbody tr')).length === 3 && (await a.textContent('#bookTable tbody')).includes('Code collé'));
+  check('tableau : 3 lignes, provenance affichée', (await a.$$('#bookTable tbody tr[data-rid]')).length === 3 && (await a.textContent('#bookTable tbody')).includes('Code collé'));
   // Même code une seconde fois : déjà là, rien d'ajouté.
   await a.evaluate(() => { document.getElementById('collectMsg').textContent = ''; });
   await a.fill('#codeIn', code);
@@ -181,11 +182,11 @@ const VCF = [
     && (await a.inputValue(`#bookTable tr[data-rid="${brunoRid}"] [data-f="lastName"]`)) === 'Vasseur' && (await brunoAfter()).rev === 2);
   // Filtre et tri.
   await a.fill('#bookFilter', 'lyon');
-  const shown = await a.$$eval('#bookTable tbody tr', (rs) => rs.filter((r) => !r.hidden).map((r) => r.dataset.rid));
+  const shown = await a.$$eval('#bookTable tbody tr[data-rid]', (rs) => rs.filter((r) => !r.hidden).map((r) => r.dataset.rid));
   check('tableau : filtre sur le lieu', shown.length === 1 && shown[0] === anaRid, JSON.stringify(shown));
   await a.fill('#bookFilter', '');
   await a.click('#bookTable th button[data-sort="lastName"]');
-  const sorted = await a.$$eval('#bookTable tbody tr [data-f="lastName"]', (is) => is.map((i) => i.value));
+  const sorted = await a.$$eval('#bookTable tbody tr[data-rid] [data-f="lastName"]', (is) => is.map((i) => i.value));
   check('tableau : tri par nom', JSON.stringify(sorted) === JSON.stringify(['Laurentin', 'Quillevère', 'Vasseur']), JSON.stringify(sorted));
   // Sélection multiple : supprimer Laurentin.
   const zoeRid = (await bookOf(A, a, PASS)).find((x) => x.lastName === 'Laurentin').id;
@@ -380,6 +381,96 @@ const VCF = [
   }, [p7, adminA, PASS]);
   const res8 = await verify(v8, { newsroomId: adminA.newsroom.id, keys: res7.keys, revoked: res7.revoked, lastVersion: 7 });
   check('retirer un admin : une version ensuite signée par A est refusée (unknown-key)', res8.ok === false && res8.reason === 'unknown-key', JSON.stringify(res8));
+
+  // --- tableau : plusieurs lieux (montrés, ajoutés, retirés, rendus principaux) et ajout rapide par une ligne ---
+  // Sur le poste de B (carnet ouvert par sa dernière publication).
+  await b.waitForSelector('#bookOpenView:not([hidden])');
+  const bookB = async () => bookOf(B, b, PASS_B);
+  const waitB = async (pred) => { let bk; for (let i = 0; i < 80 && !pred(bk = await bookB()); i++) await b.waitForTimeout(100); return bk; };
+  const brunoRow = `#bookTable tr[data-rid="${brunoRid}"]`;
+  const revB0 = (await bookB()).find((x) => x.id === brunoRid).rev;
+  // Ajouter un lieu : la recherche de lieux hors ligne propose la ville (avec son point), puis un pays entier.
+  await b.focus(`${brunoRow} .adm-pl-add`);
+  await b.waitForFunction(() => typeof PLACES !== 'undefined', null, { timeout: 30000 });
+  const addPlace = async (typed, pickPrefix) => {
+    await b.fill(`${brunoRow} .adm-pl-add`, typed);
+    const opt = await b.$$eval('#placeList option', (os, pre) => (os.find((o) => o.value.startsWith(pre)) || {}).value || null, pickPrefix);
+    if (opt) await b.fill(`${brunoRow} .adm-pl-add`, opt);
+    await b.press(`${brunoRow} .adm-pl-add`, 'Enter');
+    return opt;
+  };
+  const optMars = await addPlace('Marseille', 'Marseille (FR)');
+  let bk = await waitB((l) => l && l.find((x) => x.id === brunoRid).rev === revB0 + 1);
+  let br = bk.find((x) => x.id === brunoRid);
+  check('lieux : ajouter un lieu par la recherche (avec son point) fait monter rev', optMars === 'Marseille (FR)' && br.places.length === 1 && br.places[0].city === 'Marseille'
+    && typeof br.places[0].lat === 'number' && br.rev === revB0 + 1, JSON.stringify(br));
+  check('lieux : Entrée avec un lieu garde le focus dans le champ d’ajout (vidé)', await b.evaluate((s) => document.activeElement === document.querySelector(s) && document.activeElement.value === '', `${brunoRow} .adm-pl-add`));
+  await addPlace('Nice', 'Nice (FR)');
+  const optIt = await addPlace('Italie', 'Italie (tout le pays)');
+  bk = await waitB((l) => l && l.find((x) => x.id === brunoRid).places.length === 3);
+  br = bk.find((x) => x.id === brunoRid);
+  check('lieux : pays entier proposé comme dans le carnet', optIt === 'Italie (tout le pays)' && br.places[2].whole === true && br.places[2].country === 'IT' && br.rev === revB0 + 3, JSON.stringify(br.places));
+  const cellText = async () => (await b.textContent(`${brunoRow} .adm-pl-list`)).replace(/\s+/g, ' ').trim();
+  check('lieux : le principal, puis « aussi : … »', (await cellText()) === 'Marseille (FR)×aussi : Nice×, Italie (tout le pays)×', await cellText());
+  // Rendre principal : Nice ; retirer : Italie.
+  await b.click(`${brunoRow} .adm-pl-up[aria-label="Rendre principal : Nice (FR)"]`);
+  bk = await waitB((l) => l && l.find((x) => x.id === brunoRid).rev === revB0 + 4);
+  br = bk.find((x) => x.id === brunoRid);
+  check('lieux : rendre principal un autre lieu fait monter rev (lieu à plat suivi)', br.places.map((x) => x.city || x.country).join() === 'Nice,Marseille,IT' && br.city === 'Nice' && br.rev === revB0 + 4, JSON.stringify(br));
+  await b.click(`${brunoRow} .adm-pl-x[aria-label="Retirer le lieu Italie (tout le pays)"]`);
+  bk = await waitB((l) => l && l.find((x) => x.id === brunoRid).rev === revB0 + 5);
+  br = bk.find((x) => x.id === brunoRid);
+  check('lieux : retirer un lieu fait monter rev', br.places.length === 2 && br.rev === revB0 + 5 && (await cellText()) === 'Nice (FR)×aussi : Marseille×', await cellText());
+  for (const c of ['Lyon', 'Rennes', 'Brest']) await addPlace(c, c + ' (FR)');
+  bk = await waitB((l) => l && l.find((x) => x.id === brunoRid).places.length === 5);
+  check('lieux : 5 au plus, le champ d’ajout disparaît', bk.find((x) => x.id === brunoRid).places.length === 5 && !(await visible(b, `${brunoRow} .adm-pl-add`)));
+  check('lieux : filtre sur un lieu secondaire', await (async () => { await b.fill('#bookFilter', 'brest'); const r = await b.$$eval('#bookTable tbody tr[data-rid]', (rs) => rs.filter((x) => !x.hidden).map((x) => x.dataset.rid)); await b.fill('#bookFilter', ''); return r.length === 1 && r[0] === brunoRid; })());
+
+  // Ajout rapide : la dernière ligne, toujours là.
+  const nB = (await bookB()).length;
+  check('ajout rapide : ligne vide en dernier, « + Ajouter un photographe »', await b.$eval('#bookTable tbody tr:last-child', (tr) => tr.classList.contains('adm-new') && tr.querySelector('input').placeholder === '+ Ajouter un photographe'));
+  await b.focus('#bookTable tr.adm-new .adm-new-name');
+  await b.press('#bookTable tr.adm-new .adm-new-name', 'Tab');
+  await b.fill('#bookTable tr.adm-new .adm-new-name', '   ');
+  await b.click('#bookFilter');
+  await b.waitForTimeout(300);
+  check('ajout rapide : ligne vide pas enregistrée', (await bookB()).length === nB && (await b.$$('#bookTable tbody tr[data-rid]')).length === nB);
+  await b.focus('#bookTable tr.adm-new .adm-new-name');
+  await b.keyboard.type('Ferrand');
+  await b.keyboard.press('Tab');
+  bk = await waitB((l) => l && l.length === nB + 1);
+  const lou = bk.find((x) => x.lastName === 'Ferrand');
+  check('ajout rapide : fiche créée (rid neuf, rev 1, provenance « saisie »)', lou && typeof lou.id === 'string' && lou.id.length >= 8 && lou.rev === 1 && lou.from === 'typed'
+    && !bk.some((x) => x !== lou && x.id === lou.id), JSON.stringify(lou));
+  const louRow = `#bookTable tr[data-rid="${lou.id}"]`;
+  check('ajout rapide : le focus passe au prénom de la nouvelle ligne, la ligne d’ajout reste vide en dernier', await b.evaluate((s) => document.activeElement === document.querySelector(`${s} [data-f="firstName"]`)
+    && document.querySelector('#bookTable tbody tr:last-child').classList.contains('adm-new') && document.querySelector('.adm-new-name').value === ''
+    && document.querySelector(`${s} .adm-from`).textContent === 'Saisie', louRow));
+  await b.keyboard.type('Lou');
+  await b.keyboard.press('Enter');
+  check('ajout rapide : Entrée passe au champ suivant (lieux)', await b.evaluate((s) => document.activeElement === document.querySelector(`${s} .adm-pl-add`), louRow));
+  await b.keyboard.type('Bordeaux');
+  const optBx = await b.$$eval('#placeList option', (os) => (os.find((o) => o.value === 'Bordeaux (FR)') || {}).value || null);
+  await b.fill(`${louRow} .adm-pl-add`, optBx);
+  await b.keyboard.press('Enter');
+  await b.keyboard.press('Enter');
+  check('ajout rapide : Entrée dans le champ de lieu vide passe au téléphone', await b.evaluate((s) => document.activeElement === document.querySelector(`${s} [data-f="phone"]`), louRow));
+  await b.keyboard.type('06 39 98 00 13');
+  await b.keyboard.press('Enter');
+  await b.keyboard.type('lou.f@example.org');
+  await b.keyboard.press('Tab');
+  bk = await waitB((l) => l && (l.find((x) => x.lastName === 'Ferrand') || {}).email === 'lou.f@example.org');
+  const lou2 = bk.find((x) => x.id === lou.id);
+  check('ajout rapide : la ligne se complète au clavier, téléphone normalisé, rev qui monte', lou2.firstName === 'Lou' && lou2.phone === '+33 6 39 98 00 13'
+    && lou2.places.length === 1 && lou2.places[0].city === 'Bordeaux' && typeof lou2.places[0].lat === 'number' && lou2.rev === 5, JSON.stringify(lou2));
+  check('ajout rapide : carnet toujours chiffré au repos', !JSON.stringify(await B.sw.evaluate(() => chrome.storage.local.get(null))).includes('Ferrand'));
+  // Publication : la nouvelle fiche et tous les lieux.
+  const v8b = await publish(B, b, v7.text, { pass: PASS_B });
+  const p8b = payloadOf(v8b.text);
+  const opened8 = p8b.carnet ? await b.evaluate(([env, read]) => openCarnet(env, read), [p8b.carnet, READ2]) : null;
+  const pubLou = opened8 && opened8.people.find((x) => x.id === lou.id), pubBruno = opened8 && opened8.people.find((x) => x.id === brunoRid);
+  check('publier : la fiche ajoutée et tous les lieux sont dans le fichier', pubLou && pubLou.rev === 5 && !('from' in pubLou) && pubLou.places[0].city === 'Bordeaux'
+    && pubBruno && pubBruno.places.map((x) => x.city).join() === 'Nice,Marseille,Lyon,Rennes,Brest' && pubBruno.rev === revB0 + 8, JSON.stringify(opened8 && opened8.people));
 
   console.log('erreurs', JSON.stringify(errs));
   if (logged.length) console.log('console', JSON.stringify(logged));

@@ -265,3 +265,18 @@ body.adm { display: block; height: auto; min-height: 100%; }
 .adm-table .adm-sel { width: 22px; text-align: center; vertical-align: middle; }
 .adm-table .adm-sel input { width: auto; min-width: 0; accent-color: var(--ink); }
 .adm-table .adm-from { padding: 4px; color: var(--muted); white-space: nowrap; }
+/* Cellule Lieux : le principal, puis « aussi : … » (lieu secondaire : un bouton qui le rend principal), × pour
+   retirer, champ d'ajout discret. Ligne d'ajout rapide : la dernière, nom seul. */
+.adm-table td.adm-places { min-width: 150px; padding: 2px 2px 1px 5px; line-height: 1.6; }
+.adm-pl-list { display: inline; }
+.adm-pl { white-space: nowrap; }
+.adm-pl-also { color: var(--muted); }
+.adm-pl-up, .adm-pl-x { padding: 0 1px; border: 0; border-radius: var(--r-control); background: none; color: inherit; font: inherit; cursor: pointer; }
+.adm-pl-up { text-decoration: underline dotted var(--muted); text-underline-offset: 2px; }
+.adm-pl-up:hover { text-decoration-color: currentColor; }
+.adm-pl-x { margin-inline-start: 1px; color: var(--muted); }
+.adm-pl-x:hover { color: var(--ink); }
+.adm-table td input.adm-pl-add { display: inline-block; width: auto; min-width: 6em; max-width: 100%; margin-inline-start: -4px; vertical-align: baseline; }
+.adm-table td .adm-pl-list:not(:empty) + input.adm-pl-add { margin-inline-start: 2px; }
+.adm-table td input::placeholder { color: var(--muted); }
+.adm-table .adm-new td { border-bottom: 0; }

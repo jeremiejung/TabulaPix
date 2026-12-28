@@ -563,7 +563,7 @@ let book = null;
 let bookSort = { key: null, dir: 1 };
 let askTask = null; // phrase demandée (code chiffré, export de carnet, carnet personnel) : la suite à lancer
 let mineCache = null; // fiches du carnet personnel proposées à la copie
-const BOOK_FROM = ["code", "vcf", "file", "mine", "published"];
+const BOOK_FROM = ["code", "vcf", "file", "mine", "published", "typed"];
 
 // Clé du carnet de la rédaction tirée de la phrase d'admin : celle de l'enveloppe enregistrée (ouverte pour vérifier),
 // ou, sans carnet encore, une clé neuve après vérification de la phrase par la clé privée. Error("bad-passphrase").
@@ -950,25 +950,80 @@ function dismissPair(box) {
 
 /* Tableau */
 const fullName = (p) => [p.firstName, p.lastName].filter(Boolean).join(" ");
+const placesList = (p) => (Array.isArray(p.places) ? p.places : []);
+// Lieu montré : « Ville (PAYS) », ou « Pays (tout le pays) » comme dans le carnet ; short : la ville seule (lieux
+// secondaires, « aussi : Marseille, Nice »).
 function placeText(pl) {
   if (!pl) return "";
-  if (pl.whole) return countryName(pl.country, LANG) || pl.country;
+  if (pl.whole) return t("carnet.whole", { country: countryName(pl.country, LANG) || pl.country });
   return pl.city ? pl.city + (pl.country ? ` (${pl.country})` : "") : pl.country || "";
 }
-const mainPlace = (p) => placeText(Array.isArray(p.places) ? p.places[0] : null);
+const placeShort = (pl) => (pl.whole ? placeText(pl) : pl.city || placeText(pl));
 function cellValue(p, f) {
-  if (f === "place") return mainPlace(p);
+  if (f === "place") return placeText(placesList(p)[0]); // tri : le lieu principal
   if (f === "from") return t("admin.book.from." + (BOOK_FROM.includes(p.from) ? p.from : "code"));
   return String(p[f] || "");
 }
 const COLS = ["lastName", "firstName", "place", "phone", "email", "notes"];
+const TEXT_COLS = COLS.filter((f) => f !== "place");
 const bare = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+// Cellule Lieux : le principal, puis « aussi : … » (un clic sur un lieu secondaire le rend principal), × pour retirer,
+// et un champ pour en ajouter un (au plus 5, comme dans le carnet). Le champ reste le même élément (il garde le focus).
+const PLACES_MAX = 5;
+function placeButton(cls, text, label) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = cls;
+  b.textContent = text;
+  b.setAttribute("aria-label", label);
+  b.title = label;
+  return b;
+}
+function renderPlaces(td, p) {
+  const all = placesList(p);
+  const show = td.querySelector(".adm-pl-list");
+  show.replaceChildren();
+  all.forEach((pl, i) => {
+    const full = placeText(pl);
+    const item = document.createElement("span");
+    item.className = "adm-pl";
+    item.dataset.i = String(i);
+    if (i === 0) {
+      const name = document.createElement("span");
+      name.className = "adm-pl-main";
+      name.textContent = full;
+      item.append(name);
+    } else item.append(placeButton("adm-pl-up", placeShort(pl), t("admin.book.placeMain", { place: full })));
+    item.append(placeButton("adm-pl-x", "×", t("admin.book.placeRemove", { place: full })));
+    if (i === 1) {
+      const also = document.createElement("span");
+      also.className = "adm-pl-also";
+      also.textContent = t("carnet.also", { places: "" }).trim() + " ";
+      show.append(also);
+    } else if (i > 1) show.append(", ");
+    show.append(item);
+    if (i === 0 && all.length > 1) show.append(document.createElement("br"));
+  });
+  td.querySelector(".adm-pl-add").hidden = all.length >= PLACES_MAX;
+}
 
 function fillRow(tr, p) {
   tr.dataset.rid = p.id;
-  for (const input of tr.querySelectorAll("[data-f]")) input.value = cellValue(p, input.dataset.f);
+  for (const input of tr.querySelectorAll("[data-f]")) if (input.dataset.f !== "place") input.value = cellValue(p, input.dataset.f);
+  renderPlaces(tr.querySelector(".adm-places"), p);
   tr.querySelector(".adm-from").textContent = cellValue(p, "from");
-  tr.dataset.text = bare([...COLS, "from"].map((f) => cellValue(p, f)).join("\n"));
+  tr.querySelector(".row-sel").setAttribute("aria-label", t("admin.book.selRow", { name: fullName(p) }));
+  tr.dataset.text = bare([...TEXT_COLS.map((f) => cellValue(p, f)), ...placesList(p).map(placeText), cellValue(p, "from")].join("\n"));
+}
+function fieldInput(f) {
+  const input = document.createElement(f === "notes" ? "textarea" : "input");
+  if (f === "notes") input.rows = 1;
+  else input.autocomplete = "off";
+  input.dataset.f = f;
+  input.spellcheck = false;
+  input.setAttribute("aria-label", t("admin.book.col." + f));
+  return input;
 }
 function bookRow(p) {
   const tr = document.createElement("tr");
@@ -977,25 +1032,45 @@ function bookRow(p) {
   const box = document.createElement("input");
   box.type = "checkbox";
   box.className = "row-sel";
-  box.setAttribute("aria-label", t("admin.book.selRow", { name: fullName(p) }));
   sel.append(box);
   tr.append(sel);
   for (const f of COLS) {
     const td = document.createElement("td");
-    const input = document.createElement(f === "notes" ? "textarea" : "input");
-    if (f === "notes") input.rows = 1;
-    else input.autocomplete = "off";
-    input.dataset.f = f;
-    input.spellcheck = false;
-    input.setAttribute("aria-label", t("admin.book.col." + f));
-    if (f === "place") input.setAttribute("list", "placeList");
-    td.append(input);
+    if (f === "place") {
+      td.className = "adm-places";
+      const show = document.createElement("div");
+      show.className = "adm-pl-list";
+      const add = fieldInput("place");
+      add.className = "adm-pl-add";
+      add.setAttribute("list", "placeList");
+      add.placeholder = t("admin.book.placeAddPh");
+      add.setAttribute("aria-label", t("admin.book.placeAdd"));
+      td.append(show, add);
+    } else td.append(fieldInput(f));
     tr.append(td);
   }
   const from = document.createElement("td");
   from.className = "adm-from";
   tr.append(from);
   fillRow(tr, p);
+  return tr;
+}
+// Ligne d'ajout rapide, toujours la dernière : un nom tapé puis validé crée la fiche (saisie), le focus passe au prénom.
+function quickRow() {
+  const tr = document.createElement("tr");
+  tr.className = "adm-new";
+  const sel = document.createElement("td");
+  sel.className = "adm-sel";
+  tr.append(sel);
+  const td = document.createElement("td");
+  const input = fieldInput("lastName");
+  input.className = "adm-new-name";
+  input.placeholder = t("admin.book.newRow");
+  input.setAttribute("aria-label", t("admin.book.newRowLabel"));
+  td.append(input);
+  const rest = document.createElement("td");
+  rest.colSpan = COLS.length;
+  tr.append(td, rest);
   return tr;
 }
 function sortedPeople() {
@@ -1006,7 +1081,7 @@ function sortedPeople() {
 }
 function renderBook() {
   if (!book) return;
-  $("bookTable").tBodies[0].replaceChildren(...sortedPeople().map(bookRow));
+  $("bookTable").tBodies[0].replaceChildren(...sortedPeople().map(bookRow), quickRow());
   for (const b of $("bookTable").querySelectorAll("th button[data-sort]")) {
     const on = b.dataset.sort === bookSort.key;
     b.closest("th").setAttribute("aria-sort", on ? (bookSort.dir > 0 ? "ascending" : "descending") : "none");
@@ -1014,15 +1089,19 @@ function renderBook() {
   applyFilter();
   renderDups();
 }
+const entryRows = () => [...$("bookTable").tBodies[0].rows].filter((tr) => tr.dataset.rid);
+function showCount(shown) {
+  const n = book ? book.people.length : 0;
+  $("bookCount").textContent = shown !== null ? t("admin.book.countFiltered", { shown, n }) : tn("admin.config.count.carnet", n, { n });
+}
 function applyFilter() {
   const q = bare($("bookFilter").value.trim());
   let shown = 0;
-  for (const tr of $("bookTable").tBodies[0].rows) {
+  for (const tr of entryRows()) {
     tr.hidden = Boolean(q) && !tr.dataset.text.includes(q);
     if (!tr.hidden) shown++;
   }
-  const n = book ? book.people.length : 0;
-  $("bookCount").textContent = q ? t("admin.book.countFiltered", { shown, n }) : tn("admin.config.count.carnet", n, { n });
+  showCount(q ? shown : null);
   $("bookSelAll").checked = false;
 }
 $("bookFilter").addEventListener("input", applyFilter);
@@ -1033,11 +1112,11 @@ $("bookTable").tHead.addEventListener("click", (e) => {
   renderBook();
 });
 $("bookSelAll").addEventListener("change", () => {
-  for (const tr of $("bookTable").tBodies[0].rows) if (!tr.hidden) tr.querySelector(".row-sel").checked = $("bookSelAll").checked;
+  for (const tr of entryRows()) if (!tr.hidden) tr.querySelector(".row-sel").checked = $("bookSelAll").checked;
 });
 
-// Lieu principal tapé : une proposition de la recherche de lieux (avec son point), sinon « Ville (PAYS) » ou la ville
-// seule, sans point ; vide : le lieu principal est retiré (les autres restent).
+// Lieu tapé dans le champ d'ajout : une proposition de la recherche de lieux (pays entier ou ville, avec son point),
+// sinon « Ville (PAYS) » ou la ville seule, sans point.
 let placeHits = [];
 function placeFromText(text) {
   const s = text.trim();
@@ -1047,47 +1126,124 @@ function placeFromText(text) {
   const m = /^(.*?)\s*\(([A-Za-z]{2})\)$/.exec(s);
   return m ? { city: m[1].trim(), country: m[2].toUpperCase(), lat: null, lon: null } : { city: s, country: "", lat: null, lon: null };
 }
+// Propositions dans l'ordre du carnet : un pays exact d'abord (« tout le pays »), puis les villes, puis les pays par préfixe.
+function placeSuggestions(q) {
+  const { exact, prefix } = searchCountries(q);
+  const first = exact.filter(hasCoords).slice(0, 2).map((c) => ({ city: "", country: c.country, lat: c.lat, lon: c.lon, whole: true }));
+  const cities = searchPlaces(q, 8 - first.length).map((pl) => ({ city: pl.name, country: pl.country, lat: pl.lat, lon: pl.lon }));
+  const more = prefix.filter(hasCoords).slice(0, Math.max(0, 8 - first.length - cities.length)).map((c) => ({ city: "", country: c.country, lat: c.lat, lon: c.lon, whole: true }));
+  return [...first, ...cities, ...more].map((place) => ({ text: placeText(place), place }));
+}
 const bookBody = $("bookTable").tBodies[0];
 bookBody.addEventListener("focusin", (e) => { if (e.target.dataset && e.target.dataset.f === "place") ensurePlaces(); });
 bookBody.addEventListener("input", (e) => {
   if (!e.target.dataset || e.target.dataset.f !== "place") return;
-  placeHits = searchPlaces(e.target.value, 8).map((pl) => {
-    const place = { city: pl.name, country: pl.country, lat: pl.lat, lon: pl.lon };
-    return { text: placeText(place), place };
-  });
+  if (placeHits.some((h) => h.text === e.target.value)) return; // proposition choisie : elle garde son point
+  placeHits = placeSuggestions(e.target.value);
   $("placeList").replaceChildren(...placeHits.map((h) => { const o = document.createElement("option"); o.value = h.text; return o; }));
 });
-// Cellule validée (sortie du champ, Entrée) : la fiche repasse par Carnet.normalize ; un changement réel fait monter rev.
-bookBody.addEventListener("change", (e) => {
-  const input = e.target;
-  if (!book || !input.dataset || !input.dataset.f) return;
-  const tr = input.closest("tr"), f = input.dataset.f;
-  const p = book.people.find((x) => x.id === tr.dataset.rid);
-  if (!p) return;
-  const draft = { ...p };
-  if (f === "place") {
-    const pl = placeFromText(input.value), rest = (Array.isArray(p.places) ? p.places : []).slice(1);
-    draft.places = pl ? [pl, ...rest] : rest;
-    delete draft.city; delete draft.country; delete draft.lat; delete draft.lon;
-  } else draft[f] = input.value;
+
+// Fiche modifiée : elle repasse par Carnet.normalize (téléphone, e-mail, lieux : mêmes règles que le carnet) ; un
+// changement réel fait monter rev. Rend la fiche enregistrée, p si rien n'a changé, null si le nom manque.
+function commitEdit(p, draft) {
   let n;
   try { n = Carnet.normalize(draft); } catch (_) {
-    input.value = cellValue(p, f);
     adminSay($("bookMsg"), t("admin.book.nameRequired"), "err");
-    return;
+    return null;
   }
   delete n.origin;
   $("bookMsg").textContent = "";
   const same = Object.keys(n).every((k) => k === "id" || JSON.stringify(n[k]) === JSON.stringify(p[k] ?? (Array.isArray(n[k]) ? [] : typeof n[k] === "string" ? "" : null)));
-  if (same) { input.value = cellValue(p, f); return; }
+  if (same) return p;
   const next = { ...n, id: p.id, rev: (Number(p.rev) || 0) + 1, created: p.created, modified: Date.now(), from: p.from };
   book.people = book.people.map((x) => (x === p ? next : x));
-  fillRow(tr, next);
   renderDups();
   persistBook();
+  return next;
+}
+// Nouvelle liste de lieux (le principal d'abord) ; les champs à plat suivent places[0] (Carnet.normalize).
+function setPlaces(p, places) {
+  const draft = { ...p, places };
+  delete draft.city; delete draft.country; delete draft.lat; delete draft.lon;
+  return commitEdit(p, draft);
+}
+const personOf = (tr) => (book && tr && tr.dataset.rid ? book.people.find((x) => x.id === tr.dataset.rid) : null);
+// Champ suivant de la ligne (Entrée) : nom, prénom, lieux (champ d'ajout), téléphone, e-mail, notes.
+function focusNext(input) {
+  const fields = [...input.closest("tr").querySelectorAll("[data-f]")].filter((x) => !x.hidden);
+  const next = fields[fields.indexOf(input) + 1];
+  if (next) next.focus();
+}
+
+// Ajout rapide : nom seul (obligatoire), rid neuf, rev 1, provenance « saisie ». Vide : rien n'est enregistré.
+function quickAdd(input, moveFocus) {
+  if (!book) return;
+  const name = input.value.trim();
+  if (!name) { input.value = ""; return; }
+  let e;
+  try { e = bookEntry({ lastName: name }, "typed"); } catch (_) { adminSay($("bookMsg"), t("admin.book.nameRequired"), "err"); return; }
+  book.people.push(e);
+  const tr = bookRow(e);
+  input.closest("tr").before(tr);
+  input.value = "";
+  showCount(null);
+  renderDups();
+  persistBook();
+  renderParts().catch(() => {});
+  adminSay($("bookMsg"), t("admin.book.quickAdded", { name: fullName(e) }), "ok");
+  if (moveFocus) tr.querySelector('[data-f="firstName"]').focus();
+}
+
+// Cellule validée (sortie du champ, Entrée).
+bookBody.addEventListener("change", (e) => {
+  const input = e.target;
+  if (!book || !input.dataset || !input.dataset.f) return;
+  const tr = input.closest("tr"), f = input.dataset.f;
+  if (tr.classList.contains("adm-new")) { quickAdd(input, false); return; }
+  const p = personOf(tr);
+  if (!p) return;
+  if (f === "place") {
+    const pl = placeFromText(input.value);
+    input.value = "";
+    if (!pl) return;
+    const next = setPlaces(p, [...placesList(p), pl]);
+    if (next) fillRow(tr, next);
+    return;
+  }
+  const next = commitEdit(p, { ...p, [f]: input.value });
+  if (!next) { input.value = cellValue(p, f); return; }
+  if (next === p) input.value = cellValue(p, f); else fillRow(tr, next);
+});
+// Retirer un lieu, rendre principal un lieu secondaire : le focus reste dans la cellule.
+bookBody.addEventListener("click", (e) => {
+  const b = e.target.closest(".adm-pl-x, .adm-pl-up");
+  if (!b) return;
+  const td = b.closest("td"), tr = b.closest("tr"), p = personOf(tr);
+  if (!p) return;
+  const i = Number(b.closest(".adm-pl").dataset.i), all = placesList(p);
+  if (!all[i]) return;
+  const places = b.classList.contains("adm-pl-x") ? all.filter((_, j) => j !== i) : [all[i], ...all.filter((_, j) => j !== i)];
+  const next = setPlaces(p, places);
+  if (!next) return;
+  fillRow(tr, next);
+  const add = td.querySelector(".adm-pl-add");
+  (add.hidden ? td.querySelector(".adm-pl-up, .adm-pl-x") : add).focus();
 });
 bookBody.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.dataset.f) { e.preventDefault(); e.target.dispatchEvent(new Event("change", { bubbles: true })); }
+  const input = e.target;
+  if (!input.dataset || !input.dataset.f || input.tagName !== "INPUT") return;
+  const quick = input.closest("tr").classList.contains("adm-new");
+  if (quick && ((e.key === "Tab" && !e.shiftKey) || e.key === "Enter") && input.value.trim()) {
+    e.preventDefault();
+    quickAdd(input, true);
+    return;
+  }
+  if (e.key !== "Enter" || quick) return;
+  e.preventDefault();
+  // Champ d'ajout d'un lieu : Entrée avec un lieu l'ajoute (le champ reste, pour un autre) ; vide, passe à la suite.
+  const stay = input.dataset.f === "place" && input.value.trim();
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  if (!stay || input.hidden) focusNext(input);
 });
 
 $("bookDelete").addEventListener("click", () => {
