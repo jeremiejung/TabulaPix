@@ -11,7 +11,7 @@ Le chef photo (l'**admin**) publie un **fichier de rédaction** sur le lecteur r
 ## Objectifs
 
 - Un fichier unique, sur un lecteur réseau, qui contient toute la configuration de la rédaction (tout ce que contient l'export de configuration actuel) et le carnet de la rédaction.
-- Une liaison **facultative**, proposée à l'installation et disponible ensuite dans les Options, sans jamais quitter TabulaPix (pas de passage par `chrome://extensions`).
+- Une fonction **facultative et désactivée par défaut** : TabulaPix reste simple et rapide à mettre en route ; qui veut la liaison l'active dans les Options, sans jamais quitter TabulaPix (pas de passage par `chrome://extensions`).
 - Dans Chrome, une fois l'accès accordé « à chaque visite », la détection des nouvelles versions est silencieuse ; l'iconographe décide de ce qu'il applique, ses ajouts personnels restent.
 - Partout ailleurs (Brave par défaut, autres navigateurs sans l'accès au système de fichiers), l'import manuel du même fichier, avec la même vérification.
 - Une vraie lecture seule : seul un fichier signé par une clé d'admin reconnue est accepté, et une version plus ancienne que celle déjà appliquée est refusée.
@@ -98,8 +98,8 @@ La signature porte sur **les octets UTF-8 exacts de la chaîne `payload`** (pas 
 
 ### Liaison
 
-- **À l'installation** : la première ouverture propose, sans insister, « Votre rédaction utilise TabulaPix ? Relier à sa configuration… » à côté du parcours habituel. Ignorer ne change rien.
-- **Dans les Options**, section Sauvegarde et partage : un encart « Configuration de la rédaction » avec **Relier…**, puis, une fois relié, une ligne d'état (« Service photo — Exemple · version 12 du 28/12 · vérifiée il y a 2 h »), **Vérifier maintenant**, **Délier**.
+- **Désactivée par défaut**, comme le carnet : rien à l'installation ni à la première ouverture. Dans les Options, section Sauvegarde et partage, une case **Configuration de la rédaction** (décochée). Décochée, aucune trace de la fonction ailleurs dans l'interface (ni bandeau, ni encart, ni mode admin) et aucune lecture de fichier.
+- **Case cochée** : un encart « Configuration de la rédaction » avec **Relier…**, puis, une fois relié, une ligne d'état (« Service photo — Exemple · version 12 du 28/12 · vérifiée il y a 2 h »), **Vérifier maintenant**, **Délier**.
 - **Relier…** ouvre `showOpenFilePicker` (depuis le popup, l'essai l'a montré) ; le descripteur est gardé dans IndexedDB. Puis : vérification, empreinte à confirmer, dialogue d'application.
 - **Sans `showOpenFilePicker`** (Brave par défaut) : le bouton devient **Importer la configuration de la rédaction…** (`<input type="file">`). Même vérification, même confiance retenue, même dialogue ; pas de détection automatique, et l'encart rappelle d'importer à nouveau quand le chef photo annonce une nouvelle version.
 - **Délier** oublie le descripteur et la confiance. Ce qui a été appliqué reste ; le carnet de la rédaction reste visible jusqu'à ce que l'iconographe l'enlève (« Retirer les fiches de la rédaction »).
@@ -130,7 +130,11 @@ Configuration de la rédaction : version 13 du 2 janvier   [Voir]   [Plus tard]
 ```
 
 - Chaque partie se coche séparément ; tout est coché sauf **Réglages** à la première mise à jour et ensuite (les réglages sont personnels par nature : choix du constructeur de les laisser décochés par défaut).
-- Agences, dossiers, sélections : sémantique **Ajouter** de l'import existant ; les agences ajoutées par l'iconographe et ses choix de cases restent. Une agence retirée par la rédaction est proposée au retrait, pas retirée d'office si l'iconographe l'a modifiée.
+- Agences, dossiers, sélections (**décidé par Jérémie**) : fusion à trois points, entre la dernière version appliquée (gardée par partie), la nouvelle version et l'état du poste.
+  - Élément que l'iconographe **n'a pas touché** depuis la dernière application : il suit la rédaction (ajout, modification, retrait).
+  - Élément qu'il **a modifié** lui-même (ou ajouté) : sa version reste ; le changement de la rédaction est listé dans le dialogue, élément par élément, avec une case pour le reprendre (décochée par défaut).
+  - Ses choix de cases cochées dans la liste ne sont jamais modifiés par une mise à jour.
+  - **Partie décochée** : ses changements ne sont pas perdus ; la référence de cette partie reste à l'ancienne version appliquée, donc ils sont proposés de nouveau avec la version suivante.
 - **Plus tard** garde le bandeau jusqu'à la prochaine ouverture du popup, sans plus.
 - La première liaison utilise le même dialogue, avec tout compté comme nouveau.
 
@@ -153,7 +157,7 @@ Configuration de la rédaction : version 13 du 2 janvier   [Voir]   [Plus tard]
 
 ### Activer le mode admin
 
-- Options › Configuration de la rédaction › **Je publie la configuration de ma rédaction…** : nom de la rédaction, phrase d'admin (deux fois), création de la clé, sauvegarde de la clé proposée, empreinte affichée à communiquer.
+- Options › Configuration de la rédaction (case cochée) › **Je publie la configuration de ma rédaction…** : nom de la rédaction, phrase d'admin (deux fois), création de la clé, sauvegarde de la clé proposée, empreinte affichée à communiquer.
 - Le mode admin ouvre une page d'extension dans un onglet (comme le carnet), **Rédaction**, avec trois temps : Configuration, Carnet de la rédaction, Publier.
 
 ### Configuration
