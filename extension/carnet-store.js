@@ -735,6 +735,13 @@ const Carnet = (() => {
       return out;
     },
 
+    // Une fiche de la rédaction, même masquée (pour comparer avec la version personnelle) ; null si elle n'existe pas.
+    redactionEntry(rid) {
+      requireUnlocked();
+      const r = findRed(people, rid);
+      return r ? { ...r, redaction: true } : null;
+    },
+
     // Reprendre la fiche de la rédaction : la version personnelle est retirée, la fiche de la rédaction revient.
     takeRedaction(personalId) {
       return mutate((base) => {

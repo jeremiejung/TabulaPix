@@ -191,3 +191,22 @@ input[type=search]::-webkit-search-cancel-button:hover { opacity: .9; }
 .xp-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .xp-acts > button { min-height: 32px; }
 @media (max-width: 379px) { .xp-acts { flex-direction: column; } .xp-acts > button { width: 100%; } }
+
+/* Carnet de la rédaction (page du carnet) : marqueurs discrets, au bout de la rangée des actions d'une fiche.
+   « Rédaction » : petite pastille au filet, comme l'état d'un lieu du formulaire ; « votre version » : un mot en gris. */
+.pix-mark { flex: none; display: inline-block; padding: 0 6px; border: 1px solid var(--line-28); border-radius: 999px; font: 600 11px/17px system-ui, sans-serif; color: var(--muted, GrayText); white-space: nowrap; }
+.card-acts .red-mark, .card-acts .red-mine { margin-left: auto; }
+.card-acts .red-mine { font-size: 11px; font-style: italic; color: var(--muted, GrayText); white-space: nowrap; }
+.red-update { margin: 4px 0 0; font-size: 12px; color: var(--ink-2, var(--ink)); }
+.red-remove-line { margin: 12px 0 0; }
+.red-links { margin: 10px 0 0; padding: 0; list-style: none; max-height: 50vh; overflow: auto; }
+.red-links > li { padding: 8px 0; border-top: 1px solid var(--line); }
+.red-links > li:first-child { border-top: 0; padding-top: 0; }
+.red-pair { margin: 0 0 4px; font-weight: 600; }
+.red-diffs { margin: 0; padding-left: 18px; font-size: 12px; color: var(--ink-2, var(--ink)); }
+.red-diffs > li { overflow-wrap: anywhere; }
+.red-links .acts { margin-top: 6px; }
+.red-compare { width: 100%; margin: 8px 0 0; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
+.red-compare th, .red-compare td { padding: 4px 6px 4px 0; text-align: start; vertical-align: top; overflow-wrap: anywhere; border-top: 1px solid var(--line); }
+.red-compare thead th { border-top: 0; font-weight: 650; color: var(--ink-2, var(--ink)); }
+.red-compare tbody th { width: 26%; font-weight: 600; color: var(--muted, GrayText); }

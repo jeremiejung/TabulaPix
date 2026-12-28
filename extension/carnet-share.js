@@ -58,11 +58,17 @@ let shareOpener = null; // bouton qui a ouvert la fenêtre
 // Plusieurs fiches (sélection, « tout partager ») : sans les fiches de la rédaction, qui viennent du fichier de
 // rédaction et s'y reprennent. Une seule fiche choisie se partage, qu'elle soit de la rédaction ou non.
 const shareableIds = (ids) => (ids && ids.length > 1 ? ids.filter((id) => !people.some((p) => p.id === id && p.redaction)) : ids);
+// Plusieurs fiches, toutes de la rédaction : rien ne part, et la page le dit (au lieu d'un silence).
+function shareableOrSay(ids) {
+  const out = shareableIds(ids);
+  if (ids && ids.length > 1 && !out.length) say(t("carnet.redaction.shareOne"));
+  return out;
+}
 
 // Un clic : le code en clair des fiches `ids`, dans le presse-papiers (jamais affiché).
 let sharing = false;
 async function shareNow(ids) {
-  ids = shareableIds(ids);
+  ids = shareableOrSay(ids);
   if (!Carnet.isUnlocked() || !ids.length || sharing) return;
   sharing = true;
   try {
@@ -151,7 +157,7 @@ function pickShareMenu(what) {
 
 // Fenêtre « Partager » : code chiffré (step "code") ou fiche contact (step "vcf").
 function openShare(ids, opener, step) {
-  ids = shareableIds(ids);
+  ids = shareableOrSay(ids);
   if (!Carnet.isUnlocked() || !ids.length) return;
   shareIds = ids; shareOpener = opener;
   $("shTitle").textContent = t(step === "code" ? "carnet.share.shTitle.code" : "carnet.share.shTitle.vcf");
@@ -168,7 +174,7 @@ let exportOpener = null; // bouton où revient le focus après l'export
 let exportDone = null;   // { opener, text } : fichier enregistré, dit à la fermeture de la fenêtre
 // Tout le carnet : la phrase du carnet proposée d'abord ; des fiches à partager : une autre phrase d'abord.
 function openExport(ids, opener = null) {
-  ids = shareableIds(ids); // null : tout le carnet, sans les fiches de la rédaction (Carnet.exportKeep / exportSealed)
+  ids = shareableOrSay(ids); // null : tout le carnet, sans les fiches de la rédaction (Carnet.exportKeep / exportSealed)
   if (!Carnet.isUnlocked() || (ids && !ids.length)) return;
   exportIds = ids; exportOpener = opener; exportDone = null;
   openFilePass({ keep: !ids, onExport: exportFile, onClose: () => {

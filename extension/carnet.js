@@ -193,6 +193,7 @@ function applyLockMinutes(v) {
 function openSettings() {
   if ($("setBtn").disabled || !isOpen) return;
   $("setMsg").textContent = ""; $("setMsg").className = "status";
+  $("redRemoveLine").hidden = !hasRedaction();
   $("setPanel").showModal();
   $("setClose").focus();
 }
@@ -226,6 +227,7 @@ function onLocked(note) {
   closeForm(false);
   if ($("passDialog").open) $("passDialog").close();
   $("cpForm").reset();
+  closeRedaction();
   map.closePopup();
   people = [];
   phoneShown.clear();
@@ -257,7 +259,7 @@ function openBook() {
   map.invalidateSize();
   $("where").focus();
   warmPlacesIndex(() => carnetOff); // sans effet si l'index est prêt ou déjà en préparation
-  takePendingCode();
+  redactionPending().finally(takePendingCode); // la partie Carnet en attente d'abord : sa fenêtre passe avant un code collé
 }
 
 // Carnet d'un fichier importé par les Options en « Ajouter » (enveloppe en session) : une fois le carnet ouvert et au
@@ -792,8 +794,16 @@ function row(p) {
   edit.append(icon("pencil"), editText);
   edit.title = t("carnet.edit");
   edit.setAttribute("aria-label", t("carnet.edit.aria", { name: n }));
-  edit.addEventListener("click", () => openForm(p.id));
+  edit.addEventListener("click", () => (p.redaction ? editRedaction(p) : openForm(p.id)));
   acts.append(edit);
+  // Carnet de la rédaction : marqueur discret au bout de la rangée des actions (« Rédaction », ou « votre version »).
+  if (p.redaction || p.origin) {
+    const mark = document.createElement("span");
+    mark.className = p.redaction ? "red-mark pix-mark" : "red-mine";
+    mark.textContent = t(p.redaction ? "carnet.redaction.badge" : "carnet.redaction.mine");
+    mark.title = t(p.redaction ? "carnet.redaction.badge.title" : "carnet.redaction.mine.title");
+    acts.append(mark);
+  }
   const head = document.createElement("div");
   head.className = "card-head pix-folder-head";
   if (selecting) {
@@ -810,6 +820,18 @@ function row(p) {
   const wrap = document.createElement("div");
   wrap.className = "card-main";
   wrap.append(top, acts);
+  // Version personnelle dont la fiche de la rédaction a changé : « La rédaction a mis à jour cette fiche · Voir ».
+  if (redUpdates.has(p.id)) {
+    const up = document.createElement("p");
+    up.className = "red-update";
+    const see = document.createElement("button");
+    see.type = "button"; see.className = "link inline";
+    see.textContent = t("carnet.redaction.see");
+    see.setAttribute("aria-label", t("carnet.redaction.see.aria", { name: n }));
+    see.addEventListener("click", () => openCompare(p.id, see));
+    up.append(t("carnet.redaction.updated") + " · ", see);
+    wrap.append(up);
+  }
   li.append(title, head, wrap);
   if (p.id === chosenId) { li.classList.add("chosen"); li.setAttribute("aria-current", "true"); }
   // Clic sur la fiche (hors onglets, boutons et liens ; l'onglet du nom compte comme la fiche, au clavier Entrée ou
@@ -845,9 +867,12 @@ function row(p) {
 // dans la ligne le change (cardTab), et la ligne est alors déjà à jour.
 let rowCache = new Map();
 const rowSig = (p) => JSON.stringify(p) + "|" + [origin ? [origin.lat, origin.lon, origin.label, origin.country].join() : "",
-  selecting, selected.has(p.id), LANG, unit].join("|");
+  selecting, selected.has(p.id), LANG, unit, redUpdates.has(p.id)].join("|");
+// Versions personnelles qu'une fiche de la rédaction plus récente attend : personalId → { rid, rev } (relu à chaque rendu).
+let redUpdates = new Map();
 function render(pinsLater = false) {
   if (!isOpen) return;
+  redUpdates = new Map(Carnet.isUnlocked() ? Carnet.redactionUpdates().map((u) => [u.personalId, u]) : []);
   const ul = $("people"), list = visiblePeople();
   ul.querySelector(":scope > .undo-row")?.remove(); // reposée plus bas, neuve
   const next = new Map();
@@ -1721,9 +1746,9 @@ function wire() {
   markStuck();
   $("selShare").addEventListener("click", () => shareNow(selectedIds()));
   $("personForm").addEventListener("submit", onSave);
-  $("pfCancel").addEventListener("click", () => closeForm());
+  $("pfCancel").addEventListener("click", cancelForm);
   $("pfDelete").addEventListener("click", onDelete);
-  $("personForm").addEventListener("keydown", (e) => { if (e.key === "Escape" && !arming) { e.preventDefault(); closeForm(); } });
+  $("personForm").addEventListener("keydown", (e) => { if (e.key === "Escape" && !arming) { e.preventDefault(); cancelForm(); } });
   // Échap annule un placement demandé (depuis le formulaire comme depuis la carte), sans fermer la fiche.
   // Une liste de lieux ouverte se ferme d'abord (son champ la gère) ; l'Échap suivant annule le placement.
   document.addEventListener("keydown", (e) => {
@@ -1761,7 +1786,7 @@ function wire() {
   });
   chrome.storage.session.onChanged.addListener((c) => { if ([CARNET_PENDING_KEY, CARNET_PENDING_ENV_KEY].some((k) => c[k] && c[k].newValue)) takePendingCode(); });
   document.addEventListener("visibilitychange", takePendingCode);
-  document.addEventListener("close", (e) => { if (e.target instanceof HTMLDialogElement) takePendingCode(); }, true); // « close » ne remonte pas : capturé
+  document.addEventListener("close", (e) => { if (e.target instanceof HTMLDialogElement) { redactionPending(); takePendingCode(); } }, true); // « close » ne remonte pas : capturé
 
   // Chaque saisie ou clic repousse le verrou ; un verrou tombé entre-temps (ou dû, au retour de
   // veille) est montré tout de suite.
@@ -1773,6 +1798,265 @@ function wire() {
   addEventListener("pagehide", () => { Carnet.lock(true); onLocked(); }); // la clé de session reste : un rechargement rouvre le carnet
 
   watchSetting(UNDO_DELAY_KEY, (v) => { undoMs = undoDelay(v) * 1000; });
+}
+
+/* ---------- Carnet de la rédaction ---------- */
+
+// Fiches de la rédaction (lecture seule) et versions personnelles : carnet-store.js. Ici, la partie Carnet en attente
+// (appliquée au déverrouillage, ou dès qu'elle arrive carnet ouvert), la phrase de lecture, les doublons proposés au
+// lien, la comparaison d'une fiche mise à jour et le retrait de l'ensemble. Rien ne se fait si l'option est décochée.
+const RED_ON_KEY = "redactionEnabled", RED_PENDING_KEY = "redactionPendingCarnet";
+const RED_FIELDS = ["firstName", "lastName", "email", "phone", "places", "website", "links", "notes"];
+let redBusy = false; // une application à la fois
+let redLater = null; // version remise à plus tard (« Plus tard ») : pas redemandée avant le prochain déverrouillage
+
+// Le carnet contient-il des fiches de la rédaction (visibles, ou masquées par une version personnelle) ?
+const hasRedaction = () => people.some((p) => p.redaction || p.origin);
+
+async function redactionPending() {
+  if (redBusy || !isOpen || !Carnet.isUnlocked()) return;
+  redBusy = true;
+  try {
+    const st = await chrome.storage.local.get([RED_ON_KEY, RED_PENDING_KEY]);
+    const pending = st[RED_PENDING_KEY];
+    if (st[RED_ON_KEY] !== true || !pending || typeof pending !== "object") return;
+    if (redLater !== null && redLater === pending.version) return;
+    if (!isOpen || !Carnet.isUnlocked() || !$("personForm").hidden || document.querySelector("dialog[open]")) return; // relancé à la fermeture
+    let r;
+    try { r = await writeOp(Carnet.applyRedaction(pending)); } catch (err) {
+      lockedByOther(err); // bad-envelope (attente illisible) : rien n'est appliqué, sans message
+      return;
+    }
+    if (r.ok) return redactionApplied(r);
+    if (r.reason === "need-pass" && isOpen && !document.querySelector("dialog[open]")) openRedPass(pending.version);
+  } finally { redBusy = false; }
+}
+
+function redactionApplied(r) {
+  if (!Carnet.isUnlocked()) return lockedAfterWrite(t("carnet.lock.checkAfter"));
+  people = Carnet.list();
+  render();
+  say(t("carnet.redaction.applied"), "ok");
+  if (r.links && r.links.length) openLinks(r.links);
+}
+
+// Phrase de lecture : première application, ou phrase changée par l'admin. « Plus tard » : l'attente reste.
+function openRedPass(version) {
+  $("rpForm").reset();
+  $("rpMsg").textContent = "";
+  $("redPassDialog").dataset.version = String(version);
+  $("redPassDialog").showModal();
+  $("rpPass").focus();
+}
+async function onRedPass(e) {
+  e.preventDefault();
+  const dlg = $("redPassDialog"), pass = $("rpPass").value, msg = $("rpMsg");
+  if (!pass) { msg.textContent = t("carnet.redaction.pass.empty"); $("rpPass").focus(); return; }
+  if (!Carnet.isUnlocked()) return onLocked();
+  const btn = $("rpGo");
+  btn.disabled = true; btn.textContent = t("carnet.redaction.pass.working"); msg.textContent = "";
+  busyDialog(dlg, true);
+  let r;
+  try { r = await writeOp(Carnet.applyRedaction(undefined, pass)); } catch (err) {
+    if (lockedByOther(err)) return;
+    dlg.close(); // plus rien en attente (déjà appliquée ailleurs, ou illisible)
+    return;
+  } finally { busyDialog(dlg, false); btn.disabled = false; btn.textContent = t("carnet.redaction.pass.go"); }
+  if (r.ok) { dlg.close(); return redactionApplied(r); }
+  if (r.reason === "locked") return onLocked();
+  msg.textContent = t("carnet.redaction.pass.bad");
+  $("rpPass").select();
+}
+
+// Texte d'un champ pour la comparaison (lieux et liens à la suite) ; vide : « (vide) » à l'affichage.
+function fieldText(p, f) {
+  if (!p) return "";
+  if (f === "places") return placesOf(p).map((pl) => [placeName(pl), pl.whole ? "" : pl.country].filter(Boolean).join(", ")).filter(Boolean).join(" ; ");
+  if (f === "links") return Array.isArray(p.links) ? p.links.join(" ") : "";
+  return typeof p[f] === "string" ? p[f].trim() : "";
+}
+const shown = (v) => v || t("carnet.redaction.empty");
+const fieldDiffs = (a, b) => RED_FIELDS.filter((f) => fieldText(a, f) !== fieldText(b, f));
+
+// « Ces fiches semblent déjà dans votre carnet » : pour chaque doublon, les différences, Lier ou « Ce n'est pas la même
+// personne ». Après chaque choix, les propositions qui ne tiennent plus (redactionMatches) partent ; la fenêtre se ferme vide.
+function openLinks(matches) {
+  const ul = $("rlList");
+  ul.textContent = "";
+  for (const m of matches) {
+    const mine = people.find((x) => x.id === m.personalId), theirs = Carnet.redactionEntry(m.rid);
+    if (!mine || !theirs) continue;
+    const li = document.createElement("li");
+    li.dataset.key = m.personalId + "\n" + m.rid;
+    const who = document.createElement("p");
+    who.className = "red-pair";
+    who.textContent = t("carnet.redaction.links.pair", { mine: fullName(mine), theirs: fullName(theirs) });
+    const diffs = document.createElement("ul");
+    diffs.className = "red-diffs";
+    const fields = Array.isArray(m.diffs) && m.diffs.length ? m.diffs.filter((f) => RED_FIELDS.includes(f)) : [];
+    for (const f of fields) {
+      const d = document.createElement("li");
+      d.textContent = t("carnet.redaction.diff", { field: t("carnet.redaction.field." + f), mine: shown(fieldText(mine, f)), theirs: shown(fieldText(theirs, f)) });
+      diffs.append(d);
+    }
+    if (!fields.length) { const d = document.createElement("li"); d.textContent = t("carnet.redaction.links.same"); diffs.append(d); }
+    const acts = document.createElement("div");
+    acts.className = "acts";
+    const mk = (cls, key, fn) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = cls; b.textContent = t(key);
+      b.addEventListener("click", () => linkChoice(li, fn(m.personalId, m.rid)));
+      return b;
+    };
+    acts.append(mk("secondary", "carnet.redaction.link", (a, b) => Carnet.link(a, b)), mk("secondary", "carnet.redaction.notSame", (a, b) => Carnet.dismissLink(a, b)));
+    li.append(who, diffs, acts);
+    ul.append(li);
+  }
+  if (!ul.children.length) return;
+  $("redLinksDialog").showModal();
+  ul.querySelector("button").focus();
+}
+async function linkChoice(li, pr) {
+  for (const b of li.querySelectorAll("button")) b.disabled = true;
+  try { await writeOp(pr); } catch (err) {
+    if (lockedByOther(err)) return;
+    if (isLockedErr(err)) return onLocked();
+  }
+  if (!Carnet.isUnlocked()) return lockedAfterWrite(t("carnet.lock.checkAfter"));
+  people = Carnet.list();
+  render();
+  const still = new Set(Carnet.redactionMatches().map((m) => m.personalId + "\n" + m.rid));
+  for (const x of [...$("rlList").children]) if (!still.has(x.dataset.key)) x.remove();
+  const next = $("rlList").querySelector("button");
+  if (next) next.focus(); else $("redLinksDialog").close();
+}
+
+// « Voir » sur une version personnelle mise à jour : les champs qui diffèrent, côte à côte ; garder la sienne ou reprendre
+// celle de la rédaction.
+let comparing = null; // { personalId, opener }
+function openCompare(personalId, opener) {
+  const mine = people.find((x) => x.id === personalId);
+  const theirs = mine && mine.origin && Carnet.redactionEntry(mine.origin.id);
+  if (!theirs) return;
+  comparing = { personalId, opener };
+  $("rcWho").textContent = fullName(mine);
+  const body = $("rcBody");
+  body.textContent = "";
+  const diffs = fieldDiffs(mine, theirs);
+  for (const f of diffs) {
+    const tr = document.createElement("tr");
+    const th = document.createElement("th");
+    th.scope = "row"; th.textContent = t("carnet.redaction.field." + f);
+    const a = document.createElement("td"), b = document.createElement("td");
+    a.textContent = shown(fieldText(mine, f)); b.textContent = shown(fieldText(theirs, f));
+    tr.append(th, a, b);
+    body.append(tr);
+  }
+  $("rcTable").hidden = !diffs.length;
+  $("rcSame").hidden = diffs.length > 0;
+  $("rcMsg").textContent = "";
+  $("redCompareDialog").showModal();
+  $("rcKeep").focus();
+}
+async function compareChoice(take) {
+  if (!comparing) return;
+  const { personalId } = comparing;
+  const mine = people.find((x) => x.id === personalId);
+  const rid = mine && mine.origin ? mine.origin.id : null;
+  for (const id of ["rcKeep", "rcTake"]) $(id).disabled = true;
+  try { await writeOp(take ? Carnet.takeRedaction(personalId) : Carnet.keepMine(personalId)); } catch (err) {
+    if (lockedByOther(err)) return;
+    if (isLockedErr(err)) return onLocked();
+    $("rcMsg").textContent = errText(err, "save");
+    return;
+  } finally { for (const id of ["rcKeep", "rcTake"]) $(id).disabled = false; }
+  if (!Carnet.isUnlocked()) return lockedAfterWrite(t("carnet.lock.checkAfter"));
+  people = Carnet.list();
+  comparing = null;
+  $("redCompareDialog").close();
+  render();
+  const back = take ? people.find((x) => x.redaction && x.rid === rid) : null;
+  focusRow(back ? back.id : personalId);
+  if (take) say(t("carnet.redaction.taken"), "ok");
+}
+
+// « Modifier » sur une fiche de la rédaction : sa version personnelle est créée, puis le formulaire habituel s'ouvre.
+// Annuler sans enregistrer retire la version tout juste créée (la fiche de la rédaction revient telle quelle).
+async function editRedaction(p) {
+  if (!Carnet.isUnlocked()) return onLocked();
+  const existed = people.some((x) => x.origin && x.origin.id === p.rid);
+  let mine;
+  try { mine = await writeOp(Carnet.copyFromRedaction(p.rid)); } catch (err) {
+    if (!lockedByOther(err)) say(errText(err, "save"), "err");
+    return;
+  }
+  if (!Carnet.isUnlocked()) return lockedAfterWrite(t("carnet.lock.checkAfter"));
+  people = Carnet.list();
+  openForm(mine.id);
+  if (editing && !existed) editing.fresh = p.rid;
+}
+async function cancelForm() {
+  const rid = editing && editing.fresh;
+  if (rid && Carnet.isUnlocked()) {
+    try { await writeOp(Carnet.takeRedaction(editing.id)); } catch (err) { if (lockedByOther(err)) return; }
+    if (!Carnet.isUnlocked()) return lockedAfterWrite(t("carnet.lock.checkAfter"));
+    people = Carnet.list();
+    const back = people.find((x) => x.redaction && x.rid === rid);
+    if (editing && back) editing.id = back.id; // le focus revient sur « Modifier » de la fiche de la rédaction
+  }
+  if (editing) closeForm();
+}
+
+// « Retirer les fiches de la rédaction » (Réglages), après confirmation.
+function openRemove() {
+  $("rrMsg").textContent = "";
+  $("redRemoveDialog").showModal();
+  $("rrCancel").focus(); // le choix sans risque d'abord
+}
+async function onRemoveRedaction() {
+  const btn = $("rrGo");
+  btn.disabled = true;
+  try { await writeOp(Carnet.removeRedaction()); } catch (err) {
+    if (lockedByOther(err)) return;
+    if (isLockedErr(err)) return onLocked();
+    $("rrMsg").textContent = errText(err, "save");
+    return;
+  } finally { btn.disabled = false; }
+  if (!Carnet.isUnlocked()) return lockedAfterWrite(t("carnet.lock.checkAfter"));
+  people = Carnet.list();
+  $("redRemoveDialog").close();
+  render();
+  $("redRemoveLine").hidden = true;
+  say(t("carnet.redaction.removed"), "ok");
+  if ($("setPanel").open) $("setClose").focus();
+}
+
+// Verrou : les fenêtres de la rédaction se ferment, une version remise à plus tard sera redemandée.
+function closeRedaction() {
+  redLater = null;
+  comparing = null;
+  for (const id of ["redPassDialog", "redLinksDialog", "redCompareDialog", "redRemoveDialog"]) if ($(id).open) $(id).close();
+  $("rpForm").reset();
+  $("rlList").textContent = "";
+  $("rcBody").textContent = "";
+}
+
+function wireRedaction() {
+  $("rpForm").addEventListener("submit", onRedPass);
+  $("rpCancel").addEventListener("click", () => { redLater = Number($("redPassDialog").dataset.version); $("redPassDialog").close(); });
+  $("redPassDialog").addEventListener("cancel", () => { redLater = Number($("redPassDialog").dataset.version); });
+  $("rlClose").addEventListener("click", () => $("redLinksDialog").close());
+  $("rcKeep").addEventListener("click", () => compareChoice(false));
+  $("rcTake").addEventListener("click", () => compareChoice(true));
+  $("rcClose").addEventListener("click", () => $("redCompareDialog").close());
+  $("redCompareDialog").addEventListener("close", () => {
+    const c = comparing;
+    comparing = null;
+    if (c && c.opener && c.opener.isConnected) c.opener.focus();
+  });
+  $("redRemove").addEventListener("click", openRemove);
+  $("rrGo").addEventListener("click", onRemoveRedaction);
+  $("rrCancel").addEventListener("click", () => $("redRemoveDialog").close());
 }
 
 /* ---------- Effacer le carnet ---------- */
@@ -1855,6 +2139,7 @@ function onSettingsChanged(c) {
     else if (on && carnetOff) location.reload(); // réactivé : la page repart du verrou
   }
   if (carnetOff) return;
+  if (c[RED_PENDING_KEY] && c[RED_PENDING_KEY].newValue) redactionPending(); // version appliquée depuis la fenêtre, carnet ouvert
   if (c[CARNET_TILES_KEY] && tiles) {
     tileUrlNow = carnetTileUrl(c[CARNET_TILES_KEY].newValue);
     tiles.setUrl(tileUrlNow);
@@ -1895,6 +2180,7 @@ function onChangedElsewhere() {
   wire();
   wireResize();
   wireErase();
+  wireRedaction();
   wireMapPlace();
   // Rechargement dans le délai : la clé de session gardée rouvre le carnet sans redemander la phrase.
   if (await Carnet.resume()) { await ensurePlaces(); if (!carnetOff && !isOpen && Carnet.isUnlocked()) openBook(); } else await showLock();

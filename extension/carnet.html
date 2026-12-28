@@ -151,6 +151,8 @@
       <h3 id="setSecT" data-i18n="carnet.settings.security">Sécurité</h3>
       <div class="set-acts"><button id="changePass" type="button" class="secondary" data-i18n="carnet.changePass.short">Phrase secrète…</button></div>
     </section>
+    <!-- Carnet de la rédaction présent : son retrait, en lien discret (avec confirmation) -->
+    <p id="redRemoveLine" class="red-remove-line" hidden><button id="redRemove" type="button" class="link inline" data-i18n="carnet.redaction.remove">Retirer les fiches de la rédaction</button></p>
     <p class="erase-line"><button id="eraseBtn" type="button" class="link inline erase-link" data-i18n="carnet.erase">Effacer le carnet</button></p>
   </dialog>
 
@@ -262,6 +264,55 @@
         <button id="vcCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Carnet de la rédaction : phrase de lecture (première application, ou phrase changée par l'admin) -->
+  <dialog id="redPassDialog" class="pix-box" aria-labelledby="rpTitle">
+    <form id="rpForm" method="dialog" novalidate>
+      <h2 id="rpTitle" data-i18n="carnet.redaction.pass">Phrase de lecture de la rédaction</h2>
+      <p class="help small" data-i18n="carnet.redaction.pass.help">Elle vous a été transmise par votre rédaction. Elle n'est demandée qu'une fois.</p>
+      <label for="rpPass" class="lbl" data-i18n="carnet.redaction.pass.label">Phrase de lecture</label><input id="rpPass" type="password" autocomplete="off" spellcheck="false">
+      <p id="rpMsg" class="status err" role="alert"></p>
+      <div class="acts">
+        <button id="rpGo" type="submit" class="primary pix-go" data-i18n="carnet.redaction.pass.go">Appliquer</button>
+        <button id="rpCancel" type="button" class="secondary" data-i18n="carnet.redaction.later">Plus tard</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Doublons : une fiche de la rédaction qui semble déjà dans le carnet, proposée au lien -->
+  <dialog id="redLinksDialog" class="pix-box" aria-labelledby="rlTitle">
+    <h2 id="rlTitle" data-i18n="carnet.redaction.links">Ces fiches semblent déjà dans votre carnet</h2>
+    <p class="help small" data-i18n="carnet.redaction.links.help">Liée, votre fiche reste affichée à la place de celle de la rédaction, et ses mises à jour vous sont signalées.</p>
+    <ul id="rlList" class="red-links"></ul>
+    <div class="acts"><button id="rlClose" type="button" class="secondary" data-i18n="carnet.redaction.later">Plus tard</button></div>
+  </dialog>
+
+  <!-- Mise à jour de la rédaction sur une version personnelle : les deux versions, puis le choix -->
+  <dialog id="redCompareDialog" class="pix-box" aria-labelledby="rcTitle">
+    <h2 id="rcTitle" data-i18n="carnet.redaction.compare">Votre version et celle de la rédaction</h2>
+    <p id="rcWho" class="help"></p>
+    <table id="rcTable" class="red-compare">
+      <thead><tr><th scope="col"><span class="sr" data-i18n="carnet.redaction.field">Champ</span></th><th scope="col" data-i18n="carnet.redaction.yours">Votre version</th><th scope="col" data-i18n="carnet.redaction.theirs">Rédaction</th></tr></thead>
+      <tbody id="rcBody"></tbody>
+    </table>
+    <p id="rcSame" class="help small" data-i18n="carnet.redaction.compare.same" hidden>Les informations sont les mêmes.</p>
+    <p id="rcMsg" class="status err" role="alert"></p>
+    <div class="acts">
+      <button id="rcKeep" type="button" class="primary pix-go" data-i18n="carnet.redaction.keep">Garder la mienne</button>
+      <button id="rcTake" type="button" class="secondary" data-i18n="carnet.redaction.take">Reprendre celle de la rédaction</button>
+      <button id="rcClose" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
+    </div>
+  </dialog>
+
+  <dialog id="redRemoveDialog" class="pix-box" aria-labelledby="rrTitle" aria-describedby="rrText">
+    <h2 id="rrTitle" data-i18n="carnet.redaction.remove.title">Retirer les fiches de la rédaction ?</h2>
+    <p id="rrText" class="help" data-i18n="carnet.redaction.remove.text">Elles sont retirées de ce carnet, avec la phrase de lecture gardée. Vos versions personnelles et vos fiches liées restent, sans lien avec la rédaction.</p>
+    <p id="rrMsg" class="status err" role="alert"></p>
+    <div class="acts">
+      <button id="rrGo" type="button" class="danger" data-i18n="carnet.redaction.remove.go">Retirer</button>
+      <button id="rrCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
+    </div>
   </dialog>
 
   <dialog id="eraseDialog" class="pix-box" aria-labelledby="erTitle" aria-describedby="erText">
