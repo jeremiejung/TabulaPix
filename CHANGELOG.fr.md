@@ -6,6 +6,8 @@ Les versions publiées sur le [Chrome Web Store](https://chromewebstore.google.c
 
 ## [Non publié]
 
+- Nouvelle **configuration de la rédaction**, facultative et désactivée par défaut (à cocher dans les options, section « Sauvegarde et partage »). TabulaPix se relie à un fichier signé que votre rédaction publie sur un lecteur réseau (ou l'importe à la main, dans Brave par défaut), fait vérifier une fois l'empreinte de la clé, puis propose les nouvelles versions ; vous choisissez ce que vous appliquez (agences, dossiers, sélections, réglages, carnet de photographes de la rédaction), et vos propres changements sont gardés. La page **Rédaction** permet à un admin de créer la clé, de rassembler le carnet commun et de publier. TabulaPix lit le fichier choisi et n'envoie rien ; aucune autorisation nouvelle. Le fichier ne contient aucun identifiant ni mot de passe d'agence.
+
 ## 4.0.3 — 25 décembre 2026 (Chrome Web Store)
 
 - Les options sont plus courtes et dans un nouvel ordre : Recherche, Photographes, Sauvegarde et partage, Sites d'agences, Général (langue, délai pour annuler, raccourcis). La plupart des explications tiennent en une ligne courte, ou disparaissent quand le réglage parle de lui-même ; aucun réglage n'est retiré. Dans **Sites d'agences**, la fin de l'adresse suit chaque champ de sous-domaine. **Ouvrir le carnet** est juste sous sa case. Décocher le carnet affiche « ✓ Masqué, rien n'est effacé. ». **Rétablir la configuration d'usine…** devient un lien discret tout en bas ; sa confirmation dit toujours ce qui sera effacé. Dans les **Réglages** du carnet, la ligne d'aide de la sauvegarde disparaît et **Effacer le carnet** devient le même lien discret, au bout du panneau.

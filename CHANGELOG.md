@@ -6,6 +6,8 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
+- New optional **newsroom configuration**, off by default (tick it in the settings, “Backup and sharing” section). TabulaPix links to a signed file that your newsroom publishes on a network drive (or imports it by hand, in Brave by default), checks the key fingerprint once, then offers new versions; you choose what to apply (agencies, folders, selections, settings, newsroom photographer address book), and your own changes are kept. The **Newsroom** page lets an admin create the key, gather the shared address book and publish. TabulaPix reads the chosen file and sends nothing; no new permission. The file holds no agency login or password.
+
 ## 4.0.3 — 25 December 2026 (Chrome Web Store)
 
 - Settings are shorter and in a new order: Search, Photographers, Backup and sharing, Agency sites, General (language, time to undo, shortcuts). Most explanations are cut to a short line or removed where the control already says it; no setting is removed. In **Agency sites**, the end of the address follows each subdomain field. **Open the address book** sits right under its box. Unticking the address book says “✓ Hidden, nothing erased.”. **Restore factory settings…** becomes a discreet link at the very bottom; its confirmation still lists what will be erased. In the address book **Settings**, the backup help line is gone and **Erase the address book** is the same discreet link at the end.

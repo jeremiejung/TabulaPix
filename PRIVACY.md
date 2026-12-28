@@ -2,7 +2,7 @@
 
 *English version below.*
 
-Dernière mise à jour : 23 décembre 2026
+Dernière mise à jour : 28 décembre 2026
 
 TabulaPix est une extension Chrome qui lance une même recherche sur plusieurs sites d'agences photo, en ouvrant un onglet par agence.
 
@@ -47,6 +47,19 @@ Le carnet est **désactivé par défaut** : tant que vous ne l'activez pas dans 
 
 AES-256 est un chiffrement symétrique : on estime que les ordinateurs quantiques connus ou prévisibles en réduisent la sécurité sans la ruiner (de l'ordre de 128 bits). Cela ne dispense pas de choisir une phrase secrète longue, qui reste le point faible.
 
+## Configuration de la rédaction (facultative)
+
+Cette fonction est **désactivée par défaut** : tant que la case « Configuration de la rédaction » n'est pas cochée dans les options, TabulaPix ne lit aucun fichier.
+
+- **Lecture** : TabulaPix lit un fichier que vous choisissez, sur votre ordinateur ou sur un lecteur réseau, et **n'envoie rien**. La fonction n'ajoute aucune autorisation à l'extension ; Chrome peut vous demander d'autoriser l'accès à ce fichier.
+- **Quand** : fichier relié, il est relu à l'ouverture de TabulaPix, au plus une fois par 24 heures et seulement si Chrome l'autorise sans rien demander, ou quand vous cliquez sur « Vérifier maintenant ». Quand le navigateur ne permet pas de relier un fichier (Brave par défaut), vous l'importez à la main.
+- **Vérification** : le fichier est signé (Ed25519) par une clé dont vous confirmez l'empreinte à la première liaison. Un fichier non signé, modifié, signé par une clé inconnue, d'une autre rédaction ou plus ancien n'est pas appliqué.
+- **Ce qui est gardé sur votre ordinateur** : une référence au fichier relié, le nom et l'identifiant de la rédaction, les clés de confiance, le numéro de version, la date de la dernière vérification et la dernière configuration appliquée, pour comparer avec la suivante. Vous choisissez ce que vous appliquez.
+- **Carnet de la rédaction** : il est chiffré dans le fichier, et s'ouvre avec la phrase de lecture de la rédaction. Appliquées, ses fiches sont rangées dans votre carnet chiffré, avec la clé de lecture ; elles ne sont jamais enregistrées en clair et ne partent pas dans vos exports.
+- **Délier** oublie le fichier et les clés ; ce qui a été appliqué reste. « Retirer les fiches de la rédaction » enlève les fiches de la rédaction de votre carnet.
+- **Si vous publiez la configuration de votre rédaction** : la clé de signature est créée sur votre ordinateur et gardée chiffrée par votre phrase d'admin, comme le carnet de la rédaction. Le fichier est écrit à l'emplacement que vous choisissez, ou téléchargé. **La configuration y est lisible** par qui a accès au fichier (agences et leurs adresses, dossiers, sélections, réglages, noms des signataires) ; les fiches y sont chiffrées avec la phrase de lecture. La sauvegarde de la clé est un fichier chiffré.
+- Le fichier de rédaction ne contient aucun identifiant ni mot de passe d'agence.
+
 ## Sites des agences
 
 Les recherches s'ouvrent sur les sites des agences, avec vos propres comptes : ces sites reçoivent vos mots-clés comme pour toute recherche faite à la main, et appliquent leur propre politique de confidentialité.
@@ -68,7 +81,7 @@ Jérémie Jung — https://www.jeremie.eu/ — code source et signalements : htt
 
 # Privacy policy — TabulaPix
 
-Last updated: 23 December 2026
+Last updated: 28 December 2026
 
 TabulaPix is a Chrome extension that runs the same search on several picture agency websites, opening one tab per agency.
 
@@ -112,6 +125,19 @@ The address book is **off by default**: until you turn it on in the settings, Ta
 - **Erasing**: unticking the option in the settings hides the address book but **keeps it** (encrypted). “Erase the address book” deletes it for good; “Restore factory settings” erases it too.
 
 AES-256 is symmetric encryption: known or foreseeable quantum computers are estimated to reduce its security without destroying it (around 128 bits). That does not replace choosing a long passphrase, which remains the weak point.
+
+## Newsroom configuration (optional)
+
+This feature is **off by default**: until the “Newsroom configuration” box is ticked in the settings, TabulaPix reads no file.
+
+- **Reading**: TabulaPix reads a file you choose, on your computer or on a network drive, and **sends nothing**. The feature adds no permission to the extension; Chrome may ask you to allow access to that file.
+- **When**: a linked file is read again when TabulaPix is opened, at most once every 24 hours and only if Chrome allows it without asking, or when you click “Check now”. Where the browser cannot link a file (Brave by default), you import it by hand.
+- **Verification**: the file is signed (Ed25519) with a key whose fingerprint you confirm when linking for the first time. A file that is unsigned, modified, signed with an unknown key, from another newsroom or older is not applied.
+- **What is kept on your computer**: a reference to the linked file, the newsroom's name and identifier, the trusted keys, the version number, the date of the last check and the last configuration applied, to compare with the next one. You choose what to apply.
+- **Newsroom address book**: it is encrypted in the file, and opens with the newsroom's reading passphrase. Once applied, its entries are stored in your encrypted address book, along with the reading key; they are never stored in clear and do not go into your exports.
+- **Unlink** forgets the file and the keys; what was applied stays. “Remove the newsroom entries” takes the newsroom entries out of your address book.
+- **If you publish your newsroom's configuration**: the signing key is created on your computer and kept encrypted with your admin passphrase, as is the newsroom address book. The file is written where you choose, or downloaded. **The configuration in it can be read** by anyone with access to the file (agencies and their addresses, folders, selections, settings, signers' names); the entries are encrypted with the reading passphrase. The key backup is an encrypted file.
+- The newsroom file holds no agency login or password.
 
 ## Agency websites
 

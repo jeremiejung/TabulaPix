@@ -155,11 +155,21 @@ Un carnet facultatif des photographes avec qui votre rédaction travaille, pour 
 - **Sauvegarde** : l'export complet de la configuration (**Exporter**, dans les options) peut inclure le carnet, toujours chiffré : la partie **Carnet de photographes (chiffré)**, cochée d'office s'il existe. À l'import, sans carnet sur l'ordinateur, il est installé avec ses réglages (il s'ouvre avec la phrase secrète utilisée lors de l'export). Avec un carnet : **Ajouter** ne perd rien (le carnet s'ouvre et ajoute les fiches, la version modifiée le plus récemment l'emporte), **Remplacer** met le carnet et les réglages du fichier à la place. Les codes de partage ne contiennent jamais le carnet.
 - **Décocher, effacer** : décocher l'option masque le carnet mais le conserve (chiffré). **Effacer le carnet** le supprime définitivement, et **Rétablir la configuration d'usine** l'efface aussi.
 
+## Configuration de la rédaction (facultative)
+
+Pour un service photo où chaque personne configurerait sinon TabulaPix de son côté : un seul fichier signé, sur un lecteur réseau, contient les agences, dossiers, sélections et réglages de la rédaction et, si on le souhaite, un carnet commun de photographes. La fonction est désactivée par défaut : cochez **Configuration de la rédaction** dans les options (**Sauvegarde et partage**).
+
+- **Relier** : **Relier…**, choisir le fichier, puis vérifier que l'empreinte de la clé correspond à celle donnée par votre admin. Quand le navigateur ne permet pas de relier un fichier (Brave par défaut), **Importer la configuration de la rédaction…** fait de même, à refaire à chaque nouvelle version. TabulaPix lit le fichier et n'envoie rien.
+- **Mises à jour** : quand une nouvelle version est trouvée, un bandeau propose de la **Voir**. Vous choisissez les parties à appliquer ; les **Réglages** sont laissés décochés. Ce que vous avez modifié ou ajouté est gardé, et vous pouvez reprendre la version de la rédaction élément par élément.
+- **Carnet de la rédaction** : chiffré dans le fichier ; sa phrase de lecture est demandée une fois. Il faut avoir votre propre carnet. Ses fiches sont en lecture seule, marquées **Rédaction** ; **Modifier** crée votre version.
+- **Publier** (admin) : **Je publie la configuration de ma rédaction…** crée une clé de signature, protégée par une phrase d'admin (phrase oubliée = clé perdue ; sauvegardez la clé), et ouvre la page **Rédaction** : ce qui est publié, le carnet de la rédaction, puis **Publier…**. La configuration publiée est celle de votre TabulaPix.
+- Le fichier ne contient aucun identifiant ni mot de passe d'agence. Hors carnet, il est lisible par qui y a accès.
+
 ## Confidentialité
 
 - Aucune collecte de données, aucun mot de passe, aucun compte.
 - Aucune requête réseau, sauf les fonds de carte quand vous utilisez le carnet de photographes (désactivé par défaut) : l'extension ouvre des onglets et, sur certains sites, tape vos mots-clés dans le champ de recherche ; sa politique de sécurité interdit toute requête de script (`connect-src 'none'`). Voir « Carnet de photographes » ci-dessus.
-- Seules données enregistrées : la liste des agences cochées, leur ordre, les sélections enregistrées, les dossiers, les agences masquées, modifiées ou ajoutées (avec leur page de connexion), la dernière recherche lancée et vos options, stockés localement dans Chrome (`chrome.storage.local`), jamais transmis. Seule la dernière recherche est gardée (pas d'historique) ; elle disparaît en désinstallant l'extension.
+- Seules données enregistrées : la liste des agences cochées, leur ordre, les sélections enregistrées, les dossiers, les agences masquées, modifiées ou ajoutées (avec leur page de connexion), la dernière recherche lancée et vos options, stockés localement dans Chrome (`chrome.storage.local`), jamais transmis (et, si vous les activez, le carnet de photographes et les données de la configuration de la rédaction décrits plus haut). Seule la dernière recherche est gardée (pas d'historique) ; elle disparaît en désinstallant l'extension.
 - Pour la seule session du navigateur (`chrome.storage.session`, effacé à la fermeture de Chrome) : quels onglets appartiennent à quelle agence, et la recherche à relancer après une connexion.
 - Permissions demandées :
   - `storage` : mémoriser les cases cochées ;

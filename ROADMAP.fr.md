@@ -13,9 +13,9 @@ Pistes envisagées pour de futures versions, avec ce qui a déjà été décidé
 **Première version envisagée (sans connexion automatique).**
 - Dans le crayon d'une agence, une section facultative **Identifiants** (identifiant, mot de passe).
 - Dans la liste : **Copier l'identifiant** / **Copier le mot de passe** ; le presse-papiers est vidé au bout de 30 secondes. Aucun remplissage de page dans un premier temps.
-- **Chiffrement** : AES-GCM (WebCrypto, intégré à Chrome), clé dérivée d'une **phrase secrète** avec PBKDF2-SHA-256 (600 000 itérations ou plus) et un sel aléatoire. Seul le texte chiffré est enregistré ; la phrase secrète ne l'est jamais.
+- **Chiffrement** : AES-GCM (WebCrypto, intégré à Chrome), clé dérivée d'une **phrase secrète** avec Argon2id (comme le carnet de photographes) et un sel aléatoire. Seul le texte chiffré est enregistré ; la phrase secrète ne l'est jamais.
 - **Déverrouillage** une fois par session, verrouillage automatique (ex. 15 minutes, ou à la fermeture de Chrome).
-- **Coffre d'équipe** : le responsable exporte les identifiants dans un fichier **toujours chiffré** avec une phrase secrète d'équipe, transmise à part (jamais avec le fichier). Chaque collègue l'importe et le déverrouille. Le fichier de configuration habituel ne contient jamais d'identifiants.
+- **Coffre d'équipe** (deuxième étape de la configuration de la rédaction) : le partage passera par la liaison du fichier de rédaction. Les identifiants ne vont pas dans ce fichier mais dans un **coffre de la rédaction** séparé, signé par la même clé et relié de la même façon (une liaison, deux fichiers), **toujours chiffré** avec une phrase secrète d'équipe, transmise à part (jamais avec le fichier). Le fichier de configuration habituel ne contient jamais d'identifiants.
 - Aucune autorisation supplémentaire, rien ne part sur le réseau.
 
 **Limites à annoncer clairement.**

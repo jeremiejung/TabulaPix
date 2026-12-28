@@ -13,9 +13,9 @@ Directions considered for future versions, with what has already been decided. N
 **First version considered (no automatic sign-in).**
 - In an agency's pencil, an optional **Credentials** section (login, password).
 - In the list: **Copy login** / **Copy password**; the clipboard is cleared after 30 seconds. No page filling at first.
-- **Encryption**: AES-GCM (WebCrypto, built into Chrome), key derived from a **passphrase** with PBKDF2-SHA-256 (600,000 iterations or more) and a random salt. Only ciphertext is stored; the passphrase never is.
+- **Encryption**: AES-GCM (WebCrypto, built into Chrome), key derived from a **passphrase** with Argon2id (as for the photographer address book) and a random salt. Only ciphertext is stored; the passphrase never is.
 - **Unlock** once per session, automatic lock (e.g. after 15 minutes, or when Chrome closes).
-- **Team vault**: the desk lead exports the credentials to a file that is **always encrypted** with a team passphrase, passed on separately (never with the file). Each colleague imports and unlocks it. The usual configuration file never contains credentials.
+- **Team vault** (second step of the newsroom configuration): sharing will use the newsroom file's linking. The credentials do not go into that file but into a separate **newsroom vault**, signed with the same key and linked the same way (one link, two files), **always encrypted** with a team passphrase, passed on separately (never with the file). The usual configuration file never contains credentials.
 - No extra permission, nothing goes over the network.
 
 **Limits to state clearly.**

@@ -155,11 +155,21 @@ An optional address book of the photographers your newsroom works with, for find
 - **Backup**: the full configuration export (**Export**, in the settings) can include the address book, still encrypted: the part **Photographer address book (encrypted)**, ticked by default when one exists. On import, with no address book on the computer, it is installed with its settings (it opens with the passphrase used at export). With one: **Add** loses nothing (the address book opens and adds the entries, the most recently changed version wins), **Replace** puts the file's address book and settings in its place. Share codes never contain the address book.
 - **Unticking, erasing**: unticking the option hides the address book but keeps it (encrypted). **Erase the address book** deletes it for good, and **Restore factory settings** erases it too.
 
+## Newsroom configuration (optional)
+
+For a photo desk where everyone would otherwise set up TabulaPix on their own: one signed file on a network drive holds the newsroom's agencies, folders, selections, settings and, if wanted, a shared photographer address book. It is off by default: tick **Newsroom configuration** in the settings (**Backup and sharing**).
+
+- **Link**: **Link…**, choose the file, then check the key fingerprint against the one your admin gave you. Where the browser cannot link a file (Brave by default), **Import the newsroom configuration…** does the same, to repeat at each new version. TabulaPix reads the file and sends nothing.
+- **Updates**: when a new version is found, a banner offers to **View** it. You choose which parts to apply; **Settings** are left unticked. What you changed or added yourself is kept, and you can take the newsroom's version item by item.
+- **Newsroom address book**: encrypted in the file; its reading passphrase is asked once. It needs your own address book. Its entries are read-only and marked **Newsroom**; **Edit** creates your own version.
+- **Publish** (admin): **I publish my newsroom's configuration…** creates a signing key, protected by an admin passphrase (forgotten passphrase = lost key; back the key up), and opens the **Newsroom** page: what is published, the newsroom address book, then **Publish…**. The published configuration is your own TabulaPix's.
+- The file holds no agency login or password. Except for the address book, it can be read by anyone with access to it.
+
 ## Privacy
 
 - No data collection, no passwords, no account.
 - No network request, except for map tiles when you use the photographer address book (off by default): the extension opens tabs and, on some sites, types your keywords into the search field; its security policy forbids any script request (`connect-src 'none'`). See “Photographer address book” above.
-- The only data stored: ticked agencies, their order, saved selections, folders, hidden, edited or added agencies (with their sign-in page), the last search and your settings, stored locally in Chrome (`chrome.storage.local`), never transmitted. Only the last search is kept (no history); it disappears when the extension is uninstalled.
+- The only data stored: ticked agencies, their order, saved selections, folders, hidden, edited or added agencies (with their sign-in page), the last search and your settings, stored locally in Chrome (`chrome.storage.local`), never transmitted (plus, if you turn them on, the photographer address book and the newsroom configuration data described above). Only the last search is kept (no history); it disappears when the extension is uninstalled.
 - For the browser session only (`chrome.storage.session`, erased when Chrome closes): which tabs belong to which agency, and the search to run again after signing in.
 - Permissions requested:
   - `storage`: remember your ticks and settings;
