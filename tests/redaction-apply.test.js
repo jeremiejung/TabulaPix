@@ -184,9 +184,22 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   check('même site : pas de doublon ; la sélection et la case décochée suivent le nouvel id',
     !s2.customAgencies.some((a) => a.id === 'custom-perso1') && !s2.checkedAgencies.includes('custom-eeee') && s2.checkedAgencies.includes('custom-ffff')
     && s2.selections.length === 1 && s2.selections[0].id === 'sel-perso' && s2.selections[0].agencies.join() === 'custom-eeee,custom-aaaa', JSON.stringify({ checked: s2.checkedAgencies, sel: s2.selections }));
-  check('dossiers décochés : G arrive hors dossier, la base retient ce qui est arrivé', !(s2.agencyFolderOf || {})['custom-gggg'] && s2.redactionBase.agencies.find((a) => a.id === 'custom-gggg').folder === undefined, JSON.stringify(s2.redactionBase.agencies));
+  check('dossiers décochés : G arrive hors dossier (son dossier n’existe pas ici)', !(s2.agencyFolderOf || {})['custom-gggg'], JSON.stringify(s2.agencyFolderOf));
   check('dossiers décochés : pas de dossier, base des dossiers inchangée', !(s2.agencyFolders || []).some((f) => f.id === 'nr-dossier') && JSON.stringify(s2.redactionBase.folders) === '[]' && !('settings' in s2.redactionBase), JSON.stringify(s2.redactionBase));
   await p.close();
+
+  // G supprimée ici après la v2 : la v3 (rien de changé pour G) ne fait aucun conflit.
+  const snapV2 = await all();
+  await sw.evaluate(() => chrome.storage.local.get(['customAgencies', 'agencyOrder', 'checkedAgencies']).then((d) => chrome.storage.local.set({
+    customAgencies: d.customAgencies.filter((a) => a.id !== 'custom-gggg') })));
+  p = await open({});
+  const delConflicts = await p.evaluate((text) => redactionCompute(JSON.parse(JSON.parse(text).payload), { parts: ['agencies', 'folders', 'selections'] }).then((r) => r.conflicts), f3);
+  check('G supprimée ici, dossier absent : aucun conflit à la v3', delConflicts.length === 0, JSON.stringify(delConflicts));
+  await p.close();
+  await sw.evaluate((s) => chrome.storage.local.clear().then(() => chrome.storage.local.set(s)), snapV2);
+  // G renommée ici : sa version reste, sans conflit, et elle est rangée quand Dossiers est appliqué.
+  await sw.evaluate(() => chrome.storage.local.get('customAgencies').then((d) => chrome.storage.local.set({
+    customAgencies: d.customAgencies.map((a) => (a.id === 'custom-gggg' ? { ...a, name: 'G perso' } : a)) })));
 
   // v3 : dossiers identiques à la v2 → le nouveau dossier est proposé de nouveau ; Réglages cochés → la langue change.
   await patchTrust({ lastCheck: 0 });
@@ -195,13 +208,13 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await p.click('#redactionBannerSee');
   await p.waitForSelector('#redactionApply:not([hidden])');
   const c3 = { fo: await partDetail(p, 'folders'), ag: await partDetail(p, 'agencies') };
-  check('partie décochée revient : la v3 propose encore le nouveau dossier (et le rangement de G, en attente)', c3.fo.text === '1 nouveau' && c3.ag.text === '1 modifiée', JSON.stringify(c3));
-  check('agence dans un dossier absent ici : aucun conflit à la v3', await p.evaluate(() => document.getElementById('redactionApplyConflicts').hidden && !document.querySelectorAll('#redactionApplyConflictList input').length));
+  check('partie décochée revient : la v3 propose encore le nouveau dossier ', c3.fo.text === '1 nouveau' && c3.ag.text === 'aucun changement', JSON.stringify(c3));
+  check('agence dans un dossier absent ici, renommée ici : aucun conflit à la v3', await p.evaluate(() => document.getElementById('redactionApplyConflicts').hidden && !document.querySelectorAll('#redactionApplyConflictList input').length));
   await p.check('#redactionApplyParts input[value="settings"]');
   await p.click('#redactionApplyOk');
   await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 3);
   const s3 = await all();
-  check('Dossiers cochés à la v3 : G rangée dans le dossier de la rédaction', s3.agencyFolderOf['custom-gggg'] === 'nr-dossier' && s3.redactionBase.agencies.find((a) => a.id === 'custom-gggg').folder === 'nr-dossier', JSON.stringify(s3.agencyFolderOf));
+  check('Dossiers cochés à la v3 : G rangée dans le dossier de la rédaction, son nom d’ici gardé', s3.agencyFolderOf['custom-gggg'] === 'nr-dossier' && s3.customAgencies.find((a) => a.id === 'custom-gggg').name === 'G perso', JSON.stringify(s3.agencyFolderOf));
   check('Réglages cochés : la langue change ; dossier ajouté', s3.lang === 'en' && s3.agencyFolders.some((f) => f.id === 'nr-dossier') && s3.redactionBase.settings.language === 'en', JSON.stringify({ lang: s3.lang, folders: s3.agencyFolders }));
   await p.close();
   await sw.evaluate(() => chrome.storage.local.set({ lang: 'fr' }));

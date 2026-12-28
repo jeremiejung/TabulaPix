@@ -316,7 +316,19 @@ async function redactionCompute(payload, { parts, take = {} }) {
   };
   const file = { agencies: local.agencies, folders: local.folders, selections: local.selections || [], settings: local.settings };
   let renamed = {};
-  if (config.includes("agencies")) { const m = merge("agencies", local.agencies); file.agencies = m.result; renamed = m.renamed; }
+  if (config.includes("agencies")) {
+    // Agence restée hors dossier parce que le dossier de la rédaction n'existe pas ici (Dossiers pas encore appliqué) :
+    // comparée avec le dossier de sa base, elle compte comme non touchée ; le rangement se fera avec les dossiers.
+    const here = new Set(local.folders.map((f) => f.id));
+    const baseAg = new Map(redactionList(base.agencies).map((a) => [a.id, a]));
+    const mine = local.agencies.map((a) => {
+      const b = baseAg.get(a.id);
+      return b && b.folder !== undefined && a.folder === undefined && !here.has(b.folder) ? { ...a, folder: b.folder } : a;
+    });
+    const m = merge("agencies", mine);
+    file.agencies = m.result;
+    renamed = m.renamed;
+  }
   // Agences reconnues sous l'id de la rédaction : les sélections d'ici suivent avant leur propre fusion.
   file.selections = file.selections.map((s) => ({ ...s, agencies: s.agencies.map((id) => renamed[id] || id) }));
   if (config.includes("folders")) file.folders = merge("folders", local.folders).result;
@@ -349,17 +361,6 @@ async function redactionCompute(payload, { parts, take = {} }) {
   }
   const nextBase = { ...base };
   for (const p of config) nextBase[p] = redactionNextOf(payload, p);
-  // Agence de la rédaction rangée dans un dossier qui n'existe pas ici (Dossiers décoché) : elle arrive hors dossier.
-  // La base retient ce qui est arrivé, pour que le rangement reste à faire (et ne passe pas pour une modification
-  // d'ici) quand Dossiers sera appliqué.
-  if (config.includes("agencies") && Array.isArray(nextBase.agencies)) {
-    const landed = new Set(cleanFolders(file.folders).map((f) => f.id));
-    nextBase.agencies = nextBase.agencies.map((a) => {
-      if (!a || a.folder === undefined || landed.has(a.folder)) return a;
-      const { folder: _f, ...rest } = a;
-      return rest;
-    });
-  }
   write[REDACTION_BASE_KEY] = nextBase;
   write[REDACTION_TRUST_KEY] = { ...trust, lastVersion: payload.version, appliedAt: Date.now() };
   if (parts.includes("carnet") && payload.carnet) {
