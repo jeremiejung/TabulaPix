@@ -807,6 +807,9 @@ $id("factoryBtn").addEventListener("click", async () => {
   // Le carnet de photographes part aussi (enveloppe chiffrée, activation, serveur de cartes).
   const tilesPerm = await chrome.permissions.contains({ origins: [CARNET_TILES_ORIGIN] }).catch(() => false);
   if (st[CARNET_KEY] !== undefined || st[CARNET_ON_KEY] !== undefined || st[CARNET_TILES_KEY] !== undefined || tilesPerm) items.push(t(tilesPerm ? "factory.fx.carnetAccess" : "factory.fx.carnet"));
+  // Poste d'admin de la rédaction : sa clé de signature et le carnet de la rédaction partent aussi (sans sauvegarde de la
+  // clé, plus personne ne peut publier avec elle).
+  if (st.redactionAdmin) items.push(t("factory.fx.redactionAdmin"));
   items.push(t("factory.fx.always"));
   $id("factoryList").replaceChildren(...items.map((text) => { const li = document.createElement("li"); li.textContent = text; return li; }));
   $id("factoryMsg").textContent = "";

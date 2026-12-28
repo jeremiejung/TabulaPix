@@ -26,6 +26,21 @@ let redactionPending = null; // fichier vérifié qui attend la confirmation de 
 let redactionBusy = false;
 let redactionLastPayload = null; // dernier payload valide lu dans cette fenêtre (Voir ne relit pas le fichier)
 let redactionChecked = null; // résultat de la lecture à l'ouverture : { status, reason } (null tant qu'elle n'est pas finie)
+// Import ordinaire d'un fichier de rédaction, case décochée : l'encart est montré le temps de la confirmation de
+// l'empreinte, sans rien enregistrer ; la case n'est cochée (redactionEnabled) qu'à « C'est la bonne ».
+let redactionTempOn = false;
+// Empreinte de la clé qui a signé chaque payload vérifié (revérifiée contre les révocations au moment d'appliquer).
+const redactionSigners = new WeakMap();
+
+// redactionTrust relu puis écrit en une fois : fn(confiance actuelle) rend la nouvelle (ou null : rien). Une confiance
+// lue avant la lecture du fichier n'est jamais réécrite telle quelle (autre fenêtre entre-temps).
+async function redactionTrustUpdate(fn) {
+  const cur = (await chrome.storage.local.get(REDACTION_TRUST_KEY))[REDACTION_TRUST_KEY];
+  if (!cur) return null;
+  const next = fn(cur);
+  if (next) await chrome.storage.local.set({ [REDACTION_TRUST_KEY]: next });
+  return next;
+}
 
 // « il y a 2 h » : depuis la dernière vérification.
 function redactionWhen(ts) {
@@ -57,11 +72,11 @@ const redactionUsesPicker = (trust) => (trust ? trust.mode === "linked" : Redact
 
 async function renderRedaction() {
   const d = await chrome.storage.local.get([REDACTION_ON_KEY, REDACTION_TRUST_KEY]);
-  const on = d[REDACTION_ON_KEY] === true, trust = d[REDACTION_TRUST_KEY] || null;
+  const on = d[REDACTION_ON_KEY] === true || redactionTempOn, trust = d[REDACTION_TRUST_KEY] || null;
   redactionOn.checked = on;
   document.getElementById("redactionOnHelp").hidden = on; // à quoi elle sert : tant qu'elle n'est pas cochée
   redactionBox.hidden = !on;
-  if (!on) { redactionConfirm.hidden = true; redactionPending = null; return; } // décochée : aucun appel au fichier
+  if (!on) { redactionConfirm.hidden = true; redactionPending = null; document.getElementById("redactionCarnetOffer").hidden = true; return; } // décochée : aucun appel au fichier
   const picker = redactionUsesPicker(trust);
   const link = document.getElementById("redactionLink"), state = document.getElementById("redactionState");
   link.textContent = t(picker ? "opt.redaction.link" : "opt.redaction.import");
@@ -115,17 +130,24 @@ async function redactionEvaluate(read, trust) {
   if (!read.ok) return { status: read.reason === "missing" ? "missing" : "refused", reason: read.reason };
   const res = await redactionCheckText(read.text, trust);
   if (!res.ok) {
-    if (res.reason !== "format") await chrome.storage.local.set({ [REDACTION_TRUST_KEY]: { ...trust, lastCheck: Date.now() } });
+    if (res.reason !== "format") await redactionTrustUpdate((cur) => ({ ...cur, lastCheck: Date.now() }));
     return { status: res.reason === "same" ? "same" : "refused", reason: res.reason };
   }
   const p = res.payload;
   if (redactionCarnetAgain(trust, p) && !p.carnet) { // plus de carnet dans cette version : rien à reprendre
-    const { carnetLost: _c, ...rest } = trust;
-    await chrome.storage.local.set({ [REDACTION_TRUST_KEY]: { ...rest, lastCheck: Date.now() } });
+    await redactionTrustUpdate((cur) => { const { carnetLost: _c, ...rest } = cur; return { ...rest, lastCheck: Date.now() }; });
     return { status: "same", reason: "same" };
   }
-  await chrome.storage.local.set({ [REDACTION_TRUST_KEY]: { ...trust, name: p.newsroom.name || trust.name, keys: res.keys, revoked: res.revoked,
-    lastCheck: Date.now(), lastSeenVersion: p.version, publishedAt: p.publishedAt } });
+  // Plus ancien qu'une version déjà vue (fichier remis en place) : ni bandeau ni dialogue, la version vue reste.
+  if (p.version < (Number(trust.lastSeenVersion) || 0)) {
+    await redactionTrustUpdate((cur) => ({ ...cur, lastCheck: Date.now() }));
+    return { status: "refused", reason: "older-seen" };
+  }
+  const next = await redactionTrustUpdate((cur) => (cur.newsroomId !== p.newsroom.id ? null : {
+    ...cur, name: p.newsroom.name || cur.name, keys: res.keys, revoked: [...new Set([...(cur.revoked || []), ...res.revoked])], lastCheck: Date.now(),
+    ...(p.version >= (Number(cur.lastSeenVersion) || 0) ? { lastSeenVersion: p.version, publishedAt: p.publishedAt } : {}) }));
+  if (!next) return { status: "refused", reason: "newsroom" }; // délié ou relié ailleurs pendant la lecture
+  redactionSigners.set(p, res.fingerprint);
   redactionLastPayload = p;
   return { status: "new", payload: p };
 }
@@ -191,6 +213,7 @@ async function redactionRun(task) {
 }
 
 redactionOn.addEventListener("change", async () => {
+  redactionTempOn = false;
   const on = redactionOn.checked;
   await chrome.storage.local.set({ [REDACTION_ON_KEY]: on });
   redactionMsg.textContent = "";
@@ -241,7 +264,9 @@ document.getElementById("redactionConfirmOk").addEventListener("click", () => re
   await chrome.storage.local.set({ [REDACTION_TRUST_KEY]: {
     newsroomId: p.newsroom.id, name: p.newsroom.name || p.newsroom.id, keys: res.keys, revoked: res.revoked,
     lastVersion: 0, appliedAt: null, lastCheck: Date.now(), lastSeenVersion: p.version, publishedAt: p.publishedAt, mode,
-  } });
+  }, ...(redactionTempOn ? { [REDACTION_ON_KEY]: true } : {}) }); // import ordinaire : la case n'est cochée qu'ici
+  redactionTempOn = false;
+  redactionSigners.set(p, res.fingerprint);
   redactionLastPayload = p;
   await renderRedaction();
   (document.getElementById("redactionCheck").hidden ? document.getElementById("redactionUnlink") : document.getElementById("redactionCheck")).focus();
@@ -249,6 +274,13 @@ document.getElementById("redactionConfirmOk").addEventListener("click", () => re
 }));
 document.getElementById("redactionConfirmCancel").addEventListener("click", async () => {
   const mode = redactionPending && redactionPending.mode;
+  if (redactionTempOn) { // import ordinaire, case décochée : elle le reste, l'encart se referme
+    redactionTempOn = false;
+    redactionCloseConfirm(false);
+    await renderRedaction();
+    document.getElementById("importBtn").focus();
+    return;
+  }
   redactionCloseConfirm();
   if (mode === "linked") await RedactionFile.forget("read"); // rien n'est retenu
 });
@@ -261,6 +293,7 @@ document.getElementById("redactionAdminOpen").addEventListener("click", async ()
 
 // Réglé ailleurs (autre fenêtre, configuration d'usine) : l'encart suit, options ouvertes.
 chrome.storage.local.onChanged.addListener((c) => {
+  if (c[CARNET_ON_KEY] && c[CARNET_ON_KEY].newValue === true) document.getElementById("redactionCarnetOffer").hidden = true;
   if (!(c[REDACTION_ON_KEY] || c[REDACTION_TRUST_KEY])) return;
   if (!settingsView.hidden) renderRedaction();
   redactionShowBanner().catch(() => {}); // version appliquée ailleurs, case décochée : le bandeau suit
@@ -301,10 +334,16 @@ function redactionRenameIds(st, renamed) {
 
 // Tout ce qu'appliquer écrirait, calculé sans rien écrire : { write, conflicts, wantGroups }.
 // parts : parties cochées ; take : { partie: Set(ids) } des conflits dont la version de la rédaction est reprise.
+// Refus ({ refused: raison }) si, depuis la lecture du fichier, une autre fenêtre a appliqué cette version ou une plus
+// récente (older), ou révoqué la clé qui l'a signée (unknown-key) : rien n'est calculé.
 async function redactionCompute(payload, { parts, take = {} }) {
   const current = await chrome.storage.local.get(null);
   const trust = current[REDACTION_TRUST_KEY];
   if (!trust || trust.newsroomId !== payload.newsroom.id) throw new Error("redactionTrust absent ou d'une autre rédaction");
+  const applied = Number(trust.lastVersion) || 0;
+  if (payload.version < applied || (payload.version === applied && !redactionCarnetAgain(trust, payload))) return { refused: "older" };
+  const signer = redactionSigners.get(payload);
+  if (signer && await redactionFindByFingerprint(Array.isArray(trust.revoked) ? trust.revoked : [], signer)) return { refused: "unknown-key" };
   // Première application (lastVersion 0) : aucune base, tout est nouveau (une base laissée par une liaison précédente ne compte pas).
   const base = trust.lastVersion ? redactionObj(current[REDACTION_BASE_KEY]) : {};
   const local = await buildConfigExport(EXPORT_PARTS); // l'état du poste, au format du fichier de configuration
@@ -404,7 +443,8 @@ function redactionSyncConflicts() {
 async function redactionOpenApply(payload, { first } = {}) {
   const trust = (await chrome.storage.local.get(REDACTION_TRUST_KEY))[REDACTION_TRUST_KEY] || {};
   const parts = redactionPartsOf(payload, trust);
-  const { conflicts } = await redactionCompute(payload, { parts });
+  const { conflicts, refused } = await redactionCompute(payload, { parts });
+  if (refused) { redactionCloseApply(); redactionSay(redactionRefused(refused), "err"); return; }
   const base = !first && trust.lastVersion ? redactionObj((await chrome.storage.local.get(REDACTION_BASE_KEY))[REDACTION_BASE_KEY]) : {};
   redactionCloseConfirm(false);
   redactionApplying = { payload };
@@ -449,11 +489,21 @@ document.getElementById("redactionApplyOk").addEventListener("click", () => reda
     (take[b.dataset.part] = take[b.dataset.part] || new Set()).add(b.dataset.id);
   }
   const plan = await redactionCompute(payload, { parts, take });
+  if (plan.refused) { // appliquée (ou clé révoquée) depuis une autre fenêtre pendant que ce dialogue était ouvert
+    redactionCloseApply();
+    redactionSay(redactionRefused(plan.refused), "err");
+    await renderRedaction();
+    return;
+  }
   await chrome.storage.local.set(plan.write); // une seule écriture : en cas d'échec, rien n'a été appliqué
   redactionCloseApply();
   // Groupes d'onglets activés par les réglages : demandés une fois l'écriture faite, dans le geste du clic.
   const asked = plan.wantGroups ? chrome.permissions.request(TAB_GROUPS_PERMISSION).catch(() => false) : null;
-  redactionSay(t("redaction.apply.done", { n: payload.version }), "ok");
+  // Partie Carnet : elle attend le déverrouillage du carnet, ou son activation (proposée sous le message).
+  const carnetWaits = Boolean(plan.write[REDACTION_PENDING_CARNET_KEY]);
+  const carnetOff = carnetWaits && (await chrome.storage.local.get(CARNET_ON_KEY))[CARNET_ON_KEY] !== true;
+  redactionSay(t(carnetWaits && !carnetOff ? "redaction.apply.doneCarnet" : "redaction.apply.done", { n: payload.version }), "ok");
+  document.getElementById("redactionCarnetOffer").hidden = !carnetOff;
   // Effets de bord (comme après un import) : ce qui est appliqué l'est déjà ; une panne ici est seulement notée.
   try {
     await applyNewAgencyDefaults();
@@ -473,10 +523,21 @@ document.getElementById("redactionApplyLater").addEventListener("click", () => {
 });
 redactionApply.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); document.getElementById("redactionApplyLater").click(); } });
 
+// « Activer le carnet de photographes » : la case du carnet dans les Options, cochée par son propre chemin (autorisation
+// du serveur de cartes demandée dans ce clic) ; la partie Carnet sera reprise au premier déverrouillage.
+document.getElementById("redactionCarnetOn").addEventListener("click", () => {
+  document.getElementById("redactionCarnetOffer").hidden = true;
+  if (!carnetOn.checked) { carnetOn.checked = true; carnetOn.dispatchEvent(new Event("change")); }
+  carnetOn.scrollIntoView({ block: "nearest" });
+  carnetOn.focus();
+});
+
 /* ---------- Fichier de rédaction reçu par l'import de configuration ordinaire ----------
-   Même chemin qu'« Importer la configuration de la rédaction… » : case cochée au besoin, vérification, empreinte. */
+   Même chemin qu'« Importer la configuration de la rédaction… » : vérification, empreinte. Case décochée : l'encart
+   est montré sans la cocher (redactionTempOn) ; elle n'est cochée qu'à « C'est la bonne ». Fichier refusé : l'encart se
+   referme, la raison est dite sous l'import. */
 async function redactionImportFile(text) {
-  if ((await chrome.storage.local.get(REDACTION_ON_KEY))[REDACTION_ON_KEY] !== true) await chrome.storage.local.set({ [REDACTION_ON_KEY]: true });
+  redactionTempOn = (await chrome.storage.local.get(REDACTION_ON_KEY))[REDACTION_ON_KEY] !== true;
   redactionMsg.textContent = "";
   await renderRedaction();
   redactionOn.scrollIntoView({ block: "start" });
@@ -484,6 +545,12 @@ async function redactionImportFile(text) {
     redactionCloseConfirm(false);
     await redactionHandle({ ok: true, text }, "manual");
   });
+  if (redactionTempOn && redactionConfirm.hidden) {
+    const said = redactionMsg.textContent;
+    redactionTempOn = false;
+    await renderRedaction();
+    if (said) flash(said, document.getElementById("backupMsg"), "err");
+  }
 }
 
 /* ---------- À l'ouverture de la fenêtre : lecture automatique, ligne d'état, bandeau ---------- */

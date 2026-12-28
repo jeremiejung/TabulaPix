@@ -308,15 +308,28 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   p = await open({}, { settings: true });
   await p.setInputFiles('#importFile', { name: 'redaction.tabulapix', mimeType: 'application/json', buffer: Buffer.from(f1) });
   await p.waitForSelector('#redactionConfirm:not([hidden])');
-  check('import ordinaire d’un fichier de rédaction : case cochée, confirmation de l’empreinte, pas de boîte d’import',
-    (await store('redactionEnabled')) === true && await p.isChecked('#redactionOn') && await p.evaluate(() => document.getElementById('importConfirm').hidden)
+  check('import ordinaire d’un fichier de rédaction : confirmation de l’empreinte, case pas encore enregistrée, pas de boîte d’import',
+    (await store('redactionEnabled')) === undefined && await p.isChecked('#redactionOn') && await p.evaluate(() => document.getElementById('importConfirm').hidden)
     && (await p.textContent('#backupMsg')) === '', await p.textContent('#backupMsg'));
+  await p.click('#redactionConfirmCancel');
+  await p.waitForFunction(() => document.getElementById('redactionBox').hidden);
+  check('import ordinaire, Annuler : la case reste décochée, rien d’enregistré', (await store('redactionEnabled')) === undefined && !(await p.isChecked('#redactionOn'))
+    && (await store('redactionTrust')) === undefined);
+  // Fichier refusé (modifié après sa signature) : l'encart se referme, la raison sous l'import, case décochée.
+  const tampered = JSON.parse(f1); tampered.payload = tampered.payload.replace('Service photo', 'Service fotos');
+  await p.setInputFiles('#importFile', { name: 'redaction.tabulapix', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(tampered)) });
+  await p.waitForFunction(() => document.getElementById('backupMsg').textContent !== '');
+  check('import ordinaire refusé : raison sous l’import, case décochée, rien d’enregistré', (await p.textContent('#backupMsg')) === "Ce fichier a été modifié après sa signature. Rien n'a été appliqué."
+    && (await store('redactionEnabled')) === undefined && await p.evaluate(() => document.getElementById('redactionBox').hidden), await p.textContent('#backupMsg'));
+  await p.setInputFiles('#importFile', { name: 'redaction.tabulapix', mimeType: 'application/json', buffer: Buffer.from(f1) });
+  await p.waitForSelector('#redactionConfirm:not([hidden])');
   // Erreur dans le dialogue d'application après « C'est la bonne » : console et message, pas d'erreur non gérée.
   await p.evaluate(() => { globalThis.buildConfigExport = async () => { throw new Error('panne du calcul'); }; });
   await p.click('#redactionConfirmOk');
   await p.waitForFunction(() => document.getElementById('redactionMsg').textContent !== '');
   check('« C’est la bonne » puis erreur du dialogue : message générique et console',
     (await p.textContent('#redactionMsg')) === "Une erreur s'est produite ; rien n'a été appliqué." && logged.some((l) => l.includes('panne du calcul')), await p.textContent('#redactionMsg'));
+  check('import ordinaire, « C’est la bonne » : la case est cochée à ce moment', (await store('redactionEnabled')) === true && await p.isChecked('#redactionOn'));
   await p.close();
 
   // --- Configuration d'usine : clés de la rédaction et descripteurs oubliés ---
