@@ -187,11 +187,13 @@ $("restoreBox").addEventListener("submit", (e) => {
 });
 
 /* ---------- Publier ---------- */
-// Texte d'un fichier en place, lu sans confiance → { version, payload, label, publishedAt } (version 0 : pas un fichier
-// de rédaction lisible) ou { error: "newsroom" }.
+// Texte d'un fichier en place, lu sans confiance → { version, payload, label, publishedAt }, { version: 0 } pour un
+// fichier vide (tout juste créé par le sélecteur), ou { error: "unreadable" | "newsroom" }. Un fichier illisible n'est
+// jamais remplacé : il est peut-être en cours d'écriture par un autre poste, ou ce n'est pas un fichier de rédaction.
 async function inPlaceFromText(text, admin) {
-  const read = redactionRead(text || "");
-  if (!read.ok) return { version: 0, payload: null, unreadable: true };
+  if (!String(text || "").trim()) return { version: 0, payload: null };
+  const read = redactionRead(text);
+  if (!read.ok) return { error: "unreadable" };
   const p = read.payload;
   if (p.newsroom.id !== admin.newsroom.id) return { error: "newsroom" };
   // Qui l'a signé : l'entrée de la chaîne dont l'empreinte est sig.key.
@@ -200,8 +202,7 @@ async function inPlaceFromText(text, admin) {
   return { version: p.version, payload: p, label: (entry && entry.label) || read.file.sig.key, publishedAt: p.publishedAt };
 }
 // Fichier en place, relu par le descripteur gardé : { first: true, version: 0 } (aucun descripteur : première
-// publication, ou sans l'API), { error: "denied" | "missing" | "newsroom" }, ou ce que rend inPlaceFromText (un fichier
-// illisible est remplacé).
+// publication, ou sans l'API), { error: "denied" | "missing" }, ou ce que rend inPlaceFromText.
 async function readInPlace(admin) {
   const r = await RedactionFile.readWritten({ ask: true });
   if (!r.ok) return r.reason === "none" ? { first: true, version: 0 } : { error: r.reason === "denied" ? "denied" : "missing" };
@@ -212,7 +213,7 @@ async function readInPlace(admin) {
 function inPlaceAllows(inPlace, admin, { elsewhere = true } = {}) {
   const msg = $("pubMsg");
   if (inPlace.error) {
-    const key = { denied: "admin.pub.denied", missing: "admin.pub.readFailed", newsroom: "admin.pub.otherNewsroom" }[inPlace.error];
+    const key = { denied: "admin.pub.denied", missing: "admin.pub.readFailed", newsroom: "admin.pub.otherNewsroom", unreadable: "admin.pub.unreadable" }[inPlace.error];
     adminSay(msg, t(key), "err");
     $("pubElsewhereLine").hidden = !elsewhere;
     return false;
@@ -285,7 +286,7 @@ $("pubPickInPlace").addEventListener("click", () => adminRun($("pubMsg"), "admin
   if (text === null) return; // annulé : l'étape reste
   const admin = await adminGet();
   const inPlace = await inPlaceFromText(text, admin);
-  if (inPlace.unreadable) { adminSay($("pubMsg"), t("admin.pub.pickBad"), "err"); return; }
+  if (inPlace.error === "unreadable") { adminSay($("pubMsg"), t("admin.pub.pickBad"), "err"); return; }
   if (!inPlaceAllows(inPlace, admin, { elsewhere: false })) { closePublish(); return; }
   showSummary({ ...inPlace, first: true });
 }));
@@ -323,10 +324,11 @@ async function confirmPublish() {
   }
   let text, version;
   try {
-    // Relu juste avant d'écrire : un autre admin a pu publier depuis le résumé. Première publication : le fichier
+    // Relu juste avant d'écrire : un autre admin a pu publier depuis le résumé, et l'emplacement tout juste choisi
+    // peut être le fichier déjà publié (nouveau poste, autre emplacement, descripteur perdu). Sans l'API : le fichier
     // choisi à la main (ou rien) tient lieu de fichier en place.
-    const inPlace = target === "write" ? await readInPlace(admin) : adminPending.inPlace;
-    if (!inPlaceAllows(inPlace, admin)) { closePublish(); return; }
+    const inPlace = target === "download" ? adminPending.inPlace : await readInPlace(admin);
+    if (!inPlaceAllows(inPlace, admin)) { await dropPicked(); closePublish(); return; }
     version = Math.max(Number(admin.lastPublished) || 0, inPlace.version || 0) + 1;
     const payload = { newsroom: admin.newsroom, version, publishedAt: new Date().toISOString(), keys: admin.keys, config: adminPending.config };
     text = JSON.stringify(await redactionSign(payload, priv, admin.myPub));

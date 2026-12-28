@@ -22,10 +22,11 @@ const DOUBLE = () => {
     async read(o) { calls.push(['read', o]); return { ok: true, text: globalThis.__fileText, name: 'redaction.tabulapix', modified: 1 }; },
     async pickText() { calls.push(['pickText']); return globalThis.__pickText; },
     async saveAs(text, name) { calls.push(['saveAs', text, name]); return globalThis.__saveAsOk; },
-    async pickSave(name) { calls.push(['pickSave', name]); return globalThis.__pickSaveRes; },
+    // __pickedContent : contenu de l'emplacement choisi (déjà un fichier publié), relu ensuite par readWritten.
+    async pickSave(name) { calls.push(['pickSave', name]); if (globalThis.__pickedContent !== undefined) globalThis.__inPlace = globalThis.__pickedContent; return globalThis.__pickSaveRes; },
     async askWrite() { calls.push(['askWrite']); return globalThis.__askRes; },
     async write(text, o) { calls.push(['write', text, o]); return globalThis.__writeRes; },
-    async readWritten(o) { calls.push(['readWritten', o]); return globalThis.__inPlace ? { ok: true, text: globalThis.__inPlace, name: 'r', modified: 1 } : { ok: false, reason: 'none' }; },
+    async readWritten(o) { calls.push(['readWritten', o]); return typeof globalThis.__inPlace === 'string' ? { ok: true, text: globalThis.__inPlace, name: 'r', modified: 1 } : { ok: false, reason: 'none' }; },
     async forget(w) { calls.push(['forget', w]); },
   };
 };
@@ -150,7 +151,7 @@ const AGS = [
   seq = await order(p);
   const published = w.length === 1 && w[0][0] === 'write' ? w[0][1] : null;
   const pickedName = await p.evaluate(() => (__calls.find((c) => c[0] === 'pickSave') || [])[1]);
-  check('première publication : pickSave, puis calcul de la clé, puis write', JSON.stringify(seq) === JSON.stringify(['pickSave', 'openCarnet', 'write']), JSON.stringify(seq));
+  check('première publication : pickSave, puis calcul de la clé, emplacement relu, puis write', JSON.stringify(seq) === JSON.stringify(['pickSave', 'openCarnet', 'readWritten', 'write']), JSON.stringify(seq));
   const relu = await p.evaluate(async ([text, admin]) => {
     const file = JSON.parse(text);
     const res = await redactionVerify(file, { newsroomId: admin.newsroom.id, keys: [admin.myPub], lastVersion: 0 });
@@ -232,6 +233,46 @@ const AGS = [
   await p.click('#publishGo');
   const stop2 = await msgOf(p, '#pubMsg');
   check('pas d’écrasement, version arrivée pendant la confirmation : arrêt, rien d’écrit', stop2.startsWith('Une version plus récente') && !(await writes(p)).length, stop2);
+
+  // Emplacement choisi par le sélecteur qui contient déjà la version 5 (nouveau poste : lastPublished 0) : arrêt.
+  await patchAdmin({ lastPublished: 0 });
+  await p.evaluate((t) => { __inPlace = null; __pickedContent = t; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; }, v5);
+  await p.click('#publishBtn');
+  await p.waitForSelector('#publishBox:not([hidden])');
+  await p.fill('#pubPass', PASS);
+  await p.click('#publishGo');
+  const stop4 = await msgOf(p, '#pubMsg');
+  check('emplacement choisi qui contient déjà la version 5 (lastPublished 0) : relu, arrêt, rien d’écrit, emplacement oublié',
+    stop4.startsWith('Une version plus récente a été publiée par Adjoint') && !(await writes(p)).length
+    && JSON.stringify(await order(p)) === JSON.stringify(['readWritten', 'pickSave', 'openCarnet', 'readWritten', 'forget']) && (await store('redactionAdmin')).lastPublished === 0,
+    stop4 + ' ' + JSON.stringify(await order(p)));
+  // Emplacement choisi vide (tout juste créé par le sélecteur) : écrit normalement.
+  await p.evaluate(() => { __inPlace = null; __pickedContent = ''; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; });
+  await p.click('#publishBtn');
+  await p.waitForSelector('#publishBox:not([hidden])');
+  await p.fill('#pubPass', PASS);
+  await p.click('#publishGo');
+  await waitStorage(sw, 'redactionAdmin', (v) => v.lastPublished === 1, { timeout: 20000 });
+  check('emplacement choisi vide : écrit (version 1)', (await writes(p)).length === 1 && JSON.parse(JSON.parse((await writes(p))[0][1]).payload).version === 1);
+  await p.evaluate(() => { __inPlace = null; __pickedContent = undefined; });
+
+  // Fichier en place illisible (JSON tronqué : un autre poste l'écrit peut-être) : refusé, rien d'écrit.
+  await patchAdmin({ lastPublished: 3 });
+  await p.evaluate((t) => { __inPlace = t; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; }, published2.slice(0, 60));
+  await p.click('#publishBtn');
+  const bad = await msgOf(p, '#pubMsg');
+  check('fichier en place tronqué : refusé avec un message clair, rien d’écrit, pas de phrase demandée',
+    bad === "Le fichier en place n'est pas un fichier de rédaction lisible (peut-être en cours d'écriture par un autre poste). Rien n'a été publié."
+    && !(await writes(p)).length && !(await visible(p, '#publishBox')), bad);
+  // Tronqué entre le résumé et la confirmation : même refus.
+  await p.evaluate((t) => { __inPlace = t; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; }, published2);
+  await p.click('#publishBtn');
+  await p.waitForSelector('#publishBox:not([hidden])');
+  await p.evaluate((t) => { __inPlace = t; }, published2.slice(0, 60));
+  await p.fill('#pubPass', PASS);
+  await p.click('#publishGo');
+  const bad2 = await msgOf(p, '#pubMsg');
+  check('fichier en place tronqué pendant la confirmation : refusé, rien d’écrit', bad2.startsWith("Le fichier en place n'est pas") && !(await writes(p)).length, bad2);
   await p.close();
 
   // --- Sans API (Brave) : fichier en place choisi à la main ou étape passée, puis téléchargement ---
