@@ -76,6 +76,13 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
       const theirs = { id: 'r-9', builtin: false, name: 'Photothèque Exemple', checked: true, hidden: false, url: 'https://photos.example.org/search?q={q}', login: 'https://photos.example.org/login' };
       const res = M([A, mine], [A], [A, theirs], 'agencies');
       out.memeSiteApres = { ...brief(res), renamed: res.renamed, hidden: res.result[1] && res.result[1].hidden, login: res.result[1] && res.result[1].login };
+      const rt = M([A, mine], [A], [A, theirs], 'agencies', ['r-9']);
+      out.memeSiteApresTake = { ...brief(rt), renamed: rt.renamed, hidden: rt.result[1] && rt.result[1].hidden, login: rt.result[1] && rt.result[1].login };
+      const same = { ...theirs, login: undefined };
+      const rs = M([A, mine], [A], [A, same], 'agencies');
+      out.memeSiteApresSame = { ...brief(rs), renamed: rs.renamed, hidden: rs.result[1] && rs.result[1].hidden };
+      const rn = M([A, { ...mine, name: 'Mon nom à moi' }], null, [A, { ...theirs, login: undefined }], 'agencies');
+      out.memeSitePremiereNom = { ...brief(rn), renamed: rn.renamed, name: rn.result[1] && rn.result[1].name, local: rn.conflicts[0] && rn.conflicts[0].local.name };
     }
     // ajout personnel
     {
@@ -135,7 +142,10 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
   check('même site : agence fournie sans adresse dans le fichier', J(r.memeSiteFournie.ids) === J([r.memeSiteFournie.b0]) && r.memeSiteFournie.renamed['c-2'] === r.memeSiteFournie.b0, J(r.memeSiteFournie));
   check('première liaison, même id : suit la rédaction, garde sa case', r.premiere.urls[0].includes('url2') && r.premiere.checked[0] === false && !r.premiere.conflicts.length, J(r.premiere));
   check('masquer/replier reste personnel', r.perso2.folder.name === 'Sports' && r.perso2.folder.collapsed === true && r.perso2.folder.hidden === true && !r.perso2.dConf && J(r.perso2.ag) === '[["a",true,true],["n",true,true]]' && !r.perso2.aConf, J(r.perso2));
-  check('même site après la liaison', J(r.memeSiteApres.ids) === '["a","r-9"]' && J(r.memeSiteApres.renamed) === '{"c-1":"r-9"}' && r.memeSiteApres.checked[1] === false && r.memeSiteApres.hidden === true && r.memeSiteApres.login === 'https://photos.example.org/login' && !r.memeSiteApres.conflicts.length, J(r.memeSiteApres));
+  check('même site après la liaison, champs différents : la version locale reste sous l’id de la rédaction, conflit changed', J(r.memeSiteApres.ids) === '["a","r-9"]' && J(r.memeSiteApres.renamed) === '{"c-1":"r-9"}' && r.memeSiteApres.checked[1] === false && r.memeSiteApres.hidden === true && r.memeSiteApres.login === undefined && J(r.memeSiteApres.conflicts) === '[["r-9","changed"]]', J(r.memeSiteApres));
+  check('même site après la liaison, conflit repris (take) : version de la rédaction, état personnel gardé', J(r.memeSiteApresTake.ids) === '["a","r-9"]' && J(r.memeSiteApresTake.renamed) === '{"c-1":"r-9"}' && r.memeSiteApresTake.checked[1] === false && r.memeSiteApresTake.hidden === true && r.memeSiteApresTake.login === 'https://photos.example.org/login' && !r.memeSiteApresTake.conflicts.length, J(r.memeSiteApresTake));
+  check('même site après la liaison, mêmes champs : aucun conflit', J(r.memeSiteApresSame.ids) === '["a","r-9"]' && J(r.memeSiteApresSame.renamed) === '{"c-1":"r-9"}' && r.memeSiteApresSame.hidden === true && !r.memeSiteApresSame.conflicts.length, J(r.memeSiteApresSame));
+  check('même site à la première liaison, nom différent : nom d’ici gardé, conflit', J(r.memeSitePremiereNom.ids) === '["a","r-9"]' && r.memeSitePremiereNom.name === 'Mon nom à moi' && r.memeSitePremiereNom.local === 'Mon nom à moi' && J(r.memeSitePremiereNom.conflicts) === '[["r-9","changed"]]', J(r.memeSitePremiereNom));
   check('ajout personnel : gardé tel quel', J(r.perso.ids) === '["a","p"]' && r.perso.same && !r.perso.conflicts.length, J(r.perso));
   check('ordre : ordre local, ajout après son voisin', J(r.ordre) === '["c","a","b"]', J(r.ordre));
   check('dossiers : renommage non touché appliqué', r.dossierNonTouche.conflicts.length === 0, J(r.dossierNonTouche));

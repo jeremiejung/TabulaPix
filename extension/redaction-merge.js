@@ -98,6 +98,8 @@ function redactionDiff(base, next, part) {
 //     pour une agence) est considéré comme non touché et reçoit l'id de la rédaction ;
 //   - plus tard, une agence ajoutée par la rédaction qui a le même site qu'une agence personnelle (absente de base)
 //     est traitée de même : pas de doublon ;
+//   - même site (première liaison ou plus tard) mais champs différents : la version locale reste sous l'id de la
+//     rédaction, avec un conflit « changed » (take : la version de la rédaction) ; sauf agence fournie (builtin) ;
 //   - élément local absent de base et de next (ajout personnel) : gardé tel quel.
 // Ordre : celui du poste ; un élément ajouté par la rédaction se place juste après son voisin précédent dans next
 // s'il figure au résultat, sinon juste avant son voisin suivant, sinon à la fin.
@@ -137,6 +139,15 @@ function redactionMerge(local, base, next, part, { take = new Set(), options = {
   const additions = [];
   for (const n of nextList) {
     const l = match.get(n.id), b = baseById.get(n.id);
+    // Reconnue par le même site, avec d'autres champs que ceux de la rédaction : la version d'ici reste (sous l'id
+    // de la rédaction, sans doublon), avec un conflit « changed » décoché par défaut (take : la version de la
+    // rédaction). Exception : une agence fournie par TabulaPix (builtin) suit la rédaction, la copie d'ici n'en étant
+    // qu'un double.
+    if (adopted.has(n.id) && n.builtin !== true && !redactionSame(l, n, part) && !take.has(n.id)) {
+      merged.set(l.id, { ...l, id: n.id });
+      conflicts.push({ id: n.id, kind: "changed", local: l, theirs: n });
+      continue;
+    }
     if (first || adopted.has(n.id)) {
       if (l) merged.set(l.id, withChecked(n, l));
       else additions.push(n);
