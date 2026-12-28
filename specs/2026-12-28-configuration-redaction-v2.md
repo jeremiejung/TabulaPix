@@ -123,3 +123,51 @@ But : la technique devient transparente. Chaque personne a **un seul secret, la 
    - la configuration publiée n'est pas chiffrée (lisible par qui a accès au lecteur, non modifiable sans casser la signature) ;
    - seul le carnet de la rédaction est chiffré, avec la clé de lecture du code d'invitation ;
    - aucune phrase n'est récupérable.
+
+## Brief d'écrans (impeccable « shape », validé par Jérémie sur trois choix)
+
+**Public et situation.**
+- **Le chef ou la cheffe photo** découvre la page une fois, puis y revient de temps en temps : ajouter des fiches, publier, inviter quelqu'un. C'est quelqu'un d'à l'aise avec l'outil, pas un ou une informaticienne.
+- **L'iconographe** se relie une fois, en quelques secondes, à partir d'un message reçu.
+
+**Résultat attendu.**
+- **Côté admin :** en moins de cinq minutes la première fois, une rédaction publiée et un message prêt à envoyer à l'équipe.
+- **Côté iconographe :** coller un code, choisir un fichier, c'est fait.
+- **Partout :** aucun mot de cryptographie dans le parcours principal. Empreinte, clé de lecture et signature restent dans « Clé et équipe », pour qui veut vérifier.
+
+**Page d'administration.**
+- **En-tête :** le bandeau habituel (filet épais, « TabulaPix · Rédaction », « Verrouiller » à droite, qui verrouille toute la page). Juste en dessous, une **ligne de rubriques** comme dans un journal : Publication · Carnet de la rédaction · Configuration · Clé et équipe. La rubrique ouverte est soulignée d'un trait d'encre ; un point discret signale ce qui demande une action (changements à publier, clé non sauvegardée). Une seule rubrique est affichée à la fois, et l'URL garde la rubrique (`#publication`…), pour qu'un rechargement y revienne.
+- **Publication**, ouverte par défaut :
+  - la ligne d'édition (« Version N publiée le … · K changements à publier · [Publier…] ») ;
+  - tant que la mise en route n'est pas finie, une liste **Premiers pas** cochée au fil de l'eau : 1 Clé de la rédaction · 2 Choisir ce qui part · 3 Publier le fichier · 4 Inviter l'équipe · 5 Sauvegarder la clé. Chaque ligne mène à sa rubrique ou à son action. La liste disparaît quand tout est fait ;
+  - après publication, « À transmettre à l'équipe » : un message prêt à copier, avec le code d'invitation, le nom du fichier et comment se relier.
+- **Carnet de la rédaction :**
+  - « Collecter » regroupe : coller un code, importer des .vcf ou un export, **Importer depuis mon carnet** (liste avec Tout sélectionner) et **Importer tout mon carnet** ;
+  - puis les doublons, s'il y en a ;
+  - puis le tableau (lieux multiples, ajout rapide).
+- **Configuration :** les parties qui partiront, avec leurs comptes. Les parties vides sont décochées.
+- **Clé et équipe**, dans l'ordre d'utilité :
+  - le code d'invitation (Copier, Changer le code d'invitation) ;
+  - les admins (mon code d'admin, ajouter, retirer avec confirmation) ;
+  - la sauvegarde de la clé (avec son état) ;
+  - reprendre depuis le fichier publié ;
+  - l'empreinte pour vérification.
+
+**Déverrouillage.** Page verrouillée : une seule boîte carrée à escalier, « Déverrouillez votre carnet pour administrer la rédaction », avec la phrase du carnet. Carnet désactivé : « Activez votre carnet de photographes » et le lien vers les Options.
+
+**Premier départ.** Les deux choix restent (« Ma rédaction ne publie pas encore » / « Je rejoins une rédaction qui publie déjà »), dans la même boîte carrée. Il n'y a plus de phrase d'admin à choisir.
+
+**Côté iconographe**, dans l'encart des Options, une fois la case cochée :
+1. **« Code d'invitation »** : un champ pour coller le code ; une fois reconnu, « ✓ Service photo — Exemple ».
+2. **« Fichier de la rédaction »** : le nom attendu est rappelé, puis [Choisir le fichier…] (ou l'import sans le sélecteur, dans Brave).
+
+Une fois relié, l'encart garde la ligne d'état, Vérifier maintenant et Délier, comme aujourd'hui.
+
+**États à couvrir.**
+- Page verrouillée ; carnet désactivé ; premier départ ; premiers pas en cours ; rien à publier ; changements à publier ; conflit de version ; clé non sauvegardée ; adjoint pas encore repris ; aucun doublon ou plusieurs ; carnet de la rédaction vide.
+- Côté iconographe : code invalide ; code d'une autre rédaction que le fichier ; code changé par l'admin.
+
+**Limites.**
+- Système visuel de DESIGN.md (filets, coins pixel, boîtes carrées à escalier, rouge en simple touche), textes sobres et épicènes, FR et EN, clavier partout, thèmes clair et sombre.
+- Ne pas toucher au popup en dehors de l'encart de la rédaction.
+- Le tableau garde son fonctionnement actuel (lieux multiples, ajout rapide, Échap, suggestions obligatoires).
