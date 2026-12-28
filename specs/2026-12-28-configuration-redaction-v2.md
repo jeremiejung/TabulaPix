@@ -105,3 +105,21 @@ But : la technique devient transparente. Chaque personne a **un seul secret, la 
 - Le nom et l'en-tête exacts du code d'invitation, dans la famille des codes existants.
 - Le rendu du menu en sections : onglets du bandeau, dans le système de DESIGN.md. Il sera dessiné avec impeccable « shape » avant d'être codé.
 - La reprise des tests existants qui supposaient une phrase d'admin et une phrase de lecture.
+
+## Décisions complémentaires (Jérémie, 28 décembre)
+
+1. **Carnet personnel de l'admin effacé ou remplacé** (« Effacer le carnet », configuration d'usine, import de configuration qui remplace le carnet) : avant de confirmer, la fenêtre ajoute « Votre clé de rédaction sera aussi effacée, ainsi que N fiches de la rédaction pas encore publiées. » avec **Sauvegarder la clé d'abord**. Rien n'est bloqué.
+   - **Avec sauvegarde** : restaurer la clé, puis **Reprendre depuis le fichier publié**. Seules les modifications non publiées sont perdues ; l'équipe ne voit rien.
+   - **Sans sauvegarde, avec un autre admin** : l'autre admin continue et rajoute une nouvelle clé.
+   - **Sans sauvegarde, seul admin** : nouvelle clé. Si l'admin a encore le code d'invitation, il récupère la configuration et les fiches publiées depuis le fichier (lecture avec la clé de lecture, sans confiance de signature). Chaque poste devra se relier avec le nouveau code.
+   - **Changer la phrase de son carnet** rechiffre tout, sans perte.
+2. **Code collé sans carnet personnel activé ou déverrouillé** : la configuration s'applique, et la confiance (empreinte) est enregistrée comme d'habitude. La clé de lecture reste en mémoire du navigateur seulement (`chrome.storage.session`, effacée à la fermeture de Chrome), et TabulaPix propose aussitôt « Activer le carnet pour recevoir les fiches de la rédaction ».
+   - **Plus tard**, à l'activation ou au déverrouillage du carnet, si la clé n'est plus en mémoire : « Collez le code d'invitation de votre rédaction pour recevoir ses fiches. »
+   - **Code perdu** : l'admin redonne le même code, toujours affiché dans « Clé et équipe ». Le code n'est pas à usage unique ; il ne change qu'avec « Changer le code d'invitation ».
+3. **Fichier de sauvegarde de l'admin** : il contient la clé de signature **et** la clé de lecture, chiffrées par la phrase propre à ce fichier. Après restauration, l'admin peut publier, relire le carnet de la rédaction et redonner le même code d'invitation.
+4. **Fiche liée (choix de conception)** : pour une fiche que l'iconographe avait déjà et qu'il a liée à celle de la rédaction, l'action s'appelle « Utiliser la fiche de la rédaction », et la confirmation dit que sa fiche et ses notes seront supprimées. Pour une copie modifiée, l'action s'appelle « Revenir à la version de la rédaction ». La version personnelle retient désormais si elle vient d'une copie ou d'une liaison (`origin.kind: "copy" | "link"` ; les anciennes valent « copy »).
+5. **Rôle des clés, pour la documentation** :
+   - la clé d'admin ne fait que signer (authenticité) ; sa moitié publique vérifie ;
+   - la configuration publiée n'est pas chiffrée (lisible par qui a accès au lecteur, non modifiable sans casser la signature) ;
+   - seul le carnet de la rédaction est chiffré, avec la clé de lecture du code d'invitation ;
+   - aucune phrase n'est récupérable.
