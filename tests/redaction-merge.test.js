@@ -62,6 +62,21 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
       out.memeSiteFournie = { ids: rb.result.map((x) => x.id), renamed: rb.renamed, b0: B0.id };
       out.premiere = brief(M([ag('a', 'url1', { checked: false })], null, [ag('a', 'url2')], 'agencies'));
     }
+    // masquer/replier reste personnel
+    {
+      const f = (id, name, extra = {}) => ({ id, name, ...extra });
+      const d = M([f('f1', 'Sport', { collapsed: true, hidden: true })], [f('f1', 'Sport')], [f('f1', 'Sports', { collapsed: false })], 'folders');
+      const a = M([ag('a', 'url1', { hidden: true })], [ag('a', 'url1')], [ag('a', 'url2', { hidden: false }), ag('n', 'new', { hidden: true })], 'agencies');
+      out.perso2 = { folder: d.result[0], dConf: d.conflicts.length, ag: a.result.map((x) => [x.id, x.hidden, x.url.includes('url2') || x.id === 'n']), aConf: a.conflicts.length };
+    }
+    // même site après la liaison
+    {
+      const A = ag('a', 'one');
+      const mine = { id: 'c-1', builtin: false, name: 'Photothèque Exemple', checked: false, hidden: true, url: 'https://photos.example.org/search?q={q}' };
+      const theirs = { id: 'r-9', builtin: false, name: 'Photothèque Exemple', checked: true, hidden: false, url: 'https://photos.example.org/search?q={q}', login: 'https://photos.example.org/login' };
+      const res = M([A, mine], [A], [A, theirs], 'agencies');
+      out.memeSiteApres = { ...brief(res), renamed: res.renamed, hidden: res.result[1] && res.result[1].hidden, login: res.result[1] && res.result[1].login };
+    }
     // ajout personnel
     {
       const A = ag('a', 'one'), P = ag('p', 'perso', { checked: false });
@@ -119,6 +134,8 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
   check('même site : une seule agence, id de la rédaction', r.memeSite.site && J(r.memeSite.ids) === '["x","r-9"]' && J(r.memeSite.renamed) === '{"c-1":"r-9"}' && r.memeSite.checked[1] === false && !r.memeSite.conflicts.length, J(r.memeSite));
   check('même site : agence fournie sans adresse dans le fichier', J(r.memeSiteFournie.ids) === J([r.memeSiteFournie.b0]) && r.memeSiteFournie.renamed['c-2'] === r.memeSiteFournie.b0, J(r.memeSiteFournie));
   check('première liaison, même id : suit la rédaction, garde sa case', r.premiere.urls[0].includes('url2') && r.premiere.checked[0] === false && !r.premiere.conflicts.length, J(r.premiere));
+  check('masquer/replier reste personnel', r.perso2.folder.name === 'Sports' && r.perso2.folder.collapsed === true && r.perso2.folder.hidden === true && !r.perso2.dConf && J(r.perso2.ag) === '[["a",true,true],["n",true,true]]' && !r.perso2.aConf, J(r.perso2));
+  check('même site après la liaison', J(r.memeSiteApres.ids) === '["a","r-9"]' && J(r.memeSiteApres.renamed) === '{"c-1":"r-9"}' && r.memeSiteApres.checked[1] === false && r.memeSiteApres.hidden === true && r.memeSiteApres.login === 'https://photos.example.org/login' && !r.memeSiteApres.conflicts.length, J(r.memeSiteApres));
   check('ajout personnel : gardé tel quel', J(r.perso.ids) === '["a","p"]' && r.perso.same && !r.perso.conflicts.length, J(r.perso));
   check('ordre : ordre local, ajout après son voisin', J(r.ordre) === '["c","a","b"]', J(r.ordre));
   check('dossiers : renommage non touché appliqué', r.dossierNonTouche.conflicts.length === 0, J(r.dossierNonTouche));

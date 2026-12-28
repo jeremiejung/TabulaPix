@@ -9,13 +9,16 @@
 // liaison) et next (la nouvelle version de la rédaction).
 const REDACTION_PARTS = ["agencies", "folders", "selections", "settings"];
 
-// Champs comparés pour chaque type : ceux du fichier de configuration, hors `checked` (choix personnel) et hors
-// l'ordre de la liste. Les agences d'une sélection sont comparées comme un ensemble.
+// Champs comparés pour chaque type : ceux du fichier de configuration, hors l'ordre de la liste et hors l'état
+// d'affichage personnel (REDACTION_PERSONAL). Les agences d'une sélection sont comparées comme un ensemble.
 const REDACTION_FIELDS = {
-  agencies: ["builtin", "name", "hidden", "folder", "url", "payload", "encode", "fill", "login", "ascii"],
-  folders: ["name", "color", "collapsed", "hidden"],
-  selections: ["name", "agencies", "hidden"]
+  agencies: ["builtin", "name", "folder", "url", "payload", "encode", "fill", "login", "ascii"],
+  folders: ["name", "color"],
+  selections: ["name", "agencies"]
 };
+// État d'affichage personnel : case cochée, élément masqué, dossier replié. Jamais modifié par une mise à jour sur un
+// élément du poste ; un élément ajouté par la rédaction prend les valeurs de next.
+const REDACTION_PERSONAL = ["checked", "hidden", "collapsed"];
 
 // Texte stable d'une valeur (clés triées) : deux valeurs égales donnent le même texte. undefined = absent.
 function redactionStable(v) {
@@ -27,7 +30,7 @@ function redactionStable(v) {
   return v === undefined ? "null" : JSON.stringify(v);
 }
 
-// Même contenu pour cette partie (sans tenir compte de `checked` ni de l'ordre) ?
+// Même contenu pour cette partie (sans tenir compte de l'état personnel ni de l'ordre) ?
 function redactionSame(a, b, part) {
   const pick = (x) => {
     const out = {};
@@ -35,7 +38,6 @@ function redactionSame(a, b, part) {
       let v = x[k];
       if (part === "selections" && k === "agencies" && Array.isArray(v)) v = [...v].map(String).sort();
       if (part === "agencies" && k === "builtin") v = v === true; // absent = agence ajoutée
-      if (k === "hidden" || k === "collapsed") v = v === true;     // absent = faux
       out[k] = v;
     }
     return out;
@@ -86,14 +88,16 @@ function redactionDiff(base, next, part) {
 //   conflicts : [{ id, kind: "changed" | "removed", local, theirs }] — changements de la rédaction non appliqués
 //     parce que l'élément a été touché sur le poste (local null : retiré sur le poste ; theirs null : retiré par la
 //     rédaction) ;
-//   renamed : { idLocal: idRédaction } pour les éléments du poste reconnus à la première liaison sous un autre id
-//     (même site pour une agence) : l'appelant reporte le nouvel id dans les cases, dossiers et sélections.
+//   renamed : { idLocal: idRédaction } pour les agences personnelles reconnues sous un autre id (même site) :
+//     l'appelant reporte le nouvel id dans les cases, dossiers et sélections.
 // Règles :
-//   - élément non touché (local identique à base, hors `checked`) : suit next (ajout, modification, retrait) ;
+//   - élément non touché (local identique à base, hors état personnel) : suit next (ajout, modification, retrait) ;
 //   - élément touché : la version locale reste, avec un conflit, sauf si son id est dans take ;
-//   - `checked` local n'est jamais modifié ; un élément ajouté prend le `checked` de next ;
+//   - état personnel local (`checked`, `hidden`, `collapsed`) jamais modifié ; un élément ajouté prend celui de next ;
 //   - première liaison (base null) : un élément de next qui correspond à un élément local (même id, ou même site
 //     pour une agence) est considéré comme non touché et reçoit l'id de la rédaction ;
+//   - plus tard, une agence ajoutée par la rédaction qui a le même site qu'une agence personnelle (absente de base)
+//     est traitée de même : pas de doublon ;
 //   - élément local absent de base et de next (ajout personnel) : gardé tel quel.
 // Ordre : celui du poste ; un élément ajouté par la rédaction se place juste après son voisin précédent dans next
 // s'il figure au résultat, sinon juste avant son voisin suivant, sinon à la fin.
@@ -106,26 +110,26 @@ function redactionMerge(local, base, next, part, { take = new Set(), options = {
   const nextIds = new Set(nextList.map((x) => x.id));
   const localById = new Map(localList.map((x) => [x.id, x]));
   const conflicts = [], renamed = {};
+  // Version de la rédaction avec l'état d'affichage personnel de l'élément du poste.
   const withChecked = (item, l) => {
     const out = { ...item };
-    if (l && "checked" in l) out.checked = l.checked; else if (l) delete out.checked;
+    for (const k of REDACTION_PERSONAL) { if (k in l) out[k] = l[k]; else delete out[k]; }
     return out;
   };
 
-  // Correspondances à la première liaison : même id, puis (agences) même site parmi les éléments restants.
+  // Correspondances : même id ; puis, pour une agence ajoutée par la rédaction (absente de base, et toutes à la
+  // première liaison), même site qu'une agence personnelle du poste (absente de base et de next). Reconnue ainsi,
+  // elle est traitée comme non touchée (pas de doublon) et prend l'id de la rédaction.
   const match = new Map(); // id de next → élément local
-  if (first) {
-    const used = new Set();
-    for (const n of nextList) if (localById.has(n.id)) { match.set(n.id, localById.get(n.id)); used.add(n.id); }
-    if (part === "agencies") {
-      for (const n of nextList) {
-        if (match.has(n.id)) continue;
-        const l = localList.find((x) => !used.has(x.id) && !nextIds.has(x.id) && redactionSameSite(x, n, options));
-        if (l) { match.set(n.id, l); used.add(l.id); renamed[l.id] = n.id; }
-      }
+  const adopted = new Set(); // ids de next reconnus par le même site
+  const used = new Set();
+  for (const n of nextList) if (localById.has(n.id)) { match.set(n.id, localById.get(n.id)); used.add(n.id); }
+  if (part === "agencies") {
+    for (const n of nextList) {
+      if (match.has(n.id) || baseById.has(n.id)) continue;
+      const l = localList.find((x) => !used.has(x.id) && !nextIds.has(x.id) && !baseById.has(x.id) && redactionSameSite(x, n, options));
+      if (l) { match.set(n.id, l); used.add(l.id); adopted.add(n.id); renamed[l.id] = n.id; }
     }
-  } else {
-    for (const n of nextList) if (localById.has(n.id)) match.set(n.id, localById.get(n.id));
   }
 
   // Version fusionnée de chaque élément local (null = retiré), et éléments de next à ajouter.
@@ -133,7 +137,7 @@ function redactionMerge(local, base, next, part, { take = new Set(), options = {
   const additions = [];
   for (const n of nextList) {
     const l = match.get(n.id), b = baseById.get(n.id);
-    if (first) {
+    if (first || adopted.has(n.id)) {
       if (l) merged.set(l.id, withChecked(n, l));
       else additions.push(n);
       continue;
