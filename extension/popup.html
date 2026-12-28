@@ -42,6 +42,9 @@
         <p id="msg" role="status"></p>
         <p id="carnetCodeNote" class="carnet-code-note" hidden><span id="carnetCodeText"></span> <button type="button" id="carnetCodeOpen" class="link inline" data-i18n="carnet.code.open">Ouvrir le carnet</button></p>
         <p id="tgOffer" class="tg-offer" hidden><span data-i18n="tg.offer">Regrouper les onglets par dossier ?</span> <span class="tg-actions"><button type="button" id="tgYes" class="link inline" data-i18n="tg.yes">Activer</button> · <button type="button" id="tgNo" class="link inline" data-i18n="tg.no">Non merci</button></span></p>
+        <!-- Configuration de la rédaction : nouvelle version (bandeau), ligne d'état calme -->
+        <p id="redactionBanner" class="redaction-note" hidden><span id="redactionBannerText"></span> <span class="tg-actions"><button type="button" id="redactionBannerSee" class="link inline" data-i18n="redaction.banner.see">Voir</button> · <button type="button" id="redactionBannerLater" class="link inline" data-i18n="redaction.banner.later">Plus tard</button></span></p>
+        <p id="redactionLine" class="redaction-note" hidden><span id="redactionLineText"></span><button type="button" id="redactionLinePrompt" class="link inline" data-i18n="redaction.line.prompt" hidden>Vérifier la configuration de la rédaction</button></p>
       </div>
     </div>
     <div id="permBanner" class="perm-line" role="status" hidden>
@@ -314,6 +317,19 @@
         <div class="replace-actions">
           <button type="button" id="redactionConfirmOk" class="primary" data-i18n="opt.redaction.confirm.ok">C'est la bonne</button>
           <button type="button" id="redactionConfirmCancel" class="secondary" data-i18n="backup.replace.cancel">Annuler</button>
+        </div>
+      </div>
+      <!-- Dialogue d'application d'une version (popup-redaction.js) -->
+      <div id="redactionApply" class="replace-box adding" role="dialog" aria-labelledby="redactionApplyTitle" data-redaction hidden>
+        <p id="redactionApplyTitle" class="replace-title"></p>
+        <div id="redactionApplyParts" class="import-parts"></div>
+        <div id="redactionApplyConflicts" class="import-parts" hidden>
+          <p class="help" data-i18n="redaction.apply.conflicts">Modifiés ici et par la rédaction. Cochez ceux dont vous reprenez la version de la rédaction :</p>
+          <div id="redactionApplyConflictList"></div>
+        </div>
+        <div class="replace-actions">
+          <button type="button" id="redactionApplyOk" class="primary" data-i18n="redaction.apply.ok">Appliquer</button>
+          <button type="button" id="redactionApplyLater" class="secondary" data-i18n="redaction.apply.later">Plus tard</button>
         </div>
       </div>
       <p id="redactionMsg" class="status" role="status" data-redaction></p>

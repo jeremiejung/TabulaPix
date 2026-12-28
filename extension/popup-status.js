@@ -79,3 +79,37 @@ document.getElementById("tgNo").addEventListener("click", async () => {
   hideTabGroupsOffer();
   input.focus({ preventScroll: true });
 });
+
+/* ---------- Configuration de la rédaction : ligne d'état et bandeau ----------
+   Sous la recherche, avec les autres messages (logique dans popup-redaction.js). La ligne d'état reste calme :
+   autorisation à redonner (un lien), lecteur introuvable, fichier refusé avec sa raison. Un fichier illisible
+   (peut-être en cours d'écriture) ne dit rien : il est relu à l'ouverture suivante. */
+const redactionLine = document.getElementById("redactionLine");
+const redactionBanner = document.getElementById("redactionBanner");
+function redactionShowLine(ev) {
+  const status = ev && ev.status;
+  const text = status === "missing" ? t("opt.redaction.refused.missing")
+    : status === "refused" && ev.reason !== "format" ? t("opt.redaction.refused." + ev.reason)
+    : status === "error" ? t("opt.redaction.error") : "";
+  document.getElementById("redactionLineText").textContent = text;
+  document.getElementById("redactionLinePrompt").hidden = status !== "prompt";
+  const show = Boolean(text) || status === "prompt";
+  if (show === !redactionLine.hidden) return;
+  redactionLine.hidden = !show;
+  if (show) unfold(redactionLine);
+}
+function redactionBannerShow(text) {
+  if (text) document.getElementById("redactionBannerText").textContent = text;
+  if (Boolean(text) === !redactionBanner.hidden) return;
+  redactionBanner.hidden = !text;
+  if (text) unfold(redactionBanner);
+}
+document.getElementById("redactionLinePrompt").addEventListener("click", () => redactionLinePromptClick());
+document.getElementById("redactionBannerSee").addEventListener("click", () => redactionBannerSeeClick());
+document.getElementById("redactionBannerLater").addEventListener("click", () => {
+  redactionBannerDismissed = true; // jusqu'à la prochaine ouverture de la fenêtre
+  redactionBannerShow("");
+  input.focus({ preventScroll: true });
+});
+// Lecture automatique à l'ouverture (popup-redaction.js), maintenant que la ligne et le bandeau existent.
+redactionAtOpen();

@@ -615,6 +615,7 @@ async function showSettings() {
   await renderCarnet(true);
   // Configuration de la rédaction (popup-redaction.js) : confirmation laissée ouverte refermée, messages effacés.
   redactionCloseConfirm(false);
+  redactionCloseApply();
   document.getElementById("redactionMsg").textContent = "";
   document.getElementById("redactionKeep").textContent = "";
   await renderRedaction();

@@ -175,6 +175,13 @@ importFile.addEventListener("change", async () => {
   const read = await readJsonFile(file);
   if (read.error) return flash(t(read.error === "size" ? "backup.err.size" : "backup.err.json"), backupMsg, "err");
   const parsed = read.data;
+  // Fichier de rédaction : vérifié et confirmé comme par « Importer la configuration de la rédaction… » (popup-redaction.js).
+  if (parsed && parsed.format === REDACTION_FORMAT) {
+    backupMsg.textContent = "";
+    importFile.value = "";
+    await redactionImportFile(JSON.stringify(parsed));
+    return;
+  }
   // Fichier du carnet seul (exporté depuis la page du carnet) : lu comme une configuration qui ne contient que lui.
   const result = parsed && parsed.kind === CARNET_FILE_KIND ? parseCarnetFileImport(parsed) : parseConfigImport(parsed);
   if (result.error) return flash(t(result.error), backupMsg, "err");
@@ -818,6 +825,9 @@ $id("factoryOk").addEventListener("click", async () => {
   }
   // Autorisation du serveur de tuiles du carnet (comptée avec le carnet, pas avec les sites).
   try { await chrome.permissions.remove({ origins: [CARNET_TILES_ORIGIN] }); } catch (_) { /* pas accordée */ }
+  // Fichier de rédaction : descripteurs oubliés (lecture et publication) ; ses clés partent avec le reste du stockage.
+  await RedactionFile.forget("read");
+  await RedactionFile.forget("write");
   await chrome.storage.local.clear();
   await chrome.storage.session.clear();
   location.hash = "";

@@ -1,0 +1,300 @@
+// Fichier de rédaction, côté iconographe : lecture automatique (une par 24 h, seulement avec l'autorisation déjà
+// donnée), ligne d'état, bandeau de nouvelle version et dialogue d'application (comptes par partie, Réglages décochés,
+// conflits, partie décochée proposée de nouveau, carnet en attente). Aussi : import de configuration qui reconnaît un
+// fichier de rédaction, configuration d'usine qui oublie les descripteurs, écriture tout ou rien.
+// Le fichier passe par la doublure de redaction-file.js (installée par addInitScript, avec le texte et l'état voulus).
+const { launch, check, waitStorage } = require('./helpers');
+const [EXT] = process.argv.slice(2);
+
+// Doublure : appels notés dans __calls ; read() rend __fileText ; state() rend __state. Les oublis (forget) sont aussi
+// notés dans localStorage, qui survit au rechargement de la configuration d'usine.
+const DOUBLE = ({ text = null, state = 'granted', read = null } = {}) => {
+  const calls = [];
+  globalThis.__calls = calls;
+  globalThis.__fileText = text;
+  globalThis.__state = state;
+  globalThis.__redactionFileDouble = {
+    supported() { return true; },
+    async pick() { calls.push(['pick']); return { name: 'redaction.tabulapix' }; },
+    async state() { calls.push(['state']); return globalThis.__state; },
+    async read(o) { calls.push(['read', o]); return read || { ok: true, text: globalThis.__fileText, name: 'redaction.tabulapix', modified: 1 }; },
+    async pickText() { calls.push(['pickText']); return globalThis.__fileText; },
+    async saveAs() { return true; },
+    async write() { return { ok: true }; },
+    async readWritten() { return { ok: false, reason: 'none' }; },
+    async forget(w) { calls.push(['forget', w]); localStorage.setItem('forgot', (localStorage.getItem('forgot') || '') + w + ';'); },
+  };
+};
+
+// Agences et dossiers fictifs du fichier de configuration de la rédaction.
+const AG = (k, name, extra = {}) => ({ id: 'custom-' + k, builtin: false, name, checked: true, hidden: false, url: `https://photos-${k}.example.org/s?q={q}`, ...extra });
+const CONFIG = ({ agencies, folders = [], selections = [], settings = { language: 'fr', options: {} } }) => ({
+  format: 'tabulapix-config', formatVersion: 8, minReaderVersion: 2, contains: ['settings', 'agencies', 'folders', 'selections'],
+  settings, folders, agencies, selections, removedBuiltins: [] });
+const A = AG('aaaa', 'Photothèque A'), B = AG('bbbb', 'Photothèque B'), C = AG('cccc', 'Photothèque C'), D = AG('dddd', 'Photothèque D');
+const E = AG('eeee', 'Photothèque E'), F = AG('ffff', 'Photothèque F'), G = AG('gggg', 'Photothèque G');
+const FOLDER = { id: 'nr-dossier', name: 'Dossier de la rédaction' };
+const V1 = CONFIG({ agencies: [A, B, C, D] });
+const V2 = CONFIG({ agencies: [{ ...A, name: 'Photothèque A2' }, { ...B, name: 'Photothèque B2' }, C, E, F, G], folders: [FOLDER], settings: { language: 'en', options: {} } });
+const V3 = V2; // rien de changé dans les dossiers
+const V4 = CONFIG({ agencies: [{ ...A, name: 'Photothèque A2' }, { ...B, name: 'Photothèque B2' }, { ...C, name: 'C rédaction' }, E, F, G], folders: [FOLDER], settings: { language: 'en', options: {} } });
+const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAAAAAAAAAAAAAAAAAAAAA==' }, cipher: { name: 'AES-GCM', iv: 'AAAAAAAAAAAAAAAA' }, data: 'AAAAAAAAAAAAAAAAAAAAAA==' };
+
+(async () => {
+  const { ctx, sw, id } = await launch(EXT);
+  await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done' })));
+  const errs = [], logged = [];
+  const open = async (opts = {}, { settings = false } = {}) => {
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errs.push(e.message));
+    p.on('console', (m) => { if (m.type() === 'error') logged.push(m.text()); });
+    await p.addInitScript(DOUBLE, opts);
+    await p.setViewportSize({ width: 320, height: 700 });
+    await p.goto(`chrome-extension://${id}/popup.html`);
+    await p.waitForSelector('#list li');
+    if (settings) { await p.click('#settings'); await p.waitForSelector('#settingsView:not([hidden])'); }
+    return p;
+  };
+  const store = (k) => sw.evaluate((key) => chrome.storage.local.get(key).then((d) => d[key]), k);
+  const all = () => sw.evaluate(() => chrome.storage.local.get(null));
+  const patchTrust = (o) => sw.evaluate((o) => chrome.storage.local.get('redactionTrust').then((d) => chrome.storage.local.set({ redactionTrust: { ...d.redactionTrust, ...o } })), o);
+  const visible = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); return Boolean(e && e.checkVisibility()); }, sel);
+  const reads = (p) => p.evaluate(() => __calls.filter((c) => c[0] === 'read').length);
+  const checked = (p) => p.waitForFunction(() => typeof redactionChecked !== 'undefined' && redactionChecked !== null, null, { timeout: 5000 }).then(() => p.evaluate(() => redactionChecked));
+  const partDetail = (p, part) => p.evaluate((part) => { const b = document.querySelector(`#redactionApplyParts input[value="${part}"]`); return b ? { on: b.checked, text: b.closest('label').querySelector('.detail').textContent } : null; }, part);
+
+  // Clé de la rédaction et fichiers signés (dans une page de l'extension, avec redaction-format.js).
+  const forgePage = await ctx.newPage();
+  await forgePage.goto(`chrome-extension://${id}/popup.html`); await forgePage.waitForSelector('#list li');
+  await forgePage.evaluate(async () => { globalThis.__key = await redactionGenerateKey(); });
+  const sign = (version, config, extra = {}) => forgePage.evaluate(async ([version, config, extra]) => {
+    const { pub, priv } = __key;
+    const payload = { newsroom: { id: 'nr-exemple', name: 'Service photo — Exemple' }, version, publishedAt: '2026-12-28T10:00:00Z', keys: [{ pub, label: 'Chef photo' }], config, ...extra };
+    return JSON.stringify(await redactionSign(payload, priv, pub));
+  }, [version, config, extra]);
+  const f1 = await sign(1, V1), f2 = await sign(2, V2), f3 = await sign(3, V3), f4 = await sign(4, V4), f5 = await sign(5, V4, { carnet: CARNET });
+
+  // --- Première liaison : le même dialogue, tout compté comme nouveau, Réglages décochés ---
+  await sw.evaluate(() => chrome.storage.local.set({ redactionEnabled: true }));
+  let p = await open({ text: f1 }, { settings: true });
+  await p.click('#redactionLink');
+  await p.waitForSelector('#redactionConfirm:not([hidden])');
+  await p.click('#redactionConfirmOk');
+  await p.waitForSelector('#redactionApply:not([hidden])');
+  const first = { ag: await partDetail(p, 'agencies'), set: await partDetail(p, 'settings'), carnet: await partDetail(p, 'carnet') };
+  check('première liaison : dialogue, agences « + 4 » cochées, Réglages décochés, pas de ligne Carnet',
+    first.ag.on && first.ag.text === '+ 4' && !first.set.on && first.carnet === null, JSON.stringify(first));
+  await p.click('#redactionApplyOk');
+  let trust = await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 1);
+  let base = await store('redactionBase');
+  check('appliquer : agences ajoutées, lastVersion et appliedAt, base des parties cochées seulement',
+    (await store('customAgencies')).map((a) => a.id).join() === 'custom-aaaa,custom-bbbb,custom-cccc,custom-dddd' && trust.appliedAt > 0
+    && base.agencies.length === 4 && Array.isArray(base.folders) && !('settings' in base), JSON.stringify({ trust, base }));
+  await p.waitForFunction(() => document.getElementById('redactionApply').hidden);
+  check('appliquer : dialogue refermé, message', (await p.textContent('#redactionMsg')).includes('Version 1 appliquée'), await p.textContent('#redactionMsg'));
+  await p.close();
+
+  // --- Une lecture par jour ---
+  await patchTrust({ lastCheck: 0 });
+  p = await open({ text: f1 });
+  let st = await checked(p);
+  const r1 = await reads(p);
+  const lastCheck1 = (await store('redactionTrust')).lastCheck;
+  await p.close();
+  p = await open({ text: f1 });
+  await p.waitForTimeout(1200);
+  const r2 = await reads(p);
+  await p.close();
+  check('une lecture par jour : deux ouvertures → 1 lecture (sans demander), lastCheck écrit', r1 === 1 && r2 === 0 && st.status === 'same' && lastCheck1 > 0, JSON.stringify({ r1, r2, st, lastCheck1 }));
+  await patchTrust({ lastCheck: Date.now() - 25 * 3600 * 1000 });
+  p = await open({ text: f1 }, {});
+  await checked(p);
+  const r3 = await reads(p);
+  await p.click('#settings'); await p.waitForSelector('#redactionCheck:not([hidden])');
+  await p.click('#redactionCheck');
+  await p.waitForFunction(() => document.getElementById('redactionMsg').textContent !== '');
+  const r4 = await reads(p);
+  check('une lecture par jour : lastCheck reculé de 25 h → nouvelle lecture ; « Vérifier maintenant » lit toujours',
+    r3 === 1 && r4 === 2 && (await p.textContent('#redactionMsg')) === '✓ À jour : version 1.', JSON.stringify({ r3, r4, msg: await p.textContent('#redactionMsg') }));
+  await p.close();
+
+  // --- Pas de lecture sans accord ---
+  await patchTrust({ lastCheck: 0 });
+  p = await open({ text: f1, state: 'prompt' });
+  st = await checked(p);
+  await p.waitForTimeout(300);
+  check('pas de lecture sans accord : 0 lecture, « Vérifier la configuration de la rédaction » visible',
+    (await reads(p)) === 0 && st.status === 'prompt' && await visible(p, '#redactionLinePrompt') && (await p.textContent('#redactionLinePrompt')).trim() === 'Vérifier la configuration de la rédaction',
+    JSON.stringify({ st, reads: await reads(p) }));
+  await p.evaluate(() => { __state = 'granted'; });
+  await p.click('#redactionLinePrompt');
+  await p.waitForFunction(() => __calls.some((c) => c[0] === 'read'));
+  check('le lien lit le fichier en demandant l’autorisation', (await p.evaluate(() => JSON.stringify(__calls.find((c) => c[0] === 'read')))) === '["read",{"ask":true}]');
+  await p.waitForFunction(() => document.getElementById('redactionLine').hidden);
+  await p.close();
+
+  // --- Lecture partielle (fichier en cours d'écriture) ---
+  await patchTrust({ lastCheck: 0 });
+  let before = await all();
+  p = await open({ text: f2.slice(0, Math.floor(f2.length / 2)) });
+  st = await checked(p);
+  await p.waitForTimeout(300);
+  check('lecture partielle : refused (format), aucune écriture, ni bandeau ni ligne d’erreur',
+    st.status === 'refused' && st.reason === 'format' && JSON.stringify(await all()) === JSON.stringify(before)
+    && !(await visible(p, '#redactionBanner')) && !(await visible(p, '#redactionLine')), JSON.stringify(st));
+  await p.close();
+
+  // --- Bandeau et comptes ; agence personnelle du même site qu'une agence ajoutée (renamed) ---
+  await sw.evaluate(() => chrome.storage.local.get(['customAgencies', 'checkedAgencies']).then((d) => chrome.storage.local.set({
+    customAgencies: [...d.customAgencies, { id: 'custom-perso1', name: 'Ma photothèque E', url: 'https://photos-eeee.example.org/s?q={q}' }],
+    checkedAgencies: d.checkedAgencies.filter((x) => x !== 'custom-perso1'),
+    selections: [{ id: 'sel-perso', name: 'Ma sélection', agencies: ['custom-perso1', 'custom-aaaa'] }] })));
+  await patchTrust({ lastCheck: 0 });
+  p = await open({ text: f2 });
+  st = await checked(p);
+  await p.waitForSelector('#redactionBanner:not([hidden])');
+  check('bandeau : « Configuration de la rédaction : version 2 du 28 décembre », Voir et Plus tard',
+    st.status === 'new' && (await p.textContent('#redactionBannerText')) === 'Configuration de la rédaction : version 2 du 28 décembre'
+    && (await p.textContent('#redactionBannerSee')).trim() === 'Voir' && (await p.textContent('#redactionBannerLater')).trim() === 'Plus tard', await p.textContent('#redactionBanner'));
+  check('bandeau : lastSeenVersion écrit, rien d’appliqué', (await store('redactionTrust')).lastSeenVersion === 2 && (await store('redactionTrust')).lastVersion === 1);
+  await p.click('#redactionBannerLater');
+  check('« Plus tard » masque le bandeau', !(await visible(p, '#redactionBanner')));
+  await p.close();
+  p = await open({ text: f2 });
+  await checked(p);
+  await p.waitForSelector('#redactionBanner:not([hidden])');
+  check('bandeau : revient à l’ouverture suivante (sans nouvelle lecture)', (await reads(p)) === 0);
+  await p.click('#redactionBannerSee');
+  await p.waitForSelector('#redactionApply:not([hidden])');
+  const counts = { ag: await partDetail(p, 'agencies'), fo: await partDetail(p, 'folders'), set: await partDetail(p, 'settings'), sel: await partDetail(p, 'selections') };
+  check('Voir : « + 3 · − 1 · 2 modifiées » et « 1 nouveau »', counts.ag.text === '+ 3 · − 1 · 2 modifiées' && counts.fo.text === '1 nouveau' && counts.fo.on && counts.ag.on, JSON.stringify(counts));
+  check('Voir : Réglages décochés, avec ce qui change', !counts.set.on && counts.set.text === 'langue', JSON.stringify(counts.set));
+  check('Voir : le bandeau s’efface', !(await visible(p, '#redactionBanner')));
+
+  // --- Réglages décochés ; Dossiers décoché (revient à la version suivante) ---
+  await p.uncheck('#redactionApplyParts input[value="folders"]');
+  await p.click('#redactionApplyOk');
+  trust = await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 2);
+  const s2 = await all();
+  check('réglages décochés : la langue ne change pas', s2.lang === 'fr', s2.lang);
+  check('agences appliquées : D retirée, E F G ajoutées, A et B renommées', s2.customAgencies.map((a) => a.id).join() === 'custom-aaaa,custom-bbbb,custom-cccc,custom-eeee,custom-ffff,custom-gggg'
+    && s2.customAgencies[0].name === 'Photothèque A2', JSON.stringify(s2.customAgencies.map((a) => [a.id, a.name])));
+  check('même site : pas de doublon ; la sélection et la case décochée suivent le nouvel id',
+    !s2.customAgencies.some((a) => a.id === 'custom-perso1') && !s2.checkedAgencies.includes('custom-eeee') && s2.checkedAgencies.includes('custom-ffff')
+    && s2.selections.length === 1 && s2.selections[0].id === 'sel-perso' && s2.selections[0].agencies.join() === 'custom-eeee,custom-aaaa', JSON.stringify({ checked: s2.checkedAgencies, sel: s2.selections }));
+  check('dossiers décochés : pas de dossier, base des dossiers inchangée', !(s2.agencyFolders || []).some((f) => f.id === 'nr-dossier') && JSON.stringify(s2.redactionBase.folders) === '[]' && !('settings' in s2.redactionBase), JSON.stringify(s2.redactionBase));
+  await p.close();
+
+  // v3 : dossiers identiques à la v2 → le nouveau dossier est proposé de nouveau ; Réglages cochés → la langue change.
+  await patchTrust({ lastCheck: 0 });
+  p = await open({ text: f3 });
+  await p.waitForSelector('#redactionBanner:not([hidden])');
+  await p.click('#redactionBannerSee');
+  await p.waitForSelector('#redactionApply:not([hidden])');
+  const c3 = { fo: await partDetail(p, 'folders'), ag: await partDetail(p, 'agencies') };
+  check('partie décochée revient : la v3 propose encore le nouveau dossier', c3.fo.text === '1 nouveau' && c3.ag.text === 'aucun changement', JSON.stringify(c3));
+  await p.check('#redactionApplyParts input[value="settings"]');
+  await p.click('#redactionApplyOk');
+  await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 3);
+  const s3 = await all();
+  check('Réglages cochés : la langue change ; dossier ajouté', s3.lang === 'en' && s3.agencyFolders.some((f) => f.id === 'nr-dossier') && s3.redactionBase.settings.language === 'en', JSON.stringify({ lang: s3.lang, folders: s3.agencyFolders }));
+  await p.close();
+  await sw.evaluate(() => chrome.storage.local.set({ lang: 'fr' }));
+
+  // --- Conflit : C modifiée ici et par la rédaction ---
+  await sw.evaluate(() => chrome.storage.local.get('customAgencies').then((d) => chrome.storage.local.set({ customAgencies: d.customAgencies.map((a) => (a.id === 'custom-cccc' ? { ...a, name: 'C perso' } : a)) })));
+  const snap = await all();
+  const openConflict = async () => {
+    const q = await open({ text: f4 }, { settings: true });
+    await q.click('#redactionCheck');
+    await q.waitForSelector('#redactionApply:not([hidden])');
+    return q;
+  };
+  p = await openConflict();
+  const conflicts = await p.evaluate(() => [...document.querySelectorAll('#redactionApplyConflictList input')].map((b) => ({ on: b.checked, text: b.closest('label').textContent.trim() })));
+  check('conflit : l’agence modifiée ici apparaît, décochée', conflicts.length === 1 && !conflicts[0].on && conflicts[0].text.includes('C perso') && await visible(p, '#redactionApplyConflicts'), JSON.stringify(conflicts));
+  // Écriture refusée (stockage plein) : rien n'est appliqué, message, erreur dans la console.
+  const beforeApply = await all();
+  await p.evaluate(() => { globalThis.__set = chrome.storage.local.set; chrome.storage.local.set = async () => { throw new Error('stockage plein'); }; });
+  await p.click('#redactionApplyOk');
+  await p.waitForFunction(() => document.getElementById('redactionMsg').textContent !== '');
+  check('écriture refusée : rien n’est appliqué (tout ou rien), message et console',
+    JSON.stringify(await all()) === JSON.stringify(beforeApply) && (await p.textContent('#redactionMsg')) === "Une erreur s'est produite ; rien n'a été appliqué." && logged.some((l) => l.includes('stockage plein')), await p.textContent('#redactionMsg'));
+  await p.evaluate(() => { chrome.storage.local.set = __set; });
+  await p.close();
+  p = await openConflict();
+  await p.click('#redactionApplyOk');
+  await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 4);
+  check('conflit décoché : la version locale reste', (await store('customAgencies')).find((a) => a.id === 'custom-cccc').name === 'C perso');
+  await p.close();
+  await sw.evaluate((s) => chrome.storage.local.clear().then(() => chrome.storage.local.set(s)), snap);
+  p = await openConflict();
+  await p.check('#redactionApplyConflictList input');
+  await p.click('#redactionApplyOk');
+  await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 4);
+  check('conflit coché : la version de la rédaction est reprise', (await store('customAgencies')).find((a) => a.id === 'custom-cccc').name === 'C rédaction');
+  await p.close();
+
+  // --- Version plus ancienne ---
+  await patchTrust({ lastCheck: 0 });
+  p = await open({ text: f1 });
+  st = await checked(p);
+  await p.waitForTimeout(200);
+  check('version plus ancienne : refused (older), rien d’appliqué, pas de bandeau, raison dans la ligne d’état',
+    st.status === 'refused' && st.reason === 'older' && (await store('redactionTrust')).lastVersion === 4 && !(await visible(p, '#redactionBanner'))
+    && (await p.textContent('#redactionLineText')) === 'Ce fichier est plus ancien que la version déjà appliquée. Rien n\'a été appliqué.', JSON.stringify(st));
+  await p.close();
+
+  // --- Introuvable ---
+  await patchTrust({ lastCheck: 0 });
+  p = await open({ read: { ok: false, reason: 'missing' } });
+  st = await checked(p);
+  await p.waitForSelector('#redactionLine:not([hidden])');
+  check('introuvable : texte missing dans la ligne d’état, sans bandeau', st.status === 'missing' && !(await visible(p, '#redactionBanner'))
+    && (await p.textContent('#redactionLineText')) === 'Lecteur de la rédaction introuvable (pas sur le réseau du bureau ?). Votre configuration actuelle reste en place.', JSON.stringify(st));
+  await p.close();
+
+  // --- Carnet en attente ---
+  await patchTrust({ lastCheck: 0 });
+  p = await open({ text: f5 });
+  await p.waitForSelector('#redactionBanner:not([hidden])');
+  await p.click('#redactionBannerSee');
+  await p.waitForSelector('#redactionApply:not([hidden])');
+  const ca = await partDetail(p, 'carnet');
+  check('carnet : ligne Carnet cochée', ca && ca.on, JSON.stringify(ca));
+  await p.click('#redactionApplyOk');
+  const pending = await waitStorage(sw, 'redactionPendingCarnet', (v) => v !== undefined);
+  check('carnet coché : redactionPendingCarnet avec l’enveloppe du fichier', pending.newsroomId === 'nr-exemple' && pending.version === 5 && pending.envelope.data === CARNET.data && pending.envelope.kdf.salt === CARNET.kdf.salt && pending.envelope.cipher.iv === CARNET.cipher.iv, JSON.stringify(pending));
+  await p.close();
+
+  // --- Import de configuration ordinaire d'un fichier de rédaction : chemin de la rédaction ---
+  await sw.evaluate(() => chrome.storage.local.remove(['redactionTrust', 'redactionEnabled']));
+  p = await open({}, { settings: true });
+  await p.setInputFiles('#importFile', { name: 'redaction.tabulapix', mimeType: 'application/json', buffer: Buffer.from(f1) });
+  await p.waitForSelector('#redactionConfirm:not([hidden])');
+  check('import ordinaire d’un fichier de rédaction : case cochée, confirmation de l’empreinte, pas de boîte d’import',
+    (await store('redactionEnabled')) === true && await p.isChecked('#redactionOn') && await p.evaluate(() => document.getElementById('importConfirm').hidden)
+    && (await p.textContent('#backupMsg')) === '', await p.textContent('#backupMsg'));
+  // Erreur dans le dialogue d'application après « C'est la bonne » : console et message, pas d'erreur non gérée.
+  await p.evaluate(() => { globalThis.buildConfigExport = async () => { throw new Error('panne du calcul'); }; });
+  await p.click('#redactionConfirmOk');
+  await p.waitForFunction(() => document.getElementById('redactionMsg').textContent !== '');
+  check('« C’est la bonne » puis erreur du dialogue : message générique et console',
+    (await p.textContent('#redactionMsg')) === "Une erreur s'est produite ; rien n'a été appliqué." && logged.some((l) => l.includes('panne du calcul')), await p.textContent('#redactionMsg'));
+  await p.close();
+
+  // --- Configuration d'usine : clés de la rédaction et descripteurs oubliés ---
+  await sw.evaluate(() => chrome.storage.local.set({ redactionEnabled: true, redactionBase: {}, redactionPendingCarnet: { newsroomId: 'nr-exemple' } }));
+  p = await open({}, { settings: true });
+  await p.evaluate(() => localStorage.removeItem('forgot'));
+  await p.click('#factoryBtn'); await p.waitForSelector('#factoryConfirm:not([hidden])');
+  await Promise.all([p.waitForEvent('load').catch(() => {}), p.click('#factoryOk')]);
+  await p.waitForTimeout(500);
+  const forgot = await p.evaluate(() => localStorage.getItem('forgot') || '');
+  const left = Object.keys(await all()).filter((k) => k.startsWith('redaction'));
+  check('configuration d’usine : forget("read") et forget("write"), plus aucune clé de la rédaction', forgot.includes('read;') && forgot.includes('write;') && !left.length, JSON.stringify({ forgot, left }));
+  await p.close();
+
+  console.log('erreurs', JSON.stringify(errs));
+  await ctx.close();
+})().catch((e) => { console.log(e); process.exit(1); });
