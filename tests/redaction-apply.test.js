@@ -303,6 +303,20 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   check('agence renommée par la rédaction : nom suit, masquée reste', s6.customAgencies.find((a) => a.id === 'custom-ffff').name === 'Photothèque F2' && s6.hiddenAgencies.includes('custom-ffff'), JSON.stringify(s6.hiddenAgencies));
   await p.close();
 
+  // --- Poste relié, case décochée : l'import ordinaire d'une version plus récente recoche la case et ouvre le dialogue ---
+  await sw.evaluate(() => chrome.storage.local.set({ redactionEnabled: false }));
+  p = await open({}, { settings: true });
+  const f7 = await sign(7, V6);
+  await p.setInputFiles('#importFile', { name: 'redaction.tabulapix', mimeType: 'application/json', buffer: Buffer.from(f7) });
+  await p.waitForSelector('#redactionApply:not([hidden])');
+  await p.waitForTimeout(300); // le dialogue doit rester ouvert
+  check('poste relié, case décochée : import ordinaire → case recochée, dialogue ouvert et qui reste',
+    (await store('redactionEnabled')) === true && await p.isChecked('#redactionOn') && await visible(p, '#redactionApply'));
+  await p.click('#redactionApplyOk');
+  await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 7);
+  check('poste relié, case décochée : version 7 appliquée', true);
+  await p.close();
+
   // --- Import de configuration ordinaire d'un fichier de rédaction : chemin de la rédaction ---
   await sw.evaluate(() => chrome.storage.local.remove(['redactionTrust', 'redactionEnabled']));
   p = await open({}, { settings: true });

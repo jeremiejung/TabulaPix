@@ -59,10 +59,9 @@ Elles complètent le document de conception. Pour chacune : ce qui a été déci
 26. **Carnet de la rédaction en attente** : il est abandonné seulement si la liaison actuelle concerne une autre rédaction.
     *Coût :* faible.
 
-## Point laissé ouvert
+## Point laissé ouvert, corrigé ensuite
 
-**Import ordinaire d'un fichier de rédaction sur un poste déjà relié mais dont la case est décochée.** Le dialogue s'ouvre puis disparaît aussitôt, et l'import ne fait rien (`popup-redaction.js` vers la ligne 543). Le cas est rare.
-*Correction proposée :* quand une liaison existe, l'import ordinaire recoche la case, comme avant.
+Import ordinaire d'un fichier de rédaction sur un poste déjà relié dont la case est décochée : la case est maintenant recochée, et le dialogue reste ouvert (test ajouté dans `redaction-apply`).
 
 ## Petits points notés, non corrigés
 

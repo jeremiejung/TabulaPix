@@ -535,9 +535,13 @@ document.getElementById("redactionCarnetOn").addEventListener("click", () => {
 /* ---------- Fichier de rédaction reçu par l'import de configuration ordinaire ----------
    Même chemin qu'« Importer la configuration de la rédaction… » : vérification, empreinte. Case décochée : l'encart
    est montré sans la cocher (redactionTempOn) ; elle n'est cochée qu'à « C'est la bonne ». Fichier refusé : l'encart se
-   referme, la raison est dite sous l'import. */
+   referme, la raison est dite sous l'import. Poste déjà relié mais case décochée : la case est recochée. */
 async function redactionImportFile(text) {
-  redactionTempOn = (await chrome.storage.local.get(REDACTION_ON_KEY))[REDACTION_ON_KEY] !== true;
+  const st = await chrome.storage.local.get([REDACTION_ON_KEY, REDACTION_TRUST_KEY]);
+  const off = st[REDACTION_ON_KEY] !== true;
+  // Poste déjà relié, case décochée : on la recoche (la liaison existe déjà, l'iconographe importe sa rédaction).
+  if (off && st[REDACTION_TRUST_KEY]) await chrome.storage.local.set({ [REDACTION_ON_KEY]: true });
+  redactionTempOn = off && !st[REDACTION_TRUST_KEY];
   redactionMsg.textContent = "";
   await renderRedaction();
   redactionOn.scrollIntoView({ block: "start" });
