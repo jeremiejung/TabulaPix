@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="carnet.css">
   <link rel="stylesheet" href="pix.css">
 </head>
-<!-- Page Rédaction (côté admin) : clé de signature, configuration publiée, publication. redaction.js -->
+<!-- Page Rédaction (côté admin) : clé de signature, admins, configuration publiée, carnet de la rédaction, publication et reprise. redaction.js -->
 <body class="adm">
   <header class="mast">
     <h1 class="brand"><picture><source media="(prefers-color-scheme: dark)" srcset="icons/icon-16-dark.png 1x, icons/icon-32-dark.png 2x"><img src="icons/icon-16.png" srcset="icons/icon-16.png 1x, icons/icon-32.png 2x" width="16" height="16" alt=""></picture><span class="brand-name">TabulaPix</span><span class="mast-sep" aria-hidden="true">·</span><span data-i18n="admin.title">Rédaction</span></h1>
@@ -61,10 +61,121 @@
         <p id="backupWarn" class="help small" data-i18n="admin.key.backupWarn"></p>
       </section>
 
+      <!-- Admins : son propre code à transmettre, les clés de la chaîne, ajouter (endossée à la publication suivante), retirer -->
+      <section class="adm-sec" aria-labelledby="adminsTitle">
+        <h2 id="adminsTitle" data-i18n="admin.admins.title">Admins</h2>
+        <p class="help" data-i18n="admin.admins.help"></p>
+        <ul id="adminList" class="adm-admins"></ul>
+        <form id="addAdminForm" class="adm-inline" novalidate>
+          <label for="addAdminCode" class="lbl" data-i18n="admin.admins.add">Ajouter un admin</label>
+          <div class="adm-row">
+            <input id="addAdminCode" autocomplete="off" spellcheck="false" data-i18n-placeholder="admin.admins.addPh">
+            <button id="addAdminGo" class="secondary" type="submit" data-i18n="admin.admins.addGo">Ajouter</button>
+          </div>
+        </form>
+        <p id="adminMsg" class="status" role="status"></p>
+        <p class="lbl" data-i18n="admin.admins.mine">Mon code d'admin</p>
+        <p class="help small" data-i18n="admin.admins.mineHelp"></p>
+        <div class="adm-row"><code id="myCode" class="adm-code"></code><button id="copyMyCode" type="button" class="secondary" data-i18n="admin.admins.copy">Copier</button></div>
+      </section>
+
       <section class="adm-sec" aria-labelledby="configTitle">
         <h2 id="configTitle" data-i18n="admin.config.title">Configuration</h2>
         <p class="help" data-i18n="admin.config.help"></p>
         <div id="partList" class="adm-parts"></div>
+      </section>
+
+      <!-- Carnet de la rédaction : chiffré par la phrase d'admin (redactionAdmin.carnetSealed), ouvert ici le temps de la page -->
+      <section class="adm-sec" aria-labelledby="bookTitle">
+        <h2 id="bookTitle" data-i18n="admin.book.title">Carnet de la rédaction</h2>
+        <p class="help" data-i18n="admin.book.help"></p>
+        <form id="bookLocked" novalidate>
+          <label for="bookPass" class="lbl" data-i18n="admin.create.pass">Phrase d'admin</label>
+          <div class="adm-row">
+            <input id="bookPass" type="password" autocomplete="current-password" spellcheck="false">
+            <button id="bookOpen" class="secondary" type="submit" data-i18n="admin.book.open">Ouvrir</button>
+          </div>
+        </form>
+        <div id="bookOpenView" hidden>
+          <h3 class="adm-h3" data-i18n="admin.book.collect">Collecter</h3>
+          <form id="codeForm" class="adm-inline" novalidate>
+            <label for="codeIn" class="lbl" data-i18n="admin.book.code">Code de fiches</label>
+            <div class="adm-row">
+              <input id="codeIn" autocomplete="off" spellcheck="false" data-i18n-placeholder="admin.book.codePh">
+              <button id="codeGo" class="secondary" type="submit" data-i18n="admin.admins.addGo">Ajouter</button>
+            </div>
+          </form>
+          <div class="adm-acts">
+            <button id="fileBtn" type="button" class="secondary" data-i18n="admin.book.file">Importer des .vcf ou un export de carnet…</button>
+            <button id="mineBtn" type="button" class="secondary" data-i18n="admin.book.mine">Copier depuis mon carnet…</button>
+            <input id="fileIn" type="file" accept=".vcf,.vcard,.tabulapix,.json,text/vcard,application/json" multiple hidden>
+          </div>
+          <!-- Phrase demandée par un code chiffré, un export de carnet ou le carnet personnel -->
+          <form id="askPassBox" class="adm-sub" novalidate hidden>
+            <label id="askPassLabel" for="askPass" class="lbl"></label>
+            <input id="askPass" type="password" autocomplete="off" spellcheck="false">
+            <div class="adm-acts">
+              <button id="askPassGo" class="secondary" type="submit" data-i18n="admin.book.askGo">Continuer</button>
+              <button id="askPassCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
+            </div>
+          </form>
+          <form id="mineBox" class="adm-sub" novalidate hidden>
+            <p class="adm-sub-title" data-i18n="admin.book.mineTitle">Fiches de votre carnet à copier</p>
+            <div id="mineList" class="adm-mine"></div>
+            <div class="adm-acts">
+              <button id="mineGo" class="secondary" type="submit" data-i18n="admin.book.mineGo">Copier la sélection</button>
+              <button id="mineCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
+            </div>
+          </form>
+          <p id="collectMsg" class="status" role="status"></p>
+
+          <div id="dupSec" hidden>
+            <h3 class="adm-h3" data-i18n="admin.book.dups">Doublons possibles</h3>
+            <p class="help small" data-i18n="admin.book.dupsHelp"></p>
+            <div id="dupList"></div>
+          </div>
+
+          <h3 class="adm-h3" data-i18n="admin.book.table">Fiches</h3>
+          <div class="adm-row adm-tools">
+            <input id="bookFilter" type="search" autocomplete="off" data-i18n-placeholder="admin.book.filter" data-i18n-aria="admin.book.filter">
+            <button id="bookDelete" type="button" class="secondary" data-i18n="admin.book.delete">Supprimer la sélection</button>
+          </div>
+          <p id="bookCount" class="help small"></p>
+          <div class="adm-table-wrap">
+            <table id="bookTable" class="adm-table">
+              <thead><tr>
+                <th class="adm-sel"><input id="bookSelAll" type="checkbox" data-i18n-aria="admin.book.selAll"></th>
+                <th><button type="button" data-sort="lastName" data-i18n="admin.book.col.lastName">Nom</button></th>
+                <th><button type="button" data-sort="firstName" data-i18n="admin.book.col.firstName">Prénom</button></th>
+                <th><button type="button" data-sort="place" data-i18n="admin.book.col.place">Lieu principal</button></th>
+                <th><button type="button" data-sort="phone" data-i18n="admin.book.col.phone">Téléphone</button></th>
+                <th><button type="button" data-sort="email" data-i18n="admin.book.col.email">E-mail</button></th>
+                <th><button type="button" data-sort="notes" data-i18n="admin.book.col.notes">Notes</button></th>
+                <th><button type="button" data-sort="from" data-i18n="admin.book.col.from">Provenance</button></th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <datalist id="placeList"></datalist>
+          <p id="bookMsg" class="status" role="status"></p>
+
+          <h3 class="adm-h3" data-i18n="admin.read.title">Phrase de lecture</h3>
+          <p id="readState" class="help"></p>
+          <button id="readChange" type="button" class="secondary"></button>
+          <form id="readBox" class="adm-sub" novalidate hidden>
+            <p class="help small" data-i18n="admin.read.help"></p>
+            <label for="read1" class="lbl" data-i18n="admin.read.new">Nouvelle phrase de lecture</label>
+            <input id="read1" type="password" autocomplete="new-password" spellcheck="false">
+            <label for="read2" class="lbl" data-i18n="admin.read.confirm">Confirmer la phrase de lecture</label>
+            <input id="read2" type="password" autocomplete="new-password" spellcheck="false">
+            <div class="adm-acts">
+              <button id="readGo" class="secondary" type="submit" data-i18n="admin.read.go">Enregistrer</button>
+              <button id="readCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
+            </div>
+          </form>
+          <p id="readMsg" class="status" role="status"></p>
+        </div>
+        <p id="bookLockMsg" class="status" role="status"></p>
       </section>
 
       <section class="adm-sec" aria-labelledby="pubTitle">
@@ -83,6 +194,14 @@
           <div id="pubConfirm" hidden>
             <p id="pubSummaryTitle" class="adm-sub-title"></p>
             <ul id="pubSummary" class="adm-summary"></ul>
+            <!-- Première publication avec le carnet : la phrase de lecture, deux fois -->
+            <div id="pubReadBox" hidden>
+              <p class="help small" data-i18n="admin.read.first"></p>
+              <label for="pubRead1" class="lbl" data-i18n="admin.read.label">Phrase de lecture</label>
+              <input id="pubRead1" type="password" autocomplete="new-password" spellcheck="false">
+              <label for="pubRead2" class="lbl" data-i18n="admin.read.confirm">Confirmer la phrase de lecture</label>
+              <input id="pubRead2" type="password" autocomplete="new-password" spellcheck="false">
+            </div>
             <label for="pubPass" class="lbl" data-i18n="admin.pub.pass">Phrase d'admin</label>
             <input id="pubPass" type="password" autocomplete="current-password" spellcheck="false">
           </div>
@@ -93,6 +212,26 @@
         </form>
         <p id="pubMsg" class="status" role="status"></p>
         <p id="pubElsewhereLine" hidden><button id="pubElsewhere" type="button" class="link inline" data-i18n="admin.pub.elsewhere">Publier à un autre emplacement…</button></p>
+        <!-- Reprendre depuis le fichier publié : adjoint, nouvel ordinateur après restauration de la clé -->
+        <p class="adm-restore"><button id="takeBtn" type="button" class="link inline" data-i18n="admin.take.open">Reprendre depuis le fichier publié…</button></p>
+        <form id="takeBox" class="adm-sub" novalidate hidden>
+          <p id="takeInfo" class="adm-sub-title"></p>
+          <ul id="takeConfig" class="adm-summary"></ul>
+          <p class="help small" data-i18n="admin.take.help"></p>
+          <div id="takeReadRow">
+            <label for="takeRead" class="lbl" data-i18n="admin.read.label">Phrase de lecture</label>
+            <input id="takeRead" type="password" autocomplete="off" spellcheck="false">
+          </div>
+          <div id="takePassRow">
+            <label for="takePass" class="lbl" data-i18n="admin.create.pass">Phrase d'admin</label>
+            <input id="takePass" type="password" autocomplete="current-password" spellcheck="false">
+          </div>
+          <div class="adm-acts">
+            <button id="takeGo" class="primary" type="submit" data-i18n="admin.take.go">Reprendre</button>
+            <button id="takeCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
+          </div>
+        </form>
+        <p id="takeMsg" class="status" role="status"></p>
       </section>
     </div>
   </main>
@@ -102,6 +241,12 @@
   <script src="shared.js"></script>
   <script src="vendor/hash-wasm/argon2.umd.min.js"></script>
   <script src="carnet-crypto.js"></script>
+  <script src="vendor/libphonenumber/libphonenumber-min.js"></script>
+  <script src="carnet-fields.js"></script>
+  <script src="carnet-store.js"></script>
+  <script src="data/countries.js"></script>
+  <script src="carnet-geo.js"></script>
+  <script src="carnet-read.js"></script>
   <script src="redaction-format.js"></script>
   <script src="redaction-file.js"></script>
   <script src="redaction-merge.js"></script>

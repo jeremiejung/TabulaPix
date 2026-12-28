@@ -8,7 +8,6 @@
  * fichier ne vit que dans `share`, effacé à la fermeture de la fenêtre.
  */
 
-const CARNET_CODE_PEOPLE_MAX = 2000; // fiches lues dans un code
 let share = null;      // { env, pass, pv, file } pendant un import
 
 const tnFr0 = (key, n, vars) => tn(key, n, vars, { zeroOne: true }); // carnet : « 0 fiche » en français
@@ -216,24 +215,6 @@ async function buildCarnetCode(ids, pass) {
   }
   const code = await encodeCode(CARNET_CODE_PREFIX, v, payload);
   return code.length > CARNET_CODE_MAX ? { error: "carnet.code.tooBig" } : { code };
-}
-
-// Texte collé → { env, sealed } prêt pour l'aperçu de l'import, { error }, ou null (pas un code de fiches).
-// Rien n'est pris tel quel : enveloppe vérifiée comme celle d'un fichier, fiches passées par Carnet.normalize ensuite.
-async function parseCarnetCode(text) {
-  const d = await decodeCode(CARNET_CODE_RE, text, { min: 1, max: 2 });
-  if (!d) return null;
-  if (d.error) return { error: d.error === "newer" ? "carnet.code.newer" : "carnet.code.broken" };
-  const { v, obj } = d;
-  if (!obj || typeof obj !== "object") return { error: "carnet.code.broken" };
-  if (v === 1) {
-    const list = obj.people;
-    if (!Array.isArray(list) || !list.length || list.length > CARNET_CODE_PEOPLE_MAX || list.some((p) => !p || typeof p !== "object")) return { error: "carnet.code.broken" };
-    try { list.forEach((p) => Carnet.normalize(p)); } catch { return { error: "carnet.code.broken" }; }
-    return { env: { kind: CARNET_PLAIN_KIND, people: list }, sealed: false };
-  }
-  const env = cleanCarnetEnvelope(obj);
-  return env ? { env: { kind: CARNET_FILE_KIND, ...env }, sealed: true } : { error: "carnet.code.broken" };
 }
 
 // « Copier le code » (code chiffré) : le code est créé, mis dans le presse-papiers (jamais affiché) et la fenêtre se

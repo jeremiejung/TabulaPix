@@ -234,3 +234,34 @@ body.adm { display: block; height: auto; min-height: 100%; }
 .adm-parts .import-part { display: flex; align-items: flex-start; gap: 7px; padding: 3px 0; font-size: 13px; line-height: 1.35; cursor: pointer; }
 .adm-parts .import-part input { flex: none; margin: 2px 0 0; accent-color: var(--ink); }
 .adm-parts .help.small { display: inline; margin: 0; }
+.adm-h3 { margin: 16px 0 4px; font-size: 14px; font-weight: 700; }
+.adm-row { display: flex; gap: 8px; align-items: center; }
+.adm-row > input { flex: 1; min-width: 0; }
+.adm-inline { margin-top: 10px; }
+.adm-code { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--hair); border-radius: var(--r-control); background: var(--card); font: 12px ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; }
+.adm-admins { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.adm-admins li { padding: 4px 0; border-top: 1px solid var(--line); }
+.adm-admins li:first-child { border-top: 0; }
+.adm-admins code { font: 600 12px ui-monospace, monospace; letter-spacing: .04em; white-space: nowrap; }
+.adm-mine { max-height: 220px; overflow-y: auto; margin-top: 6px; }
+.adm-mine .import-part { display: flex; gap: 7px; padding: 2px 0; font-size: 13px; cursor: pointer; }
+.adm-dup { margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--hair); border-radius: var(--r-block); background: var(--card); }
+.adm-dup-field { margin: 6px 0 0; padding: 0; border: 0; font-size: 13px; }
+.adm-dup-field legend { padding: 0; font-weight: 600; color: var(--muted); }
+.adm-dup-field label { display: flex; align-items: baseline; gap: 6px; padding: 1px 0; overflow-wrap: anywhere; cursor: pointer; }
+.adm-dup-field input { flex: none; width: auto; margin: 0; accent-color: var(--ink); }
+.adm-tools { margin-top: 4px; }
+/* Tableau du carnet de la rédaction : plus large que la colonne de lecture, centré sur la page ; une cellule = un champ. */
+.adm-table-wrap { position: relative; left: 50%; width: min(1100px, calc(100vw - 32px)); transform: translateX(-50%); overflow-x: auto; margin-top: 6px; }
+.adm-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.adm-table th { padding: 0 4px 4px; text-align: start; border-bottom: 1px solid var(--ink); white-space: nowrap; }
+.adm-table th button { padding: 0; border: 0; background: none; color: inherit; font: 650 12px system-ui, sans-serif; cursor: pointer; }
+.adm-table th[aria-sort="ascending"] button::after { content: " ↑"; }
+.adm-table th[aria-sort="descending"] button::after { content: " ↓"; }
+.adm-table td { padding: 1px 2px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.adm-table td input, .adm-table td textarea { box-sizing: border-box; width: 100%; min-width: 80px; margin: 0; padding: 3px 4px; border: 1px solid transparent; border-radius: var(--r-control); background: transparent; color: inherit; font: 12px system-ui, sans-serif; resize: none; field-sizing: content; max-height: 8em; }
+.adm-table td input:hover, .adm-table td textarea:hover { border-color: var(--line); }
+.adm-table td input:focus, .adm-table td textarea:focus { border-color: var(--ink); background: var(--card); }
+.adm-table .adm-sel { width: 22px; text-align: center; vertical-align: middle; }
+.adm-table .adm-sel input { width: auto; min-width: 0; accent-color: var(--ink); }
+.adm-table .adm-from { padding: 4px; color: var(--muted); white-space: nowrap; }
