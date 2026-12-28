@@ -710,6 +710,11 @@ async function runImport() {
     if (fc.tiles) merged.storage[CARNET_TILES_KEY] = fc.tiles;
     if (fc.lockMinutes != null) merged.storage[CARNET_LOCK_KEY] = fc.lockMinutes;
     if (fc.unit) merged.storage[CARNET_UNIT_KEY] = fc.unit;
+    // Le carnet remplacé contenait celui de la rédaction (fiches et clé de lecture, marque redaction de l'enveloppe) :
+    // il est perdu ici. La partie Carnet de la version appliquée est proposée de nouveau à la prochaine lecture
+    // (carnetLost, popup-redaction.js) ; la phrase de lecture sera redemandée.
+    const trust = current[REDACTION_TRUST_KEY];
+    if (importCurrent0 && importCurrent0.redaction === true && !sameEnv && trust && typeof trust === "object") merged.storage[REDACTION_TRUST_KEY] = { ...trust, carnetLost: true };
   }
   // Écriture refusée (stockage de Chrome plein, 10 Mo) : dit, plutôt qu'un import qui n'arrive jamais.
   try {

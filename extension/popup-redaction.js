@@ -6,7 +6,10 @@
    confirmer, puis la confiance est retenue (redactionTrust) et le dialogue d'application s'ouvre (redactionOpenApply).
    lastVersion reste à la dernière version appliquée (0 tant que rien ne l'a été).
    redactionTrust : { newsroomId, name, keys, revoked, lastVersion, appliedAt, lastCheck, lastSeenVersion,
-   publishedAt (de lastSeenVersion), mode: "linked" | "manual" }.
+   publishedAt (de lastSeenVersion), mode: "linked" | "manual", carnetLost? }.
+   carnetLost : le carnet qui contenait celui de la rédaction a été remplacé (import de configuration, popup-backup.js).
+   La version déjà appliquée est alors acceptée de nouveau, avec sa seule partie Carnet ; une version plus ancienne
+   reste refusée. Effacé quand la partie Carnet est appliquée, ou quand la version vue n'a plus de carnet.
    redactionBase : { agencies?, folders?, selections?, settings? } — chaque partie telle qu'elle était dans la dernière
    version appliquée pour cette partie (point de départ de la fusion à trois points, redaction-merge.js).
    redactionPendingCarnet : { newsroomId, version, envelope } — partie Carnet cochée, reprise par le carnet.
@@ -88,7 +91,9 @@ function redactionCloseConfirm(focus = true) {
 async function redactionCheckText(text, trust) {
   const read = redactionRead(text || "");
   if (!read.ok) return read;
-  return redactionVerify(read.file, trust && { newsroomId: trust.newsroomId, keys: trust.keys, revoked: trust.revoked || [], lastVersion: trust.lastVersion });
+  // carnetLost : la version appliquée n'est pas « la même » (sa partie Carnet est à reprendre) ; une plus ancienne, si.
+  const last = trust && trust.carnetLost === true && Number.isInteger(trust.lastVersion) && trust.lastVersion > 0 ? trust.lastVersion - 1 : trust && trust.lastVersion;
+  return redactionVerify(read.file, trust && { newsroomId: trust.newsroomId, keys: trust.keys, revoked: trust.revoked || [], lastVersion: last });
 }
 
 // Première liaison (ou import sans confiance) : empreinte à confirmer.
@@ -114,6 +119,11 @@ async function redactionEvaluate(read, trust) {
     return { status: res.reason === "same" ? "same" : "refused", reason: res.reason };
   }
   const p = res.payload;
+  if (redactionCarnetAgain(trust, p) && !p.carnet) { // plus de carnet dans cette version : rien à reprendre
+    const { carnetLost: _c, ...rest } = trust;
+    await chrome.storage.local.set({ [REDACTION_TRUST_KEY]: { ...rest, lastCheck: Date.now() } });
+    return { status: "same", reason: "same" };
+  }
   await chrome.storage.local.set({ [REDACTION_TRUST_KEY]: { ...trust, name: p.newsroom.name || trust.name, keys: res.keys, revoked: res.revoked,
     lastCheck: Date.now(), lastSeenVersion: p.version, publishedAt: p.publishedAt } });
   redactionLastPayload = p;
@@ -259,8 +269,12 @@ chrome.storage.local.onChanged.addListener((c) => {
 const REDACTION_SETTING_NAMES = ["language", "options", "tabGroups", "undoSeconds"];
 let redactionApplying = null; // dialogue ouvert : { payload }
 
-// Parties présentes dans le fichier, dans l'ordre du dialogue (Carnet en dernier).
-function redactionPartsOf(payload) {
+// La version déjà appliquée, relue parce que le carnet de la rédaction a été perdu ici (carnetLost).
+const redactionCarnetAgain = (trust, payload) => Boolean(trust) && trust.carnetLost === true && payload.version === trust.lastVersion;
+// Parties présentes dans le fichier, dans l'ordre du dialogue (Carnet en dernier). Version relue pour carnetLost : le
+// Carnet seul (le reste est déjà appliqué).
+function redactionPartsOf(payload, trust) {
+  if (redactionCarnetAgain(trust, payload)) return payload.carnet ? ["carnet"] : [];
   const c = redactionObj(payload.config);
   const listed = Array.isArray(c.contains) ? c.contains : REDACTION_PARTS;
   const parts = REDACTION_PARTS.filter((p) => listed.includes(p) && (p === "settings" ? redactionIsObj(c.settings) : Array.isArray(c[p])));
@@ -363,6 +377,7 @@ async function redactionCompute(payload, { parts, take = {} }) {
   for (const p of config) nextBase[p] = redactionNextOf(payload, p);
   write[REDACTION_BASE_KEY] = nextBase;
   write[REDACTION_TRUST_KEY] = { ...trust, lastVersion: payload.version, appliedAt: Date.now() };
+  if (parts.includes("carnet") && payload.carnet) delete write[REDACTION_TRUST_KEY].carnetLost; // reprise : plus perdu
   if (parts.includes("carnet") && payload.carnet) {
     write[REDACTION_PENDING_CARNET_KEY] = { newsroomId: payload.newsroom.id, version: payload.version, envelope: payload.carnet };
   }
@@ -399,9 +414,9 @@ function redactionSyncConflicts() {
 // Ouvre le dialogue pour ce payload (déjà vérifié). first : aucune version encore appliquée sur ce poste.
 // Les erreurs remontent à l'appelant (redactionRun ou le bandeau), qui les note et les dit.
 async function redactionOpenApply(payload, { first } = {}) {
-  const parts = redactionPartsOf(payload);
-  const { conflicts } = await redactionCompute(payload, { parts });
   const trust = (await chrome.storage.local.get(REDACTION_TRUST_KEY))[REDACTION_TRUST_KEY] || {};
+  const parts = redactionPartsOf(payload, trust);
+  const { conflicts } = await redactionCompute(payload, { parts });
   const base = !first && trust.lastVersion ? redactionObj((await chrome.storage.local.get(REDACTION_BASE_KEY))[REDACTION_BASE_KEY]) : {};
   redactionCloseConfirm(false);
   redactionApplying = { payload };
@@ -491,7 +506,7 @@ async function redactionShowBanner() {
   const d = await chrome.storage.local.get([REDACTION_ON_KEY, REDACTION_TRUST_KEY]);
   const trust = d[REDACTION_TRUST_KEY];
   const show = d[REDACTION_ON_KEY] === true && Boolean(trust) && trust.mode === "linked" && !redactionBannerDismissed
-    && !redactionApplying && Number(trust.lastSeenVersion) > (Number(trust.lastVersion) || 0);
+    && !redactionApplying && (Number(trust.lastSeenVersion) > (Number(trust.lastVersion) || 0) || trust.carnetLost === true);
   redactionBannerShow(show ? t("redaction.banner", { n: trust.lastSeenVersion, date: redactionLongDate(trust.publishedAt) }) : "");
 }
 const redactionLongDate = (v) => {
