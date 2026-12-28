@@ -183,3 +183,22 @@ function redactionMerge(local, base, next, part, { take = new Set(), options = {
   }
   return { result, conflicts, renamed };
 }
+
+// Texte des changements d'une partie (dialogue d'application de l'iconographe, résumé avant publication de l'admin) :
+// « + 3 · − 1 · 2 modifiées », « 1 nouveau », « langue, délai pour annuler ». base absent : tout est nouveau.
+// Seule fonction de ce fichier qui dépend des traductions (t, tn : i18n.js).
+const REDACTION_SETTING_NAMES = ["language", "options", "tabGroups", "undoSeconds"];
+function redactionCountText(part, base, next) {
+  if (part === "carnet") return t("redaction.apply.carnet");
+  const d = redactionDiff(base === undefined ? null : base, next, part);
+  if (part === "settings") {
+    const emptyOptions = !Object.keys(redactionObj(redactionObj(next).options)).length; // rien à régler
+    const names = d.changed.filter((k) => REDACTION_SETTING_NAMES.includes(k) && !(k === "options" && emptyOptions)).map((k) => t("redaction.apply.set." + k));
+    return names.join(", ") || t("redaction.apply.none");
+  }
+  const [a, r, c] = [d.added.length, d.removed.length, d.changed.length];
+  const bits = part === "folders"
+    ? [a && tn("redaction.apply.newM", a, { n: a }), r && tn("redaction.apply.goneM", r, { n: r }), c && tn("redaction.apply.changedM", c, { n: c })]
+    : [a && t("redaction.apply.added", { n: a }), r && t("redaction.apply.removed", { n: r }), c && tn("redaction.apply.changedF", c, { n: c })];
+  return bits.filter(Boolean).join(" · ") || t("redaction.apply.none");
+}

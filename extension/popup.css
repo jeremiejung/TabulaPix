@@ -662,6 +662,7 @@ html.sel-editing #go { display: none; }
 .redaction-box { margin: 2px 0 8px; }
 .redaction-box > .help { margin-top: 0; }
 .redaction-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.redaction-admin { margin: 8px 0 0; } /* « Je publie la configuration de ma rédaction… » : la page Rédaction */
 #redactionFp { font: 600 12.5px ui-monospace, monospace; letter-spacing: .04em; white-space: nowrap; }
 .redaction-note { margin: 4px 0 0; font-size: 12px; color: var(--muted); } /* bandeau et ligne d'état de la rédaction, sous la recherche */
 .status-slot > .redaction-note:first-child, .status-slot > #msg:empty + .redaction-note { margin-top: 0; }

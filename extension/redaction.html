@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rédaction</title>
+  <link rel="stylesheet" href="carnet.css">
+  <link rel="stylesheet" href="pix.css">
+</head>
+<!-- Page Rédaction (côté admin) : clé de signature, configuration publiée, publication. redaction.js -->
+<body class="adm">
+  <header class="mast">
+    <h1 class="brand"><picture><source media="(prefers-color-scheme: dark)" srcset="icons/icon-16-dark.png 1x, icons/icon-32-dark.png 2x"><img src="icons/icon-16.png" srcset="icons/icon-16.png 1x, icons/icon-32.png 2x" width="16" height="16" alt=""></picture><span class="brand-name">TabulaPix</span><span class="mast-sep" aria-hidden="true">·</span><span data-i18n="admin.title">Rédaction</span></h1>
+  </header>
+
+  <main class="adm-page">
+    <!-- Case « Configuration de la rédaction » décochée dans les Options : rien n'est proposé -->
+    <section id="offView" class="adm-box pix-box" aria-labelledby="offTitle" hidden>
+      <h2 id="offTitle" data-i18n="admin.off.title">Configuration de la rédaction désactivée</h2>
+      <p class="help" data-i18n="admin.off.text"></p>
+    </section>
+
+    <!-- Pas encore de clé sur ce poste : la créer, ou la restaurer depuis sa sauvegarde -->
+    <section id="createView" class="adm-box pix-box" aria-labelledby="createTitle" hidden>
+      <form id="createForm" novalidate>
+        <h2 id="createTitle" data-i18n="admin.create.title">Publier la configuration de votre rédaction</h2>
+        <p class="help adm-lead" data-i18n="admin.create.help"></p>
+        <label for="nrName" class="lbl" data-i18n="admin.create.name">Nom de la rédaction</label>
+        <input id="nrName" maxlength="120" autocomplete="off" data-i18n-placeholder="admin.create.namePh">
+        <label for="nrLabel" class="lbl" data-i18n="admin.create.label">Signataire</label>
+        <input id="nrLabel" maxlength="80" autocomplete="off" data-i18n-placeholder="admin.create.labelPh">
+        <label for="adPass1" class="lbl" data-i18n="admin.create.pass">Phrase d'admin</label>
+        <input id="adPass1" type="password" autocomplete="new-password" spellcheck="false" aria-describedby="adPassHelp">
+        <label for="adPass2" class="lbl" data-i18n="admin.create.confirm">Confirmer la phrase d'admin</label>
+        <input id="adPass2" type="password" autocomplete="new-password" spellcheck="false">
+        <p id="adPassHelp" class="help small" data-i18n="admin.create.passHelp"></p>
+        <p id="createMsg" class="status err" role="alert"></p>
+        <button id="createGo" class="primary pix-go adm-go" type="submit" data-i18n="admin.create.go">Créer la clé</button>
+      </form>
+      <p class="adm-restore"><span data-i18n="admin.restore.ask">Vous avez déjà une clé ?</span> <button id="restoreBtn" type="button" class="link inline" data-i18n="admin.restore.open">Restaurer une clé…</button></p>
+      <form id="restoreBox" class="adm-sub" novalidate hidden>
+        <p id="restoreTitle" class="adm-sub-title"></p>
+        <label for="restorePass" class="lbl" data-i18n="admin.create.pass">Phrase d'admin</label>
+        <input id="restorePass" type="password" autocomplete="current-password" spellcheck="false">
+        <div class="adm-acts">
+          <button id="restoreGo" class="secondary" type="submit" data-i18n="admin.restore.go">Restaurer</button>
+          <button id="restoreCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
+        </div>
+      </form>
+      <p id="restoreMsg" class="status err" role="alert"></p>
+    </section>
+
+    <!-- Clé présente : la clé, la configuration qui partira, la publication -->
+    <div id="adminView" hidden>
+      <section class="adm-sec" aria-labelledby="nrTitle">
+        <h2 id="nrTitle"></h2>
+        <p class="adm-fp"><span data-i18n="admin.key.fp">Empreinte de la clé :</span> <code id="keyFp"></code></p>
+        <p id="keyNote" class="help" data-i18n="admin.key.note"></p>
+        <p id="keyMsg" class="status" role="status"></p>
+        <div class="adm-acts"><button id="backupKey" type="button" class="secondary" data-i18n="admin.key.backup">Sauvegarder la clé…</button></div>
+        <p id="backupWarn" class="help small" data-i18n="admin.key.backupWarn"></p>
+      </section>
+
+      <section class="adm-sec" aria-labelledby="configTitle">
+        <h2 id="configTitle" data-i18n="admin.config.title">Configuration</h2>
+        <p class="help" data-i18n="admin.config.help"></p>
+        <div id="partList" class="adm-parts"></div>
+      </section>
+
+      <section class="adm-sec" aria-labelledby="pubTitle">
+        <h2 id="pubTitle" data-i18n="admin.pub.title">Publier</h2>
+        <p id="pubState" class="help"></p>
+        <button id="publishBtn" type="button" class="primary pix-go adm-go" data-i18n="admin.pub.open">Publier…</button>
+        <form id="publishBox" class="adm-sub" novalidate hidden>
+          <p id="pubSummaryTitle" class="adm-sub-title"></p>
+          <ul id="pubSummary" class="adm-summary"></ul>
+          <label for="pubPass" class="lbl" data-i18n="admin.pub.pass">Phrase d'admin</label>
+          <input id="pubPass" type="password" autocomplete="current-password" spellcheck="false">
+          <div class="adm-acts">
+            <button id="publishGo" class="primary" type="submit" data-i18n="admin.pub.go">Publier</button>
+            <button id="publishCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
+          </div>
+        </form>
+        <p id="pubMsg" class="status" role="status"></p>
+        <p id="pubElsewhereLine" hidden><button id="pubElsewhere" type="button" class="link inline" data-i18n="admin.pub.elsewhere">Publier à un autre emplacement…</button></p>
+      </section>
+    </div>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="i18n.js"></script>
+  <script src="shared.js"></script>
+  <script src="vendor/hash-wasm/argon2.umd.min.js"></script>
+  <script src="carnet-crypto.js"></script>
+  <script src="redaction-format.js"></script>
+  <script src="redaction-file.js"></script>
+  <script src="redaction-merge.js"></script>
+  <script src="redaction.js"></script>
+</body>
+</html>

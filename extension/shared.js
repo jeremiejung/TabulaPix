@@ -59,10 +59,12 @@ async function installCarnetRefererRule() {
   if (!chrome.declarativeNetRequest) return;
   await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [CARNET_REFERER_RULE_ID], addRules: [carnetRefererRule(chrome.runtime.id)] });
 }
-// Ouvre le carnet : son onglet s'il est déjà ouvert (onglet et fenêtre mis devant), sinon un nouvel onglet.
-// Pour la fenêtre (bouton, lien, Options) et l'arrière-plan (menu de l'icône, raccourci). Lève en cas d'échec.
-async function openCarnetTab() {
-  const url = chrome.runtime.getURL("carnet.html");
+// Ouvre une page de l'extension (le carnet, la page Rédaction) : son onglet s'il est déjà ouvert (onglet et fenêtre
+// mis devant), sinon un nouvel onglet. Pour la fenêtre (bouton, lien, Options) et l'arrière-plan (menu de l'icône,
+// raccourci). Lève en cas d'échec.
+const openCarnetTab = () => openExtensionTab("carnet.html");
+async function openExtensionTab(page) {
+  const url = chrome.runtime.getURL(page);
   let [tab] = await chrome.tabs.query({ url }).catch(() => []);
   if (!tab && chrome.runtime.getContexts) {
     const [c] = await chrome.runtime.getContexts({ contextTypes: ["TAB"], documentUrls: [url] }).catch(() => []);

@@ -254,6 +254,11 @@ document.getElementById("redactionConfirmCancel").addEventListener("click", asyn
 });
 redactionConfirm.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); document.getElementById("redactionConfirmCancel").click(); } });
 
+// « Je publie la configuration de ma rédaction… » : la page Rédaction (redaction.html), son onglet s'il est ouvert.
+document.getElementById("redactionAdminOpen").addEventListener("click", async () => {
+  try { await openExtensionTab("redaction.html"); } catch (e) { console.error("Page Rédaction :", e); redactionSay(t("opt.redaction.error.open"), "err"); }
+});
+
 // Réglé ailleurs (autre fenêtre, configuration d'usine) : l'encart suit, options ouvertes.
 chrome.storage.local.onChanged.addListener((c) => {
   if (!(c[REDACTION_ON_KEY] || c[REDACTION_TRUST_KEY])) return;
@@ -266,7 +271,6 @@ chrome.storage.local.onChanged.addListener((c) => {
    partie (redactionDiff par rapport à redactionBase ; tout est nouveau à la première liaison). Tout est coché sauf
    Réglages. Conflits (éléments modifiés ici et par la rédaction) : une case chacun, décochée = la version d'ici
    reste. Appliquer fusionne les parties cochées, puis écrit tout en une seule fois (tout ou rien). */
-const REDACTION_SETTING_NAMES = ["language", "options", "tabGroups", "undoSeconds"];
 let redactionApplying = null; // dialogue ouvert : { payload }
 
 // La version déjà appliquée, relue parce que le carnet de la rédaction a été perdu ici (carnetLost).
@@ -282,22 +286,6 @@ function redactionPartsOf(payload, trust) {
   return parts;
 }
 const redactionNextOf = (payload, part) => redactionObj(payload.config)[part];
-
-// « + 3 · − 1 · 2 modifiées », « 1 nouveau », « langue, délai pour annuler ».
-function redactionCountText(part, base, next) {
-  if (part === "carnet") return t("redaction.apply.carnet");
-  const d = redactionDiff(base === undefined ? null : base, next, part);
-  if (part === "settings") {
-    const emptyOptions = !Object.keys(redactionObj(redactionObj(next).options)).length; // rien à régler
-    const names = d.changed.filter((k) => REDACTION_SETTING_NAMES.includes(k) && !(k === "options" && emptyOptions)).map((k) => t("redaction.apply.set." + k));
-    return names.join(", ") || t("redaction.apply.none");
-  }
-  const [a, r, c] = [d.added.length, d.removed.length, d.changed.length];
-  const bits = part === "folders"
-    ? [a && tn("redaction.apply.newM", a, { n: a }), r && tn("redaction.apply.goneM", r, { n: r }), c && tn("redaction.apply.changedM", c, { n: c })]
-    : [a && t("redaction.apply.added", { n: a }), r && t("redaction.apply.removed", { n: r }), c && tn("redaction.apply.changedF", c, { n: c })];
-  return bits.filter(Boolean).join(" · ") || t("redaction.apply.none");
-}
 
 // Nouvel id des agences reconnues sous un autre id (même site) : dans les cases, l'ordre, les dossiers et les sélections.
 function redactionRenameIds(st, renamed) {
