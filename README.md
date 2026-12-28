@@ -134,7 +134,7 @@ The **⚙** button at the top shows the settings right in the popup; **← Back*
   - **Language**: English or French. By default, TabulaPix follows the browser language (“Automatic”); the change applies immediately. The name and description shown in `chrome://extensions` and on the Chrome Web Store always follow the browser language.
   - **Time to undo**: 5 to 20 seconds (10 by default) to go back on a deletion, “Tick all” or “Untick all”.
   - **Shortcuts**: shows the keyboard shortcut that opens TabulaPix (Alt + Shift + Y by default) and, when the address book is on, the address book shortcut (no key by default: “not set”), each on its own line, with **Change in Chrome**.
-- **Restore factory settings…** (link at the very bottom) opens a box that says what will be erased (added, edited or removed agencies, selections, site permissions, and always your folders, the order, the ticked boxes, your settings and the last search), with **Export first**, **Erase everything** and **Cancel** (or Esc). Nothing is erased before **Erase everything**.
+- **Restore factory settings…** (link at the very bottom) opens a box that says what will be erased (added, edited or removed agencies, selections, site permissions, and always your folders, the order, the ticked boxes, your settings and the last search), with **Export first**, **Erase everything** and **Cancel** (or Esc). Nothing is erased before **Erase everything**. It also erases the newsroom linking and, for an admin, the signing key and the newsroom address book: keep a backup of the key.
 
 These settings stay in Chrome on your computer and are kept across updates.
 

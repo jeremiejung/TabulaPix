@@ -134,7 +134,7 @@ Le bouton **⚙** en haut affiche les réglages directement dans la popup ; **�
   - **Langue** : français ou anglais. Par défaut, TabulaPix suit la langue du navigateur (« Automatique ») ; le changement s'applique immédiatement. Le nom et la description affichés dans `chrome://extensions` et sur le Chrome Web Store suivent toujours la langue du navigateur.
   - **Délai pour annuler** : 5 à 20 secondes (10 par défaut) pour revenir sur une suppression, « Tout cocher » ou « Tout décocher ».
   - **Raccourcis** : affiche le raccourci clavier qui ouvre TabulaPix (Alt + Maj + Y par défaut) et, carnet activé, celui du carnet de photographes (aucune touche par défaut : « non défini »), chacun sur sa ligne, avec **Modifier dans Chrome**.
-- **Rétablir la configuration d'usine…** (lien tout en bas) ouvre une boîte qui dit ce qui sera effacé (agences ajoutées, modifiées ou retirées, sélections, autorisations de sites, et toujours vos dossiers, l'ordre, les cases cochées, vos réglages et la dernière recherche), avec **Exporter d'abord**, **Tout effacer** et **Annuler** (ou Échap). Rien n'est effacé avant **Tout effacer**.
+- **Rétablir la configuration d'usine…** (lien tout en bas) ouvre une boîte qui dit ce qui sera effacé (agences ajoutées, modifiées ou retirées, sélections, autorisations de sites, et toujours vos dossiers, l'ordre, les cases cochées, vos réglages et la dernière recherche), avec **Exporter d'abord**, **Tout effacer** et **Annuler** (ou Échap). Rien n'est effacé avant **Tout effacer**. Il efface aussi la liaison avec la rédaction et, pour un admin, la clé de signature et le carnet de la rédaction : gardez une sauvegarde de la clé.
 
 Ces réglages restent dans Chrome sur votre ordinateur et sont conservés lors des mises à jour.
 
