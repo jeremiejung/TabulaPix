@@ -117,9 +117,19 @@ const T = { timeout: 15000 };
   check('garder la mienne : le texte de mise à jour disparaît', (await ev(() => Carnet.redactionUpdates())).length === 0 && /votre version/.test(await q.textContent()));
   check('garder la mienne : mes notes restent', (await ev(() => Carnet.list())).find((x) => x.lastName === 'Quillevere').notes === 'Mes notes');
 
+  // Version arrivée pendant la modification d'une fiche : elle attend, puis s'applique à la fermeture du formulaire.
+  await rowOf('Laurentin').locator('.edit').click();
+  await p.waitForSelector('#personForm:not([hidden])', T);
+  await setPending({ ...v2, version: 3 });
+  await p.waitForTimeout(500);
+  check('formulaire ouvert : la version attend', (await local()).redactionPendingCarnet?.version === 3);
+  await p.click('#pfCancel');
+  await waitStorage(sw, 'redactionPendingCarnet', (v) => v === undefined, T);
+  check('formulaire fermé : la version en attente est appliquée', true);
+
   // Verrou puis déverrouillage avec une nouvelle version : appliquée sans phrase, aucune fenêtre.
   await p.click('#lockNow');
-  const v3 = { ...v2, version: 3 };
+  const v3 = { ...v2, version: 4 };
   await setPending(v3);
   await unlock();
   await waitStorage(sw, 'redactionPendingCarnet', (v) => v === undefined, T);
@@ -147,15 +157,31 @@ const T = { timeout: 15000 };
   await p.waitForSelector('#redPassDialog[open]', T);
   await p.click('#rpCancel');
   await p.waitForTimeout(300);
-  check('plus tard : l’attente reste, la fenêtre ne revient pas tout de suite', !(await p.isVisible('#redPassDialog')) && (await local()).redactionPendingCarnet?.version === 3);
+  check('plus tard : l’attente reste, la fenêtre ne revient pas tout de suite', !(await p.isVisible('#redPassDialog')) && (await local()).redactionPendingCarnet?.version === 4);
   await p.click('#lockNow');
   await unlock();
   await p.waitForSelector('#redPassDialog[open]', T);
   check('plus tard : redemandée au déverrouillage suivant', true);
+  // Échec autre qu'une phrase fausse (calcul de la clé) : dit dans la fenêtre, qui reste ouverte.
+  await ev(() => { const o = Carnet.applyRedaction; Carnet.applyRedaction = async () => { Carnet.applyRedaction = o; throw new Error('kdf-failed'); }; });
+  await p.fill('#rpPass', READ);
+  await p.click('#rpGo');
+  await p.waitForFunction(() => document.querySelector('#rpMsg').textContent.trim() !== '', null, T);
+  await p.waitForTimeout(300);
+  check('phrase de lecture, échec de calcul : message, la fenêtre reste, l’attente aussi', (await p.isVisible('#redPassDialog')) && /calcul de la clé/.test(await p.textContent('#rpMsg')) && (await local()).redactionPendingCarnet?.version === 4, await p.textContent('#rpMsg'));
   await p.fill('#rpPass', READ);
   await p.click('#rpGo');
   await p.waitForSelector('#redPassDialog', { state: 'hidden', ...T });
-  if (await p.isVisible('#redLinksDialog')) await p.click('#rlClose');
+
+  // Lier qui échoue : message dans la fenêtre, boutons de nouveau utilisables, la proposition reste.
+  await p.waitForSelector('#redLinksDialog[open]', T);
+  const before = await p.locator('#rlList > li').count();
+  await ev(() => { const o = Carnet.link; Carnet.link = async () => { Carnet.link = o; throw new Error('boom'); }; });
+  await p.locator('#rlList > li').first().getByRole('button', { name: 'Lier' }).click();
+  await p.waitForFunction(() => document.querySelector('#rlMsg').textContent.trim() !== '', null, T);
+  const btnsOk = await p.$$eval('#rlList > li:first-child button', (bs) => bs.length === 2 && bs.every((b) => !b.disabled));
+  check('lier en échec : message, boutons réactivés, proposition gardée', btnsOk && (await p.locator('#rlList > li').count()) === before && /échoué/.test(await p.textContent('#rlMsg')), await p.textContent('#rlMsg'));
+  await p.click('#rlClose');
   await p.click('#selBtn');
   for (const n of ['Vasseur', 'Bérangier']) await rowOf(n).locator('.pick').check();
   await p.click('#selShare');

@@ -1458,6 +1458,7 @@ function closeForm(refocus = true) {
   placeMap();
   render();
   takePendingCode(); // un code collé pendant la modification attendait
+  redactionPending(); // une version de la rédaction arrivée pendant la modification attendait aussi
   if (!refocus) return;
   const li = id && $("people").querySelector(`li[data-id="${CSS.escape(id)}"] .edit`); // retour sur « Modifier »
   (li || $("addBtn")).focus();
@@ -1824,7 +1825,8 @@ async function redactionPending() {
     if (!isOpen || !Carnet.isUnlocked() || !$("personForm").hidden || document.querySelector("dialog[open]")) return; // relancé à la fermeture
     let r;
     try { r = await writeOp(Carnet.applyRedaction(pending)); } catch (err) {
-      lockedByOther(err); // bad-envelope (attente illisible) : rien n'est appliqué, sans message
+      // bad-envelope (attente illisible) : rien n'est appliqué, sans message ; tout autre échec se dit.
+      if (!lockedByOther(err) && !(err && err.message === "bad-envelope")) say(errText(err, "save"), "err");
       return;
     }
     if (r.ok) return redactionApplied(r);
@@ -1859,7 +1861,8 @@ async function onRedPass(e) {
   let r;
   try { r = await writeOp(Carnet.applyRedaction(undefined, pass)); } catch (err) {
     if (lockedByOther(err)) return;
-    dlg.close(); // plus rien en attente (déjà appliquée ailleurs, ou illisible)
+    if (err && err.message === "bad-envelope") { dlg.close(); return; } // plus rien en attente (déjà appliquée ailleurs, ou illisible)
+    msg.textContent = errText(err, "save"); // autre échec (calcul de la clé, écriture) : dit, la fenêtre reste
     return;
   } finally { busyDialog(dlg, false); btn.disabled = false; btn.textContent = t("carnet.redaction.pass.go"); }
   if (r.ok) { dlg.close(); return redactionApplied(r); }
@@ -1883,6 +1886,7 @@ const fieldDiffs = (a, b) => RED_FIELDS.filter((f) => fieldText(a, f) !== fieldT
 function openLinks(matches) {
   const ul = $("rlList");
   ul.textContent = "";
+  $("rlMsg").textContent = "";
   for (const m of matches) {
     const mine = people.find((x) => x.id === m.personalId), theirs = Carnet.redactionEntry(m.rid);
     if (!mine || !theirs) continue;
@@ -1917,10 +1921,16 @@ function openLinks(matches) {
   ul.querySelector("button").focus();
 }
 async function linkChoice(li, pr) {
-  for (const b of li.querySelectorAll("button")) b.disabled = true;
+  const btns = li.querySelectorAll("button");
+  for (const b of btns) b.disabled = true;
+  $("rlMsg").textContent = "";
   try { await writeOp(pr); } catch (err) {
     if (lockedByOther(err)) return;
     if (isLockedErr(err)) return onLocked();
+    for (const b of btns) b.disabled = false; // l'échec se dit, la proposition reste et peut être refaite
+    $("rlMsg").textContent = errText(err, "save");
+    btns[0].focus();
+    return;
   }
   if (!Carnet.isUnlocked()) return lockedAfterWrite(t("carnet.lock.checkAfter"));
   people = Carnet.list();
