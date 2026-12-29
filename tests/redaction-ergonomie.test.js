@@ -89,7 +89,7 @@ const PERSO = 'phrase du carnet personnel assez longue';
     await p.waitForSelector('#guide:not([hidden])', { timeout: 15000 });
     await p.click('#choiceNew');
     await p.fill('#nrName', 'Service photo — Exemple');
-    await p.fill('#nrLabel', 'Cheffe photo');
+    await p.fill('#nrLabel', 'Camille Martin');
     await p.click('#createGo');
     await p.waitForSelector('#gContent:not([hidden])', { timeout: 30000 });
     await p.click('#guideQuit');

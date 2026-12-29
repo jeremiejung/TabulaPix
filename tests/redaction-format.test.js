@@ -15,7 +15,7 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
     const out = {};
     const base = (keys, extra = {}) => ({ newsroom: { id: 'n1', name: 'Ex' }, version: 1, publishedAt: '2026-12-28T10:00:00Z', keys, config: {}, ...extra });
     const A = await redactionGenerateKey(), B = await redactionGenerateKey(), C = await redactionGenerateKey();
-    const eA = { pub: A.pub, label: 'Chef photo', addedAt: 1 };
+    const eA = { pub: A.pub, label: 'Camille Martin', addedAt: 1 };
     const trustA = (lastVersion = 0) => ({ newsroomId: 'n1', keys: [A.pub], lastVersion });
 
     // aller-retour
@@ -82,10 +82,10 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
 
     // révoquée puis rejouée : A endossée par B, révoquée en v4 ; v5 signée par la clé A volée rejoue l'ancien endossement
     const eAbyB = await redactionEndorse(A.pub, 'Adjoint', B.priv, B.pub);
-    const fRev = await redactionSign(base([{ pub: B.pub, label: 'Chef photo', addedAt: 1 }, { ...eAbyB, revokedAt: 9 }], { version: 4 }), B.priv, B.pub);
+    const fRev = await redactionSign(base([{ pub: B.pub, label: 'Camille Martin', addedAt: 1 }, { ...eAbyB, revokedAt: 9 }], { version: 4 }), B.priv, B.pub);
     const vRev = await redactionVerify(fRev, { newsroomId: 'n1', keys: [B.pub, A.pub], lastVersion: 3 });
     const trustAfter = { newsroomId: 'n1', keys: vRev.keys, revoked: vRev.revoked, lastVersion: 4 };
-    const fReplay = await redactionSign(base([{ pub: B.pub, label: 'Chef photo', addedAt: 1 }, eAbyB], { version: 5 }), A.priv, A.pub);
+    const fReplay = await redactionSign(base([{ pub: B.pub, label: 'Camille Martin', addedAt: 1 }, eAbyB], { version: 5 }), A.priv, A.pub);
     const vReplay = await redactionVerify(fReplay, trustAfter);
     // même rejeu si le poste a encore A dans keys par erreur : revoked l'emporte
     const vReplay2 = await redactionVerify(fReplay, { ...trustAfter, keys: [B.pub, A.pub] });
@@ -194,7 +194,8 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
   check('révoquée puis rejouée : endossement ancien d\'une clé révoquée → unknown-key', r.replay.replay === 'unknown-key' && r.replay.replay2 === 'unknown-key', JSON.stringify(r.replay));
   check('liste revoked rendue (vide sans révocation)', JSON.stringify(r.revokedList) === '[[],[]]', JSON.stringify(r.revokedList));
   check('clé qui signe absente de payload.keys → unknown-key', JSON.stringify(r.absent) === '["unknown-key","unknown-key"]', JSON.stringify(r.absent));
-  check('format inconnu', r.fmt[0] === 'format' && r.fmt[1] === 'format' && r.fmt[2] === true && r.fmt[3] === 'format', JSON.stringify(r.fmt));
+  check('version plus récente de TabulaPix (minReaderVersion trop haut) : « newer », pas « format » ; minReaderVersion lisible : accepté ; signature d’un autre algorithme : format',
+    r.fmt[0] === 'newer' && r.fmt[1] === 'newer' && r.fmt[2] === true && r.fmt[3] === 'format', JSON.stringify(r.fmt));
   check('deuxième passe : fonctions présentes', !r.v2fns.length, JSON.stringify(r.v2fns));
   if (!r.v2fns.length) {
     check('clé de lecture : 32 octets aléatoires', r.rk[0] && r.rk[1] === 32 && r.rk[2], JSON.stringify(r.rk));

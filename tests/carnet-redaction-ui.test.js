@@ -19,7 +19,10 @@ const T = { timeout: 15000 };
   await p.waitForSelector('#lockView:not([hidden])', T);
   const ev = (fn, arg) => p.evaluate(fn, arg);
   const local = () => sw.evaluate(() => chrome.storage.local.get(null));
-  const setPending = (pd) => sw.evaluate((v) => chrome.storage.local.set({ redactionPendingCarnet: v }), pd);
+  // Une attente n'existe que sur un poste relié (redactionTrust de la même rédaction) : la confiance est posée avec elle si
+  // aucune ne l'est encore (applyRedaction refuse une attente sans confiance : poste délié).
+  const setPending = (pd) => sw.evaluate((v) => chrome.storage.local.get('redactionTrust').then((d) => chrome.storage.local.set({ redactionPendingCarnet: v,
+    ...(d.redactionTrust || !v || typeof v.newsroomId !== 'string' ? {} : { redactionTrust: { newsroomId: v.newsroomId, name: 'Rédaction test', keys: [], revoked: [], lastVersion: 0, mode: 'linked' } }) })), pd);
   const rowOf = (name) => p.locator('#people li[data-id]', { hasText: name });
   const unlock = async () => {
     await p.waitForSelector('#lockView:not([hidden])', T);
@@ -64,8 +67,8 @@ const T = { timeout: 15000 };
   // déverrouillage. « Plus tard » : l'attente reste, pas redemandée avant le prochain déverrouillage.
   await unlock();
   await p.waitForSelector('#redCodeDialog[open]', T);
-  check('sans clé : « Recevoir les fiches de la rédaction », « Collez le code d’invitation reçu de votre rédaction. »', (await p.textContent('#rkText')) === "Collez le code d'invitation reçu de votre rédaction." && (await p.textContent('#rkTitle')) === 'Recevoir les fiches de la rédaction'
-    && (await p.evaluate(() => document.activeElement.id)) === 'rkCode' && !/empreinte|clé|phrase/i.test(await p.textContent('#redCodeDialog')), await p.textContent('#redCodeDialog'));
+  check('sans clé : « Recevoir les fiches de la rédaction », « Pour recevoir les fiches, collez à nouveau le code d’invitation… », bouton « Recevoir les fiches »', (await p.textContent('#rkText')) === "Pour recevoir les fiches, collez à nouveau le code d'invitation (dans le message de l'admin)." && (await p.textContent('#rkTitle')) === 'Recevoir les fiches de la rédaction'
+    && (await p.textContent('#rkGo')) === 'Recevoir les fiches' && (await p.evaluate(() => document.activeElement.id)) === 'rkCode' && !/empreinte|clé|phrase/i.test(await p.textContent('#redCodeDialog')), await p.textContent('#redCodeDialog'));
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/9-carnet-code.png` });
   await p.click('#rkLater');
   await p.waitForSelector('#redCodeDialog', { state: 'hidden', ...T });
@@ -74,7 +77,7 @@ const T = { timeout: 15000 };
   await p.click('#lockNow');
   await unlock();
   await p.waitForSelector('#redCodeDialog[open]', T);
-  check('« Plus tard » : redemandé au déverrouillage suivant', true);
+  check('« Plus tard » : redemandé au déverrouillage suivant', await p.isVisible('#redCodeDialog') && (await local()).redactionPendingCarnet?.version === 1);
   // Code abîmé, code d'une autre rédaction : message, rien n'est appliqué, la fenêtre reste.
   await p.fill('#rkCode', CODE.slice(0, -5));
   await p.click('#rkGo');
@@ -190,7 +193,7 @@ const T = { timeout: 15000 };
   const cmpText = await p.textContent('#redCompareDialog');
   check('Comparer : la comparaison s’ouvre ; « Garder la mienne » / « Prendre celle de la rédaction », sans Annuler, une ligne sous le tableau', /Notice du 12 mars/.test(cmpText)
     && JSON.stringify(await p.$$eval('#redCompareDialog .acts button', (bs) => bs.map((b) => b.textContent))) === JSON.stringify(['Garder la mienne', 'Prendre celle de la rédaction'])
-    && (await p.textContent('#rcKeepNote')) === 'Garder la mienne masque cette mise à jour.', cmpText);
+    && (await p.textContent('#rcKeepNote')) === 'Garder la mienne masque cette mise à jour. Prendre celle de la rédaction remplace vos notes.' && !(await p.isVisible('#rcLinkedNote')), cmpText);
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/7-comparaison.png` });
   await p.keyboard.press('Escape');
   await p.waitForSelector('#redCompareDialog', { state: 'hidden', ...T });
@@ -241,7 +244,7 @@ const T = { timeout: 15000 };
   check('formulaire ouvert : la version attend', (await local()).redactionPendingCarnet?.version === 25);
   await p.click('#pfCancel');
   await waitStorage(sw, 'redactionPendingCarnet', (v) => v === undefined, T);
-  check('formulaire fermé : la version en attente est appliquée', true);
+  check('formulaire fermé : la version en attente est appliquée', (await local()).redactionPendingCarnet === undefined && (await ev(() => Carnet.list())).some((x) => x.redaction));
 
   // Verrou puis déverrouillage avec une nouvelle version : appliquée avec la clé gardée, aucune fenêtre.
   await p.click('#lockNow');
@@ -286,7 +289,7 @@ const T = { timeout: 15000 };
   // Clé retirée avec les fiches : une nouvelle version arrivée carnet ouvert demande le code ; « Plus tard », elle attend.
   await setPending({ ...v3, version: 28 });
   await p.waitForSelector('#redCodeDialog[open]', T);
-  check('fiches retirées puis nouvelle version : la fenêtre du code s’ouvre', (await p.textContent('#rkText')) === "Collez le code d'invitation reçu de votre rédaction." && (await p.textContent('#rkTitle')) === 'Recevoir les fiches de la rédaction');
+  check('fiches retirées puis nouvelle version : la fenêtre du code s’ouvre', (await p.textContent('#rkText')) === "Pour recevoir les fiches, collez à nouveau le code d'invitation (dans le message de l'admin)." && (await p.textContent('#rkTitle')) === 'Recevoir les fiches de la rédaction');
   await p.click('#rkLater');
   await p.waitForSelector('#redCodeDialog', { state: 'hidden', ...T });
   check('sans clé : l’attente reste, rien n’est appliqué', (await local()).redactionPendingCarnet?.version === 28 && !(await ev(() => Carnet.list())).some((x) => x.redaction));
@@ -310,7 +313,7 @@ const T = { timeout: 15000 };
   for (const n of ['Vasseur', 'Bérangier']) await rowOf(n).locator('.pick').check();
   await p.click('#selShare');
   await p.waitForFunction(() => /une à une/.test(document.querySelector('#bookMsg').textContent), null, T);
-  check('sélection de fiches de la rédaction seules : un message', true);
+  check('sélection de fiches de la rédaction seules : un message', /une à une/.test(await p.textContent('#bookMsg')), await p.textContent('#bookMsg'));
 
   check('aucune erreur de page', errs.length === 0, errs.join(' | '));
   await ctx.close();

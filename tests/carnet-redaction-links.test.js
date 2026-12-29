@@ -15,7 +15,10 @@ const T = { timeout: 15000 };
   await p.waitForSelector('#lockView:not([hidden])', T);
   const ev = (fn, arg) => p.evaluate(fn, arg);
   const local = () => sw.evaluate(() => chrome.storage.local.get(null));
-  const setPending = (pd) => sw.evaluate((v) => chrome.storage.local.set({ redactionPendingCarnet: v }), pd);
+  // Une attente n'existe que sur un poste relié (redactionTrust de la même rédaction) : la confiance est posée avec elle si
+  // aucune ne l'est encore (applyRedaction refuse une attente sans confiance : poste délié).
+  const setPending = (pd) => sw.evaluate((v) => chrome.storage.local.get('redactionTrust').then((d) => chrome.storage.local.set({ redactionPendingCarnet: v,
+    ...(d.redactionTrust || !v || typeof v.newsroomId !== 'string' ? {} : { redactionTrust: { newsroomId: v.newsroomId, name: 'Rédaction test', keys: [], revoked: [], lastVersion: 0, mode: 'linked' } }) })), pd);
   const unlock = async () => {
     await p.waitForSelector('#lockView:not([hidden])', T);
     await p.fill('#pass1', PASS);
@@ -93,10 +96,22 @@ const T = { timeout: 15000 };
   await p.waitForFunction(() => /La rédaction a mis à jour cette fiche/.test([...document.querySelectorAll('#people li[data-id]')].find((l) => /Roussel/.test(l.textContent))?.textContent || ''), null, T);
   await rous.getByRole('button', { name: /^Comparer/ }).click();
   await p.waitForSelector('#redCompareDialog[open]', T);
-  check('comparaison d’une fiche liée : « Prendre celle de la rédaction » supprime la fiche d’ici, notes comprises (dit)', await p.isVisible('#rcLinkedNote')
-    && (await p.textContent('#rcLinkedNote')) === 'Prendre celle de la rédaction supprime votre fiche et ses notes.' && await p.isVisible('#rcKeepNote'), await p.textContent('#redCompareDialog'));
+  check('comparaison d’une fiche liée : une seule ligne, « Prendre celle de la rédaction » supprime la fiche d’ici, notes comprises (dit)', await p.isVisible('#rcLinkedNote')
+    && (await p.textContent('#rcLinkedNote')) === 'Garder la mienne masque cette mise à jour. Prendre celle de la rédaction supprime votre fiche et ses notes.' && !(await p.isVisible('#rcKeepNote')), await p.textContent('#redCompareDialog'));
   await p.keyboard.press('Escape');
   await p.waitForSelector('#redCompareDialog', { state: 'hidden', ...T });
+  check('fiche liée différente de celle de la rédaction : « Prendre la fiche de la rédaction » proposé', await rous.locator('.red-revert').count() === 1);
+  // Fiche liée identique à celle de la rédaction : rien à prendre, pas de lien.
+  await ev(async () => {
+    const mine = await Carnet.save({ firstName: 'Bruno', lastName: 'Vasseur', phone: '+33639980011' });
+    await Carnet.link(mine.id, 'R2');
+    people = Carnet.list(); render();
+  });
+  if (await p.isVisible('#redLinksDialog')) await p.click('#rlClose');
+  const vass = p.locator('#people li[data-id]', { hasText: 'Vasseur' });
+  await vass.locator('.red-mine').waitFor(T);
+  check('fiche liée identique à celle de la rédaction : « liée à la rédaction », sans « Prendre la fiche de la rédaction »', (await vass.locator('.red-mine').textContent()) === 'liée à la rédaction'
+    && await vass.locator('.red-revert').count() === 0);
 
   // Partage d'une fiche liée : sans origin (code en clair, code chiffré) ; la sauvegarde complète le garde.
   const rid = (await ev(() => Carnet.list())).find((x) => x.lastName === 'Roussel').id;

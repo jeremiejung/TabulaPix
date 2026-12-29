@@ -66,7 +66,7 @@ const vcf = (name, body) => ({ name, mimeType: 'text/vcard', buffer: Buffer.from
   // Même export sous un autre nom, sans extension : reconnu au contenu.
   await p.setInputFiles('#importFile', [{ name: 'sauvegarde', mimeType: 'application/octet-stream', buffer: Buffer.from(exp) }]);
   await p.waitForSelector('#importDialog[open]', T);
-  check('export sans extension : reconnu au contenu', true);
+  check('export sans extension : reconnu au contenu', !(await p.isHidden('#imAsk')) && /sauvegarde/.test(await p.textContent('#imFileName')), await p.textContent('#imFileName'));
   await p.click('#imAskCancel');
   await p.waitForSelector('#importDialog', { state: 'hidden', ...T });
 

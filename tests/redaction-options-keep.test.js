@@ -11,9 +11,9 @@ const [EXT] = process.argv.slice(2);
   await pop.waitForSelector('#list li');
   await pop.click('#settings'); await pop.waitForSelector('#settingsView:not([hidden])');
   const help = await pop.textContent('#redactionOnHelp');
-  check('case décochée : « Synchroniser ou publier les réglages de votre rédaction. » seul', help === 'Synchroniser ou publier les réglages de votre rédaction.' && await pop.isVisible('#redactionOnHelp'), help);
+  check('case décochée : « Recevoir ou publier les agences, dossiers et fiches de votre rédaction. » seul', help === 'Recevoir ou publier les agences, dossiers et fiches de votre rédaction.' && await pop.isVisible('#redactionOnHelp'), help);
   const en = await pop.evaluate(() => I18N.en['opt.redaction.help']);
-  check('anglais : « Sync or publish your newsroom\'s settings. »', en === "Sync or publish your newsroom's settings.", en);
+  check('anglais : « Receive or publish your newsroom\'s agencies, folders and entries. »', en === "Receive or publish your newsroom's agencies, folders and entries.", en);
 
   // Rien de relié : décocher ne dit rien.
   const toggle = async (on) => {

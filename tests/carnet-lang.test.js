@@ -30,7 +30,7 @@ const T = { timeout: 20000 };
   await c.evaluate(() => busyDialog(document.getElementById('vcardDialog'), false));
   await c.keyboard.press('Escape');
   await c.waitForFunction(() => !document.getElementById('vcardDialog').open, null, T);
-  check('fenêtre libérée : Échap la ferme', true);
+  check('fenêtre libérée : Échap la ferme', await c.evaluate(() => !document.getElementById('vcardDialog').open));
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
 })();

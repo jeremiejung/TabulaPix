@@ -109,7 +109,8 @@ const T = { timeout: 15000 };
   await p.fill('#pfLinks', ['a', 'b', 'c', 'd', 'e', 'f'].map((x) => x + '.fr').join('\n'));
   await p.click('#pfSave');
   await p.waitForFunction(() => /5 liens au plus/.test(document.querySelector('#formMsg').textContent), null, T);
-  check('6 liens : refusé avec un message', true);
+  check('6 liens : refusé avec un message, le formulaire reste, rien n’est enregistré', /5 liens au plus/.test(await p.textContent('#formMsg')) && await p.isVisible('#personForm')
+    && (await ev((i) => Carnet.list().find((x) => x.id === i).links.length, jane.id)) === 2);
   await p.click('#pfCancel');
 
   // --- filtre par le site ou le profil ---
@@ -120,7 +121,7 @@ const T = { timeout: 15000 };
   check('filtre : le profil d’un lien', (await p.$$eval('#people li[data-id]', (l) => l.map((x) => x.dataset.id))).join() === jane.id);
   await p.fill('#where', 'mastodon.social');
   await p.waitForFunction(() => document.querySelectorAll('#people li[data-id]').length === 1, null, T);
-  check('filtre : le nom d’hôte d’un lien', true);
+  check('filtre : le nom d’hôte d’un lien', (await p.$$eval('#people li[data-id]', (l) => l.map((x) => x.dataset.id))).join() === jane.id);
   await p.fill('#where', '');
   await p.keyboard.press('Escape');
 

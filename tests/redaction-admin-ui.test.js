@@ -36,7 +36,7 @@ const PERSO = 'phrase du carnet personnel assez longue', BK = 'phrase de la sauv
 const MINE = [
   { firstName: 'Zoé', lastName: 'Laurentin', email: 'zoe.l@example.org', phone: '+33 6 39 98 00 21' },
   { firstName: 'Paul', lastName: 'Morvan', email: 'paul.m@example.org' },
-  { firstName: 'Inès', lastName: 'Garnier', phone: '+33 6 39 98 00 22', places: [{ city: 'Nantes', country: 'FR', lat: 47.22, lon: -1.55 }] },
+  { firstName: 'Inès', lastName: 'Garnier', phone: '+33 6 39 98 00 22', places: [{ city: 'Nantes', country: 'FR', lat: 47.22, lon: -1.55 }], notes: 'Note personnelle' },
 ];
 const CRYPTO = /empreinte|signature|clé de lecture/i;
 
@@ -84,7 +84,7 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
   await shot(p, '1-premier-depart');
   await p.click('#choiceNew');
   await p.fill('#nrName', 'Service photo — Exemple');
-  await p.fill('#nrLabel', 'Chef photo');
+  await p.fill('#nrLabel', 'Camille Martin');
   await p.click('#createGo');
   // Le guide continue (Contenu) ; on le quitte : la page en rubriques, avec ses Premiers pas.
   await p.waitForSelector('#gContent:not([hidden])', { timeout: 30000 });
@@ -142,13 +142,13 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
   st = await rubState(p);
   check('rechargement : la rubrique du hash revient (Clé et équipe)', JSON.stringify(st.shown) === '["cle"]' && JSON.stringify(st.current) === '["cle"]', JSON.stringify(st));
   const keyText = await sectionText(p, '#keySec');
-  check('Clé et équipe, par besoin : code d’invitation, emplacement pour l’équipe, sauvegarde (« Clé non sauvegardée »), admins, puis deux volets fermés', ['Code d\'invitation', 'Emplacement pour l\'équipe', 'Sauvegarde de la clé', 'Clé non sauvegardée', 'Admins', 'Ajouter un admin…', 'Pour un ou une adjointe', 'Vérification']
+  check('Clé et équipe, par besoin : code d’invitation, emplacement pour l’équipe, sauvegarde (« Clé non sauvegardée »), admins, puis deux volets fermés', ['Code d\'invitation', 'Emplacement pour l\'équipe', 'Sauvegarde de la clé', 'Clé non sauvegardée', 'Admins', 'Ajouter un admin…', 'Ajouter un autre admin : votre code', 'Vérification']
     .map((w) => keyText.indexOf(w)).every((i, k, a) => i >= 0 && (k === 0 || i > a[k - 1])) && !/Empreinte|Mon code d'admin/.test(keyText)
     && !(await visible(p, '#addAdminCode')) && (await p.textContent('#inviteChange')) === 'Changer…', keyText);
   await p.click('#verifyBox > summary');
   const verifyText = await sectionText(p, '#verifyBox');
-  check('volet « Vérification » : l’empreinte, une seule fois, et « Récupérer la dernière version… »', /Empreinte de la clé : [A-Z2-9-]{19}/.test(verifyText) && verifyText.includes('Récupérer la dernière version…')
-    && (await sectionText(p, '#keySec')).split('Empreinte').length === 2, verifyText);
+  check('volet « Vérification » : l’empreinte, une seule fois ; « Récupérer la dernière version… » n’y est plus (sous la ligne d’édition)', /Empreinte de la clé : [A-Z2-9-]{19}/.test(verifyText) && !verifyText.includes('Récupérer la dernière version…')
+    && (await sectionText(p, '#keySec')).split('Empreinte').length === 2 && await p.evaluate(() => document.getElementById('takeBtn').closest('#edition') !== null), verifyText);
   await p.click('#verifyBox > summary');
   await p.click('#addAdminOpen');
   check('« Ajouter un admin… » : le champ s’ouvre, focus dedans ; Échap le referme', await visible(p, '#addAdminCode') && await p.evaluate(() => document.activeElement.id === 'addAdminCode'));
@@ -188,7 +188,15 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
   await p.click('#mineCancel');
   await p.click('#importBtn');
   await p.click('#mineAllBtn');
+  await p.waitForSelector('#mineBox:not([hidden])');
+  check('Tout mon carnet : la même liste, tout coché, « Inclure mes notes » décochée, focus sur « Importer la sélection »', await p.$$eval('#mineList input', (bs) => bs.length === 3 && bs.every((b) => b.checked))
+    && await p.isChecked('#mineSelAll') && !(await p.isChecked('#mineNotes')) && !(await visible(p, '#mineNotesWarn')) && await p.evaluate(() => document.activeElement.id === 'mineGo'));
+  await p.check('#mineNotes');
+  check('« Inclure mes notes » cochée : la ligne « Vos notes partent aussi : toute l’équipe les lira. »', (await p.textContent('#mineNotesWarn')) === "Vos notes partent aussi : toute l'équipe les lira." && await visible(p, '#mineNotesWarn'));
+  await p.uncheck('#mineNotes');
+  await p.click('#mineGo');
   check('Importer tout mon carnet : 3 fiches ajoutées', (await msgOf(p, '#collectMsg')) === '3 fiches ajoutées.', await p.textContent('#collectMsg'));
+  check('notes personnelles pas incluses par défaut', (await bookOf(p)).every((x) => !x.notes));
   let bk = await bookOf(p);
   check('Importer tout mon carnet : 3 fiches personnelles donnent 3 fiches avec rid (provenance « Mon carnet »)', bk.length === 3 && new Set(bk.map((x) => x.id)).size === 3
     && bk.every((x) => typeof x.id === 'string' && x.id.length >= 8 && x.rev === 1 && x.from === 'mine') && bk.some((x) => x.lastName === 'Garnier'), JSON.stringify(bk));

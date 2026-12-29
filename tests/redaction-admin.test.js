@@ -118,7 +118,7 @@ const AGS = [
   await p.click('#choiceNew');
   await p.waitForSelector('#gName:not([hidden])');
   check('carnet désactivé : l’écran Rédaction le dit d’abord, sans les champs', await visible(p, '#gGate') && !(await visible(p, '#nrName')) && !(await visible(p, '#createGo'))
-    && (await p.textContent('#gGateText')) === "La clé de la rédaction se range dans votre carnet de photographes. Activez-le d'abord.");
+    && (await p.textContent('#gGateText')) === "Pour publier, TabulaPix range une clé secrète dans votre carnet de photographes. Activez-le d'abord.");
   // « Ouvrir les Options » : dans TabulaPix même (popup ou colonne), à « Photographes », jamais un onglet pleine page.
   // La vue ouverte n'est pas une page Playwright : lue par chrome.extension.getViews depuis la page Rédaction.
   const viewOf = async (pg, type) => {
@@ -177,7 +177,7 @@ const AGS = [
   // Verrouillé dans l'autre onglet : l'écran Rédaction demande la phrase du carnet, à sa place.
   await cp.evaluate(() => Carnet.lock());
   await p.waitForSelector('#gUnlock:not([hidden])', { timeout: 15000 });
-  check('carnet verrouillé ailleurs : l’écran Rédaction demande la phrase du carnet, sans les champs', (await p.textContent('#gGateText')) === 'La clé de la rédaction se range dans votre carnet. Déverrouillez-le.'
+  check('carnet verrouillé ailleurs : l’écran Rédaction demande la phrase du carnet, sans les champs', (await p.textContent('#gGateText')) === 'Pour publier, TabulaPix range une clé secrète dans votre carnet de photographes. Déverrouillez-le.'
     && await visible(p, '#gUnlockPass') && !(await visible(p, '#nrName')) && !(await visible(p, '#lockView')) && !(await visible(p, '#adminView')) && !(await unlocked(p)));
   await cp.close();
   await p.fill('#gUnlockPass', 'pas la bonne phrase du tout');
@@ -200,17 +200,17 @@ const AGS = [
   await p.click('#createBack');
   check('sans clé : l’accueil du guide, d’abord le choix (nouvelle rédaction ou rédaction qui publie déjà)', await visible(p, '#guide') && !(await visible(p, '#adminView'))
     && await visible(p, '#choiceNew') && await visible(p, '#choiceJoin') && !(await visible(p, '#nrName'))
-    && (await p.textContent('#choiceJoin')).includes('Je rejoins une rédaction') && (await p.textContent('#choiceNew')).includes('Ma rédaction commence'));
+    && (await p.textContent('#choiceJoin')).includes('Je deviens admin moi aussi') && (await p.textContent('#choiceNew')).includes('Première publication'));
   await p.click('#choiceJoin');
-  check('choix « Je rejoins une rédaction » : pas de nom de rédaction, « Rejoindre une rédaction », Suivant', !(await visible(p, '#nrName')) && await visible(p, '#nrLabel')
-    && (await p.textContent('#createGo')) === 'Suivant' && (await p.textContent('#createFormTitle')) === 'Rejoindre une rédaction'
+  check('choix « Je deviens admin moi aussi » : pas de nom de rédaction, « Devenir admin », Suivant', !(await visible(p, '#nrName')) && await visible(p, '#nrLabel')
+    && (await p.textContent('#createGo')) === 'Suivant' && (await p.textContent('#createFormTitle')) === 'Devenir admin'
     && JSON.stringify(await p.$$eval('#gProg li', (ls) => ls.map((l) => l.firstChild.textContent))) === '["Votre nom","Votre code","Ensuite"]');
   await p.click('#createBack');
   await p.click('#choiceNew');
-  check('choix « Ma rédaction commence » : nom de la rédaction demandé, aucune phrase à choisir, quatre étapes', await visible(p, '#nrName') && (await p.textContent('#createGo')) === 'Suivant'
+  check('choix « Première publication » : nom de la rédaction demandé, aucune phrase à choisir, quatre étapes', await visible(p, '#nrName') && (await p.textContent('#createGo')) === 'Suivant'
     && !(await p.$('#createForm input[type=password]'))
     && JSON.stringify(await p.$$eval('#gProg li', (ls) => ls.map((l) => l.firstChild.textContent))) === '["Rédaction","Contenu","Fichier","Équipe"]');
-  await p.fill('#nrLabel', 'Chef photo');
+  await p.fill('#nrLabel', 'Camille Martin');
   await p.click('#createGo');
   check('créer : nom manquant → message, rien d’écrit', (await msgOf(p, '#createMsg')) === 'Le nom de la rédaction est obligatoire.' && (await store('redactionAdmin')) === undefined);
   await p.fill('#nrName', 'Service photo — Exemple');
@@ -229,7 +229,7 @@ const AGS = [
     keyId: await redactionReadKeyId(fromB64url(sec.readKey)), note: document.getElementById('keyNote').textContent, warn: document.getElementById('backupWarn').textContent }), [admin, sec0]);
   check('créer : redactionAdmin sans rien de secret (id aléatoire, nom, clé {pub, label, addedAt}, myPub, lastPublished 0, pas de code changé)',
     /^[0-9a-f-]{36}$/.test(admin.newsroom.id) && admin.newsroom.name === 'Service photo — Exemple' && admin.keys.length === 1
-    && admin.keys[0].pub === admin.myPub && admin.keys[0].label === 'Chef photo' && admin.keys[0].addedAt > 0 && admin.lastPublished === 0
+    && admin.keys[0].pub === admin.myPub && admin.keys[0].label === 'Camille Martin' && admin.keys[0].addedAt > 0 && admin.lastPublished === 0
     && !('inviteKeyId' in admin) && !('inviteChanged' in admin) && typeof made.keyId === 'string' && !('privSealed' in admin) && !('carnetSealed' in admin) && !('readSalt' in admin), JSON.stringify(admin));
   check('créer : clé privée, clé de lecture et carnet de la rédaction dans le carnet personnel (meta.admin)', sec0 && sec0.pub === admin.myPub && typeof sec0.priv === 'string'
     && sec0.priv.length > 40 && /^[A-Za-z0-9_-]{43}$/.test(sec0.readKey) && Array.isArray(sec0.book.people) && !sec0.book.people.length, JSON.stringify(Object.keys(sec0 || {})));
@@ -286,8 +286,9 @@ const AGS = [
     const c = await buildConfigExport([...EXPORT_PARTS]);
     return [...document.querySelectorAll('#partList input')].map((b) => [b.value, b.checked, b.value === 'settings' || c[b.value].length > 0]);
   });
-  check('configuration : quatre parties ; cochées si elles ont quelque chose, une partie vide (0 sélection) décochée',
-    counts.length === 4 && counts.every(([, on, full]) => on === full) && counts.some(([v, on]) => v === 'agencies' && on), JSON.stringify(counts));
+  check('configuration : les parties qui ont quelque chose, cochées ; une partie vide (0 sélection) sans case, nommée dans « Rien à partager »',
+    counts.length === 3 && counts.every(([, on, full]) => on && full) && counts.some(([v, on]) => v === 'agencies' && on) && !counts.some(([v]) => v === 'selections')
+    && (await p.textContent('#partList .adm-parts-none')) === 'Rien à partager : sélections', JSON.stringify(counts));
 
   // --- Verrouiller : toute la page (le carnet personnel), puis la boîte ---
   await p.click('#lockNow');
@@ -317,7 +318,7 @@ const AGS = [
   check('première publication : « Enregistrez le fichier dans un dossier partagé que toute l’équipe peut ouvrir. » avant la fenêtre d’enregistrement',
     await visible(p, '#pubShared') && (await p.textContent('#pubShared')) === "Enregistrez le fichier dans un dossier partagé que toute l'équipe peut ouvrir.");
   const summary = await p.textContent('#pubSummary');
-  check('publier… : résumé avant d’écrire (ce que l’équipe recevra, agences comptées ; parties vides absentes, pas de « aucun changement »)', summary.includes('Agences') && /\+ \d+/.test(summary)
+  check('publier… : résumé avant d’écrire (ce que l’équipe recevra, agences comptées ; parties vides absentes, pas de « aucun changement »)', summary.includes('Agences') && /\d+ agences? ajoutées? ou modifiées?/.test(summary)
     && (await p.textContent('#pubSummaryTitle')) === "Ce que l'équipe recevra" && !summary.includes('aucun changement') && !summary.includes('Sélections'), summary);
   check('publier… : une seule action principale visible (Publier, dans la boîte), aucune phrase demandée',
     !(await visible(p, '#publishBtn')) && await visible(p, '#publishGo') && !(await p.$('#publishBox input[type=password]'))
@@ -458,9 +459,8 @@ const AGS = [
     return JSON.stringify(await redactionSign(payload, other.priv, other.pub));
   }, admin);
   await p.evaluate((t) => { __pickText = t; document.getElementById('takeMsg').textContent = ''; }, stray);
-  await go(p, 'cle');
-  await p.click('#verifyBox > summary');
-  await p.click('#takeBtn');
+  await go(p, 'publication');
+  await p.click('#takeBtn'); // sous la ligne d'édition
   check('récupérer (clés connues ici) : signé par une clé que cet ordinateur ne connaît pas → refusé', (await msgOf(p, '#takeMsg')) === "Ce fichier ne vient pas d'un admin connu de cet ordinateur. Rien n'a changé."
     && !(await visible(p, '#takeBox')) && (await store('redactionAdmin')).lastPublished === 3, await p.textContent('#takeMsg'));
   await go(p, 'publication');
@@ -603,6 +603,8 @@ const AGS = [
   const relu3 = await verifyDl(fs.readFileSync(await dl3.path(), 'utf8'), 4);
   await waitStorage(sw, 'redactionAdmin', (v) => v.lastPublished === 5, { timeout: 20000 });
   check('sans API, étape passée : tout est nouveau, téléchargé en version 5', titleC === "Ce que l'équipe recevra" && relu3.ok && relu3.version === 5, JSON.stringify({ titleC, relu3 }));
+  // La version est notée avant la fin de la tenue de compte : le message suit une fois la publication finie.
+  await p.waitForFunction(() => /\(version 5\)/.test(document.getElementById('pubDoneText').textContent), null, { timeout: 20000 });
   check('sans API : le fichier téléchargé se dit à l’admin seul (à déposer), jamais dans le message pour l’équipe', await visible(p, '#pubDoneFile')
     && (await p.textContent('#pubDoneFile')) === "Fichier téléchargé : déposez-le dans le dossier partagé de l'équipe." && !(await p.textContent('#pubDoneText')).includes('téléchargé')
     && (await p.textContent('#pubDoneText')).includes('3. Choisissez le fichier tabulapix-redaction.tabulapix,'), await p.textContent('#pubDoneText'));

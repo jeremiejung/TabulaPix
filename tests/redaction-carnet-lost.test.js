@@ -1,7 +1,7 @@
 // Carnet de la rédaction perdu par un import de configuration qui remplace le carnet : la partie Carnet de la version
 // déjà appliquée est proposée de nouveau à la vérification suivante (le Carnet seul), une version plus ancienne reste
 // refusée, et la reprise efface la marque. Le fichier passe par la doublure de redaction-file.js.
-const { launch, check } = require('./helpers');
+const { launch, check, waitStorage } = require('./helpers');
 const [EXT] = process.argv.slice(2);
 const T = { timeout: 15000 };
 
@@ -28,7 +28,7 @@ const CONFIG = { format: 'tabulapix-config', formatVersion: 8, minReaderVersion:
   await forge.goto(`chrome-extension://${id}/popup.html`); await forge.waitForSelector('#list li');
   const pub = await forge.evaluate(async () => { globalThis.__key = await redactionGenerateKey(); return __key.pub; });
   const sign = (version, extra = {}) => forge.evaluate(async ([version, extra]) => {
-    const payload = { newsroom: { id: 'nr-exemple', name: 'Service photo — Exemple' }, version, publishedAt: '2026-12-28T10:00:00Z', keys: [{ pub: __key.pub, label: 'Chef photo' }], config: { format: 'tabulapix-config', formatVersion: 8, minReaderVersion: 2, contains: ['settings'], settings: { language: 'fr', options: {} }, folders: [], agencies: [], removedBuiltins: [] }, ...extra };
+    const payload = { newsroom: { id: 'nr-exemple', name: 'Service photo — Exemple' }, version, publishedAt: '2026-12-28T10:00:00Z', keys: [{ pub: __key.pub, label: 'Camille Martin' }], config: { format: 'tabulapix-config', formatVersion: 8, minReaderVersion: 2, contains: ['settings'], settings: { language: 'fr', options: {} }, folders: [], agencies: [], removedBuiltins: [] }, ...extra };
     return JSON.stringify(await redactionSign(payload, __key.priv, __key.pub));
   }, [version, extra]);
   const NR = ENV('B'); // carnet de la rédaction (enveloppe fictive : le dialogue ne la déchiffre pas)
@@ -69,7 +69,9 @@ const CONFIG = { format: 'tabulapix-config', formatVersion: 8, minReaderVersion:
   await p.check('#importCarnetPart');
   await p.click('input[name="importMode"][value="replace"]'); await p.waitForTimeout(150);
   await p.click('#importOk'); await p.waitForSelector('#importCarnetStep:not([hidden])', T);
-  await p.click('#importCarnetGo'); await p.waitForTimeout(1000);
+  await p.click('#importCarnetGo');
+  await waitStorage(sw, 'carnet', (v) => v && v.data === ENV('C').data); // le carnet du fichier est en place
+  await waitStorage(sw, 'redactionTrust', (v) => v && v.carnetLost === true).catch(() => {});
   let st = await all();
   check('import : carnet remplacé, partie Carnet marquée perdue', st.carnet.data === ENV('C').data && st.redactionTrust.carnetLost === true && st.redactionTrust.lastVersion === 5, JSON.stringify(st.redactionTrust));
   await p.close();
@@ -101,7 +103,9 @@ const CONFIG = { format: 'tabulapix-config', formatVersion: 8, minReaderVersion:
   await p.check('#importCarnetPart');
   await p.click('input[name="importMode"][value="replace"]'); await p.waitForTimeout(150);
   await p.click('#importOk'); await p.waitForSelector('#importCarnetStep:not([hidden])', T);
-  await p.click('#importCarnetGo'); await p.waitForTimeout(1000);
+  await p.click('#importCarnetGo');
+  await waitStorage(sw, 'carnet', (v) => v && v.data === ENV('D').data);
+  await waitStorage(sw, 'redactionTrust', (v) => v && !('carnetLost' in v)).catch(() => {});
   st = await all();
   check('carnet sans la rédaction remplacé : aucune marque', st.carnet.data === ENV('D').data && !('carnetLost' in st.redactionTrust), JSON.stringify(st.redactionTrust));
 

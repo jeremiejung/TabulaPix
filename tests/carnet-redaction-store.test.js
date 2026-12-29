@@ -32,7 +32,10 @@ const NAMES = ['Quillevere', 'Vasseur', 'Bérangier'];
   const apply = (pd, k) => ev(([pd, k]) => Carnet.applyRedaction(pd, k ? window.__nr[k] : undefined), [pd ?? null, k ?? null]);
   const sessionKey = (k, newsroomId = 'nr-test') => ev(async ([k, newsroomId]) => chrome.storage.session.set({ redactionReadKey: { newsroomId, keyId: await redactionReadKeyId(window.__nr[k]), keyRaw: toB64url(window.__nr[k]) } }), [k, newsroomId]);
   const sessionEntry = () => sw.evaluate(() => chrome.storage.session.get('redactionReadKey').then((x) => x.redactionReadKey));
-  const setPending = (pd) => sw.evaluate((v) => chrome.storage.local.set({ redactionPendingCarnet: v }), pd);
+  // Une attente n'existe que sur un poste relié (redactionTrust de la même rédaction) : la confiance est posée avec elle si
+  // aucune ne l'est encore (applyRedaction refuse une attente sans confiance : poste délié).
+  const setPending = (pd) => sw.evaluate((v) => chrome.storage.local.get('redactionTrust').then((d) => chrome.storage.local.set({ redactionPendingCarnet: v,
+    ...(d.redactionTrust || !v || typeof v.newsroomId !== 'string' ? {} : { redactionTrust: { newsroomId: v.newsroomId, name: 'Rédaction test', keys: [], revoked: [], lastVersion: 0, mode: 'linked' } }) })), pd);
 
   await ev(async (pass) => {
     await Carnet.create(pass);
@@ -96,7 +99,19 @@ const NAMES = ['Quillevere', 'Vasseur', 'Bérangier'];
   check('application avec la clé de l’entrée de session : l’entrée part', sameKey.ok === true && (await sessionEntry()) === undefined, JSON.stringify(sameKey));
   await apply(await pending(6, ['R1', 'R3']), 'key'); // la clé du code revient pour la suite
   const otherRoom = await ev(async () => ({ newsroomId: 'nr-autre', version: 1, envelope: await window.__nr.seal([window.__nr.R1]) }));
+  // Poste relié à cette autre rédaction (redactionTrust), sans clé pour elle : need-code.
+  const trustBefore = (await local()).redactionTrust;
+  await sw.evaluate(() => chrome.storage.local.set({ redactionTrust: { newsroomId: 'nr-autre', name: 'Autre', keys: [], revoked: [], lastVersion: 0, mode: 'linked' } }));
   check('autre rédaction, aucune clé pour elle : need-code', (await apply(otherRoom)).reason === 'need-code');
+  // Poste délié (plus de redactionTrust) : une attente restée là n'est jamais appliquée sans confiance, elle est retirée.
+  await sw.evaluate(() => chrome.storage.local.remove('redactionTrust'));
+  const orphan = await pending(7, ['R1', 'R3']);
+  await sw.evaluate((v) => chrome.storage.local.set({ redactionPendingCarnet: v }), orphan);
+  const listBefore = JSON.stringify((await ev(() => Carnet.list())).map((x) => [x.id, x.rev || 0]));
+  const unlinked = await apply(null, 'key');
+  check('poste délié : applyRedaction refuse (unlinked), même avec la bonne clé ; l’attente est retirée, le carnet ne change pas', unlinked.ok === false && unlinked.reason === 'unlinked'
+    && (await pendingOf()) === undefined && JSON.stringify((await ev(() => Carnet.list())).map((x) => [x.id, x.rev || 0])) === listBefore, JSON.stringify(unlinked));
+  if (trustBefore) await sw.evaluate((v) => chrome.storage.local.set({ redactionTrust: v }), trustBefore);
 
   // Version personnelle : une seule ligne, avec origin.
   const mine = await ev(() => Carnet.copyFromRedaction('R1'));

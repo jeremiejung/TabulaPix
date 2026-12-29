@@ -53,7 +53,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   const CODE = await forge.evaluate(async () => redactionInviteEncode({ newsroom: { id: 'nr-exemple', name: 'Service photo — Exemple' }, fp: await redactionFingerprint(__key.pub), readKey: redactionNewReadKey() }));
   const pub = await forge.evaluate(() => __key.pub);
   const sign = (version, config, extra = {}) => forge.evaluate(async ([version, config, extra]) => {
-    const payload = { newsroom: { id: 'nr-exemple', name: 'Service photo — Exemple' }, version, publishedAt: '2026-12-28T10:00:00Z', keys: [{ pub: __key.pub, label: 'Chef photo' }], config, ...extra };
+    const payload = { newsroom: { id: 'nr-exemple', name: 'Service photo — Exemple' }, version, publishedAt: '2026-12-28T10:00:00Z', keys: [{ pub: __key.pub, label: 'Camille Martin' }], config, ...extra };
     return JSON.stringify(await redactionSign(payload, __key.priv, __key.pub));
   }, [version, config, extra]);
   const A = AG('aaaa', 'A'), B = AG('bbbb', 'B'), C = AG('cccc', 'C'), D = AG('dddd', 'D'), E = AG('eeee', 'E');

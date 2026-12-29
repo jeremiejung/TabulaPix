@@ -30,7 +30,7 @@ const T = { timeout: 15000 };
   check('encore là avant 15 s', (await state(c, '#bookMsg')).text !== '');
   await c.clock.fastForward(2000);
   await c.waitForFunction(() => document.getElementById('bookMsg').textContent === '', null, T);
-  check('au bout de 15 s : replié et vidé', true);
+  check('au bout de 15 s : replié et vidé', (await state(c, '#bookMsg')).text === '');
   await c.emulateMedia({ reducedMotion: 'reduce' });
   await c.evaluate(() => say('Enregistré', 'ok'));
   check('animations réduites : pas d’animation', (await state(c, '#bookMsg')).anim === 'none');
@@ -45,7 +45,7 @@ const T = { timeout: 15000 };
   check('avis « fiches de photographes » : il se déroule', (await state(p, '#carnetCodeNote')).anim === 'unfold');
   await p.clock.fastForward(16000);
   await p.waitForSelector('#carnetCodeNote', { state: 'hidden', ...T });
-  check('avis replié après 15 s', true);
+  check('avis replié après 15 s', await p.isHidden('#carnetCodeNote'));
 
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();

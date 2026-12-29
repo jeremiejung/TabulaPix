@@ -73,7 +73,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   const session = () => sw.evaluate(() => chrome.storage.session.get('redactionReadKey').then((d) => d.redactionReadKey));
   const sign = (version, config, extra = {}) => forgePage.evaluate(async ([version, config, extra]) => {
     const { pub, priv } = __key;
-    const payload = { newsroom: { id: 'nr-exemple', name: 'Service photo — Exemple' }, version, publishedAt: '2026-12-28T10:00:00Z', keys: [{ pub, label: 'Chef photo' }], config, ...extra };
+    const payload = { newsroom: { id: 'nr-exemple', name: 'Service photo — Exemple' }, version, publishedAt: '2026-12-28T10:00:00Z', keys: [{ pub, label: 'Camille Martin' }], config, ...extra };
     return JSON.stringify(await redactionSign(payload, priv, pub));
   }, [version, config, extra]);
   // v6 : dossier renommé et recoloré, F renommée (l'état d'affichage d'ici doit rester).
@@ -87,8 +87,9 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await p.click('#redactionPick');
   await p.waitForSelector('#redactionApply:not([hidden])');
   const first = { ag: await partDetail(p, 'agencies'), set: await partDetail(p, 'settings'), carnet: await partDetail(p, 'carnet') };
-  check('première liaison : dialogue, agences « + 4 » cochées, Réglages décochés, pas de ligne Carnet',
-    first.ag.on && first.ag.text === '+ 4' && !first.set.on && first.carnet === null, JSON.stringify(first));
+  check('première liaison : dialogue, agences « 4 agences ajoutées ou modifiées » (pas les agences fournies) cochées, Réglages décochés, pas de ligne Carnet',
+    first.ag.on && first.ag.text === '4 agences ajoutées ou modifiées' && !first.set.on && first.carnet === null, JSON.stringify(first));
+  check('dialogue : lignes de cases d’au moins 24 px', await p.evaluate(() => [...document.querySelectorAll('#redactionApplyParts .import-part')].every((r) => r.getBoundingClientRect().height >= 24)));
   check('dialogue : titre « Nouveautés de votre rédaction »', (await p.textContent('#redactionApplyTitle')) === 'Nouveautés de votre rédaction');
   await p.click('#redactionApplyOk');
   let trust = await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 1);
@@ -108,7 +109,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   const lastCheck1 = (await store('redactionTrust')).lastCheck;
   await p.close();
   p = await open({ text: f1 });
-  await p.waitForTimeout(1200);
+  await checked(p); // la vérification d'ouverture est finie (redactionChecked), sans lecture
   const r2 = await reads(p);
   await p.close();
   check('une lecture par jour : deux ouvertures → 1 lecture (sans demander), lastCheck écrit', r1 === 1 && r2 === 0 && st.status === 'same' && lastCheck1 > 0, JSON.stringify({ r1, r2, st, lastCheck1 }));
@@ -128,9 +129,8 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await patchTrust({ lastCheck: 0 });
   p = await open({ text: f1, state: 'prompt' });
   st = await checked(p);
-  await p.waitForTimeout(300);
-  check('pas de lecture sans accord : 0 lecture, « Vérifier la configuration de la rédaction » visible',
-    (await reads(p)) === 0 && st.status === 'prompt' && await visible(p, '#redactionLinePrompt') && (await p.textContent('#redactionLinePrompt')).trim() === 'Vérifier la configuration de la rédaction',
+  check('pas de lecture sans accord : 0 lecture, « Autoriser la lecture du fichier de la rédaction » visible',
+    (await reads(p)) === 0 && st.status === 'prompt' && await visible(p, '#redactionLinePrompt') && (await p.textContent('#redactionLinePrompt')).trim() === 'Autoriser la lecture du fichier de la rédaction',
     JSON.stringify({ st, reads: await reads(p) }));
   await p.evaluate(() => { __state = 'granted'; });
   await p.click('#redactionLinePrompt');
@@ -144,7 +144,6 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   let before = await all();
   p = await open({ text: f2.slice(0, Math.floor(f2.length / 2)) });
   st = await checked(p);
-  await p.waitForTimeout(300);
   check('lecture partielle : refused (format), aucune écriture, ni bandeau ni ligne d’erreur',
     st.status === 'refused' && st.reason === 'format' && JSON.stringify(await all()) === JSON.stringify(before)
     && !(await visible(p, '#redactionBanner')) && !(await visible(p, '#redactionLine')), JSON.stringify(st));
@@ -213,8 +212,8 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await p.waitForSelector('#redactionApply:not([hidden])');
   const c3 = { fo: await partDetail(p, 'folders'), ag: await partDetail(p, 'agencies') };
   check('partie décochée revient : la v3 propose encore le nouveau dossier ', c3.fo.text === '1 nouveau', JSON.stringify(c3));
-  check('partie sans changement : pas de case, une ligne « Sans changement : Agences. »', c3.ag === null && await visible(p, '#redactionApplySame')
-    && /^Sans changement : Agences(, [A-Z][a-zé]+)*\.$/.test(await p.textContent('#redactionApplySame')), await p.textContent('#redactionApplySame'));
+  check('partie sans changement : pas de case, et pas de ligne « Sans changement » (rien à dire)', c3.ag === null && !(await p.$('#redactionApplySame'))
+    && !(await p.textContent('#redactionApply')).includes('Sans changement'), await p.textContent('#redactionApply'));
   check('agence dans un dossier absent ici, renommée ici : aucun conflit à la v3', await p.evaluate(() => document.getElementById('redactionApplyConflicts').hidden && !document.querySelectorAll('#redactionApplyConflictList input').length));
   await p.check('#redactionApplyParts input[value="settings"]');
   await p.click('#redactionApplyOk');
@@ -236,7 +235,10 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   };
   p = await openConflict();
   const conflicts = await p.evaluate(() => [...document.querySelectorAll('#redactionApplyConflictList input')].map((b) => ({ on: b.checked, text: b.closest('label').textContent.trim() })));
-  check('conflit : l’agence modifiée ici apparaît, décochée', conflicts.length === 1 && !conflicts[0].on && conflicts[0].text.includes('C perso') && await visible(p, '#redactionApplyConflicts'), JSON.stringify(conflicts));
+  check('conflit : l’agence modifiée ici apparaît, décochée, « (Agences) : changé aussi par la rédaction »', conflicts.length === 1 && !conflicts[0].on && conflicts[0].text.includes('C perso')
+    && conflicts[0].text.includes('(Agences)\u00a0: changé aussi par la rédaction') && await visible(p, '#redactionApplyConflicts'), JSON.stringify(conflicts));
+  check('conflits : ce qui arrive aux éléments non cochés est dit (« sinon la vôtre reste »)', (await p.textContent('#redactionApplyConflicts .help'))
+    === 'Vous et la rédaction avez modifié les mêmes éléments. Cochez ceux où vous prenez la version de la rédaction\u00a0; sinon la vôtre reste.');
   // Écriture refusée (stockage plein) : rien n'est appliqué, message, erreur dans la console.
   const beforeApply = await all();
   await p.evaluate(() => { globalThis.__set = chrome.storage.local.set; chrome.storage.local.set = async () => { throw new Error('stockage plein'); }; });
@@ -263,7 +265,6 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await patchTrust({ lastCheck: 0 });
   p = await open({ text: f1 });
   st = await checked(p);
-  await p.waitForTimeout(200);
   check('version plus ancienne : refused (older), rien d’appliqué, pas de bandeau, raison dans la ligne d’état',
     st.status === 'refused' && st.reason === 'older' && (await store('redactionTrust')).lastVersion === 4 && !(await visible(p, '#redactionBanner'))
     && (await p.textContent('#redactionLineText')) === 'Ce fichier est plus ancien que la version déjà appliquée. Rien n\'a été appliqué.', JSON.stringify(st));
@@ -319,8 +320,21 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   check('poste relié, case décochée : import ordinaire → case recochée, dialogue ouvert et qui reste',
     (await store('redactionEnabled')) === true && await p.isChecked('#redactionOn') && await visible(p, '#redactionApply'));
   await p.click('#redactionApplyOk');
-  await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 7);
-  check('poste relié, case décochée : version 7 appliquée', true);
+  const t7 = await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 7);
+  check('poste relié, case décochée : version 7 appliquée', t7.lastVersion === 7 && t7.appliedAt > 0 && (await store('redactionBase')).folders[0].name === 'Dossier renommé');
+  await p.close();
+
+  // --- Fichier d'une version plus récente de TabulaPix (minReaderVersion trop haut) : dit dans la ligne d'état ---
+  const fNewer = JSON.stringify({ ...JSON.parse(f7), formatVersion: 2, minReaderVersion: 2 });
+  await sw.evaluate(() => chrome.storage.local.set({ redactionEnabled: true }));
+  await patchTrust({ lastCheck: 0 });
+  p = await open({ text: fNewer });
+  const stNewer = await checked(p);
+  await p.waitForSelector('#redactionLine:not([hidden])');
+  check('version plus récente de TabulaPix : la ligne d’état dit « Mettez TabulaPix à jour », rien n’est appliqué',
+    stNewer.status === 'refused' && stNewer.reason === 'newer'
+    && (await p.textContent('#redactionLineText')) === "Ce fichier vient d'une version plus récente de TabulaPix. Mettez TabulaPix à jour."
+    && (await store('redactionTrust')).lastVersion === 7, JSON.stringify(stNewer));
   await p.close();
 
   // --- Import de configuration ordinaire d'un fichier de rédaction : l'encart s'ouvre à l'étape du code ---
@@ -376,13 +390,25 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await new Promise((r) => setTimeout(r, 300));
   check('carnet activé : la clé de lecture en session reste', (await session())?.keyId === sk0.keyId);
   await sw.evaluate(() => chrome.storage.local.set({ carnetEnabled: false }));
-  await waitStorage(sw, 'redactionReadKey', (v) => v === undefined, { area: 'session' });
-  check('carnet désactivé : la clé de lecture en session part', true);
+  await waitStorage(sw, 'redactionReadKey', (v) => v === undefined, { area: 'session' }).catch(() => {});
+  check('carnet désactivé : la clé de lecture en session part', (await session()) === undefined);
   await sw.evaluate(async (v) => { await chrome.storage.session.set({ redactionReadKey: v }); await chrome.storage.local.set({ carnetEnabled: true, carnet: { v: 2 } }); await chrome.storage.local.remove('carnet'); }, sk0);
-  await waitStorage(sw, 'redactionReadKey', (v) => v === undefined, { area: 'session' });
-  check('carnet effacé : la clé de lecture en session part', true);
+  await waitStorage(sw, 'redactionReadKey', (v) => v === undefined, { area: 'session' }).catch(() => {});
+  check('carnet effacé : la clé de lecture en session part', (await session()) === undefined);
   await sw.evaluate(() => chrome.storage.local.remove('carnetEnabled'));
   await new Promise((r) => setTimeout(r, 300));
+  // --- Délier : la confiance, la clé en session, la partie Carnet en attente et les bases de la fusion partent ---
+  await sw.evaluate((v) => chrome.storage.session.set({ redactionReadKey: v }), sk0);
+  await sw.evaluate(() => chrome.storage.local.set({ redactionEnabled: true, redactionPendingCarnet: { newsroomId: 'nr-exemple', version: 8, envelope: { v: 3 } } }));
+  check('avant Délier : confiance, base et attente présentes', Boolean(await store('redactionTrust')) && Boolean(await store('redactionBase')) && Boolean(await store('redactionPendingCarnet')));
+  p = await open({}, { settings: true });
+  await p.waitForSelector('#redactionUnlink:not([hidden])');
+  await p.click('#redactionUnlink');
+  await waitStorage(sw, 'redactionTrust', (v) => v === undefined);
+  check('Délier : plus de confiance, ni base de fusion, ni partie Carnet en attente, ni clé de lecture en session ; « ✓ Délié… »',
+    (await store('redactionBase')) === undefined && (await store('redactionPendingCarnet')) === undefined && (await session()) === undefined
+    && (await p.textContent('#redactionMsg')).startsWith('✓ Délié'), await p.textContent('#redactionMsg'));
+  await p.close();
   await sw.evaluate((v) => chrome.storage.session.set({ redactionReadKey: v }), sk0); // pour la configuration d'usine
 
   // --- Configuration d'usine : clés de la rédaction et descripteurs oubliés ---

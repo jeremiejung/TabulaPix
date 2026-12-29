@@ -57,7 +57,7 @@ const DOUBLE = () => {
     const { pub, priv } = await redactionGenerateKey();
     const nr = { id: newsroom, name: 'Service photo — Exemple' };
     const payload = { newsroom: nr, version, publishedAt: '2026-12-28T10:00:00Z',
-      keys: [{ pub, label: 'Chef photo' }], config: { format: 'tabulapix-config', formatVersion: 1, contains: [] } };
+      keys: [{ pub, label: 'Camille Martin' }], config: { format: 'tabulapix-config', formatVersion: 1, contains: [] } };
     const file = await redactionSign(payload, priv, pub);
     if (tamper) file.payload = file.payload.replace('Exemple', 'Exemplf');
     const fp = await redactionFingerprint(pub);

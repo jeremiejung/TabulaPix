@@ -86,7 +86,7 @@ const T = { timeout: 15000 };
   check('code trop vieux : oublié, aucun écran d’import', await q.evaluate(() => document.getElementById('editorView').hidden));
   await sw.evaluate((c) => chrome.storage.session.set({ agencyPendingCode: { code: c, at: Date.now() } }), agency);
   await q.waitForSelector('#importConfirm:not([hidden])', T);
-  check('fenêtre déjà ouverte : le code est repris', true);
+  check('fenêtre déjà ouverte : le code est repris (l’écran d’import est ouvert)', await q.isVisible('#importConfirm'));
 
   // EN
   await p.evaluate(() => chrome.storage.local.set({ lang: 'en' }));

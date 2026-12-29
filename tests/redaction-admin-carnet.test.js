@@ -3,7 +3,7 @@
 // iconographe avec la clé du code d'invitation, « Changer le code d'invitation », reprise depuis le fichier publié sur
 // un autre poste (clé restaurée de sa sauvegarde v2, puis adjoint avec le code), ajout et retrait d'un admin, et
 // « Repartir du fichier publié » avec le code seul (clé perdue sans sauvegarde).
-// Trois profils, chacun avec son carnet personnel : A (chef photo), R (même clé restaurée, sert aussi de poste
+// Trois profils, chacun avec son carnet personnel : A (admin), R (même clé restaurée, sert aussi de poste
 // d'iconographe), B (adjoint).
 // Le fichier passe par la doublure de redaction-file.js (addInitScript), comme dans redaction-admin.test.js.
 const { launch, check, waitStorage } = require('./helpers');
@@ -137,7 +137,7 @@ const VCF = [
   ]);
 
   let a = await openAdmin(A);
-  await createKey(a, 'Service photo — Exemple', 'Chef photo');
+  await createKey(a, 'Service photo — Exemple', 'Camille Martin');
   const adminA = await A.store('redactionAdmin');
   const secA = await secretsOf(a);
   const made = { fp: await a.textContent('#keyFp') };
@@ -287,6 +287,8 @@ const VCF = [
   const R = await profile();
   const ico = R.cp;
   const apply = (payload, code) => ico.evaluate(async ([pd, code]) => {
+    // Poste relié (redactionTrust de cette rédaction) : sans lui, applyRedaction refuse l'attente (poste délié).
+    if (!(await chrome.storage.local.get('redactionTrust')).redactionTrust) await chrome.storage.local.set({ redactionTrust: { newsroomId: pd.newsroomId, name: 'R', keys: [], revoked: [], lastVersion: 0, mode: 'linked' } });
     const r = await Carnet.applyRedaction(pd, code ? redactionInviteDecode(code).invite.readKey : undefined);
     return { ok: r.ok, reason: r.reason, added: r.added, updated: r.updated,
       list: r.ok ? Carnet.list().filter((x) => x.redaction).map((x) => ({ name: x.firstName + ' ' + x.lastName, rid: x.rid, revAt: x.revAt })).sort((x, y) => (x.name < y.name ? -1 : 1)) : null };
@@ -352,7 +354,8 @@ const VCF = [
 
   // --- Mon code d'admin ---
   const myCodeA = (await a.textContent('#myCode')).trim();
-  check('mon code d’admin : tabulapix-admin:<pub>:<label>', myCodeA === `tabulapix-admin:${adminA.myPub}:Chef%20photo`, myCodeA);
+  check('mon code d’admin : tabulapix-admin:<pub>:<label>, le nom en clair à l’écran, encodé dans le code copié', myCodeA === `tabulapix-admin:${adminA.myPub}:Camille Martin`
+    && (await a.getAttribute('#myCode', 'data-code')) === `tabulapix-admin:${adminA.myPub}:Camille%20Martin`, myCodeA);
 
   // --- reprendre : second poste admin (avec son carnet), clé restaurée de la sauvegarde v2 ---
   await openKeys(a);
@@ -373,13 +376,13 @@ const VCF = [
   check('reprendre : clé restaurée (libellé provisoire)', (await R.store('redactionAdmin')).lastPublished === 0);
   await r.evaluate((t) => { __pickText = t; }, v3.text);
   await openKeys(r);
-  await r.evaluate(() => { document.getElementById('verifyBox').open = true; });
+  await r.click('#rubs a[data-rub="publication"]');
   await r.click('#takeBtn');
   await r.waitForSelector('#takeBox:not([hidden])');
   const takeInfo = await r.textContent('#takeInfo');
   const takeConfig = await r.textContent('#takeConfig');
   check('récupérer (première fois) : l’empreinte de la clé qui signe affichée, à comparer', takeInfo.includes('Empreinte de la clé : ' + made.fp), takeInfo);
-  check('reprendre : fichier lu, version, signataire et configuration affichés pour information', takeInfo.includes('version 3') && takeInfo.includes('Chef photo')
+  check('reprendre : fichier lu, version, signataire et configuration affichés pour information', takeInfo.includes('version 3') && takeInfo.includes('Camille Martin')
     && takeConfig.includes('Agences'), takeInfo + ' | ' + takeConfig);
   // Première reprise (rien de publié ni repris ici) : le code d'invitation est exigé, il confirme d'où vient le fichier.
   check('reprendre (première fois) : le code d’invitation est demandé, aucune phrase', await visible(r, '#takeCode') && !(await r.$('#takeBox input[type=password]')));
@@ -391,7 +394,7 @@ const VCF = [
   const bookA = await bookOf(A, a), bookR = await bookOf(R, r);
   const strip = (l) => JSON.stringify(l.map(({ from: _f, created: _c, modified: _m, ...x }) => x).sort((x, y) => (x.id < y.id ? -1 : 1)));
   check('reprendre : même carnet (rid, rev et revAt compris)', strip(bookA) === strip(bookR) && bookR.find((x) => x.id === anaRid).revAt === at3, strip(bookR));
-  check('reprendre : lastPublished = 3, chaîne de clés et libellés du fichier, même clé de lecture', JSON.stringify(took.keys) === JSON.stringify(p3.keys) && took.keys[0].label === 'Chef photo'
+  check('reprendre : lastPublished = 3, chaîne de clés et libellés du fichier, même clé de lecture', JSON.stringify(took.keys) === JSON.stringify(p3.keys) && took.keys[0].label === 'Camille Martin'
     && (await keyIdOf(r)) === p3.carnet.keyId, JSON.stringify(took.keys));
   check('reprendre : message', (await msgOf(r, '#takeMsg')).startsWith('✓'));
   await openKeys(r);
@@ -490,7 +493,7 @@ const VCF = [
   // Fichier de la rédaction signé par A, D endossé par A, sans partie Carnet.
   const noBook = await r.evaluate(async ([admin, priv, dPub]) => {
     const eD = await redactionEndorse(dPub, 'Adjoint 2', base64ToBytes(priv), admin.myPub);
-    return JSON.stringify(await redactionSign({ newsroom: admin.newsroom, version: 20, publishedAt: new Date().toISOString(), keys: [{ pub: admin.myPub, label: 'Chef photo', addedAt: 1 }, eD], config: {} }, base64ToBytes(priv), admin.myPub));
+    return JSON.stringify(await redactionSign({ newsroom: admin.newsroom, version: 20, publishedAt: new Date().toISOString(), keys: [{ pub: admin.myPub, label: 'Camille Martin', addedAt: 1 }, eD], config: {} }, base64ToBytes(priv), admin.myPub));
   }, [adminA, secA.priv, adminD.myPub]);
   // Premiers pas d'un poste qui ne connaît pas encore le code : « Inviter l'équipe » en attente, sans bouton.
   const stepWait = await d.evaluate(() => {
@@ -509,7 +512,7 @@ const VCF = [
     const C = await redactionGenerateKey();
     const eD = await redactionEndorse(dPub, 'Adjoint 2', C.priv, C.pub);
     return JSON.stringify(await redactionSign({ newsroom: admin.newsroom, version: 30, publishedAt: new Date().toISOString(),
-      keys: [{ pub: admin.myPub, label: 'Chef photo', addedAt: 1 }, eD, { pub: C.pub, label: 'C', addedAt: 1 }], config: {} }, C.priv, C.pub));
+      keys: [{ pub: admin.myPub, label: 'Camille Martin', addedAt: 1 }, eD, { pub: C.pub, label: 'C', addedAt: 1 }], config: {} }, C.priv, C.pub));
   }, [adminA, adminD.myPub]);
   const beforeForged = JSON.stringify(await D.store('redactionAdmin'));
   await d.evaluate((t) => { __pickText = t; }, forgedTake);
@@ -568,7 +571,7 @@ const VCF = [
   // --- reprise : un retrait pas encore publié sur ce poste n'est pas perdu ---
   // R (clé de A) retire B sans publier, puis reprend la version 6 publiée par B : le retrait reste et part ensuite.
   const askB = await revoke(r, adminB.myPub);
-  check('retirer un admin : confirmation qui nomme la personne, sans empreinte', askB === "Retirer Adjoint ? Cette personne ne pourra plus publier après votre prochaine publication. Annulable d'ici là.", askB);
+  check('retirer un admin : confirmation qui nomme la personne, sans empreinte, et rappelle de changer le code d’invitation', askB === "Retirer Adjoint ? Cette personne ne pourra plus publier après votre prochaine publication. Annulable d'ici là. Changez aussi le code d'invitation.", askB);
   await waitStorage(R.sw, 'redactionAdmin', (v) => v.keys.find((k) => k.pub === adminB.myPub).revokedAt > 0);
   await r.waitForSelector(`#adminList li[data-pub="${adminB.myPub}"] .adm-unrevoke`);
   check('retrait pas encore publié : « Annuler le retrait »', (await r.textContent(`#adminList li[data-pub="${adminB.myPub}"]`)).includes('retrait à la prochaine publication'));
@@ -578,7 +581,7 @@ const VCF = [
   await revoke(r, adminB.myPub);
   await waitStorage(R.sw, 'redactionAdmin', (v) => v.keys.find((k) => k.pub === adminB.myPub).revokedAt > 0);
   await r.evaluate((t) => { __pickText = t; document.getElementById('takeMsg').textContent = ''; }, v6.text);
-  await r.evaluate(() => { document.getElementById('verifyBox').open = true; });
+  await r.click('#rubs a[data-rub="publication"]');
   await r.click('#takeBtn');
   await r.waitForSelector('#takeBox:not([hidden])');
   check('reprise d’une version de B : pas de code demandé (même clé de lecture)', !(await visible(r, '#takeCode')));
@@ -589,8 +592,10 @@ const VCF = [
   const bookR7 = await bookOf(R, r);
   check('reprise : les fiches pas encore publiées sont gardées, et dites', /Fiches du carnet pas encore publiées, gardées : 2\./.test(takeMsgR)
     && bookR7.find((x) => x.id === brunoRid).notes === 'Sport, Bretagne, Normandie' && bookR7.find((x) => x.id === brunoRid).rev === 3 && bookR7.some((x) => x.lastName === 'Tanguy'), takeMsgR + ' ' + JSON.stringify(bookR7.map((x) => [x.lastName, x.rev, x.notes])));
+  await r.waitForFunction(() => /changements? à publier/.test(document.getElementById('pubState').textContent));
   const v7r = await publish(R, r, v6.text);
   const p7r = payloadOf(v7r.text);
+  check('retrait d’un admin : compté et listé au résumé de la publication (« 1 admin retiré : Adjoint »)', v7r.summary.includes('1 admin retiré : Adjoint'), v7r.summary);
   check('reprise : le retrait est dans la publication suivante (sans le marqueur local)', p7r.version === 7 && p7r.keys.find((k) => k.pub === adminB.myPub).revokedAt > 0
     && !p7r.keys.some((k) => 'revoking' in k), JSON.stringify(p7r.keys));
   check('après la publication : le retrait publié ne s’annule plus', !(await r.$(`#adminList li[data-pub="${adminB.myPub}"] .adm-unrevoke`)));
@@ -782,14 +787,14 @@ const VCF = [
   await a.waitForSelector('#restartBox:not([hidden])');
   await a.evaluate(() => { document.getElementById('restartMsg').textContent = ''; });
   await a.fill('#restartCode', invite1);
-  await a.fill('#restartLabel', 'Chef photo');
+  await a.fill('#restartLabel', 'Camille Martin');
   await a.click('#restartGo');
   const again = await waitStorage(A.sw, 'redactionAdmin', (v) => v.myPub !== adminA.myPub, { timeout: 30000 });
   await a.waitForSelector('#adminView:not([hidden])');
   const secAgain = await secretsOf(a);
   const bookAgain = await bookOf(A, a);
   check('repartir : nouvelle clé, même rédaction, version du fichier, chaîne réduite à la nouvelle clé', again.newsroom.id === adminA.newsroom.id && again.newsroom.name === 'Service photo — Exemple'
-    && again.lastPublished === 8 && again.keys.length === 1 && again.keys[0].pub === again.myPub && again.keys[0].label === 'Chef photo' && secAgain.pub === again.myPub, JSON.stringify(again));
+    && again.lastPublished === 8 && again.keys.length === 1 && again.keys[0].pub === again.myPub && again.keys[0].label === 'Camille Martin' && secAgain.pub === again.myPub, JSON.stringify(again));
   check('repartir : fiches publiées reprises (rid, rev, revAt), nouvelle clé de lecture', strip(bookAgain) === strip(opened8.people) && secAgain.readKey !== dec1.readKey
     && (await keyIdOf(a)) !== p8b.carnet.keyId, strip(bookAgain));
   check('repartir : message (publier, puis envoyer le nouveau code)', (await msgOf(a, '#pubMsg')).includes('coller le nouveau code'), await a.textContent('#pubMsg'));
@@ -803,6 +808,29 @@ const VCF = [
   const res9 = await a.evaluate(([text, fp, nr]) => redactionVerify(JSON.parse(text), { newsroomId: nr, keys: [], revoked: [], lastVersion: 0, pinFp: fp }).then((x) => ({ ok: x.ok, reason: x.reason })), [v9.text, dec2.fp, adminA.newsroom.id]);
   check('repartir : publication suivante en version 9, signée par la nouvelle clé, carnet lisible avec le nouveau code, relié par ce code', p9.version === 9 && p9.keys.length === 1
     && p9.keys[0].pub === again.myPub && opened9.people.length === opened8.people.length && res9.ok, JSON.stringify(res9));
+
+  // --- Reprise : une version publiée d'ici entre-temps (autre onglet) n'est jamais remplacée par une plus ancienne ---
+  await go(a, 'publication');
+  await a.evaluate((t) => { __pickText = t; document.getElementById('takeMsg').textContent = ''; }, v9.text);
+  await a.click('#takeBtn');
+  await a.waitForSelector('#takeBox:not([hidden])');
+  await A.sw.evaluate(() => chrome.storage.local.get('redactionAdmin').then((d) => chrome.storage.local.set({ redactionAdmin: { ...d.redactionAdmin, lastPublished: 10 } })));
+  await a.click('#takeGo');
+  check('reprise d’une version 9 alors que la 10 a été publiée d’ici entre-temps : arrêtée, dite, lastPublished ne recule pas',
+    (await msgOf(a, '#takeMsg')) === 'Ce fichier est plus ancien que la version 10, déjà publiée depuis cet ordinateur.' && (await A.store('redactionAdmin')).lastPublished === 10
+    && !(await visible(a, '#takeBox')), await a.textContent('#takeMsg'));
+  await A.sw.evaluate(() => chrome.storage.local.get('redactionAdmin').then((d) => chrome.storage.local.set({ redactionAdmin: { ...d.redactionAdmin, lastPublished: 9 } })));
+
+  // --- Publication réussie, tenue de compte en panne (écriture des secrets) : « Version N publiée, mais… », jamais
+  // « Rien n'a été publié » ; la version publiée est notée. ---
+  await a.evaluate(() => { globalThis.__adminSet = Carnet.adminSet; Carnet.adminSet = async () => { throw new Error('panne simulée des secrets'); }; });
+  const v10 = await publish(A, a, v9.text);
+  const st10 = await A.store('redactionAdmin');
+  check('publié puis panne de la tenue de compte : « Version 10 publiée, mais… », lastPublished = 10, le fichier écrit',
+    v10.msg === "Version 10 publiée, mais cet ordinateur n'a pas pu tout enregistrer : rechargez la page avant de publier à nouveau." && st10.lastPublished === 10
+    && await a.evaluate(() => { const w = __calls.filter((c) => c[0] === 'write'); return w.length === 1 && JSON.parse(JSON.parse(w[0][1]).payload).version === 10; })
+    && logged.some((l) => l.includes('panne simulée des secrets')), v10.msg);
+  await a.evaluate(() => { Carnet.adminSet = globalThis.__adminSet; });
 
   console.log('erreurs', JSON.stringify(errs));
   if (logged.length) console.log('console', JSON.stringify(logged));
