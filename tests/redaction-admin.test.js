@@ -96,7 +96,7 @@ const AGS = [
   await waitStorage(sw, 'redactionEnabled', (v) => v === true);
   await pop.waitForSelector('#redactionAdminOpen');
   check('options, case cochée : « Je publie la configuration de ma rédaction… »', await visible(pop, '#redactionAdminOpen')
-    && (await pop.textContent('#redactionAdminOpen')).trim() === 'Je publie la configuration de ma rédaction…', await pop.textContent('#redactionAdminOpen'));
+    && (await pop.textContent('#redactionAdminOpen')).trim() === 'Je partage la configuration de ma rédaction…', await pop.textContent('#redactionAdminOpen'));
   const [tab] = await Promise.all([ctx.waitForEvent('page'), pop.click('#redactionAdminOpen')]);
   await tab.waitForLoadState();
   check('le bouton ouvre redaction.html dans un onglet', tab.url() === `chrome-extension://${id}/redaction.html`, tab.url());
@@ -118,7 +118,7 @@ const AGS = [
   await p.click('#choiceNew');
   await p.waitForSelector('#gName:not([hidden])');
   check('carnet désactivé : l’écran Rédaction le dit d’abord, sans les champs', await visible(p, '#gGate') && !(await visible(p, '#nrName')) && !(await visible(p, '#createGo'))
-    && (await p.textContent('#gGateText')) === "Pour publier, TabulaPix range une clé secrète dans votre carnet de photographes. Activez-le d'abord.");
+    && (await p.textContent('#gGateText')) === "Pour partager, TabulaPix range une clé secrète dans votre carnet de photographes. Activez-le d'abord.");
   // « Ouvrir les Options » : dans TabulaPix même (popup ou colonne), à « Photographes », jamais un onglet pleine page.
   // La vue ouverte n'est pas une page Playwright : lue par chrome.extension.getViews depuis la page Rédaction.
   const viewOf = async (pg, type) => {
@@ -177,7 +177,7 @@ const AGS = [
   // Verrouillé dans l'autre onglet : l'écran Rédaction demande la phrase du carnet, à sa place.
   await cp.evaluate(() => Carnet.lock());
   await p.waitForSelector('#gUnlock:not([hidden])', { timeout: 15000 });
-  check('carnet verrouillé ailleurs : l’écran Rédaction demande la phrase du carnet, sans les champs', (await p.textContent('#gGateText')) === 'Pour publier, TabulaPix range une clé secrète dans votre carnet de photographes. Déverrouillez-le.'
+  check('carnet verrouillé ailleurs : l’écran Rédaction demande la phrase du carnet, sans les champs', (await p.textContent('#gGateText')) === 'Pour partager, TabulaPix range une clé secrète dans votre carnet de photographes. Déverrouillez-le.'
     && await visible(p, '#gUnlockPass') && !(await visible(p, '#nrName')) && !(await visible(p, '#lockView')) && !(await visible(p, '#adminView')) && !(await unlocked(p)));
   await cp.close();
   await p.fill('#gUnlockPass', 'pas la bonne phrase du tout');
@@ -200,7 +200,7 @@ const AGS = [
   await p.click('#createBack');
   check('sans clé : l’accueil du guide, d’abord le choix (nouvelle rédaction ou rédaction qui publie déjà)', await visible(p, '#guide') && !(await visible(p, '#adminView'))
     && await visible(p, '#choiceNew') && await visible(p, '#choiceJoin') && !(await visible(p, '#nrName'))
-    && (await p.textContent('#choiceJoin')).includes('Je deviens admin moi aussi') && (await p.textContent('#choiceNew')).includes('Première publication'));
+    && (await p.textContent('#choiceJoin')).includes('Je deviens admin moi aussi') && (await p.textContent('#choiceNew')).includes('Premier partage'));
   await p.click('#choiceJoin');
   check('choix « Je deviens admin moi aussi » : pas de nom de rédaction, « Devenir admin », Suivant', !(await visible(p, '#nrName')) && await visible(p, '#nrLabel')
     && (await p.textContent('#createGo')) === 'Suivant' && (await p.textContent('#createFormTitle')) === 'Devenir admin'
@@ -251,7 +251,7 @@ const AGS = [
   check('créer : « Clé non sauvegardée » dans Clé et équipe, avec un point sur la rubrique',
     await visible(p, '#keyUnsaved') && (await p.textContent('#keyUnsaved')).includes('Clé non sauvegardée') && await visible(p, '#rubs a[data-rub="cle"] .rub-dot'));
   await go(p, 'publication');
-  check('ligne d’édition en haut : « Pas encore publiée » et Publier…, avant la configuration', (await p.textContent('#pubState')) === 'Pas encore publiée' && await visible(p, '#publishBtn')
+  check('ligne d’édition en haut : « Pas encore publiée » et Publier…, avant la configuration', (await p.textContent('#pubState')) === 'Pas encore partagée' && await visible(p, '#publishBtn')
     && await p.evaluate(() => Boolean(document.getElementById('edition').compareDocumentPosition(document.getElementById('configSec')) & Node.DOCUMENT_POSITION_FOLLOWING)));
   check('créer : page ouverte (Verrouiller visible), la phrase du carnet jamais dans le stockage',
     await unlocked(p) && !JSON.stringify(await sw.evaluate(() => chrome.storage.local.get(null))).includes(PERSO));
@@ -364,9 +364,9 @@ const AGS = [
   check('jamais la dernière recherche ni le carnet : ni lastQuery, ni carnet personnel, pas de payload.carnet',
     !published.includes('requête-très-secrète') && !published.includes('Secretperso') && relu.hasCarnet === false
     && !relu.contains.includes('carnet'), JSON.stringify(relu.contains));
-  await p.waitForFunction(() => document.getElementById('pubState').textContent.includes('rien à publier'));
-  check('publier : message et ligne d’édition « Version 1 publiée le JJ/MM · rien à publier »', (await msgOf(p, '#pubMsg')) === '✓ Version 1 publiée.'
-    && /^Version 1 publiée le \d\d\/\d\d · rien à publier$/.test(await p.textContent('#pubState')), await p.textContent('#pubState'));
+  await p.waitForFunction(() => document.getElementById('pubState').textContent.includes('rien de nouveau à partager'));
+  check('publier : message et ligne d’édition « Version 1 publiée le JJ/MM · rien de nouveau à partager »', (await msgOf(p, '#pubMsg')) === '✓ Version 1 partagée.'
+    && /^Version 1 · partagée le \d\d\/\d\d · rien de nouveau à partager$/.test(await p.textContent('#pubState')), await p.textContent('#pubState'));
   const doneText = await p.textContent('#pubDoneText');
   check('après la publication : « À transmettre à l’équipe », en lignes numérotées (Options, code d’invitation, puis le fichier), à copier',
     await visible(p, '#pubDone') && (await p.textContent('#pubDone h3')) === "À transmettre à l'équipe" && doneText === [
@@ -380,8 +380,8 @@ const AGS = [
 
   // --- Deuxième publication : write sur le fichier en place, résumé contre la version en place ---
   await sw.evaluate(() => chrome.storage.local.get('customAgencies').then((d) => chrome.storage.local.set({ customAgencies: [...d.customAgencies, { id: 'custom-cccc', name: 'Photothèque C', url: 'https://photos-c.example.org/s?q={q}' }] })));
-  await p.waitForFunction(() => document.getElementById('pubState').textContent.includes('1 changement à publier'));
-  check('ligne d’édition : la configuration changée dans la fenêtre compte « 1 changement à publier »', (await p.textContent('#pubState')).endsWith('· 1 changement à publier'), await p.textContent('#pubState'));
+  await p.waitForFunction(() => document.getElementById('pubState').textContent.includes('1 changement à partager'));
+  check('ligne d’édition : la configuration changée dans la fenêtre compte « 1 changement à partager »', (await p.textContent('#pubState')).endsWith('· 1 changement à partager'), await p.textContent('#pubState'));
   await p.evaluate((t) => { __inPlace = t; __calls.length = 0; }, published);
   await p.click('#publishBtn');
   await p.waitForSelector('#publishBox:not([hidden])');
@@ -406,7 +406,7 @@ const AGS = [
   await p.click('#publishGo');
   const failMsg = await msgOf(p, '#pubMsg');
   check('échec d’écriture : message « n’a pas pu être écrit », lastPublished inchangé',
-    failMsg === "Le fichier de la rédaction n'a pas pu être écrit (lecteur absent ou fichier introuvable). Rien n'a été publié." && (await store('redactionAdmin')).lastPublished === 2, failMsg);
+    failMsg === "Le fichier de la rédaction n'a pas pu être écrit (lecteur absent ou fichier introuvable). Rien n'a été partagé." && (await store('redactionAdmin')).lastPublished === 2, failMsg);
   await p.evaluate(() => { __writeRes = { ok: true }; });
   // saveAs annulé ou en échec (première écriture) : même prudence.
   await p.evaluate(() => { __inPlace = null; __pickSaveRes = null; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; });
@@ -416,7 +416,7 @@ const AGS = [
   await p.click('#pubSkipInPlace');
   await p.click('#publishGo');
   const saveMsg = await msgOf(p, '#pubMsg');
-  check('emplacement annulé : message, lastPublished inchangé', saveMsg === "Le fichier n'a pas été enregistré (annulé ou impossible à écrire). Rien n'a été publié."
+  check('emplacement annulé : message, lastPublished inchangé', saveMsg === "Le fichier n'a pas été enregistré (annulé ou impossible à écrire). Rien n'a été partagé."
     && (await store('redactionAdmin')).lastPublished === 2 && JSON.stringify(await order(p)) === '["readWritten","pickSave"]', saveMsg + ' ' + JSON.stringify(await order(p)));
   await p.evaluate(() => { __pickSaveRes = 'picked'; });
   await p.click('#publishCancel');
@@ -435,7 +435,7 @@ const AGS = [
   await p.click('#publishBtn');
   const stop = await msgOf(p, '#pubMsg');
   check('pas d’écrasement : arrêt avec le message, rien d’écrit',
-    stop === 'Adjoint a publié une version plus récente le 3 janvier. Récupérez-la avant de publier.' && !(await writes(p)).length
+    stop === "Adjoint a partagé une version plus récente le 3 janvier. Récupérez-la d'abord." && !(await writes(p)).length
     && !(await visible(p, '#publishBox')) && (await store('redactionAdmin')).lastPublished === 3, stop);
   // « Récupérer cette version » : la récupération s'ouvre sur le fichier lu, sans rien choisir.
   check('pas d’écrasement : le message a l’action « Récupérer cette version »', await visible(p, '#pubTakeNewer') && (await p.textContent('#pubTakeNewer')).trim() === 'Récupérer cette version');
@@ -471,7 +471,7 @@ const AGS = [
   await p.evaluate((t) => { __inPlace = t; }, v5);
   await p.click('#publishGo');
   const stop2 = await msgOf(p, '#pubMsg');
-  check('pas d’écrasement, version arrivée pendant la confirmation : arrêt, rien d’écrit', stop2.startsWith('Adjoint a publié une version plus récente') && !(await writes(p)).length, stop2);
+  check('pas d’écrasement, version arrivée pendant la confirmation : arrêt, rien d’écrit', stop2.startsWith('Adjoint a partagé une version plus récente') && !(await writes(p)).length, stop2);
 
   // Emplacement inconnu (nouveau poste : lastPublished 0), fichier publié choisi qui porte la version 5 : arrêt.
   await patchAdmin({ lastPublished: 0 });
@@ -481,7 +481,7 @@ const AGS = [
   await p.click('#pubPickInPlace');
   const stop4 = await msgOf(p, '#pubMsg');
   check('emplacement inconnu, fichier publié choisi en version 5 (lastPublished 0) : arrêt, rien d’écrit ni vidé, descripteur oublié',
-    stop4.startsWith('Adjoint a publié une version plus récente') && !(await writes(p)).length && !(await visible(p, '#publishBox'))
+    stop4.startsWith('Adjoint a partagé une version plus récente') && !(await writes(p)).length && !(await visible(p, '#publishBox'))
     && JSON.stringify(await order(p)) === JSON.stringify(['readWritten', 'pickWrite', 'readWritten', 'forget']), stop4 + ' ' + JSON.stringify(await order(p)));
   // Fichier choisi en version 2 (déjà publiée depuis ce poste, descripteur perdu) : résumé depuis la version 2, écriture
   // demandée dans le clic, version 3 sur ce fichier.
@@ -530,7 +530,7 @@ const AGS = [
   await p.click('#publishGo');
   const lost = await msgOf(p, '#pubMsg');
   check('descripteur perdu avant la confirmation : pas de pickSave, retour au choix, rien d’écrit',
-    lost === "Cet ordinateur ne retrouve plus le fichier de la rédaction. Choisissez le fichier existant, ou « Premier fichier ». Rien n'a été publié."
+    lost === "Cet ordinateur ne retrouve plus le fichier de la rédaction. Choisissez le fichier existant, ou « Premier fichier ». Rien n'a été partagé."
     && await visible(p, '#pubManual') && !(await writes(p)).length
     && JSON.stringify(await order(p)) === JSON.stringify(['askWrite', 'readWritten']) && (await store('redactionAdmin')).lastPublished === 3, lost + ' ' + JSON.stringify(await order(p)));
   await p.evaluate(() => { __askRes = { ok: true }; });
@@ -542,7 +542,7 @@ const AGS = [
   await p.click('#publishBtn');
   const bad = await msgOf(p, '#pubMsg');
   check('fichier en place tronqué : refusé avec un message clair, rien d’écrit',
-    bad === "Le fichier en place est illisible (peut-être en cours d'enregistrement par un autre ordinateur). Rien n'a été publié."
+    bad === "Le fichier en place est illisible (peut-être en cours d'enregistrement par un autre ordinateur). Rien n'a été partagé."
     && !(await writes(p)).length && !(await visible(p, '#publishBox')), bad);
   // Tronqué entre le résumé et la confirmation : même refus.
   await p.evaluate((t) => { __inPlace = t; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; }, published2);
@@ -578,7 +578,7 @@ const AGS = [
     && !(await visible(p, '#publishGo')));
   await pickInPlace(v5);
   const stop3 = await msgOf(p, '#pubMsg');
-  check('sans API, fichier choisi plus récent : arrêt avec le message', stop3.startsWith('Adjoint a publié une version plus récente') && !(await visible(p, '#publishBox')), stop3);
+  check('sans API, fichier choisi plus récent : arrêt avec le message', stop3.startsWith('Adjoint a partagé une version plus récente') && !(await visible(p, '#publishBox')), stop3);
   // Fichier choisi en version 2 : résumé depuis la version 2, téléchargement en version 4.
   await p.evaluate(() => { document.getElementById('pubMsg').textContent = ''; });
   await p.click('#publishBtn');

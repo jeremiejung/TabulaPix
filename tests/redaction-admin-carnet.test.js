@@ -261,7 +261,7 @@ const VCF = [
   await a.waitForFunction((rid) => !document.querySelector(`#bookTable tr[data-rid="${rid}"]`), zoeRid);
   for (let i = 0; i < 80 && (await bookOf(A, a)).length !== 2; i++) await a.waitForTimeout(100);
   check('tableau : sélection supprimée', (await bookOf(A, a)).length === 2);
-  check('ligne d’édition : pas encore publiée', (await a.textContent('#pubState')) === 'Pas encore publiée');
+  check('ligne d’édition : pas encore publiée', (await a.textContent('#pubState')) === 'Pas encore partagée');
 
   // --- publier le carnet : enveloppe v3, scellée par la clé de lecture du code d'invitation, sans aucune phrase ---
   const parts = await a.$$eval('#partList input', (bs) => bs.map((b) => [b.value, b.checked]));
@@ -270,8 +270,8 @@ const VCF = [
   check('première publication : le résumé compte les fiches (« + 2 fiches »), aucune phrase demandée', v1.summary.includes('Carnet de la rédaction + 2 fiches') && !v1.asked && v1.text !== null, v1.summary + ' ' + v1.msg);
   const done1 = await a.textContent('#pubDoneText');
   check('après la publication avec le carnet : le code d’invitation est dans « À transmettre à l’équipe »', done1.includes(invite0), done1);
-  await a.waitForFunction(() => document.getElementById('pubState').textContent.endsWith('rien à publier'));
-  check('ligne d’édition après la publication : rien à publier', /^Version 1 publiée le \d\d\/\d\d · rien à publier$/.test(await a.textContent('#pubState')), await a.textContent('#pubState'));
+  await a.waitForFunction(() => document.getElementById('pubState').textContent.endsWith('rien de nouveau à partager'));
+  check('ligne d’édition après la publication : rien de nouveau à partager', /^Version 1 · partagée le \d\d\/\d\d · rien de nouveau à partager$/.test(await a.textContent('#pubState')), await a.textContent('#pubState'));
   const p1 = payloadOf(v1.text);
   const at1 = Date.parse(p1.publishedAt);
   const opened1 = await openWith(a, p1.carnet, invite0);
@@ -327,18 +327,18 @@ const VCF = [
   check('changer le code d’invitation : nouveau code (même rédaction, même empreinte, autre clé de lecture), message',
     dec1 && dec1.fp === made.fp && dec1.newsroom.id === adminA.newsroom.id && dec1.readKey !== secA.readKey && (await msgOf(a, '#inviteMsg')).startsWith('✓') && kid2 !== kid1, invite1);
   check('changer le code : « Nouveau code valable après la prochaine publication. »', await visible(a, '#invitePending')
-    && (await a.textContent('#invitePending')) === 'Nouveau code valable après la prochaine publication.');
+    && (await a.textContent('#invitePending')) === 'Nouveau code valable après le prochain partage.');
   check('changer le code : la sauvegarde de la clé est à refaire (backupAt effacé, « Clé non sauvegardée »)', !('backupAt' in st2)
     && await a.evaluate(() => !document.getElementById('keyUnsaved').hidden));
   await go(a, 'publication');
-  await a.waitForFunction(() => / · 2 changements à publier$/.test(document.getElementById('pubState').textContent));
-  check('changer le code : compté comme un changement à publier (ligne d’édition, point sur Publication)', await visible(a, '#rubs a[data-rub="publication"] .rub-dot'),
+  await a.waitForFunction(() => / · 2 changements à partager$/.test(document.getElementById('pubState').textContent));
+  check('changer le code : compté comme un changement à partager (ligne d’édition, point sur Publication)', await visible(a, '#rubs a[data-rub="publication"] .rub-dot'),
     await a.textContent('#pubState'));
   const v3 = await publish(A, a, v2.text);
   const done3 = await a.textContent('#pubDoneText');
   check('changer le code : le message « À transmettre à l’équipe » porte le nouveau code', done3.includes(invite1) && !done3.includes(invite0), done3);
-  await a.waitForFunction(() => document.getElementById('pubState').textContent.endsWith('rien à publier'));
-  check('changer le code : après la publication, rien à publier, plus de « Valable après… »', !(await A.store('redactionAdmin')).inviteChanged && !(await visible(a, '#invitePending'))
+  await a.waitForFunction(() => document.getElementById('pubState').textContent.endsWith('rien de nouveau à partager'));
+  check('changer le code : après la publication, rien de nouveau à partager, plus de « Valable après… »', !(await A.store('redactionAdmin')).inviteChanged && !(await visible(a, '#invitePending'))
     && !(await visible(a, '#rubs a[data-rub="publication"] .rub-dot')));
   const p3 = payloadOf(v3.text);
   const at3 = Date.parse(p3.publishedAt);
@@ -415,12 +415,12 @@ const VCF = [
   check('« Je rejoins… » : en attente (dit), mon code d’admin à envoyer, « Récupérer la dernière version… » en secondaire, pas de Publier…', await visible(b, '#joinCode')
     && codeB === `tabulapix-admin:${adminB.myPub}:Adjoint` && (await b.textContent('#myCode')).trim() === codeB && !(await visible(b, '#publishBtn'))
     && await visible(b, '#joinTake') && await b.evaluate(() => document.getElementById('joinTake').classList.contains('secondary') && !document.querySelector('#pubSec .pix-go:not([hidden])')?.checkVisibility())
-    && (await b.textContent('#joinWait')) === 'En attente : un admin doit ajouter votre code, puis publier.' && !(await visible(b, '#configSec')) && !(await visible(b, '#bookSec'))
+    && (await b.textContent('#joinWait')) === 'En attente : un admin doit ajouter votre code, puis partager.' && !(await visible(b, '#configSec')) && !(await visible(b, '#bookSec'))
     && !(await b.evaluate(() => document.getElementById('inviteBlock').checkVisibility({ visibilityProperty: true }) && !document.getElementById('inviteBlock').hidden)), codeB);
   check('« Je rejoins… » : aucune clé de lecture inventée (elle viendra de la reprise)', (await secretsOf(b)).readKey === undefined);
   await openKeys(b);
   check('« Je rejoins… » : Clé et équipe dit que le code d’invitation viendra de la récupération, pas de code ni « Changer »', await visible(b, '#inviteWait')
-    && (await b.textContent('#inviteWait')) === 'Arrive quand vous récupérez le fichier publié.' && !(await visible(b, '#inviteCode')) && !(await visible(b, '#inviteChange'))
+    && (await b.textContent('#inviteWait')) === 'Arrive quand vous récupérez le fichier de la rédaction.' && !(await visible(b, '#inviteCode')) && !(await visible(b, '#inviteChange'))
     && (await b.textContent('#inviteCode')) === '');
   check('adjoint en attente : pas de « Ajouter un admin… », pas de point sur Clé et équipe (clé pas encore sauvegardée)', !(await visible(b, '#addAdminOpen'))
     && !(await visible(b, '#rubs a[data-rub="cle"] .rub-dot')) && !(await visible(b, '#rubs a[data-rub="publication"] .rub-dot')));
@@ -433,8 +433,8 @@ const VCF = [
   await r.evaluate(() => { document.getElementById('adminMsg').textContent = ''; });
   await r.fill('#addAdminCode', codeB);
   await r.click('#addAdminGo');
-  check('ajouter un admin : « ✓ Ajout de Adjoint. Publiez pour qu’il compte. », le champ refermé', (await msgOf(r, '#adminMsg')) === "✓ Ajout de Adjoint. Publiez pour qu'il compte."
-    && (await r.textContent('#adminList')).includes('Adjoint') && (await r.textContent('#adminList')).includes('ajout compté à la prochaine publication') && !(await visible(r, '#addAdminCode')), await r.textContent('#adminList'));
+  check('ajouter un admin : « ✓ Ajout de Adjoint. Publiez pour qu’il compte. », le champ refermé', (await msgOf(r, '#adminMsg')) === "✓ Ajout de Adjoint. Partagez pour qu'il compte."
+    && (await r.textContent('#adminList')).includes('Adjoint') && (await r.textContent('#adminList')).includes('ajout compté au prochain partage') && !(await visible(r, '#addAdminCode')), await r.textContent('#adminList'));
   const fpB = await b.textContent('#keyFp');
   check('ajouter un admin : pas d’empreinte dans la liste (seulement dans « Vérification »)', !(await r.textContent('#adminList')).includes(fpB) && !/empreinte/i.test(await r.textContent('#adminList')));
   const v5 = await publish(R, r, v4.text);
@@ -467,9 +467,9 @@ const VCF = [
     && (await keyIdOf(b)) === p5.carnet.keyId && (await secretsOf(b)).readKey === dec1.readKey && (await bookOf(B, b)).length === 2);
   await go(b, 'publication');
   await b.waitForSelector('#edNormal:not([hidden])');
-  check('« Je rejoins… » : après la reprise, la rédaction est rejointe (nom, Publier…, rien à publier)', !('joining' in tookB) && tookB.newsroom.name === 'Service photo — Exemple'
+  check('« Je rejoins… » : après la reprise, la rédaction est rejointe (nom, Publier…, rien de nouveau à partager)', !('joining' in tookB) && tookB.newsroom.name === 'Service photo — Exemple'
     && (await b.textContent('#nrTitle')) === 'Service photo — Exemple' && await visible(b, '#publishBtn') && !(await visible(b, '#edJoin'))
-    && (await b.textContent('#pubState')).endsWith('rien à publier'), await b.textContent('#pubState'));
+    && (await b.textContent('#pubState')).endsWith('rien de nouveau à partager'), await b.textContent('#pubState'));
   await openKeys(b);
   const decB = await decode(b, await inviteOf(b));
   check('adjoint : son code d’invitation porte l’empreinte de A (clé la plus haute de la chaîne) et la même clé de lecture : le même code que A',
@@ -503,7 +503,7 @@ const VCF = [
     document.getElementById('firstSteps').hidden = true;
     return out;
   });
-  check('premiers pas sans code connu : « Inviter l’équipe » en attente, sans bouton vers un code caché', stepWait.wait === 'après la publication' && !stepWait.button, JSON.stringify(stepWait));
+  check('premiers pas sans code connu : « Inviter l’équipe » en attente, sans bouton vers un code caché', stepWait.wait === 'après le partage' && !stepWait.button, JSON.stringify(stepWait));
   // Sauvegarde notée avant : elle n'a pas la clé de lecture, elle sera à refaire.
   await D.sw.evaluate(() => chrome.storage.local.get('redactionAdmin').then((x) => chrome.storage.local.set({ redactionAdmin: { ...x.redactionAdmin, backupAt: Date.now() } })));
   // Fichier forgé : la vraie clé de A, plus D « endossé » par une clé C de l'attaquant, signé par C. Refusé à la
@@ -571,10 +571,10 @@ const VCF = [
   // --- reprise : un retrait pas encore publié sur ce poste n'est pas perdu ---
   // R (clé de A) retire B sans publier, puis reprend la version 6 publiée par B : le retrait reste et part ensuite.
   const askB = await revoke(r, adminB.myPub);
-  check('retirer un admin : confirmation qui nomme la personne, sans empreinte, et rappelle de changer le code d’invitation', askB === "Retirer Adjoint ? Cette personne ne pourra plus publier après votre prochaine publication. Annulable d'ici là. Changez aussi le code d'invitation.", askB);
+  check('retirer un admin : confirmation qui nomme la personne, sans empreinte, et rappelle de changer le code d’invitation', askB === "Retirer Adjoint ? Au prochain partage, cette personne ne sera plus admin. Annulable d'ici là. Changez aussi le code d'invitation.", askB);
   await waitStorage(R.sw, 'redactionAdmin', (v) => v.keys.find((k) => k.pub === adminB.myPub).revokedAt > 0);
   await r.waitForSelector(`#adminList li[data-pub="${adminB.myPub}"] .adm-unrevoke`);
-  check('retrait pas encore publié : « Annuler le retrait »', (await r.textContent(`#adminList li[data-pub="${adminB.myPub}"]`)).includes('retrait à la prochaine publication'));
+  check('retrait pas encore publié : « Annuler le retrait »', (await r.textContent(`#adminList li[data-pub="${adminB.myPub}"]`)).includes('retrait au prochain partage'));
   await r.click(`#adminList li[data-pub="${adminB.myPub}"] .adm-unrevoke`);
   const back = await waitStorage(R.sw, 'redactionAdmin', (v) => !v.keys.find((k) => k.pub === adminB.myPub).revokedAt);
   check('annuler le retrait : la clé redevient active', !('revoking' in back.keys.find((k) => k.pub === adminB.myPub)) && Boolean(await r.$(`#adminList li[data-pub="${adminB.myPub}"] .adm-revoke`)));
@@ -590,9 +590,9 @@ const VCF = [
   check('reprise : le retrait en attente survit (clé de B toujours retirée chez R)', tookR.keys.find((k) => k.pub === adminB.myPub).revokedAt > 0 && tookR.keys.length === 2, JSON.stringify(tookR.keys));
   const takeMsgR = await msgOf(r, '#takeMsg');
   const bookR7 = await bookOf(R, r);
-  check('reprise : les fiches pas encore publiées sont gardées, et dites', /Fiches du carnet pas encore publiées, gardées : 2\./.test(takeMsgR)
+  check('reprise : les fiches pas encore publiées sont gardées, et dites', /Fiches du carnet pas encore partagées, gardées : 2\./.test(takeMsgR)
     && bookR7.find((x) => x.id === brunoRid).notes === 'Sport, Bretagne, Normandie' && bookR7.find((x) => x.id === brunoRid).rev === 3 && bookR7.some((x) => x.lastName === 'Tanguy'), takeMsgR + ' ' + JSON.stringify(bookR7.map((x) => [x.lastName, x.rev, x.notes])));
-  await r.waitForFunction(() => /changements? à publier/.test(document.getElementById('pubState').textContent));
+  await r.waitForFunction(() => /changements? à partager/.test(document.getElementById('pubState').textContent));
   const v7r = await publish(R, r, v6.text);
   const p7r = payloadOf(v7r.text);
   check('retrait d’un admin : compté et listé au résumé de la publication (« 1 admin retiré : Adjoint »)', v7r.summary.includes('1 admin retiré : Adjoint'), v7r.summary);
@@ -716,8 +716,8 @@ const VCF = [
     && lou2.places.length === 1 && lou2.places[0].city === 'Bordeaux' && typeof lou2.places[0].lat === 'number' && lou2.rev === 5, JSON.stringify(lou2));
   check('ajout rapide : carnet toujours chiffré au repos', !JSON.stringify(await B.sw.evaluate(() => chrome.storage.local.get(null))).includes('Ferrand'));
   // Ligne d'édition et résumé : les fiches changées depuis la version 7.
-  await b.waitForFunction(() => document.getElementById('pubState').textContent.endsWith('2 changements à publier'));
-  check('ligne d’édition : 2 changements à publier (1 fiche ajoutée, 1 modifiée)', /^Version 7 publiée le \d\d\/\d\d · 2 changements à publier$/.test(await b.textContent('#pubState')), await b.textContent('#pubState'));
+  await b.waitForFunction(() => document.getElementById('pubState').textContent.endsWith('2 changements à partager'));
+  check('ligne d’édition : 2 changements à partager (1 fiche ajoutée, 1 modifiée)', /^Version 7 · partagée le \d\d\/\d\d · 2 changements à partager$/.test(await b.textContent('#pubState')), await b.textContent('#pubState'));
   // Publication : la nouvelle fiche et tous les lieux.
   const v8b = await publish(B, b, v7.text);
   check('résumé : « + 1 fiche · 1 modifiée »', v8b.summary.includes('Carnet de la rédaction + 1 fiche · 1 modifiée'), v8b.summary);
@@ -817,7 +817,7 @@ const VCF = [
   await A.sw.evaluate(() => chrome.storage.local.get('redactionAdmin').then((d) => chrome.storage.local.set({ redactionAdmin: { ...d.redactionAdmin, lastPublished: 10 } })));
   await a.click('#takeGo');
   check('reprise d’une version 9 alors que la 10 a été publiée d’ici entre-temps : arrêtée, dite, lastPublished ne recule pas',
-    (await msgOf(a, '#takeMsg')) === 'Ce fichier est plus ancien que la version 10, déjà publiée depuis cet ordinateur.' && (await A.store('redactionAdmin')).lastPublished === 10
+    (await msgOf(a, '#takeMsg')) === 'Ce fichier est plus ancien que la version 10, déjà partagée depuis cet ordinateur.' && (await A.store('redactionAdmin')).lastPublished === 10
     && !(await visible(a, '#takeBox')), await a.textContent('#takeMsg'));
   await A.sw.evaluate(() => chrome.storage.local.get('redactionAdmin').then((d) => chrome.storage.local.set({ redactionAdmin: { ...d.redactionAdmin, lastPublished: 9 } })));
 
@@ -826,8 +826,8 @@ const VCF = [
   await a.evaluate(() => { globalThis.__adminSet = Carnet.adminSet; Carnet.adminSet = async () => { throw new Error('panne simulée des secrets'); }; });
   const v10 = await publish(A, a, v9.text);
   const st10 = await A.store('redactionAdmin');
-  check('publié puis panne de la tenue de compte : « Version 10 publiée, mais… », lastPublished = 10, le fichier écrit',
-    v10.msg === "Version 10 publiée, mais cet ordinateur n'a pas pu tout enregistrer : rechargez la page avant de publier à nouveau." && st10.lastPublished === 10
+  check('publié puis panne de la tenue de compte : « Version 10 partagée, mais… », lastPublished = 10, le fichier écrit',
+    v10.msg === "Version 10 partagée, mais cet ordinateur n'a pas pu tout enregistrer : rechargez la page avant de continuer." && st10.lastPublished === 10
     && await a.evaluate(() => { const w = __calls.filter((c) => c[0] === 'write'); return w.length === 1 && JSON.parse(JSON.parse(w[0][1]).payload).version === 10; })
     && logged.some((l) => l.includes('panne simulée des secrets')), v10.msg);
   await a.evaluate(() => { Carnet.adminSet = globalThis.__adminSet; });

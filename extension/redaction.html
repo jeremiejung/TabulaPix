@@ -20,7 +20,7 @@
   <!-- Rubriques, comme dans un journal : celle qui est ouverte soulignée d'un trait d'encre (aria-current), un point
        discret sur ce qui demande une action ; l'URL garde la rubrique (#publication…) ; flèches gauche et droite -->
   <nav id="rubs" class="adm-rubs" data-i18n-aria="admin.rub.nav" aria-label="Rubriques" hidden>
-    <a href="#publication" data-rub="publication"><span data-i18n="admin.rub.publication">Publication</span><span class="rub-dot" hidden><span class="sr-only" data-i18n="admin.rub.todo">à faire</span></span></a>
+    <a href="#publication" data-rub="publication"><span data-i18n="admin.rub.publication">Partage</span><span class="rub-dot" hidden><span class="sr-only" data-i18n="admin.rub.todo">à faire</span></span></a>
     <a href="#carnet" data-rub="carnet"><span data-i18n="admin.book.title">Carnet de la rédaction</span></a>
     <a href="#configuration" data-rub="configuration"><span data-i18n="admin.config.title">Configuration</span></a>
     <a href="#cle" data-rub="cle"><span data-i18n="admin.rub.cle">Clé et équipe</span><span class="rub-dot" hidden><span class="sr-only" data-i18n="admin.rub.todo">à faire</span></span></a>
@@ -78,7 +78,7 @@
         <!-- Clé de la rédaction absente du carnet (carnet effacé ou remplacé) : la restaurer, ou repartir du fichier publié -->
         <p id="orphanNote" class="status err" hidden></p>
         <div class="adm-choices">
-          <button id="choiceNew" type="button" class="adm-choice"><strong data-i18n="guide.choice.new">Première publication</strong><span class="help small" data-i18n="guide.choice.newHelp"></span></button>
+          <button id="choiceNew" type="button" class="adm-choice"><strong data-i18n="guide.choice.new">Premier partage</strong><span class="help small" data-i18n="guide.choice.newHelp"></span></button>
           <button id="choiceJoin" type="button" class="adm-choice"><strong data-i18n="guide.choice.join">Je deviens admin moi aussi</strong><span class="help small" data-i18n="guide.choice.joinHelp"></span></button>
         </div>
         <!-- Recevoir seulement (iconographe) : ce n'est pas ici, mais dans les Options, ouvertes dans TabulaPix même -->
@@ -102,7 +102,7 @@
             <p id="restoreMsg" class="status err" role="alert"></p>
             <!-- Seul admin, clé perdue sans sauvegarde : nouvelle clé, configuration et fiches reprises du fichier publié
                  avec le code d'invitation -->
-            <p class="adm-restore"><button id="restartBtn" type="button" class="link inline" data-i18n="admin.restart.open">Repartir du fichier publié…</button> <span class="help small" data-i18n="admin.restart.short"></span></p>
+            <p class="adm-restore"><button id="restartBtn" type="button" class="link inline" data-i18n="admin.restart.open">Repartir du fichier de la rédaction…</button> <span class="help small" data-i18n="admin.restart.short"></span></p>
             <form id="restartBox" class="adm-sub pix-box" novalidate hidden>
               <p id="restartInfo" class="adm-sub-title"></p>
               <p class="help small" data-i18n="admin.restart.help"></p>
@@ -161,7 +161,7 @@
            à partager, et l'aperçu de ce que l'équipe verra dans ses Options -->
       <div id="gContent" class="g-screen" data-step="content" hidden>
         <h2 class="g-title" tabindex="-1" data-i18n="guide.content.title">Ce que l'équipe reçoit</h2>
-        <p class="g-lead" data-i18n="guide.content.lead">Cochez ce que vous partagez. Modifiable à chaque publication.</p>
+        <p class="g-lead" data-i18n="guide.content.lead">Cochez ce que vous partagez. Modifiable ensuite.</p>
         <div class="g-split">
           <div class="g-col">
             <div id="gParts" class="g-parts-slot"></div>
@@ -197,16 +197,16 @@
         <input id="gPlace" maxlength="200" autocomplete="off" spellcheck="false" data-i18n-placeholder="admin.place.ph" aria-describedby="gPlaceHelp">
         <p id="gPlaceHelp" class="help small" data-i18n="guide.file.placeHelp"></p>
         <p id="gPubMsg" class="status" role="status"></p>
-        <p id="gElsewhereLine" hidden><button id="gElsewhere" type="button" class="link inline" data-i18n="admin.pub.elsewhere">Publier à un autre emplacement…</button></p>
+        <p id="gElsewhereLine" hidden><button id="gElsewhere" type="button" class="link inline" data-i18n="admin.pub.elsewhere">Partager à un autre emplacement…</button></p>
         <div class="g-nav">
           <button id="gFileBack" type="button" class="secondary g-back" data-i18n="guide.back">Retour</button>
-          <button id="gPublish" class="primary pix-go g-next" type="submit" data-i18n="admin.pub.go">Publier</button>
+          <button id="gPublish" class="primary pix-go g-next" type="submit" data-i18n="admin.pub.go">Partager</button>
         </div>
       </form>
 
       <!-- Équipe : c'est publié ; le message à copier, puis la sauvegarde de la clé, dernière étape conseillée -->
       <div id="gTeam" class="g-screen" data-step="team" hidden>
-        <h2 class="g-title" tabindex="-1" data-i18n="guide.team.title">C'est publié. Envoyez ce message à l'équipe.</h2>
+        <h2 class="g-title" tabindex="-1" data-i18n="guide.team.title">C'est partagé. Envoyez ce message à l'équipe.</h2>
         <p id="gTeamFile" class="adm-state adm-state-todo" data-i18n="admin.done.downloaded" hidden></p>
         <figure class="g-msg">
           <figcaption data-i18n="guide.team.msg">Message pour l'équipe</figcaption>
@@ -244,7 +244,7 @@
       <div id="gWait" class="g-screen" data-step="wait" hidden>
         <h2 class="g-title" tabindex="-1" data-i18n="guide.wait.title">En attente d'ajout</h2>
         <ol class="g-next-list">
-          <li data-i18n="guide.wait.one">L'admin de votre rédaction ajoute votre code, puis publie.</li>
+          <li data-i18n="guide.wait.one">L'admin de votre rédaction ajoute votre code, puis partage.</li>
           <li data-i18n="guide.wait.two">Quand il ou elle vous prévient, choisissez le fichier de la rédaction (dans le dossier partagé).</li>
         </ol>
         <div class="adm-acts"><button id="gTake" type="button" class="secondary" data-i18n="guide.wait.take">Choisir le fichier de la rédaction…</button></div>
@@ -269,7 +269,7 @@
           <div id="edNormal">
             <div class="adm-ed-line">
               <p id="pubState" class="adm-ed-state"></p>
-              <button id="publishBtn" type="button" class="primary pix-go adm-go" data-i18n="admin.pub.open">Publier…</button>
+              <button id="publishBtn" type="button" class="primary pix-go adm-go" data-i18n="admin.pub.open">Partager avec l'équipe…</button>
             </div>
             <form id="publishBox" class="adm-sub pix-box" novalidate hidden>
               <!-- Emplacement inconnu de cet ordinateur (clé restaurée, autre ordinateur) : le fichier existant (vérifié puis
@@ -277,8 +277,8 @@
               <div id="pubManual" hidden>
                 <p class="help" data-i18n="admin.pub.manual"></p>
                 <div class="adm-acts">
-                  <button id="pubPickInPlace" class="secondary" type="button" data-i18n="admin.pub.pickInPlace">Choisir le fichier publié actuellement…</button>
-                  <button id="pubSkipInPlace" class="secondary" type="button" data-i18n="admin.pub.skip">Première publication</button>
+                  <button id="pubPickInPlace" class="secondary" type="button" data-i18n="admin.pub.pickInPlace">Choisir le fichier existant…</button>
+                  <button id="pubSkipInPlace" class="secondary" type="button" data-i18n="admin.pub.skip">Premier fichier</button>
                 </div>
               </div>
               <div id="pubConfirm" hidden>
@@ -289,13 +289,13 @@
                 <p id="pubShared" class="adm-state adm-state-todo" data-i18n="admin.pub.sharedFolder" hidden></p>
               </div>
               <div class="adm-acts">
-                <button id="publishGo" class="primary pix-go" type="submit" data-i18n="admin.pub.go">Publier</button>
+                <button id="publishGo" class="primary pix-go" type="submit" data-i18n="admin.pub.go">Partager</button>
                 <button id="publishCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
               </div>
             </form>
             <p id="pubMsg" class="status" role="status"></p>
             <p id="pubTakeNewerLine" hidden><button id="pubTakeNewer" type="button" class="secondary" data-i18n="admin.pub.takeNewer">Récupérer cette version</button></p>
-            <p id="pubElsewhereLine" hidden><button id="pubElsewhere" type="button" class="link inline" data-i18n="admin.pub.elsewhere">Publier à un autre emplacement…</button></p>
+            <p id="pubElsewhereLine" hidden><button id="pubElsewhere" type="button" class="link inline" data-i18n="admin.pub.elsewhere">Partager à un autre emplacement…</button></p>
             <!-- La version publiée par un autre admin, ou depuis un autre ordinateur : à sa place, sous la ligne d'édition -->
             <p id="takeLine" class="adm-take-line"><button id="takeBtn" type="button" class="link inline" data-i18n="admin.take.open">Récupérer la dernière version…</button></p>
             <!-- Après une publication : le message pour l'équipe (lignes numérotées : Options, code d'invitation, fichier et
@@ -325,12 +325,12 @@
             <p class="help small" data-i18n="admin.admins.mineHelp"></p>
             <p id="joinMsg" class="status" role="status"></p>
             <div class="adm-acts"><button id="joinTake" type="button" class="secondary" data-i18n="admin.take.open">Récupérer la dernière version…</button></div>
-            <p class="adm-restore"><button id="joinNew" type="button" class="link inline" data-i18n="admin.join.new">Ma rédaction ne publie pas encore…</button></p>
+            <p class="adm-restore"><button id="joinNew" type="button" class="link inline" data-i18n="admin.join.new">Ma rédaction ne partage pas encore…</button></p>
             <form id="joinNewBox" class="adm-sub pix-box" novalidate hidden>
               <label for="joinName" class="lbl" data-i18n="admin.create.name">Nom de la rédaction</label>
               <input id="joinName" maxlength="120" autocomplete="off" data-i18n-placeholder="admin.create.namePh">
               <div class="adm-acts">
-                <button id="joinNewGo" class="secondary" type="submit" data-i18n="admin.join.newGo">Publier sous ce nom</button>
+                <button id="joinNewGo" class="secondary" type="submit" data-i18n="admin.join.newGo">Partager sous ce nom</button>
                 <button id="joinNewCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
               </div>
             </form>

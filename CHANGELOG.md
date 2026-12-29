@@ -6,7 +6,7 @@ Versions published on the [Chrome Web Store](https://chromewebstore.google.com/d
 
 ## [Unreleased]
 
-- New optional **newsroom configuration**, off by default (tick it in the settings, “Backup and sharing” section). TabulaPix links to a signed file that your newsroom publishes on a network drive (or imports it by hand, in Brave by default) with an invitation code pasted once, then offers new versions; you choose what to apply (agencies, folders, selections, settings, newsroom photographer address book), and your own changes are kept. The **Newsroom** page, opened with the admin's photographer address book passphrase, lets them create the key, gather the shared address book and publish. The published configuration is signed but not encrypted; only the newsroom address book is. TabulaPix reads the chosen file and sends nothing; no new permission. The file holds no agency login or password.
+- New optional **newsroom configuration**, off by default (tick it in the settings, “Backup and sharing” section). TabulaPix links to a signed file that your newsroom shares on a network drive (or imports it by hand, in Brave by default) with an invitation code pasted once, then offers new versions; you choose what to apply (agencies, folders, selections, settings, newsroom photographer address book), and your own changes are kept. The **Newsroom** page, opened with the admin's photographer address book passphrase, lets them create the key, gather the shared address book and share it with the team. The shared configuration is signed but not encrypted; only the newsroom address book is. TabulaPix reads the chosen file and sends nothing; no new permission. The file holds no agency login or password.
 
 ## 4.0.3 — 25 December 2026 (Chrome Web Store)
 

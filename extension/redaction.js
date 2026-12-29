@@ -248,7 +248,13 @@ function renderEdition(admin) {
     if (k !== null) text += " · " + (k ? tn("admin.ed.pending", k, { n: k }) : t("admin.ed.upToDate"));
     upToDate = k === 0;
   }
-  $("pubState").textContent = text;
+  // Chaque morceau d'un tenant (« 2 changements à partager » ne se coupe pas) ; le texte reste le même.
+  $("pubState").replaceChildren(...text.split(" · ").flatMap((seg, i) => {
+    const span = document.createElement("span");
+    span.className = "adm-ed-seg";
+    span.textContent = seg;
+    return i ? [" · ", span] : [span];
+  }));
   // Rien à publier : « Publier… » reste (republier, par exemple à un autre emplacement), en bouton secondaire.
   $("publishBtn").classList.toggle("primary", !upToDate);
   $("publishBtn").classList.toggle("pix-go", !upToDate);

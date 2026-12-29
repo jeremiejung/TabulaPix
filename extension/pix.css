@@ -288,6 +288,7 @@ body.adm { display: block; height: auto; min-height: 100%;
 .adm-edition h2 { margin: 0 0 6px; font-size: var(--t-h2); line-height: 1.2; font-weight: 800; letter-spacing: -.015em; overflow-wrap: anywhere; text-wrap: balance; }
 .adm-ed-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .adm-ed-state { flex: 1 1 16em; margin: 0; font-size: var(--t-ui); font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.adm-ed-seg { white-space: nowrap; } /* « 2 changements à partager » d'un tenant */
 .adm-ed-line .adm-go { margin-top: 0; }
 #publishBtn.secondary { min-height: 32px; } /* rien à publier : toujours là (republier ailleurs), sans les pixels */
 /* Rien sous la ligne d'édition (Premiers pas cachés) : pas de filet qui ne sépare rien */

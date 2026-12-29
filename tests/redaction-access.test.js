@@ -6,8 +6,8 @@ const [EXT] = process.argv.slice(2);
 
 const ENV = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAAAAAAAAAAAAAAAAAAAAA==' }, cipher: { name: 'AES-GCM', iv: 'AAAAAAAAAAAAAAAA' }, data: 'AAAAAAAAAAAAAAAAAAAAAA==' };
 const ADMIN = { newsroom: { id: 'nr-exemple', name: 'Exemple' }, keys: [], myPub: 'x', lastPublished: 1, lastPublishedAt: 1, bookChanges: { added: 2, changed: 1, removed: 0 } };
-const KEY = 'Votre clé de rédaction sera aussi effacée : sans sauvegarde, vous ne pourrez plus publier.';
-const THREE = KEY + ' 3 fiches de la rédaction pas encore publiées seront perdues.';
+const KEY = 'Votre clé de rédaction sera aussi effacée : sans sauvegarde, vous ne pourrez plus partager la configuration.';
+const THREE = KEY + ' 3 fiches de la rédaction pas encore partagées seront perdues.';
 
 (async () => {
   const { ctx, sw, id } = await launch(EXT);
@@ -64,7 +64,7 @@ const THREE = KEY + ' 3 fiches de la rédaction pas encore publiées seront perd
   const i0 = await importStep();
   check('sans rédaction : import qui remplace, pas d’avertissement', i0.step && !i0.seen, JSON.stringify(i0));
   check('sans rédaction : page du carnet, pas d’avertissement', !(await carnetErase()).seen);
-  check('sans rédaction : « Je publie… », en lien', (await pop.textContent('#redactionAdminOpen')).trim() === 'Je publie la configuration de ma rédaction…'
+  check('sans rédaction : « Je publie… », en lien', (await pop.textContent('#redactionAdminOpen')).trim() === 'Je partage la configuration de ma rédaction…'
     && await pop.evaluate(() => document.getElementById('redactionAdminOpen').classList.contains('link')));
   check('sans rédaction : au menu, le carnet seul', await until(() => menu('open-carnet'), true) && !(await menu('open-redaction-admin')));
 
@@ -79,7 +79,7 @@ const THREE = KEY + ' 3 fiches de la rédaction pas encore publiées seront perd
   check('sans changement en attente : la première phrase seule', warned(none, KEY), JSON.stringify(none));
   await setAdmin({ ...ADMIN, bookChanges: { added: 1, changed: 0, removed: 0 } });
   const one = await erase();
-  check('une seule fiche : au singulier', one.text === KEY + ' Une fiche de la rédaction pas encore publiée sera perdue.', one.text);
+  check('une seule fiche : au singulier', one.text === KEY + ' Une fiche de la rédaction pas encore partagée sera perdue.', one.text);
   // Clé sauvegardée : l'avertissement le dit, avec la date (redactionAdmin.backupAt).
   await setAdmin({ ...ADMIN, bookChanges: { added: 0, changed: 0, removed: 0 }, backupAt: Date.parse('2026-12-20T10:00:00Z') });
   const saved = await erase();

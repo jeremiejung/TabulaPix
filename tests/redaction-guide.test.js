@@ -77,9 +77,9 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
   await at(p, 'welcome');
   check('accueil : une phrase, deux choix, l’illustration (un seul pixel rouge), sans avancement ni rubriques',
     (await p.textContent('#gWelcomeTitle')) === 'Partagez vos agences et vos fiches avec votre équipe.'
-    && (await p.textContent('#choiceNew strong')) === 'Première publication' && (await p.textContent('#choiceJoin strong')) === 'Je deviens admin moi aussi'
-    && (await p.textContent('#choiceNew .help')) === 'Personne ne publie encore pour votre rédaction.'
-    && (await p.textContent('#choiceJoin .help')) === 'Votre rédaction publie déjà : un admin vous ajoute.'
+    && (await p.textContent('#choiceNew strong')) === 'Premier partage' && (await p.textContent('#choiceJoin strong')) === 'Je deviens admin moi aussi'
+    && (await p.textContent('#choiceNew .help')) === 'Personne ne partage encore pour votre rédaction.'
+    && (await p.textContent('#choiceJoin .help')) === 'Votre rédaction partage déjà : un admin vous ajoute.'
     && (await p.textContent('.g-receive')).replace(/\s+/g, ' ').trim() === 'Pour seulement recevoir la configuration : Options'
     && (await prog(p)) === null && !(await visible(p, '#rubs')) && await p.evaluate(() => document.querySelectorAll('#gWelcome svg .g-red').length === 1)
     && await p.evaluate(() => document.getElementById('guide').classList.contains('pix-box')));
@@ -92,7 +92,7 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
     JSON.stringify(await prog(p)));
   check('Rédaction, carnet verrouillé : sa phrase est demandée ici, les champs attendent ; le focus est dans le champ de la phrase',
     await visible(p, '#gUnlockPass') && !(await visible(p, '#nrName')) && !(await visible(p, '#createGo')) && (await focused(p)) === 'gUnlockPass'
-    && (await p.textContent('#gGateText')) === 'Pour publier, TabulaPix range une clé secrète dans votre carnet de photographes. Déverrouillez-le.');
+    && (await p.textContent('#gGateText')) === 'Pour partager, TabulaPix range une clé secrète dans votre carnet de photographes. Déverrouillez-le.');
   await p.keyboard.type(PERSO);
   await p.keyboard.press('Enter');
   await p.waitForSelector('#gNameFields:not([hidden])', { timeout: 30000 });
@@ -168,9 +168,9 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
   await p.click('#gContentGo');
   await at(p, 'file');
   check('Fichier : une phrase (Publier ouvre une fenêtre), « Où se trouve ce dossier (facultatif) », Publier (le seul bouton à pixels)',
-    (await p.textContent('#gFileLead')) === "Publier ouvre une fenêtre : enregistrez le fichier dans un dossier que toute l'équipe peut ouvrir."
+    (await p.textContent('#gFileLead')) === "Partager ouvre une fenêtre : enregistrez le fichier dans un dossier que toute l'équipe peut ouvrir."
     && (await p.textContent('label[for="gPlace"]')) === 'Où se trouve ce dossier (facultatif)' && (await p.textContent('#gPlaceHelp')) === "Écrit dans le message pour l'équipe."
-    && (await p.textContent('#gPublish')) === 'Publier' && (await focused(p)) === 'gPlace'
+    && (await p.textContent('#gPublish')) === 'Partager' && (await focused(p)) === 'gPlace'
     && await p.evaluate(() => [...document.querySelectorAll('.pix-go')].filter((b) => b.checkVisibility()).length === 1));
   await p.keyboard.type('Lecteur P: › Photo › TabulaPix');
   await p.evaluate(() => { __calls.length = 0; });
@@ -187,7 +187,7 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
   check('Publier : l’emplacement gardé pour le message, le guide passe à Équipe', after.teamPlace === 'Lecteur P: › Photo › TabulaPix' && after.guide.step === 'team');
   const team = await p.evaluate(() => ({ title: document.querySelector('#gTeam .g-title').textContent, text: document.getElementById('gTeamText').textContent }));
   const invite = await p.evaluate(() => document.getElementById('inviteCode').textContent.trim());
-  check('Équipe : « C’est publié. Envoyez ce message à l’équipe. », le message avec le code d’invitation et l’emplacement', team.title === "C'est publié. Envoyez ce message à l'équipe."
+  check('Équipe : « C’est publié. Envoyez ce message à l’équipe. », le message avec le code d’invitation et l’emplacement', team.title === "C'est partagé. Envoyez ce message à l'équipe."
     && team.text.includes(invite) && team.text.includes('dans Lecteur P: › Photo › TabulaPix.') && invite.startsWith('TabulaPix-redaction:1:')
     && JSON.stringify(await prog(p)) === JSON.stringify([['Rédaction', 'done'], ['Contenu', 'done'], ['Fichier', 'done'], ['Équipe', 'now']]) && !(await visible(p, '#guideQuit')), JSON.stringify(team));
   await p.click('#gCopy');
@@ -248,7 +248,7 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
   await at(q, 'wait');
   check('En attente d’ajout : ce qui se passe (l’admin ajoute le code et publie ; quand il ou elle prévient, le fichier), « Choisir le fichier de la rédaction… » en secondaire',
     (await q.textContent('#gWait .g-title')) === "En attente d'ajout"
-    && (await q.textContent('#gWait .g-next-list li:first-child')) === "L'admin de votre rédaction ajoute votre code, puis publie."
+    && (await q.textContent('#gWait .g-next-list li:first-child')) === "L'admin de votre rédaction ajoute votre code, puis partage."
     && (await q.textContent('#gWait .g-next-list li:last-child')) === 'Quand il ou elle vous prévient, choisissez le fichier de la rédaction (dans le dossier partagé).'
     && (await q.textContent('#gTake')) === 'Choisir le fichier de la rédaction…' && await q.evaluate(() => document.getElementById('gTake').classList.contains('secondary'))
     && JSON.stringify(await prog(q)) === JSON.stringify([['Votre nom', 'done'], ['Votre code', 'done'], ['Ensuite', 'now']]));
@@ -266,9 +266,9 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
   await q.click('#gTake');
   await q.waitForFunction(() => __calls.some((c) => c[0] === 'pickText'));
   check('Récupérer…, fenêtre annulée : le guide reste à Ensuite', (await screen(q)) === 'wait' && !(await visible(q, '#adminView')));
-  // Chez l'admin : rien à publier (« Publier… » en secondaire), puis le code ajouté (compté), puis une publication.
-  await p.waitForFunction(() => /rien à publier/.test(document.getElementById('pubState').textContent));
-  check('rien à publier : « Publier… » reste, en bouton secondaire (sans pixels)', await p.evaluate(() => { const b = document.getElementById('publishBtn');
+  // Chez l'admin : rien de nouveau à partager (« Publier… » en secondaire), puis le code ajouté (compté), puis une publication.
+  await p.waitForFunction(() => /rien de nouveau à partager/.test(document.getElementById('pubState').textContent));
+  check('rien de nouveau à partager : « Publier… » reste, en bouton secondaire (sans pixels)', await p.evaluate(() => { const b = document.getElementById('publishBtn');
     return b.checkVisibility() && b.classList.contains('secondary') && !b.classList.contains('pix-go'); }));
   await p.click('#rubs a[data-rub="cle"]');
   await p.click('#addAdminOpen');
@@ -277,8 +277,8 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
   await waitStorage(A.sw, 'redactionAdmin', (v) => v.keys.length === 2);
   check('admin ajouté : nom en clair dans la liste', (await p.textContent('#adminList')).includes('Zoé Laurentin'));
   await p.click('#rubs a[data-rub="publication"]');
-  await p.waitForFunction(() => /1 changement à publier/.test(document.getElementById('pubState').textContent));
-  check('admin ajouté : compté comme changement à publier (ligne d’édition, point sur Publication, « Publier… » redevient l’action principale)',
+  await p.waitForFunction(() => /1 changement à partager/.test(document.getElementById('pubState').textContent));
+  check('admin ajouté : compté comme changement à partager (ligne d’édition, point sur Publication, « Publier… » redevient l’action principale)',
     await p.evaluate(() => !document.querySelector('#rubs a[data-rub="publication"] .rub-dot').hidden && document.getElementById('publishBtn').classList.contains('pix-go')));
   await p.evaluate((t) => { __inPlace = t; }, written); // le fichier publié en place (la doublure repart de zéro au rechargement)
   await p.click('#publishBtn');

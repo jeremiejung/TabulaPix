@@ -1,5 +1,5 @@
 // Page admin de la rédaction (redaction.html) : quatre rubriques sous le bandeau (une seule affichée, hash d'URL,
-// flèches), points « à faire » (changements à publier, clé non sauvegardée), « Premiers pas » (quatre lignes cochées au
+// flèches), points « à faire » (changements à partager, clé non sauvegardée), « Premiers pas » (quatre lignes cochées au
 // fil des actions, disparues à la fin), Importer depuis mon carnet (Tout sélectionner) et Importer tout mon carnet,
 // message à l'équipe avec le code d'invitation, aucun mot de cryptographie dans Publication ni dans Carnet ; verrou
 // venu d'ailleurs sans effacer la clé de session ; modification du carnet de la rédaction jamais perdue en silence
@@ -95,7 +95,7 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
   // --- Rubriques ---
   let st = await rubState(p);
   check('rubriques : quatre liens sous le bandeau, Publication ouverte par défaut (aria-current, #publication), une seule section affichée',
-    JSON.stringify(st.links) === JSON.stringify(['Publication', 'Carnet de la rédaction', 'Configuration', 'Clé et équipe']) && JSON.stringify(st.current) === '["publication"]'
+    JSON.stringify(st.links) === JSON.stringify(['Partage', 'Carnet de la rédaction', 'Configuration', 'Clé et équipe']) && JSON.stringify(st.current) === '["publication"]'
     && JSON.stringify(st.shown) === '["publication"]' && st.hash === '#publication', JSON.stringify(st));
   check('rubriques : juste sous le bandeau', await p.evaluate(() => document.querySelector('header.mast').nextElementSibling.id === 'rubs'));
   check('rubrique ouverte soulignée d’un trait d’encre', await p.evaluate(() => {
@@ -107,9 +107,9 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
   let s = await steps(p);
   check('premiers pas : quatre lignes (Créer la clé · Publier · Inviter l’équipe · Sauvegarder la clé), la clé cochée', s && s.length === 4 && JSON.stringify(s.map((x) => x[0])) === '["key","publish","invite","backup"]'
     && s[0][1] && s.slice(1).every((x) => !x[1]) && (await p.textContent('#stepsTitle')) === 'Premiers pas'
-    && JSON.stringify(await p.$$eval('#stepList .adm-step-label', (ls) => ls.map((l) => l.textContent))) === JSON.stringify(['Créer la clé', 'Publier', "Inviter l'équipe", 'Sauvegarder la clé']), JSON.stringify(s));
+    && JSON.stringify(await p.$$eval('#stepList .adm-step-label', (ls) => ls.map((l) => l.textContent))) === JSON.stringify(['Créer la clé', 'Partager', "Inviter l'équipe", 'Sauvegarder la clé']), JSON.stringify(s));
   check('premiers pas : « Publier » sans action (le bouton Publier… est juste au-dessus), « Inviter l’équipe » dit « après la publication », sans fausse ellipse',
-    s[1][2] === '' && s[3][2] === 'Sauvegarder…' && (await p.textContent('#stepList li[data-step="invite"] .adm-step-wait')) === 'après la publication'
+    s[1][2] === '' && s[3][2] === 'Sauvegarder…' && (await p.textContent('#stepList li[data-step="invite"] .adm-step-wait')) === 'après le partage'
     && !(await p.$('#stepList li[data-step="invite"] .adm-step-go')));
   check('pas de message « Clé de la rédaction créée » : la liste dit où on en est', (await p.textContent('#pubMsg')) === '');
   check('premiers pas : l’action principale de la page reste Publier… (une seule pix-go)', await p.evaluate(() => [...document.querySelectorAll('.pix-go')].filter((b) => b.checkVisibility()).length === 1));
@@ -226,10 +226,10 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
   const invite = await p.evaluate(() => document.getElementById('inviteCode').textContent.trim());
   const done = await p.textContent('#pubDoneText');
   check('après la publication : « À transmettre à l’équipe » contient le code d’invitation', invite.startsWith('TabulaPix-redaction:1:') && done.includes(invite), done);
-  await p.waitForFunction(() => document.getElementById('pubState').textContent.endsWith('rien à publier'));
+  await p.waitForFunction(() => document.getElementById('pubState').textContent.endsWith('rien de nouveau à partager'));
   d = await dots(p);
   s = await steps(p);
-  check('après la publication : plus de point sur Publication (rien à publier), « Publier » coché ; « Inviter l’équipe » sans action en double (Copier le message est juste au-dessus)',
+  check('après la publication : plus de point sur Publication (rien de nouveau à partager), « Publier » coché ; « Inviter l’équipe » sans action en double (Copier le message est juste au-dessus)',
     !d.publication && d.cle && s && s[1][1] && !s[2][1] && s[2][2] === '' && !(await p.$('#stepList li[data-step="invite"] .adm-step-wait')), JSON.stringify({ d, s }));
   // Emplacement pour l'équipe, demandé une fois : le message le reprend.
   await p.fill('#placeAskIn', 'Lecteur P: › Photo › TabulaPix');
@@ -251,7 +251,7 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
   // Configuration changée dans la fenêtre : le point revient.
   await sw.evaluate(() => chrome.storage.local.set({ customAgencies: [{ id: 'custom-dddd', name: 'Photothèque D', url: 'https://photos-d.example.org/s?q={q}' }] }));
   await p.waitForFunction(() => !document.querySelector('#rubs a[data-rub="publication"] .rub-dot').hidden, null, { timeout: 10000 });
-  check('changement à publier : le point revient sur Publication', (await dots(p)).publication && /changements? à publier$/.test(await p.textContent('#pubState')), await p.textContent('#pubState'));
+  check('changement à partager : le point revient sur Publication', (await dots(p)).publication && /changements? à partager$/.test(await p.textContent('#pubState')), await p.textContent('#pubState'));
 
   // --- Sauvegarder la clé depuis les premiers pas : tout est fait, la liste disparaît ---
   await p.click('#stepList li[data-step="backup"] .adm-step-go');

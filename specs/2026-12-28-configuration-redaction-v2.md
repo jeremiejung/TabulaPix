@@ -2,6 +2,8 @@
 
 Branche : `claude/config-redaction`. Ce document complète `specs/2026-12-28-configuration-redaction.md` et remplace ses passages sur la phrase d'admin, la phrase de lecture et la confirmation de l'empreinte. Rien n'est encore publié : aucune migration n'est nécessaire.
 
+Vocabulaire : partager, pas publier. Dans l'interface, la rubrique « Publication » s'appelle « Partage » et le bouton « Partager avec l'équipe… » ; les noms internes (lastPublished, #publication…) ne changent pas.
+
 ## Intention
 
 Après les premiers essais de Jérémie, tout fonctionne, mais l'admin d'une rédaction qui découvre l'outil s'y perd. Les principales difficultés :

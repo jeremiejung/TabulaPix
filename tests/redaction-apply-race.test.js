@@ -163,7 +163,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await p.click('#factoryBtn'); await p.waitForSelector('#factoryConfirm:not([hidden])');
   const withAdmin = await p.textContent('#factoryConfirm');
   check('configuration d’usine : ordinateur d’admin → « Votre clé de rédaction sera aussi effacée : sans sauvegarde… » et « Sauvegarder la clé d’abord »',
-    withAdmin.includes('Votre clé de rédaction sera aussi effacée : sans sauvegarde, vous ne pourrez plus publier.') && withAdmin.includes("Sauvegarder la clé d'abord") && !noAdmin.includes('clé de rédaction'), withAdmin);
+    withAdmin.includes('Votre clé de rédaction sera aussi effacée : sans sauvegarde, vous ne pourrez plus partager la configuration.') && withAdmin.includes("Sauvegarder la clé d'abord") && !noAdmin.includes('clé de rédaction'), withAdmin);
   await p.click('#factoryCancel');
   await p.close();
 
