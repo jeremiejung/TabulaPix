@@ -399,7 +399,7 @@ body.adm { display: block; height: auto; min-height: 100%;
 .g-nav .g-back { padding: 0 16px; }
 .g-quit { margin: 14px 0 0; font-size: var(--t-meta); color: var(--muted); }
 /* Accueil : l'illustration au trait (encre, coins en pixels, un seul pixel rouge), la phrase, deux choix côte à côte */
-.g-art { display: block; width: 240px; max-width: 100%; height: auto; margin: 6px 0 20px; }
+.g-art { display: block; width: 180px; max-width: 100%; height: auto; margin: 6px 0 22px; } /* le dessin commence au bord du texte */
 .g-ink { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: miter; }
 .g-dash { stroke: var(--muted); stroke-dasharray: 2 3; }
 .g-red { fill: var(--pix); }
