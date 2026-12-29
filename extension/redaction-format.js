@@ -150,7 +150,9 @@ async function redactionVerify(file, trust) {
   // toute entrée endossée par une clé déjà de confiance avec un endossement valide (un poste qui a manqué des
   // versions suit ainsi le relais). Une entrée sans endossement valide n'ajoute rien.
   // Code d'invitation (aucune clé connue, pinFp) : la seule clé de départ est celle du fichier dont l'empreinte est
-  // celle du code ; sa chaîne d'endossements s'ajoute ensuite comme d'habitude.
+  // celle du code ; sa chaîne d'endossements s'ajoute ensuite comme d'habitude, vers le bas seulement : un
+  // endossement est signé par la clé du dessus, n'importe qui peut donc en fabriquer un « au-dessus » de la clé du
+  // code (remonter ferait accepter un fichier forgé qui contient seulement la clé publique du code).
   let trusted;
   if (trust === null || trust === undefined) {
     trusted = new Set(entries.map((k) => k.pub));
@@ -194,6 +196,12 @@ async function redactionVerify(file, trust) {
 }
 
 // --- Code d'invitation et carnet de la rédaction (enveloppe v3) ---
+
+// Clé de lecture en base64url (secrets d'admin, clé collée gardée en session) → 32 octets, ou null.
+function redactionReadKeyFrom(text) {
+  if (typeof text !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(text)) return null;
+  try { const k = fromB64url(text); return k.length === 32 ? k : null; } catch (_) { return null; }
+}
 
 // Clé de lecture du carnet de la rédaction : 32 octets aléatoires (AES-256), sans dérivation.
 function redactionNewReadKey() {

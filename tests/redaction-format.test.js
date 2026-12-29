@@ -161,6 +161,13 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
     out.pinSelfRevoked = (await redactionVerify(fSelf, pin(out.fpA))).reason;
     // pinFp ignoré quand des clés sont déjà connues
     out.pinIgnored = (await redactionVerify(fB, { ...trustA(0), pinFp: await redactionFingerprint(B.pub) })).reason;
+    // fichier forgé : la clé publique du code (B) « endossée » par une clé quelconque (C) qui signe ; jamais accepté
+    const eBbyCpin = await redactionEndorse(B.pub, 'Adjoint', C.priv, C.pub);
+    const fForgedUp = await redactionSign(base([eBbyCpin, { pub: C.pub, label: 'Sans lien', addedAt: 1 }], { version: 3 }), C.priv, C.pub);
+    out.pinForgedUp = (await redactionVerify(fForgedUp, pin(await redactionFingerprint(B.pub)))).reason;
+    // clé de lecture en base64url → octets (aide partagée)
+    const rkText = toB64url(new Uint8Array(32).fill(7));
+    out.rkFrom = [redactionReadKeyFrom(rkText)?.length, redactionReadKeyFrom('court'), redactionReadKeyFrom(undefined), redactionReadKeyFrom(rkText + 'A')];
     return out;
   });
 
@@ -203,6 +210,8 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
     check('épinglage : relais endossé par la clé du code', r.pinRelay.every(Boolean), JSON.stringify(r.pinRelay));
     check('épinglage : clé du code absente ou révoquée → unknown-key', r.pinAbsent === 'unknown-key' && r.pinSelfRevoked === 'unknown-key', JSON.stringify([r.pinAbsent, r.pinSelfRevoked]));
     check('épinglage : ignoré quand des clés sont connues', r.pinIgnored === 'unknown-key', r.pinIgnored);
+    check('épinglage : clé du code « endossée » par une clé sans lien → unknown-key', r.pinForgedUp === 'unknown-key', r.pinForgedUp);
+    check('redactionReadKeyFrom : 32 octets, sinon null', r.rkFrom[0] === 32 && r.rkFrom.slice(1).every((x) => x === null), JSON.stringify(r.rkFrom));
   }
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();

@@ -400,15 +400,11 @@ const Carnet = (() => {
   // Clé de lecture collée sans carnet ouvert : { newsroomId, keyId, keyRaw (base64url) } dans chrome.storage.session
   // (mémoire de Chrome, jamais sur le disque). Passée dans meta.redaction à la première application réussie.
   const REDACTION_SESSION_KEY = "redactionReadKey";
-  // Clé de lecture en base64url → 32 octets, ou null.
-  const readKeyOf = (text) => {
-    if (typeof text !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(text)) return null;
-    try { const k = fromB64url(text); return k.length === 32 ? k : null; } catch { return null; }
-  };
-  // Secrets d'admin : forme vérifiée avant d'écrire (clé privée en base64, clé de lecture en base64url, carnet).
+  // Secrets d'admin : forme vérifiée avant d'écrire (clé privée en base64, clé de lecture en base64url — absente chez
+  // un adjoint qui ne l'a pas encore apprise —, carnet).
   function cleanAdmin(a) {
     if (!a || typeof a !== "object" || Array.isArray(a)) throw new Error("bad-admin");
-    if (typeof a.priv !== "string" || !a.priv || !readKeyOf(a.readKey)) throw new Error("bad-admin");
+    if (typeof a.priv !== "string" || !a.priv || (a.readKey !== undefined && !redactionReadKeyFrom(a.readKey))) throw new Error("bad-admin");
     if (!a.book || typeof a.book !== "object" || !Array.isArray(a.book.people)) throw new Error("bad-admin");
     if (a.bookPublished !== undefined && (!a.bookPublished || typeof a.bookPublished !== "object")) throw new Error("bad-admin");
     return JSON.parse(JSON.stringify(a)); // copie : rien de la page appelante n'est gardé par référence
@@ -747,7 +743,7 @@ const Carnet = (() => {
         const kept = meta && meta.redaction;
         let st = null;
         try { st = (await chrome.storage.session.get(REDACTION_SESSION_KEY))[REDACTION_SESSION_KEY]; } catch { st = null; }
-        candidates = [kept, st].filter((x) => x && typeof x === "object" && x.newsroomId === newsroomId).map((x) => readKeyOf(x.keyRaw)).filter(Boolean);
+        candidates = [kept, st].filter((x) => x && typeof x === "object" && x.newsroomId === newsroomId).map((x) => redactionReadKeyFrom(x.keyRaw)).filter(Boolean);
       }
       if (!candidates.length) return { ok: false, reason: "need-code" };
       let key = null;

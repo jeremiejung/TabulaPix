@@ -44,6 +44,14 @@ const BOOK_NAMES = ['Quillevere', 'Vasseur'];
   check('adminSet/adminGet aller-retour', JSON.stringify(got) === JSON.stringify(ADMIN), JSON.stringify(got));
   check('adminGet rend une copie (la modifier ne change rien)', await ev(async () => { const a = await Carnet.adminGet(); a.book.people.length = 0; return (await Carnet.adminGet()).book.people.length === 2; }));
   check('adminSet : forme refusée (sans clé privée)', (await errOf(() => Carnet.adminSet({ readKey: 'x', book: { people: [] } }))) === 'bad-admin');
+  check('adminSet : clé de lecture abîmée refusée', (await errOf(() => Carnet.adminSet({ priv: 'x'.repeat(64), readKey: 'court', book: { people: [] } }))) === 'bad-admin');
+  check('adminSet : sans clé de lecture (adjoint qui ne l’a pas apprise) accepté, puis la vraie remise', await ev(async (a) => {
+    const { readKey: _r, ...noRead } = a;
+    await Carnet.adminSet(noRead);
+    const mid = await Carnet.adminGet();
+    await Carnet.adminSet(a);
+    return mid.readKey === undefined && (await Carnet.adminGet()).readKey === a.readKey;
+  }, ADMIN));
   check('les fiches personnelles ne changent pas', JSON.stringify((await ev(() => Carnet.list())).map((x) => x.lastName)) === '["Laurentin"]');
   check('l’enveloppe enregistrée porte la marque (export à re-sceller)', (await local()).carnet.redaction === true);
 
