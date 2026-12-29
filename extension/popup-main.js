@@ -199,6 +199,8 @@ if (location.hash === "#import") {
     flash(t("backup.chooseFile"), backupMsg, "ok");
   });
 }
+// Ouvert depuis la page Rédaction (carnet de photographes à activer) : directement aux Options.
+if (location.hash === "#settings") langReady.then(showSettings);
 
 // Réouverture après un repérage : on revient directement à l'étape « vérifier ».
 chrome.storage.session.get([AGENCY_DRAFT_KEY, PICK_RESULT_KEY]).then((data) => {

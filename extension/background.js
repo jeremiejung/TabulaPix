@@ -195,13 +195,14 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (CARNET_ON_KEY in changes || LANG_KEY in changes) syncCarnetMenu();
   clearCarnetSession(changes);
 });
-// Fermer le dernier onglet du carnet le verrouille : la clé de session part. Un rechargement ne ferme pas
-// l'onglet (pas de onRemoved) : il rouvre le carnet sans la phrase, dans le délai.
+// Fermer le dernier onglet du carnet le verrouille : la clé de session part. La page Rédaction compte comme un onglet
+// du carnet (elle l'ouvre pour administrer). Un rechargement ne ferme pas l'onglet (pas de onRemoved) : il rouvre le
+// carnet sans la phrase, dans le délai.
 chrome.tabs.onRemoved.addListener(async (closedId) => {
-  const url = chrome.runtime.getURL("carnet.html");
+  const urls = ["carnet.html", "redaction.html"].map((page) => chrome.runtime.getURL(page));
   const tabs = await chrome.tabs.query({}).catch(() => null);
   if (!tabs) return;
-  const open = tabs.some((tab) => tab.id !== closedId && [tab.url, tab.pendingUrl].some((u) => typeof u === "string" && u.startsWith(url)));
+  const open = tabs.some((tab) => tab.id !== closedId && [tab.url, tab.pendingUrl].some((u) => typeof u === "string" && urls.some((url) => u.startsWith(url))));
   if (!open) chrome.storage.session.remove("carnetSessionKey").catch(() => {});
 });
 if (chrome.contextMenus) chrome.contextMenus.onClicked.addListener((info) => {

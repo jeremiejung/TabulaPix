@@ -1,58 +1,68 @@
 /* ---------- Page Rédaction (côté admin) ----------
    Ouverte par « Je publie la configuration de ma rédaction… » (Options, case « Configuration de la rédaction » cochée).
    Case décochée : la page ne propose rien et ne lit aucun fichier.
-   redactionAdmin : { newsroom: { id, name }, keys: [{ pub, label, addedAt, … }] (chaîne de redaction-format.js ; une
-     clé ajoutée ici porte pending: true jusqu'à la publication qui l'endosse ; une clé retirée garde son entrée avec
-     revokedAt), myPub, privSealed (sealCarnet({ priv: base64 pkcs8 }, phrase d'admin)), lastPublished (dernière
-     version publiée depuis ce poste, 0 sinon), lastPublishedAt, carnetSealed? (carnet de la rédaction, voir plus bas),
-     readSalt? (sel de la phrase de lecture, en clair comme dans le fichier publié : dit seulement qu'elle est choisie),
-     joining? (clé créée par « Je rejoins une rédaction qui publie déjà » : rien à publier avant une reprise),
-     backupAt? (sauvegarde de la clé téléchargée, ou clé restaurée : sinon « Clé non sauvegardée » reste affiché),
-     publishedConfig? (parties de la configuration de la dernière version publiée ou reprise : { settings, agencies, … },
-     pour compter les changements à publier), bookChanges? ({ added, changed, removed } : fiches changées depuis, un
-     compte seulement, pour la ligne d'édition carnet fermé) }. Une clé retirée pas encore publiée porte aussi revoking.
-   Carnet de la rédaction : carnetSealed = enveloppe du carnet (AES-GCM, clé tirée de la phrase d'admin par Argon2id),
-     contenu { people: [{ id (rid stable), rev (monte à chaque modification), created, modified, from (provenance),
-     …champs de Carnet.normalize }], read?: { salt, kdf, keyRaw } (clé tirée de la phrase de lecture), dismissed?:
-     ["ridA\nridB"] (paires écartées des doublons), published?: { rid: rev } (fiches de la dernière version publiée ou
-     reprise) }. Ouvert par la phrase d'admin le temps de la visite (book), jamais en
-     clair dans le stockage. Publié chiffré par la clé de lecture, même sel tant que la phrase ne change pas (les postes
-     gardent la clé) : payload.carnet = { people: [{ id, rev, created, modified, …champs }] } (sans la provenance).
+   Un seul secret : la phrase du carnet personnel. La clé de la rédaction et son carnet sont rangés dans les métadonnées
+   chiffrées du carnet (Carnet.adminGet/adminSet : meta.admin = { pub, priv (pkcs8 en base64), readKey (32 octets en
+   base64url), prevReadKey? (clé de lecture d'avant « Changer le code d'invitation », jusqu'à la publication suivante),
+   book: { people, dismissed? }, bookPublished? ({ rid: rev } des fiches de la dernière version publiée ou reprise) }).
+   Carnet de photographes désactivé ou pas encore créé : la page le dit et mène aux Options ou au carnet. Carnet
+   verrouillé : une seule boîte, la phrase du carnet (Carnet.unlock) ouvre toute la page ; « Verrouiller » (bandeau)
+   verrouille le carnet, donc la page. Carnet verrouillé ailleurs (autre onglet, délai) : la page revient à la boîte ;
+   ce qui était en cours n'est pas écrit (toute écriture passe par le carnet ouvert, qui refuse alors).
+   redactionAdmin (chrome.storage.local, rien de secret) : { newsroom: { id, name }, keys: [{ pub, label, addedAt, … }]
+     (chaîne de redaction-format.js ; une clé ajoutée ici porte pending: true jusqu'à la publication qui l'endosse ; une
+     clé retirée garde son entrée avec revokedAt), myPub, lastPublished (dernière version publiée depuis ce poste, 0
+     sinon), lastPublishedAt, inviteKeyId (keyId de la clé de lecture du code d'invitation en cours), joining? (clé créée
+     par « Je rejoins une rédaction qui publie déjà » : rien à publier avant une reprise), backupAt? (sauvegarde de la clé
+     téléchargée, ou clé restaurée : sinon « Clé non sauvegardée » reste affiché), publishedConfig? (parties de la
+     configuration de la dernière version publiée ou reprise, pour compter les changements à publier), bookChanges?
+     ({ added, changed, removed } : un compte seulement) }. Une clé retirée pas encore publiée porte aussi revoking.
+     La clé n'est « présente » que si meta.admin.pub vaut myPub ; sinon (carnet effacé ou remplacé) la page propose de
+     la restaurer ou de repartir du fichier publié.
+   Carnet de la rédaction : { people: [{ id (rid stable), rev (monte à chaque modification), revAt? (date de la
+     publication qui a apporté cette rev), created, modified, from (provenance), …champs de Carnet.normalize }],
+     dismissed?: ["ridA\nridB"] (paires écartées des doublons) }. Publié dans l'enveloppe v3 (redactionSealBook, clé de
+     lecture du code d'invitation) : payload.carnet = { people: [{ id, rev, revAt, created, modified, …champs }] } (sans
+     la provenance). À chaque publication, une fiche dont la rev a changé depuis la précédente reçoit revAt = publishedAt.
+   Code d'invitation : redactionInviteEncode({ newsroom, fp: empreinte de ma clé, readKey }), affiché dans « Clé et
+     admins » ; « Changer le code d'invitation » tire une nouvelle clé de lecture, utilisée à la publication suivante.
    Mon code d'admin : « tabulapix-admin:<clé publique>:<libellé encodé> », collé chez un autre admin (Ajouter un admin).
    Reprendre depuis le fichier publié : la clé de ce poste doit être dans la chaîne du fichier ; reprend la rédaction,
-     la chaîne de clés, la version, et le carnet (rid et rev compris) avec la phrase de lecture ; ce que ce poste n'a
-     pas encore publié (clés ajoutées ou retirées, fiches du carnet : takenKeys, takenBook) est gardé.
-   Phrase d'admin : demandée une fois par visite, gardée en mémoire de la page seulement (adminPass, jamais sur le disque
-   ni dans chrome.storage) tant que l'onglet reste ouvert ; « Verrouiller » l'oublie. Le carnet de la rédaction s'ouvre
-   avec elle, et Publier… comme la reprise s'en servent sans la redemander.
+     la chaîne de clés, la version, et le carnet (rid, rev et revAt compris), ouvert avec la clé de lecture du carnet
+     personnel, sinon avec le code d'invitation demandé ; ce que ce poste n'a pas encore publié (clés ajoutées ou
+     retirées, fiches du carnet : takenKeys, takenBook) est gardé.
+   Repartir du fichier publié (seul admin, clé perdue sans sauvegarde) : nouvelle clé et nouvelle clé de lecture ; la
+     rédaction, la version, la configuration et les fiches sont lues dans le fichier avec le code d'invitation, sans
+     confiance de signature. Chaque poste devra se relier avec le nouveau code.
    La clé privée n'existe en clair qu'en mémoire, le temps de signer. Sauvegarde de clé : tabulapix-cle-redaction.json
-   = { kind: "tabulapix-redaction-key", newsroom, pub, privSealed }, téléchargée (jamais par saveAs, qui retiendrait le
-   fichier comme celui de la publication).
+   = { kind: "tabulapix-redaction-key", v: 2, newsroom, pub, sealed } où sealed = sealCarnet({ priv, readKey }, phrase
+   choisie pour ce fichier), téléchargée (jamais par saveAs, qui retiendrait le fichier comme celui de la publication).
    Publier… : relit le fichier en place (RedactionFile.readWritten) ; une version plus récente que lastPublished arrête
    tout. Sans accès direct au lecteur (pas de showOpenFilePicker), l'admin choisit à la main le fichier publié
    actuellement pour cette vérification, ou passe l'étape (première publication). Il en va de même avec l'API quand
    l'emplacement est inconnu : le fichier choisi (pickWrite) devient le fichier publié ; le sélecteur d'enregistrement
    (pickSave, qui vide un fichier existant) ne sert qu'après « Première publication ». Puis le résumé des changements
-   (redactionCountText contre la configuration en place) et la phrase d'admin. À la confirmation, dans le geste du clic
-   et avant le calcul de la clé : l'emplacement la première fois (pickSave), sinon l'autorisation d'écrire (askWrite) ;
-   ensuite clé déchiffrée, fichier en place relu une seconde fois, version = max(lastPublished, en place) + 1,
-   signature, puis write (téléchargement par saveAs sans showSaveFilePicker). Le payload ne porte que la configuration
-   des parties cochées (buildConfigExport, jamais la dernière recherche ni le carnet personnel). */
+   (redactionCountText contre la configuration en place). À la confirmation, dans le geste du clic : l'emplacement la
+   première fois (pickSave), sinon l'autorisation d'écrire (askWrite) ; ensuite clé lue dans le carnet, fichier en place
+   relu une seconde fois, version = max(lastPublished, en place) + 1, signature, puis write (téléchargement par saveAs
+   sans showSaveFilePicker). Le payload ne porte que la configuration des parties cochées (buildConfigExport, jamais la
+   dernière recherche ni le carnet personnel). */
 const REDACTION_ADMIN_KEY = "redactionAdmin", REDACTION_ENABLED_KEY = "redactionEnabled";
 const REDACTION_KEY_KIND = "tabulapix-redaction-key", REDACTION_KEY_FILE = "tabulapix-cle-redaction.json";
 const REDACTION_FILE_NAME = "tabulapix-redaction.tabulapix";
 const $ = (id) => document.getElementById(id);
 let adminBusy = false;
 let adminPending = null; // Publier… ouvert : { config, parts, manual, inPlace (une fois le résumé affiché ; first : emplacement à choisir par pickSave) }
-let restoreFile = null; // sauvegarde de clé choisie, en attente de la phrase
-let adminPass = null; // phrase d'admin de la visite (mémoire de la page seulement)
+let restoreFile = null; // sauvegarde de clé choisie, en attente de sa phrase
 let justCreated = false; // clé créée dans cette visite : « Clé et admins » ouvert tant qu'elle n'est pas sauvegardée
 let lastConfig = null; // configuration de ce TabulaPix, lue par renderParts (comptes de la ligne d'édition)
 let conflictText = null; // fichier en place plus récent, lu par Publier… : « Reprendre cette version… » le reprend
+let pageMode = null; // vue affichée : off, carnetOff, carnetNew, locked, create, admin
 
 const adminGet = async () => (await chrome.storage.local.get(REDACTION_ADMIN_KEY))[REDACTION_ADMIN_KEY] || null;
-// Écritures de redactionAdmin depuis cette page : l'une après l'autre (carnet enregistré à chaque modification,
-// publication, clés, reprise), chacune à partir de l'état enregistré. fn(état) rend le nouvel état, ou null (rien).
+// Écritures de redactionAdmin et des secrets depuis cette page : l'une après l'autre (carnet enregistré à chaque
+// modification, publication, clés, reprise), chacune à partir de l'état enregistré. fn(état) rend le nouvel état, ou
+// null (rien).
 let adminChain = Promise.resolve();
 function adminQueue(fn) {
   const run = adminChain.then(fn);
@@ -66,43 +76,81 @@ const adminUpdate = (fn) => adminQueue(async () => {
   if (next) await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: next });
   return next;
 });
+// Secrets de la clé de ce poste (meta.admin du carnet) : null si le carnet n'a pas la clé de redactionAdmin.
+// Carnet verrouillé : Error("locked").
+async function secretsOf(admin) {
+  const sec = await Carnet.adminGet();
+  return sec && admin && sec.pub === admin.myPub ? sec : null;
+}
 const adminSay = (el, text, kind) => showStatus(el, text, kind);
 const adminLongDate = (v) => {
   const d = new Date(v);
   return isNaN(d) ? "" : d.toLocaleDateString(LANG === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "long" });
 };
+// Erreur qui vient du carnet verrouillé (ou changé, effacé) pendant le travail : rien n'a été écrit par lui.
+const lockedError = (e) => Boolean(e) && ["locked", "stale", "erased"].includes(e.message);
 
 // Un clic à la fois : les boutons de la page sont désactivés pendant le travail. Une exception est notée dans la console
-// et dite sans détail (message propre à chaque écran).
+// et dite sans détail (message propre à chaque écran) ; le carnet verrouillé en cours de route ramène à la boîte.
 async function adminRun(msgEl, failKey, task) {
   if (adminBusy) return;
   adminBusy = true;
   const buttons = [...document.querySelectorAll("main button")];
   buttons.forEach((b) => { b.disabled = true; });
-  try { await task(); } catch (e) { console.error("Page Rédaction :", e); adminSay(msgEl, t(failKey), "err"); }
-  finally { adminBusy = false; buttons.forEach((b) => { b.disabled = false; }); }
+  try { await task(); } catch (e) {
+    if (lockedError(e)) onCarnetLocked(t("admin.lock.midway"));
+    else { console.error("Page Rédaction :", e); adminSay(msgEl, t(failKey), "err"); }
+  } finally { adminBusy = false; buttons.forEach((b) => { b.disabled = false; }); }
 }
 
 /* ---------- Affichage ---------- */
+// La vue : case décochée, carnet désactivé ou pas créé, carnet verrouillé, pas de clé (choix, restauration, repartir),
+// ou l'administration.
 async function render() {
-  const d = await chrome.storage.local.get([REDACTION_ENABLED_KEY, REDACTION_ADMIN_KEY]);
-  const on = d[REDACTION_ENABLED_KEY] === true, admin = d[REDACTION_ADMIN_KEY] || null;
-  $("offView").hidden = on;
-  $("createView").hidden = !on || Boolean(admin);
-  $("adminView").hidden = !on || !admin;
-  if (!on || !admin) { closePublish(); closeTake(); if (!admin) forgetPass(); renderLock(); return; }
+  const d = await chrome.storage.local.get([REDACTION_ENABLED_KEY, REDACTION_ADMIN_KEY, CARNET_ON_KEY]);
+  const admin = d[REDACTION_ADMIN_KEY] || null;
+  let mode, sec = null;
+  if (d[REDACTION_ENABLED_KEY] !== true) mode = "off";
+  else if (d[CARNET_ON_KEY] !== true) mode = "carnetOff";
+  else if (!(await Carnet.exists())) mode = "carnetNew";
+  else if (!Carnet.isUnlocked()) mode = "locked";
+  else {
+    try { sec = await secretsOf(admin); mode = sec ? "admin" : "create"; } catch (e) { if (!lockedError(e)) throw e; mode = "locked"; }
+  }
+  pageMode = mode;
+  $("offView").hidden = mode !== "off";
+  $("carnetOffView").hidden = mode !== "carnetOff" && mode !== "carnetNew";
+  $("lockView").hidden = mode !== "locked";
+  $("createView").hidden = mode !== "create";
+  $("adminView").hidden = mode !== "admin";
+  renderLock();
+  if (mode !== "admin") { closePublish(); closeTake(); closeBook(); closeBackup(); closeInviteChange(); $("inviteCode").textContent = ""; }
+  if (mode !== "create") { closeRestart(); }
+  if (mode === "carnetOff" || mode === "carnetNew") {
+    const off = mode === "carnetOff";
+    $("carnetOffText").textContent = t(off ? "admin.carnetOff.text" : "admin.carnetNew.text");
+    $("carnetOffGo").textContent = t(off ? "admin.carnetOff.go" : "admin.carnetNew.go");
+  }
+  if (mode === "create") {
+    // Une rédaction gardée ici dont la clé n'est plus dans le carnet (effacé ou remplacé).
+    $("orphanNote").hidden = !admin;
+    if (admin) $("orphanNote").textContent = t("admin.orphan", { name: admin.newsroom.name || t("admin.join.title") });
+  }
+  if (mode !== "admin") return;
   const joining = Boolean(admin.joining);
   $("nrTitle").textContent = joining ? t("admin.join.title") : admin.newsroom.name;
   $("edNormal").hidden = joining;
   $("edJoin").hidden = !joining;
   $("configSec").hidden = joining;
   $("bookSec").hidden = joining;
+  $("inviteBlock").hidden = joining; // la clé de lecture d'un adjoint vient de la reprise
   $("keyFp").textContent = await redactionFingerprint(admin.myPub);
   $("joinCode").textContent = myCodeOf(admin);
+  if (!joining) $("inviteCode").textContent = await inviteOf(admin, sec);
   if (justCreated && !admin.backupAt) $("keySec").open = true;
+  if (!book || book.myPub !== admin.myPub) openBook(admin, sec);
   await renderAdmins(admin);
   renderBookView(admin);
-  renderLock();
   await renderParts();
 }
 
@@ -113,9 +161,9 @@ const shortDate = (v) => {
 // Partie changée depuis la dernière version publiée : le même calcul que le résumé (redactionCountText).
 const partChanged = (part, base, next) => redactionCountText(part, base === undefined ? null : base, next) !== t("redaction.apply.none");
 // Fiches du carnet de la rédaction changées depuis la dernière version publiée (ou reprise) : carnet ouvert, le
-// calcul ; fermé, le compte gardé à la dernière écriture.
+// calcul ; sinon le compte gardé à la dernière écriture.
 function bookCounts(admin) {
-  if (book && book.myPub === admin.myPub) return bookChanges(book, admin);
+  if (book && book.myPub === admin.myPub) return bookChanges(book);
   return admin.bookChanges && typeof admin.bookChanges === "object" ? admin.bookChanges : null;
 }
 // Changements à publier : parties cochées de la configuration qui diffèrent de la dernière version, plus les fiches
@@ -159,14 +207,15 @@ function partDetail(part, c) {
 
 // Parties de la configuration, avec ce qui partira ; le choix fait dans la page reste le temps de la page. Une partie
 // vide (0 dossier) est décochée tant que la personne n'y a pas touché. La partie Carnet de la rédaction existe dès que
-// le carnet a des fiches enregistrées.
+// le carnet a des fiches, ou en a publié.
 const partChoice = new Map();
+const hasBook = () => Boolean(book) && (book.people.length > 0 || Object.keys(book.published || {}).length > 0);
 async function renderParts() {
   const box = $("partList");
   const c = await buildConfigExport([...EXPORT_PARTS]);
   lastConfig = c;
   const admin = await adminGet();
-  const parts = admin && admin.carnetSealed ? [...EXPORT_PARTS, "carnet"] : [...EXPORT_PARTS];
+  const parts = hasBook() ? [...EXPORT_PARTS, "carnet"] : [...EXPORT_PARTS];
   box.replaceChildren(...parts.map((part) => {
     const row = document.createElement("label");
     row.className = "import-part";
@@ -188,29 +237,47 @@ async function renderParts() {
   renderEdition(admin);
 }
 
-/* ---------- Phrase d'admin de la visite ---------- */
-// Gardée en mémoire de la page seulement ; le bouton « Verrouiller » du bandeau n'apparaît que lorsqu'elle l'est.
-function renderLock() { document.body.classList.toggle("locked", !adminPass); }
-function forgetPass() { adminPass = null; renderLock(); }
-// Phrase vérifiée (création, restauration, carnet, publication, reprise) : gardée pour la visite, le carnet de la
-// rédaction s'ouvre avec elle (s : session déjà calculée par bookSession, sinon calculée ici).
-async function unlock(pass, s = null) {
-  const admin = await adminGet();
-  if (!admin) return;
-  if (!book || book.myPub !== admin.myPub) openBook(admin, s || await bookSession(admin, pass));
-  adminPass = pass;
-  renderBookView(admin);
-  renderLock();
-  await renderParts();
+/* ---------- Carnet verrouillé, désactivé ---------- */
+// Le bouton « Verrouiller » du bandeau n'apparaît que lorsque la page est ouverte.
+function renderLock() { document.body.classList.toggle("locked", pageMode !== "admin" && pageMode !== "create"); }
+// Carnet verrouillé (ici, ailleurs, par le délai) ou devenu illisible : tout ce qui était ouvert se ferme, sans rien
+// écrire ; la boîte de déverrouillage revient (note : pourquoi).
+function onCarnetLocked(note = "") {
+  if (Carnet.isUnlocked()) Carnet.lock();
+  closePublish();
+  closeTake();
+  closeBook();
+  closeBackup();
+  closeRestart();
+  closeInviteChange();
+  $("pubMsg").textContent = "";
+  $("unlockMsg").textContent = note;
+  $("unlockMsg").className = note ? "status err" : "status";
+  render().then(() => { if (pageMode === "locked") $("unlockPass").focus(); }).catch(() => {});
 }
 $("lockNow").addEventListener("click", () => {
   if (adminBusy) return;
-  forgetPass();
-  closeBook();
-  closePublish();
-  closeTake();
-  $("pubMsg").textContent = "";
-  render().then(() => { if (!$("bookSec").hidden) $("bookPass").focus(); }).catch(() => {});
+  onCarnetLocked();
+});
+$("lockForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const msg = $("unlockMsg");
+  adminRun(msg, "admin.err.generic", async () => {
+    const pass = $("unlockPass").value;
+    if (!pass) { adminSay(msg, t("admin.lock.empty"), "err"); $("unlockPass").focus(); return; }
+    adminSay(msg, t("admin.working"), "info");
+    try { await Carnet.unlock(pass); } catch (err) {
+      if (err && (err.message === "bad-envelope" || err.message === "bad-passphrase")) { adminSay(msg, t("admin.book.badPass"), "err"); $("unlockPass").select(); return; }
+      throw err;
+    }
+    $("unlockPass").value = "";
+    msg.textContent = "";
+    await render();
+  });
+});
+// Carnet désactivé : les Options ; pas encore créé : le carnet, qui propose de le créer.
+$("carnetOffGo").addEventListener("click", () => {
+  openExtensionTab(pageMode === "carnetOff" ? "popup.html#settings" : "carnet.html").catch(() => {});
 });
 
 /* ---------- Créer la clé ---------- */
@@ -238,31 +305,37 @@ $("createBack").addEventListener("click", () => {
   (createMode === "join" ? $("choiceJoin") : $("choiceNew")).focus();
 });
 
+// Nouvelle clé de signature et nouvelle clé de lecture : les secrets d'abord (dans le carnet), puis redactionAdmin.
+// book : le carnet de la rédaction de départ ; extra : le reste de redactionAdmin.
+async function writeNewKey(newsroom, label, { people = [], published = null, ...extra } = {}) {
+  const { pub, priv } = await redactionGenerateKey();
+  const readKey = redactionNewReadKey();
+  try {
+    await Carnet.adminSet({ pub, priv: bytesToBase64(priv), readKey: toB64url(readKey), book: { people }, ...(published ? { bookPublished: published } : {}) });
+  } finally { priv.fill(0); readKey.fill(0); }
+  const sec = await Carnet.adminGet();
+  const admin = { newsroom, keys: [{ pub, label, addedAt: Date.now() }], myPub: pub, lastPublished: 0, inviteKeyId: await redactionReadKeyId(fromB64url(sec.readKey)), ...extra };
+  await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: admin });
+  book = null; // relu depuis les secrets au rendu
+  return admin;
+}
+
 $("createForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const msg = $("createMsg");
   adminRun(msg, "admin.err.generic", async () => {
     const join = createMode === "join";
     const name = join ? "" : $("nrName").value.trim(), label = $("nrLabel").value.trim() || "Admin";
-    const p1 = $("adPass1").value, p2 = $("adPass2").value;
     if (!join && !name) { adminSay(msg, t("admin.err.name"), "err"); $("nrName").focus(); return; }
-    if (p1.length < MIN_PASS) { adminSay(msg, t("admin.err.short"), "err"); $("adPass1").focus(); return; }
-    if (p1 !== p2) { adminSay(msg, t("carnet.err.mismatch"), "err"); $("adPass2").focus(); return; }
-    if (await adminGet()) { await render(); return; } // créée entre-temps dans un autre onglet
+    if (await secretsOf(await adminGet())) { await render(); return; } // créée entre-temps dans un autre onglet
     adminSay(msg, t("admin.working"), "info");
-    const { pub, priv } = await redactionGenerateKey();
-    let privSealed;
-    try { privSealed = await sealCarnet({ priv: bytesToBase64(priv) }, p1); } finally { priv.fill(0); }
-    const admin = { newsroom: { id: crypto.randomUUID(), name }, keys: [{ pub, label, addedAt: Date.now() }], myPub: pub, privSealed, lastPublished: 0 };
-    if (join) admin.joining = true;
-    await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: admin });
+    await writeNewKey({ id: crypto.randomUUID(), name }, label, join ? { joining: true } : {});
     $("createForm").reset();
     $("createForm").hidden = true;
     $("createChoice").hidden = false;
     msg.textContent = "";
     justCreated = true;
     await render();
-    await unlock(p1);
     adminSay($("keyMsg"), t("admin.create.done"), "ok");
     $("backupKey").focus();
   });
@@ -292,30 +365,81 @@ $("copyJoinCode").addEventListener("click", async () => {
   adminSay($("joinMsg"), t(ok ? "admin.admins.copied" : "admin.admins.copyFail"), ok ? "ok" : "err");
 });
 
+/* ---------- Code d'invitation ---------- */
+// Le code de cette rédaction : son nom, l'empreinte de ma clé, la clé de lecture du carnet de la rédaction.
+const inviteOf = async (admin, sec) => redactionInviteEncode({ newsroom: admin.newsroom, fp: await redactionFingerprint(admin.myPub), readKey: fromB64url(sec.readKey) });
+$("copyInvite").addEventListener("click", async () => {
+  const ok = await copyText($("inviteCode").textContent, { timeout: 1000 });
+  adminSay($("inviteMsg"), t(ok ? "admin.invite.copied" : "admin.admins.copyFail"), ok ? "ok" : "err");
+});
+function closeInviteChange() { $("inviteChangeBox").hidden = true; }
+$("inviteChange").addEventListener("click", () => { $("inviteMsg").textContent = ""; $("inviteChangeBox").hidden = false; $("inviteChangeGo").focus(); });
+$("inviteChangeCancel").addEventListener("click", () => { closeInviteChange(); $("inviteChange").focus(); });
+$("inviteChangeBox").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); $("inviteChangeCancel").click(); } });
+// Nouvelle clé de lecture : la publication suivante l'utilise (l'ancienne reste, pour reprendre une version publiée
+// avant ce changement, jusqu'à cette publication).
+$("inviteChangeGo").addEventListener("click", () => adminRun($("inviteMsg"), "admin.err.generic", async () => {
+  const next = await adminQueue(async () => {
+    const admin = await adminGet();
+    const sec = await secretsOf(admin);
+    if (!sec) return null;
+    const fresh = redactionNewReadKey();
+    const readKey = toB64url(fresh), keyId = await redactionReadKeyId(fresh);
+    fresh.fill(0);
+    await Carnet.adminSet({ ...sec, readKey, prevReadKey: sec.prevReadKey || sec.readKey });
+    const out = { ...admin, inviteKeyId: keyId };
+    await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: out });
+    return out;
+  });
+  closeInviteChange();
+  if (!next) { await render(); return; }
+  $("inviteCode").textContent = await inviteOf(next, await secretsOf(next));
+  adminSay($("inviteMsg"), t("admin.invite.changed"), "ok");
+  $("copyInvite").focus();
+}));
+
 /* ---------- Sauvegarde et restauration de la clé ---------- */
-$("backupKey").addEventListener("click", async () => {
-  const admin = await adminGet();
-  if (!admin) return;
-  const file = { kind: REDACTION_KEY_KIND, newsroom: admin.newsroom, pub: admin.myPub, privSealed: admin.privSealed };
-  downloadFile(REDACTION_KEY_FILE, JSON.stringify(file, null, 2), "application/json");
-  const next = await adminUpdate((cur) => ({ ...cur, backupAt: Date.now() }));
-  renderEdition(next);
-  adminSay($("keyMsg"), t("admin.key.saved"), "ok");
+// Sauvegarde : une phrase choisie maintenant, propre à ce fichier (la seule phrase en dehors du carnet).
+function closeBackup() { $("backupBox").reset(); $("backupBox").hidden = true; }
+$("backupKey").addEventListener("click", () => { $("keyMsg").textContent = ""; $("backupBox").hidden = false; $("bkPass1").focus(); });
+$("backupCancel").addEventListener("click", () => { closeBackup(); $("keyMsg").textContent = ""; $("backupKey").focus(); });
+$("backupBox").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); $("backupCancel").click(); } });
+$("backupBox").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const msg = $("keyMsg");
+  adminRun(msg, "admin.err.generic", async () => {
+    const p1 = $("bkPass1").value, p2 = $("bkPass2").value;
+    if (p1.length < MIN_PASS) { adminSay(msg, t("admin.backup.short"), "err"); $("bkPass1").focus(); return; }
+    if (p1 !== p2) { adminSay(msg, t("carnet.err.mismatch"), "err"); $("bkPass2").focus(); return; }
+    const admin = await adminGet();
+    const sec = await secretsOf(admin);
+    if (!sec) { await render(); return; }
+    adminSay(msg, t("admin.working"), "info");
+    const sealed = await sealCarnet({ priv: sec.priv, readKey: sec.readKey }, p1);
+    const file = { kind: REDACTION_KEY_KIND, v: 2, newsroom: admin.newsroom, pub: admin.myPub, sealed };
+    downloadFile(REDACTION_KEY_FILE, JSON.stringify(file, null, 2), "application/json");
+    closeBackup();
+    const next = await adminUpdate((cur) => ({ ...cur, backupAt: Date.now() }));
+    renderEdition(next);
+    adminSay(msg, t("admin.key.saved"), "ok");
+    $("backupKey").focus();
+  });
 });
 // Rappel « Clé non sauvegardée » : ouvre « Clé et admins » sur la sauvegarde.
-$("keyUnsavedGo").addEventListener("click", () => { $("keySec").open = true; $("backupKey").focus(); });
+$("keyUnsavedGo").addEventListener("click", () => { $("keySec").open = true; $("backupKey").click(); });
 
-// Sauvegarde de clé lue sans confiance : rend { newsroom, pub, privSealed } ou null.
+// Sauvegarde de clé lue sans confiance : rend { newsroom, pub, sealed } ou null. Seulement la forme v2.
 function readKeyBackup(text) {
   let f;
   try { f = JSON.parse(text); } catch (_) { return null; }
-  if (!f || f.kind !== REDACTION_KEY_KIND || !f.newsroom || typeof f.newsroom.id !== "string" || !f.newsroom.id) return null;
-  if (typeof f.newsroom.name !== "string" || typeof f.pub !== "string" || !f.privSealed || typeof f.privSealed !== "object") return null;
-  return { newsroom: { id: f.newsroom.id, name: f.newsroom.name }, pub: f.pub, privSealed: f.privSealed };
+  if (!f || f.kind !== REDACTION_KEY_KIND || f.v !== 2 || !f.newsroom || typeof f.newsroom.id !== "string" || !f.newsroom.id) return null;
+  if (typeof f.newsroom.name !== "string" || typeof f.pub !== "string" || !f.sealed || typeof f.sealed !== "object") return null;
+  return { newsroom: { id: f.newsroom.id, name: f.newsroom.name }, pub: f.pub, sealed: f.sealed };
 }
 
 $("restoreBtn").addEventListener("click", () => adminRun($("restoreMsg"), "admin.err.generic", async () => {
   $("restoreMsg").textContent = "";
+  closeRestart();
   const text = await RedactionFile.pickText();
   if (text === null) return; // annulé
   restoreFile = readKeyBackup(text);
@@ -327,16 +451,15 @@ $("restoreBtn").addEventListener("click", () => adminRun($("restoreMsg"), "admin
 }));
 $("restoreCancel").addEventListener("click", () => { restoreFile = null; $("restoreBox").hidden = true; $("restoreMsg").textContent = ""; $("restoreBtn").focus(); });
 
-// Clé privée déchiffrée par la phrase d'admin (octets pkcs8) ; Error("bad-passphrase") si la phrase ne l'ouvre pas.
-async function openPriv(privSealed, pass) {
-  const opened = await openCarnet(privSealed, pass);
-  if (!opened || typeof opened.priv !== "string") throw new Error("bad-envelope");
-  return base64ToBytes(opened.priv);
-}
 // La clé privée va avec la clé publique : une signature d'essai, vérifiée.
 async function keysMatch(priv, pub) {
   const probe = redactionUtf8("tabulapix-key-check");
   try { return await redactionVerifyBytes(pub, await redactionSignBytes(priv, probe), probe); } catch (_) { return false; }
+}
+// Clé de lecture en base64url → 32 octets, ou null.
+function readKeyBytes(text) {
+  if (typeof text !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(text)) return null;
+  try { const k = fromB64url(text); return k.length === 32 ? k : null; } catch (_) { return null; }
 }
 
 $("restoreBox").addEventListener("submit", (e) => {
@@ -345,26 +468,85 @@ $("restoreBox").addEventListener("submit", (e) => {
   adminRun(msg, "admin.err.generic", async () => {
     if (!restoreFile) return;
     const pass = $("restorePass").value;
-    if (!pass) { adminSay(msg, t("admin.err.empty"), "err"); return; }
+    if (!pass) { adminSay(msg, t("admin.backup.empty"), "err"); return; }
     adminSay(msg, t("admin.working"), "info");
-    let priv;
-    try { priv = await openPriv(restoreFile.privSealed, pass); } catch (err) {
-      if (err && err.message === "bad-passphrase") { adminSay(msg, t("admin.err.badPass"), "err"); $("restorePass").select(); return; }
+    let opened;
+    try { opened = await openCarnet(restoreFile.sealed, pass); } catch (err) {
+      if (err && err.message === "bad-passphrase") { adminSay(msg, t("admin.backup.badPass"), "err"); $("restorePass").select(); return; }
       adminSay(msg, t("admin.restore.bad"), "err"); return;
     }
+    const readKey = opened && readKeyBytes(opened.readKey);
+    if (!readKey || typeof opened.priv !== "string") { adminSay(msg, t("admin.restore.bad"), "err"); return; }
+    const priv = base64ToBytes(opened.priv);
     try { if (!(await keysMatch(priv, restoreFile.pub))) { adminSay(msg, t("admin.restore.bad"), "err"); return; } } finally { priv.fill(0); }
-    if (await adminGet()) { await render(); return; }
-    // La chaîne de clés complète et les libellés viennent du fichier publié (« Reprendre depuis le fichier publié ») ;
-    // d'ici là, la clé seule.
-    const { newsroom, pub, privSealed } = restoreFile;
-    // Clé restaurée depuis sa sauvegarde : la sauvegarde existe.
-    await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: { newsroom, keys: [{ pub, label: "Admin", addedAt: Date.now() }], myPub: pub, privSealed, lastPublished: 0, backupAt: Date.now() } });
+    if (await secretsOf(await adminGet())) { await render(); return; }
+    // La chaîne de clés complète, les libellés et le carnet de la rédaction viennent du fichier publié (« Reprendre
+    // depuis le fichier publié ») ; d'ici là, la clé seule. Clé restaurée depuis sa sauvegarde : la sauvegarde existe.
+    const { newsroom, pub } = restoreFile;
+    await Carnet.adminSet({ pub, priv: opened.priv, readKey: opened.readKey, book: { people: [] } });
+    await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: { newsroom, keys: [{ pub, label: "Admin", addedAt: Date.now() }], myPub: pub, lastPublished: 0,
+      inviteKeyId: await redactionReadKeyId(readKey), backupAt: Date.now() } });
+    readKey.fill(0);
+    book = null;
     restoreFile = null;
     $("restoreBox").hidden = true;
     msg.textContent = "";
     await render();
-    await unlock(pass);
     adminSay($("pubMsg"), t("admin.key.restored"), "ok");
+  });
+});
+
+/* ---------- Repartir du fichier publié (seul admin, clé perdue sans sauvegarde) ---------- */
+let restartFile = null; // { payload } : fichier lu (forme seulement), en attente du code
+function closeRestart() { restartFile = null; $("restartBox").reset(); $("restartBox").hidden = true; }
+$("restartBtn").addEventListener("click", () => adminRun($("restartMsg"), "admin.err.generic", async () => {
+  $("restartMsg").textContent = "";
+  restoreFile = null;
+  $("restoreBox").hidden = true;
+  closeRestart();
+  const text = await RedactionFile.pickText();
+  if (text === null) return;
+  const read = redactionRead(text);
+  if (!read.ok) { adminSay($("restartMsg"), t("admin.take.bad"), "err"); return; }
+  restartFile = { payload: read.payload };
+  $("restartInfo").textContent = t("admin.restart.info", { name: read.payload.newsroom.name, n: read.payload.version });
+  $("restartBox").hidden = false;
+  $("restartCode").focus();
+}));
+$("restartCancel").addEventListener("click", () => { closeRestart(); $("restartMsg").textContent = ""; $("restartBtn").focus(); });
+$("restartBox").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const msg = $("restartMsg");
+  adminRun(msg, "admin.err.generic", async () => {
+    if (!restartFile) return;
+    const p = restartFile.payload;
+    if (!$("restartCode").value.trim()) { adminSay(msg, t("admin.take.codeEmpty"), "err"); $("restartCode").focus(); return; }
+    const code = redactionInviteDecode($("restartCode").value);
+    if (!code.ok) { adminSay(msg, t("admin.take.codeBad"), "err"); $("restartCode").select(); return; }
+    if (code.invite.newsroom.id !== p.newsroom.id) { adminSay(msg, t("admin.take.codeOther"), "err"); $("restartCode").select(); return; }
+    let people = [];
+    if (p.carnet) {
+      let data;
+      try { data = await redactionOpenBook(p.carnet, code.invite.readKey); } catch (err) {
+        adminSay(msg, t(err && err.message === "bad-key" ? "admin.take.codeOther" : "admin.take.bad"), "err");
+        return;
+      }
+      people = takenEntries(data);
+    }
+    if (await secretsOf(await adminGet())) { await render(); return; }
+    adminSay(msg, t("admin.working"), "info");
+    // Parties de la configuration publiée : la base des changements à publier.
+    const config = redactionObj(p.config), contains = Array.isArray(config.contains) ? config.contains : [];
+    const fileParts = EXPORT_PARTS.filter((part) => (!Array.isArray(config.contains) || contains.includes(part)) && part in config);
+    await writeNewKey({ id: p.newsroom.id, name: String(p.newsroom.name || "") }, $("restartLabel").value.trim() || "Admin", {
+      people, published: revsOf(people),
+      lastPublished: p.version, lastPublishedAt: Date.parse(p.publishedAt) || Date.now(), publishedConfig: publishedParts(null, config, fileParts),
+    });
+    closeRestart();
+    justCreated = true;
+    await render();
+    adminSay($("pubMsg"), t("admin.restart.done", { n: p.version }), "ok");
+    $("publishBtn").focus();
   });
 });
 
@@ -420,10 +602,6 @@ function closePublish() {
   $("publishBtn").hidden = false;
   $("pubManual").hidden = true;
   $("pubConfirm").hidden = true;
-  $("pubReadBox").hidden = true;
-  $("pubPass").value = "";
-  $("pubRead1").value = "";
-  $("pubRead2").value = "";
 }
 const clearPubLines = () => {
   conflictText = null;
@@ -441,8 +619,7 @@ function bookCountText(c) {
 
 // Résumé des changements contre la configuration en place (même rédaction), sinon tout est nouveau ; une partie sans
 // changement (ou vide, la première fois) n'est pas listée. Carnet : les fiches changées depuis la dernière version
-// publiée ou reprise d'ici (le fichier en place n'est pas plus récent : sinon Publier… s'est arrêté). Puis la phrase
-// d'admin, si elle n'est pas déjà gardée pour la visite.
+// publiée ou reprise d'ici (le fichier en place n'est pas plus récent : sinon Publier… s'est arrêté).
 async function showSummary(inPlace) {
   const { config, parts } = adminPending;
   const admin = await adminGet();
@@ -472,10 +649,8 @@ async function showSummary(inPlace) {
   adminPending.inPlace = inPlace;
   $("pubManual").hidden = true;
   $("pubConfirm").hidden = false;
-  $("pubReadBox").hidden = !adminPending.needRead;
-  $("pubPassRow").hidden = Boolean(adminPass);
   $("publishGo").hidden = false;
-  (adminPending.needRead ? $("pubRead1") : adminPass ? $("publishGo") : $("pubPass")).focus();
+  $("publishGo").focus();
 }
 
 async function startPublish() {
@@ -489,9 +664,7 @@ async function startPublish() {
   if (!parts.length) { adminSay(msg, t("admin.pub.noPart"), "err"); return; }
   const inPlace = await readInPlace(admin);
   if (!inPlaceAllows(inPlace, admin)) return;
-  // Carnet coché sans phrase de lecture encore choisie : elle est demandée (deux fois) avec la phrase d'admin.
-  const needRead = parts.includes("carnet") && !admin.readSalt;
-  adminPending = { config: await buildConfigExport(parts.filter((x) => x !== "carnet")), parts, manual: false, needRead };
+  adminPending = { config: await buildConfigExport(parts.filter((x) => x !== "carnet")), parts, manual: false };
   $("publishBox").hidden = false;
   $("publishBtn").hidden = true; // une seule action principale : Publier, dans la boîte
   // Emplacement inconnu de ce poste (première publication d'ici, clé restaurée, autre emplacement, descripteur perdu) :
@@ -541,17 +714,8 @@ function publishedParts(prev, config, parts) {
 async function confirmPublish() {
   const msg = $("pubMsg");
   if (!adminPending || !adminPending.inPlace) return;
-  const remembered = Boolean(adminPass);
-  const pass = adminPass || $("pubPass").value;
-  let typedRead = null;
-  if (adminPending.needRead) {
-    typedRead = $("pubRead1").value;
-    if (typedRead.length < MIN_PASS) { adminSay(msg, t("admin.read.short"), "err"); $("pubRead1").focus(); return; }
-    if (typedRead !== $("pubRead2").value) { adminSay(msg, t("admin.read.mismatch"), "err"); $("pubRead2").focus(); return; }
-  }
-  if (!pass) { adminSay(msg, t("admin.err.empty"), "err"); $("pubPass").focus(); return; }
-  // Dans le geste du clic, avant le calcul de la clé (Argon2id) : l'emplacement (première publication) ou
-  // l'autorisation d'écrire. Chrome n'ouvre ces fenêtres que peu après un clic.
+  // Dans le geste du clic, avant tout le reste : l'emplacement (première publication) ou l'autorisation d'écrire.
+  // Chrome n'ouvre ces fenêtres que peu après un clic.
   let target = "write";
   if (adminPending.inPlace.first) { // seulement après « Première publication » dans ce même parcours (ou sans l'API)
     target = await RedactionFile.pickSave(REDACTION_FILE_NAME);
@@ -567,29 +731,23 @@ async function confirmPublish() {
       return;
     }
   }
-  // Emplacement choisi pour rien (phrase fausse, publication arrêtée) : oublié, la prochaine fois le redemande.
+  // Emplacement choisi pour rien (carnet verrouillé, publication arrêtée) : oublié, la prochaine fois le redemande.
   const dropPicked = () => (target === "picked" ? RedactionFile.forget("write") : null);
   const admin = await adminGet();
   if (!admin) return;
   adminSay(msg, t("admin.working"), "info");
-  let priv;
-  try { priv = await openPriv(admin.privSealed, pass); } catch (err) {
-    await dropPicked();
-    if (err && err.message === "bad-passphrase") {
-      // Phrase gardée qui n'ouvre plus la clé (clé remplacée dans un autre onglet) : oubliée, redemandée.
-      if (remembered) { forgetPass(); closeBook(); renderBookView(admin); $("pubPassRow").hidden = false; }
-      adminSay(msg, t("admin.pub.badPass"), "err");
-      $("pubPass").select();
-      return;
-    }
-    throw err;
-  }
+  // Clé et carnet de la rédaction : dans le carnet personnel, qui doit être ouvert.
+  let sec;
+  try { sec = await secretsOf(admin); } catch (err) { await dropPicked(); throw err; }
+  if (!sec) { await dropPicked(); await render(); return; }
+  const priv = base64ToBytes(sec.priv);
+  const now = Date.now(), publishedAt = new Date(now).toISOString();
   let text, version, keys, carnet = null, writtenName = null;
   try {
-    // Clés ajoutées endossées par la clé de ce poste ; carnet de la rédaction chiffré par la clé de lecture.
+    // Clés ajoutées endossées par la clé de ce poste ; carnet de la rédaction scellé par la clé de lecture.
     try {
       keys = await publishKeys(admin, priv);
-      if (adminPending.parts.includes("carnet")) carnet = await publishCarnet(admin, pass, typedRead);
+      if (adminPending.parts.includes("carnet")) carnet = await publishCarnet(sec, now);
     } catch (err) { await dropPicked(); throw err; }
     // Relu juste avant d'écrire : un autre admin a pu publier depuis le résumé, et l'emplacement tout juste choisi
     // peut être le fichier déjà publié (nouveau poste, autre emplacement, descripteur perdu). Sans l'API : le fichier
@@ -598,7 +756,7 @@ async function confirmPublish() {
     if (!inPlaceAllows(inPlace, admin)) { await dropPicked(); closePublish(); return; }
     writtenName = inPlace.name || null;
     version = Math.max(Number(admin.lastPublished) || 0, inPlace.version || 0) + 1;
-    const payload = { newsroom: admin.newsroom, version, publishedAt: new Date().toISOString(), keys, config: adminPending.config };
+    const payload = { newsroom: admin.newsroom, version, publishedAt, keys, config: adminPending.config };
     if (carnet) payload.carnet = carnet.env;
     text = JSON.stringify(await redactionSign(payload, priv, admin.myPub));
   } finally { priv.fill(0); }
@@ -613,38 +771,50 @@ async function confirmPublish() {
       return;
     }
   }
-  // Publié : les clés endossées remplacent les entrées en attente ; une phrase de lecture tout juste choisie est
-  // gardée dans le carnet chiffré, avec les révisions publiées (compte des changements suivants).
+  // Publié : les clés endossées remplacent les entrées en attente ; le carnet de la rédaction garde les dates des
+  // révisions publiées (revAt) et les révisions publiées (compte des changements suivants) ; l'ancienne clé de lecture
+  // n'a plus d'usage. Carnet verrouillé entre-temps : la version publiée est notée quand même (le fichier est écrit).
   const { config, parts } = adminPending;
-  const next = await adminUpdate(async (now) => {
-    const out = { ...now, lastPublished: version, lastPublishedAt: Date.now(), keys: mergePublishedKeys(now.keys, keys),
-      publishedConfig: publishedParts(now.publishedConfig, config, parts) };
-    if (carnet && book) {
-      if (carnet.fresh) book.read = carnet.fresh;
-      book.published = carnet.revs;
-      out.carnetSealed = await sealBook(book);
-      if (book.read) out.readSalt = book.read.salt;
-      out.bookChanges = bookChanges(book, out);
-      book.known = out.carnetSealed.data;
-    }
+  closePublish();
+  const next = await adminQueue(async () => {
+    const now2 = await adminGet();
+    if (!now2) return null;
+    const out = { ...now2, lastPublished: version, lastPublishedAt: now, keys: mergePublishedKeys(now2.keys, keys),
+      publishedConfig: publishedParts(now2.publishedConfig, config, parts) };
+    try {
+      const cur = await secretsOf(now2);
+      if (cur) {
+        const s2 = { ...cur };
+        delete s2.prevReadKey;
+        if (carnet) {
+          const dated = new Map(carnet.people.map((x) => [x.id, x.revAt]));
+          const people = cur.book.people.map((x) => (dated.has(x.id) && carnet.revs[x.id] === (Number(x.rev) || 0) ? { ...x, revAt: dated.get(x.id) } : x));
+          s2.book = { ...cur.book, people };
+          s2.bookPublished = carnet.revs;
+          if (book && book.myPub === now2.myPub) { book.people = people; book.published = carnet.revs; book.known = JSON.stringify(s2.book); }
+          out.bookChanges = bookChanges({ people, published: carnet.revs });
+        }
+        await Carnet.adminSet(s2);
+      }
+    } catch (err) { if (!lockedError(err)) throw err; }
+    await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: out });
     return out;
   });
-  closePublish();
-  if (!remembered) await unlock(pass).catch(() => {});
+  if (!Carnet.isUnlocked()) { onCarnetLocked(t("admin.lock.published", { n: version })); return; }
+  if (!next) return;
   await renderAdmins(next);
-  if (book) renderRead();
   await renderParts();
   adminSay(msg, t("admin.pub.done", { n: version }), "ok");
-  await showDone(next, version, target === "download" ? null : writtenName, Boolean(carnet));
+  await showDone(next, version, target === "download" ? null : writtenName);
   $("publishBtn").focus();
 }
 
-// « À transmettre à l'équipe » : le message à copier (rédaction, version, fichier, empreinte) ; la phrase de lecture,
-// jamais dans ce message, se donne à part.
-async function showDone(admin, version, name, withCarnet) {
+// « À transmettre à l'équipe » : le message à copier (rédaction, version, fichier, comment relier, code d'invitation).
+async function showDone(admin, version, name) {
   const file = name ? name : t("admin.done.downloaded", { file: REDACTION_FILE_NAME });
-  $("pubDoneText").textContent = t("admin.done.msg", { name: admin.newsroom.name, n: version, file, fp: await redactionFingerprint(admin.myPub) });
-  $("pubDoneRead").hidden = !withCarnet;
+  const sec = await secretsOf(admin);
+  if (!sec) return;
+  $("pubDoneText").textContent = t("admin.done.msg", { name: admin.newsroom.name, n: version, file, code: await inviteOf(admin, sec) });
   $("pubDoneMsg").textContent = "";
   $("pubDone").hidden = false;
 }
@@ -846,55 +1016,32 @@ function mergePublishedKeys(now, published) {
 }
 
 /* ---------- Carnet de la rédaction ---------- */
-// book : null (fermé) ou { myPub, key, salt, kdf (clé tirée de la phrase d'admin), known (données de l'enveloppe
-// enregistrée connue de la page), people, read, dismissed }. Les modifications changent book tout de suite, puis
-// l'enveloppe est réécrite (persistBook) dans la file des écritures.
+// book : null (fermé) ou { myPub, known (JSON du carnet de la rédaction tel que la page l'a lu ou écrit en dernier),
+// people, dismissed, published (bookPublished des secrets) }. Ouvert avec la page (carnet personnel déverrouillé). Les
+// modifications changent book tout de suite, puis les secrets sont réécrits (persistBook) dans la file des écritures.
 let book = null;
 let bookSort = { key: null, dir: 1 };
-let askTask = null; // phrase demandée (code chiffré, export de carnet, carnet personnel) : la suite à lancer
+let askTask = null; // phrase demandée (code chiffré, export de carnet) : la suite à lancer
 let mineCache = null; // fiches du carnet personnel proposées à la copie
 const BOOK_FROM = ["code", "vcf", "file", "mine", "published", "typed"];
 
-// Clé du carnet de la rédaction tirée de la phrase d'admin : celle de l'enveloppe enregistrée (ouverte pour vérifier),
-// ou, sans carnet encore, une clé neuve après vérification de la phrase par la clé privée. Error("bad-passphrase").
-async function bookSession(admin, pass) {
-  const derive = async (salt, kdf) => {
-    const raw = await carnetArgon2Raw(pass, salt, kdf);
-    try { return await carnetImportKey(raw); } finally { raw.fill(0); }
-  };
-  const env = admin.carnetSealed;
-  if (env) {
-    const { salt } = carnetEnvelopeParts(env);
-    const kdf = { m: env.kdf.m, t: env.kdf.t, p: env.kdf.p };
-    const key = await derive(salt, kdf);
-    const data = await openCarnetWithKey(env, key);
-    return { key, salt, kdf, data, known: env.data };
-  }
-  (await openPriv(admin.privSealed, pass)).fill(0);
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  return { key: await derive(salt, CARNET_ARGON2), salt, kdf: { ...CARNET_ARGON2 }, data: null, known: null };
-}
-function openBook(admin, s) {
-  const d = s.data && typeof s.data === "object" ? s.data : {};
+const bookData = (b) => ({ people: b.people, ...(b.dismissed.length ? { dismissed: b.dismissed } : {}) });
+function openBook(admin, sec) {
+  const d = sec.book && typeof sec.book === "object" ? sec.book : {};
+  const pub = sec.bookPublished;
   book = {
-    myPub: admin.myPub, key: s.key, salt: s.salt, kdf: s.kdf, known: s.known,
+    myPub: admin.myPub, known: JSON.stringify(sec.book),
     people: Array.isArray(d.people) ? d.people.filter((p) => p && typeof p.id === "string") : [],
-    read: d.read && typeof d.read.keyRaw === "string" && typeof d.read.salt === "string" ? d.read : null,
     dismissed: Array.isArray(d.dismissed) ? d.dismissed.filter((x) => typeof x === "string") : [],
-    published: d.published && typeof d.published === "object" && !Array.isArray(d.published) ? d.published : null,
+    published: pub && typeof pub === "object" && !Array.isArray(pub) ? pub : null,
   };
 }
-const sealBook = (b) => sealCarnetWithKey({ people: b.people, ...(b.read ? { read: b.read } : {}), ...(b.dismissed.length ? { dismissed: b.dismissed } : {}),
-  ...(b.published ? { published: b.published } : {}) }, b.key, b.salt, b.kdf);
 // Révisions des fiches publiées : { rid: rev }.
 const revsOf = (people) => Object.fromEntries(people.map((p) => [p.id, Number(p.rev) || 0]));
-// Fiches ajoutées, modifiées (rev différente) et retirées depuis la dernière version publiée ou reprise (b.published).
-// Carnet d'avant ce relevé : rien de publié encore, tout est ajouté ; déjà publié, les fiches modifiées depuis la
-// dernière publication comptent comme modifiées (les retraits ne se savent pas).
-function bookChanges(b, admin) {
-  let pub = b.published;
-  const since = Number(admin.lastPublishedAt) || 0;
-  if (!pub) pub = Number(admin.lastPublished) > 0 ? revsOf(b.people.map((p) => ((Number(p.modified) || 0) > since ? { id: p.id, rev: -1 } : p))) : {};
+// Fiches ajoutées, modifiées (rev différente) et retirées depuis la dernière version publiée ou reprise (b.published ;
+// rien de publié encore : tout est ajouté).
+function bookChanges(b) {
+  const pub = b.published || {};
   let added = 0, changed = 0;
   const here = new Set();
   for (const p of b.people) {
@@ -914,70 +1061,46 @@ function closeBook() {
   $("mineList").replaceChildren();
   $("askPassBox").hidden = true;
   $("mineBox").hidden = true;
-  $("readBox").hidden = true;
+  $("bookOpenView").hidden = true;
   clearUndo();
   if ($("bookMsg").querySelector(".adm-undo")) $("bookMsg").textContent = "";
 }
 
-// Enveloppe réécrite à partir de book tel qu'il est au moment de l'écriture. Changée ailleurs (autre onglet) depuis
-// que la page l'a lue : rien n'est écrit, le carnet se ferme (rouvrir relit la version enregistrée).
+// Secrets réécrits à partir de book tel qu'il est au moment de l'écriture. Carnet de la rédaction changé ailleurs
+// (autre onglet) depuis que la page l'a lu : rien n'est écrit, la version enregistrée est rouverte. Carnet verrouillé :
+// rien n'est écrit, la page revient à la boîte.
 function persistBook() {
   const b = book;
   if (!b) return Promise.resolve();
   return adminQueue(async () => {
     if (book !== b) return;
     const cur = await adminGet();
-    if (!cur || cur.myPub !== b.myPub || ((cur.carnetSealed && cur.carnetSealed.data) || null) !== b.known) {
+    const sec = await secretsOf(cur);
+    if (!sec || JSON.stringify(sec.book) !== b.known) {
       closeBook();
-      if (cur) renderBookView(cur);
-      adminSay($("bookLockMsg"), t("admin.book.stale"), "err");
+      if (sec) { openBook(cur, sec); renderBookView(cur); }
+      adminSay($("bookStaleMsg"), t("admin.book.stale"), "err");
       return;
     }
-    const env = await sealBook(b);
-    const next = { ...cur, carnetSealed: env, bookChanges: bookChanges(b, cur) }; // un compte seulement, pas les fiches
-    if (b.read) next.readSalt = b.read.salt; else delete next.readSalt;
+    const data = bookData(b);
+    await Carnet.adminSet({ ...sec, book: data });
+    b.known = JSON.stringify(data);
+    const next = { ...cur, bookChanges: bookChanges(b) }; // un compte seulement, pas les fiches
     await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: next });
-    b.known = env.data;
-    if (!cur.carnetSealed) renderParts().catch(() => {}); // première fiche : la partie Carnet apparaît
-    else renderEdition(next);
-  }).catch((e) => { console.error("Page Rédaction :", e); bookSay(t("admin.book.saveFailed"), "err"); });
+    renderParts().catch(() => {}); // première fiche : la partie Carnet apparaît
+  }).catch((e) => {
+    if (lockedError(e)) { onCarnetLocked(t("admin.lock.midway")); return; }
+    console.error("Page Rédaction :", e);
+    bookSay(t("admin.book.saveFailed"), "err");
+  });
 }
 
-// Carnet fermé alors que la phrase de la visite est gardée (changé dans un autre onglet, clé remplacée) : rouvert avec
-// elle ; si elle ne l'ouvre plus, elle est oubliée et redemandée.
-let reopening = false;
 function renderBookView(admin) {
   const open = Boolean(book) && book.myPub === admin.myPub;
   if (book && !open) closeBook();
-  if (!open && adminPass && !reopening) {
-    reopening = true;
-    unlock(adminPass).catch(() => { forgetPass(); }).finally(() => { reopening = false; });
-  }
-  $("bookLocked").hidden = open;
   $("bookOpenView").hidden = !open;
-  if (open) { renderBook(); renderRead(); }
+  if (open) renderBook();
 }
-
-$("bookLocked").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const msg = $("bookLockMsg");
-  adminRun(msg, "admin.err.generic", async () => {
-    const pass = $("bookPass").value;
-    if (!pass) { adminSay(msg, t("admin.err.empty"), "err"); $("bookPass").focus(); return; }
-    const admin = await adminGet();
-    if (!admin) return;
-    adminSay(msg, t("admin.working"), "info");
-    let s;
-    try { s = await bookSession(admin, pass); } catch (err) {
-      if (err && err.message === "bad-passphrase") { adminSay(msg, t("admin.err.badPass"), "err"); $("bookPass").select(); return; }
-      throw err;
-    }
-    $("bookPass").value = "";
-    msg.textContent = "";
-    await unlock(pass, s);
-    $("codeIn").focus();
-  });
-});
 
 // Message du tableau ; celui de la collecte (au-dessus) ne vaut plus.
 function bookSay(text, kind) {
@@ -1037,7 +1160,7 @@ $("askPassBox").addEventListener("submit", (e) => {
   adminRun(msg, "admin.err.generic", async () => {
     const run = askTask, pass = $("askPass").value;
     if (!run || !book) return;
-    if (!pass) { adminSay(msg, t("admin.err.empty"), "err"); $("askPass").focus(); return; }
+    if (!pass) { adminSay(msg, t("admin.book.passEmpty"), "err"); $("askPass").focus(); return; }
     adminSay(msg, t("admin.working"), "info");
     try { await run(pass); } catch (err) {
       if (err && err.message === "bad-passphrase") { adminSay(msg, t("admin.book.badPass"), "err"); $("askPass").select(); return; }
@@ -1116,25 +1239,16 @@ async function collectFiles(files) {
   next();
 }
 
-// Copier depuis mon carnet : la clé de session du carnet ouvert ailleurs, sinon sa phrase ; les fiches personnelles
-// (jamais celles de la rédaction) sont lues, puis le carnet se referme dans cette page (la clé de session reste).
+// Copier depuis mon carnet : il est ouvert avec la page ; ses fiches personnelles (jamais celles de la rédaction).
 $("mineBtn").addEventListener("click", () => adminRun($("collectMsg"), "admin.err.generic", async () => {
-  const msg = $("collectMsg");
   if (!book) return;
-  msg.textContent = "";
-  if (!(await Carnet.exists())) { adminSay(msg, t("admin.book.mineNone"), "err"); return; }
-  // Délai du verrou réglé par la personne : avec « À la fermeture de l'onglet », aucune clé de session n'est gardée.
-  Carnet.setLockMinutes(carnetLockMinutes((await chrome.storage.local.get(CARNET_LOCK_KEY))[CARNET_LOCK_KEY]));
-  if (await Carnet.resume()) { showMine(); return; }
-  askPass(t("admin.book.minePass"), async (pass) => {
-    try { await Carnet.unlock(pass); } catch (err) { throw err && err.message === "bad-envelope" && (await Carnet.exists()) ? new Error("bad-passphrase") : err; }
-    closeAsk();
-    showMine();
-  });
+  $("collectMsg").textContent = "";
+  closeAsk();
+  showMine();
 }));
 function showMine() {
   let list;
-  try { list = Carnet.list().filter((p) => !p.redaction); } finally { Carnet.lock(true); }
+  list = Carnet.list().filter((p) => !p.redaction);
   if (!list.length) { adminSay($("collectMsg"), t("admin.book.mineEmpty"), "info"); return; }
   mineCache = list;
   $("mineList").replaceChildren(...list.map((p, i) => {
@@ -1660,59 +1774,24 @@ $("bookMsg").addEventListener("click", (e) => {
   bookSay(tn("admin.book.restored", removed.length, { n: removed.length }), "ok");
 });
 
-/* Phrase de lecture */
-function renderRead() {
-  const set = Boolean(book && book.read);
-  $("readState").textContent = t(set ? "admin.read.set" : "admin.read.unset");
-  $("readChange").textContent = t(set ? "admin.read.change" : "admin.read.choose");
-}
-// Clé de lecture neuve (sel neuf) : les postes la redemandent à la publication suivante.
-async function newRead(pass) {
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const raw = await carnetArgon2Raw(pass, salt, CARNET_ARGON2);
-  try { return { salt: bytesToBase64(salt), kdf: { ...CARNET_ARGON2 }, keyRaw: bytesToBase64(raw) }; } finally { raw.fill(0); }
-}
-$("readChange").addEventListener("click", () => {
-  $("readMsg").textContent = "";
-  $("readBox").hidden = false;
-  $("read1").focus();
-});
-function closeRead() { $("readBox").reset(); $("readBox").hidden = true; }
-$("readCancel").addEventListener("click", () => { closeRead(); $("readChange").focus(); });
-$("readBox").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const msg = $("readMsg");
-  adminRun(msg, "admin.err.generic", async () => {
-    if (!book) return;
-    const p1 = $("read1").value;
-    if (p1.length < MIN_PASS) { adminSay(msg, t("admin.read.short"), "err"); $("read1").focus(); return; }
-    if (p1 !== $("read2").value) { adminSay(msg, t("admin.read.mismatch"), "err"); $("read2").focus(); return; }
-    adminSay(msg, t("admin.working"), "info");
-    const had = Boolean(book.read);
-    book.read = await newRead(p1);
-    closeRead();
-    await persistBook();
-    renderRead();
-    adminSay(msg, t(had ? "admin.read.changed" : "admin.read.chosen"), "ok");
+// Partie Carnet d'une publication : { people: [{ id, rev, revAt, … }] } (sans la provenance), scellé par la clé de
+// lecture (enveloppe v3, iv neuf). Une fiche dont la rev a changé depuis la publication précédente (ou jamais publiée)
+// reçoit revAt = la date de cette publication ; les autres gardent la leur. Rend { env, people, revs }.
+async function publishCarnet(sec, publishedAt) {
+  const snap = book && book.myPub === sec.pub ? book.people : (sec.book && Array.isArray(sec.book.people) ? sec.book.people : []);
+  const before = sec.bookPublished && typeof sec.bookPublished === "object" ? sec.bookPublished : {};
+  const people = snap.map(({ from: _f, ...p }) => {
+    const rev = Number(p.rev) || 0;
+    return before[p.id] === rev && Number.isFinite(p.revAt) ? p : { ...p, revAt: publishedAt };
   });
-});
-
-// Partie Carnet d'une publication : enveloppe { people } chiffrée par la clé de lecture (son sel : les postes qui
-// l'ont gardée lisent sans phrase), iv neuf. typedRead : la phrase choisie à cette publication (fresh, gardée
-// seulement une fois le fichier écrit). Carnet fermé : ouvert avec la phrase d'admin de la publication.
-async function publishCarnet(admin, pass, typedRead) {
-  if (!book) { openBook(admin, await bookSession(admin, pass)); renderBookView(admin); }
-  const snap = book.people, revs = revsOf(snap); // les fiches publiées et leurs révisions : la base des changements suivants
-  const fresh = typedRead ? await newRead(typedRead) : null;
-  const read = fresh || book.read;
-  if (!read) throw new Error("no-read");
-  const key = await carnetImportKey(base64ToBytes(read.keyRaw));
-  const people = snap.map(({ from: _f, ...p }) => p);
-  return { env: await sealCarnetWithKey({ people }, key, base64ToBytes(read.salt), read.kdf), fresh, revs };
+  const readKey = fromB64url(sec.readKey);
+  try {
+    return { env: await redactionSealBook({ people }, readKey), people, revs: revsOf(people) };
+  } finally { readKey.fill(0); }
 }
 
 /* ---------- Reprendre depuis le fichier publié ---------- */
-let takeFile = null; // { payload, label } : fichier vérifié, en attente de la confirmation
+let takeFile = null; // { payload, data? } : fichier vérifié (data : son carnet, ouvert avec la clé de ce poste), en attente de la confirmation
 
 function closeTake() {
   takeFile = null;
@@ -1760,12 +1839,23 @@ async function startTake(text) {
     li.append(name, " ", part === "carnet" ? t("redaction.apply.carnet") : partDetail(part, config));
     return li;
   }));
-  $("takeReadRow").hidden = !p.carnet;
-  $("takePassRow").hidden = !p.carnet || Boolean(adminPass); // phrase d'admin gardée pour la visite : pas redemandée
+  // Carnet du fichier : ouvert avec la clé de lecture de ce poste (ou celle d'avant « Changer le code d'invitation ») ;
+  // sinon (adjoint, clé restaurée d'une autre époque) le code d'invitation est demandé.
+  if (p.carnet) takeFile.data = await openWithMine(p.carnet, await secretsOf(admin));
+  $("takeCodeRow").hidden = !p.carnet || Boolean(takeFile.data);
   $("takeBox").hidden = false;
   $("publishBtn").hidden = true; // une seule action principale : Reprendre
   $("joinTake").hidden = true;
-  (p.carnet ? $("takeRead") : $("takeGo")).focus();
+  ($("takeCodeRow").hidden ? $("takeGo") : $("takeCode")).focus();
+}
+// Carnet d'un fichier publié ouvert avec une clé de lecture des secrets : ses données, ou null.
+async function openWithMine(env, sec) {
+  for (const k of sec ? [sec.readKey, sec.prevReadKey] : []) {
+    const key = readKeyBytes(k);
+    if (!key) continue;
+    try { return await redactionOpenBook(env, key); } catch (_) { /* pas cette clé */ } finally { key.fill(0); }
+  }
+  return null;
 }
 const pickTake = () => adminRun($("takeMsg"), "admin.err.generic", async () => {
   $("takeMsg").textContent = "";
@@ -1791,7 +1881,7 @@ function takenKeys(fileKeys, localKeys) {
   return out;
 }
 
-// Fiches du carnet publié : { people: [{ id, rev, … }] } ; rid et rev gardés, provenance « fichier publié ».
+// Fiches du carnet publié : { people: [{ id, rev, revAt?, … }] } ; rid, rev et revAt gardés, provenance « fichier publié ».
 function takenEntries(data) {
   if (!data || !Array.isArray(data.people)) throw new Error("bad-envelope");
   const out = [], seen = new Set();
@@ -1803,7 +1893,8 @@ function takenEntries(data) {
     seen.add(raw.id);
     const now = Date.now();
     const ts = (v) => (Number.isFinite(v) ? v : now);
-    out.push({ ...f, id: raw.id, rev: Number.isInteger(raw.rev) && raw.rev >= 0 ? raw.rev : 0, created: ts(raw.created), modified: ts(raw.modified), from: "published" });
+    out.push({ ...f, id: raw.id, rev: Number.isInteger(raw.rev) && raw.rev >= 0 ? raw.rev : 0, ...(Number.isFinite(raw.revAt) && raw.revAt > 0 ? { revAt: raw.revAt } : {}),
+      created: ts(raw.created), modified: ts(raw.modified), from: "published" });
   }
   return out;
 }
@@ -1831,65 +1922,62 @@ $("takeBox").addEventListener("submit", (e) => {
   adminRun(msg, "admin.err.generic", async () => {
     if (!takeFile) return;
     const p = takeFile.payload;
-    let s = null, read = null, people = null, kept = 0, pass = null;
+    let people = null, codeKey = null, kept = 0;
     if (p.carnet) {
-      const readPass = $("takeRead").value;
-      pass = adminPass || $("takePass").value;
-      if (!readPass) { adminSay(msg, t("admin.read.empty"), "err"); $("takeRead").focus(); return; }
-      if (!pass) { adminSay(msg, t("admin.err.empty"), "err"); $("takePass").focus(); return; }
-      adminSay(msg, t("admin.working"), "info");
-      const admin = await adminGet();
-      if (!admin) return;
-      try { s = await bookSession(admin, pass); } catch (err) {
-        if (err && err.message === "bad-passphrase") {
-          if (pass === adminPass) { forgetPass(); $("takePassRow").hidden = false; } // gardée, mais n'ouvre plus : redemandée
-          adminSay(msg, t("admin.err.badPass"), "err");
-          $("takePass").select();
+      let data = takeFile.data;
+      if (!data) {
+        // Le code d'invitation de la rédaction : de la même rédaction que le fichier, et qui ouvre son carnet.
+        const typed = $("takeCode").value;
+        if (!typed.trim()) { adminSay(msg, t("admin.take.codeEmpty"), "err"); $("takeCode").focus(); return; }
+        const code = redactionInviteDecode(typed);
+        if (!code.ok) { adminSay(msg, t("admin.take.codeBad"), "err"); $("takeCode").select(); return; }
+        if (code.invite.newsroom.id !== p.newsroom.id) { adminSay(msg, t("admin.take.codeOther"), "err"); $("takeCode").select(); return; }
+        try { data = await redactionOpenBook(p.carnet, code.invite.readKey); } catch (err) {
+          if (err && err.message === "bad-key") { adminSay(msg, t("admin.take.codeOther"), "err"); $("takeCode").select(); return; }
+          adminSay(msg, t("admin.take.bad"), "err");
           return;
         }
-        throw err;
+        codeKey = code.invite.readKey;
       }
-      const env = p.carnet;
-      let salt;
-      try { ({ salt } = carnetEnvelopeParts(env)); } catch (_) { adminSay(msg, t("admin.take.bad"), "err"); return; }
-      if (env.v !== 2) { adminSay(msg, t("admin.take.bad"), "err"); return; }
-      const kdf = { m: env.kdf.m, t: env.kdf.t, p: env.kdf.p };
-      const raw = await carnetArgon2Raw(readPass, salt, kdf);
-      try {
-        let data;
-        try { data = await openCarnetWithKey(env, await carnetImportKey(raw)); } catch (err) {
-          if (err && err.message === "bad-passphrase") { adminSay(msg, t("admin.take.badRead"), "err"); $("takeRead").select(); return; }
-          throw err;
-        }
-        people = takenEntries(data);
-        read = { salt: env.kdf.salt, kdf, keyRaw: bytesToBase64(raw) };
-      } finally { raw.fill(0); }
+      try { people = takenEntries(data); } catch (_) { adminSay(msg, t("admin.take.bad"), "err"); return; }
     }
+    adminSay(msg, t("admin.working"), "info");
     // Parties de la configuration publiée : la base des changements à publier.
     const config = redactionObj(p.config), contains = Array.isArray(config.contains) ? config.contains : [];
     const fileParts = EXPORT_PARTS.filter((part) => (!Array.isArray(config.contains) || contains.includes(part)) && part in config);
-    const next = await adminUpdate(async (cur) => {
+    // Les secrets d'abord (carnet personnel ouvert, sinon rien n'est écrit), puis redactionAdmin.
+    const next = await adminQueue(async () => {
+      const cur = await adminGet();
+      const sec = await secretsOf(cur);
+      if (!sec) return null;
       const out = { ...cur, newsroom: { id: p.newsroom.id, name: String(p.newsroom.name || "") }, keys: takenKeys(p.keys, cur.keys),
         lastPublished: p.version, lastPublishedAt: Date.parse(p.publishedAt) || Date.now(), publishedConfig: publishedParts(null, config, fileParts) };
       delete out.joining; // adjoint : la rédaction est rejointe
+      const s2 = { ...sec };
+      if (codeKey) {
+        // Clé de lecture de la rédaction, apprise par le code : c'est désormais la mienne (le code reste le même).
+        s2.readKey = toB64url(codeKey);
+        delete s2.prevReadKey;
+        out.inviteKeyId = await redactionReadKeyId(codeKey);
+      }
       if (people) {
-        // Le carnet d'ici : celui ouvert dans la page (le plus récent), sinon celui lu avec la phrase d'admin.
-        const here = book && book.myPub === cur.myPub ? book : (s.data && typeof s.data === "object" ? s.data : {});
+        // Le carnet d'ici : celui ouvert dans la page (le plus récent), sinon celui des secrets.
+        const here = book && book.myPub === cur.myPub ? book : (sec.book || {});
         const taken = takenBook(people, here.people, Number(cur.lastPublishedAt) || 0);
         kept = taken.kept;
         const rids = new Set(taken.people.map((x) => x.id));
         const dismissed = (Array.isArray(here.dismissed) ? here.dismissed : []).filter((d) => typeof d === "string" && d.split("\n").every((rid) => rids.has(rid)));
-        openBook(cur, { ...s, data: { people: taken.people, read, dismissed, published: revsOf(people) } });
-        out.carnetSealed = await sealBook(book);
-        out.readSalt = read.salt;
-        out.bookChanges = bookChanges(book, out);
-        book.known = out.carnetSealed.data;
+        s2.book = { people: taken.people, ...(dismissed.length ? { dismissed } : {}) };
+        s2.bookPublished = revsOf(people);
+        out.bookChanges = bookChanges({ people: taken.people, published: s2.bookPublished });
       }
+      await Carnet.adminSet(s2);
+      await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: out });
+      book = null; // relu depuis les secrets au rendu
       return out;
     });
-    if (!next) return;
+    if (!next) { await render(); return; }
     closeTake();
-    if (pass) adminPass = pass; // phrase vérifiée : gardée pour la visite
     await render();
     const done = t("admin.take.done", { n: p.version, next: p.version + 1 });
     adminSay(msg, kept ? done + " " + t("admin.take.kept", { n: kept }) : done, "ok");
@@ -1901,15 +1989,49 @@ $("takeBox").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.st
 // Case décochée, clé créée ou restaurée ailleurs, langue changée : la page suit.
 chrome.storage.local.onChanged.addListener((c) => {
   if (c[LANG_KEY]) { loadLang().then(() => { applyI18n(); document.title = t("admin.title"); return render(); }).catch(() => {}); return; }
+  if (c[CARNET_LOCK_KEY]) Carnet.setLockMinutes(carnetLockMinutes(c[CARNET_LOCK_KEY].newValue));
+  if (c[CARNET_ON_KEY]) { if (c[CARNET_ON_KEY].newValue !== true) onCarnetLocked(); else render().catch(() => {}); return; }
+  if (c[CARNET_KEY]) { carnetChanged(c[CARNET_KEY].newValue); return; }
   if (c[REDACTION_ENABLED_KEY]) { render().catch(() => {}); return; }
   if (c[REDACTION_ADMIN_KEY] && Boolean(c[REDACTION_ADMIN_KEY].oldValue) !== Boolean(c[REDACTION_ADMIN_KEY].newValue)) render().catch(() => {});
 });
+// Carnet personnel écrit ailleurs (autre onglet : une fiche personnelle, une autre page Rédaction) : la copie en mémoire
+// n'est plus la bonne ; il est relu avec la clé de session gardée (le carnet de la rédaction ouvert ici aussi). Sans
+// elle, ou carnet effacé : la boîte.
+let rereading = false;
+function carnetChanged(env) {
+  if (env === undefined) { onCarnetLocked(); return; }
+  // Carnet créé (ou rouvert) dans un autre onglet : sa clé de session ouvre la page.
+  if (!Carnet.isUnlocked()) { if (pageMode === "carnetNew" || pageMode === "locked") Carnet.resume().then(() => render()).catch(() => {}); return; }
+  if (Carnet.isOwnWrite(env) || rereading) return;
+  rereading = true;
+  Carnet.lock(true);
+  Carnet.resume().then(async (ok) => {
+    if (!ok) { onCarnetLocked(t("admin.lock.changed")); return; }
+    book = null; // relu depuis les secrets au rendu
+    closeTake();
+    await render();
+  }).catch(() => onCarnetLocked(t("admin.lock.changed"))).finally(() => { rereading = false; });
+}
+// Carnet verrouillé dans un autre onglet (Verrouiller, délai) : sa clé de session disparaît, la page se verrouille.
+chrome.storage.session.onChanged.addListener((c) => {
+  const k = c.carnetSessionKey;
+  if (k && k.oldValue && k.newValue === undefined && Carnet.isUnlocked() && !rereading) onCarnetLocked();
+});
+// Chaque saisie ou clic repousse le verrou d'inactivité du carnet ; un verrou tombé (ou dû, au retour de veille) est
+// montré tout de suite.
+const pageOpen = () => pageMode === "admin" || pageMode === "create";
+for (const type of ["input", "click", "keydown"]) {
+  document.addEventListener(type, () => { Carnet.checkIdle(); if (Carnet.isUnlocked()) Carnet.touch(); }, true);
+}
+setInterval(() => { Carnet.checkIdle(); if (pageOpen() && !Carnet.isUnlocked() && !rereading) onCarnetLocked(); }, 1000);
+addEventListener("pagehide", () => Carnet.lock(true)); // la clé de session reste : un rechargement rouvre la page
 
 // Configuration changée dans la fenêtre pendant que la page est ouverte : les comptes des parties et de la ligne
 // d'édition suivent (une fois, après une courte pause).
 let configTimer = 0;
 chrome.storage.local.onChanged.addListener((c) => {
-  if (Object.keys(c).every((k) => k === REDACTION_ADMIN_KEY || k === LANG_KEY || k === REDACTION_ENABLED_KEY)) return;
+  if (Object.keys(c).every((k) => [REDACTION_ADMIN_KEY, LANG_KEY, REDACTION_ENABLED_KEY, CARNET_KEY].includes(k))) return;
   clearTimeout(configTimer);
   configTimer = setTimeout(() => { if (!$("adminView").hidden && !adminBusy) renderParts().catch(() => {}); }, 300);
 });
@@ -1922,6 +2044,9 @@ document.addEventListener("visibilitychange", () => {
   await loadLang();
   applyI18n();
   document.title = t("admin.title");
+  // Délai du verrou réglé par la personne ; carnet déjà ouvert dans le délai (autre onglet, rechargement) : rouvert.
+  Carnet.setLockMinutes(carnetLockMinutes((await chrome.storage.local.get(CARNET_LOCK_KEY))[CARNET_LOCK_KEY]));
+  await Carnet.resume();
   await render();
   document.body.dataset.ready = "1";
 })();

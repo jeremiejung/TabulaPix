@@ -2179,8 +2179,10 @@ function onSettingsChanged(c) {
 
 // Le carnet a été écrit par un autre onglet : la copie en mémoire n'est plus la bonne, la page
 // se verrouille (une écriture en cours ici sera refusée, stale) et demande de déverrouiller à nouveau.
+// La clé de session reste : ce n'est pas un verrou voulu, et l'autre onglet (la page Rédaction, qui range ses secrets
+// dans le carnet) ne doit pas se verrouiller pour autant.
 function onChangedElsewhere() {
-  Carnet.lock();
+  Carnet.lock(true);
   if (isOpen) {
     const draft = !$("personForm").hidden && !writing; // rien en vol : le brouillon est perdu
     onLocked(t(draft ? "carnet.lock.changedDraft" : "carnet.lock.changed"));
