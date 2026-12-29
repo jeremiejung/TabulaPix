@@ -32,7 +32,8 @@
      droite) : Publication (ligne d'édition, « À transmettre à l'équipe », premiers pas), Carnet de la rédaction,
      Configuration, Clé et équipe (code d'invitation, admins, sauvegarde, reprise, empreinte). Les mots de
      cryptographie ne paraissent que dans Clé et équipe. Un adjoint qui rejoint n'a que Publication et Clé et équipe.
-   Code d'invitation : redactionInviteEncode({ newsroom, fp: empreinte de ma clé, readKey }), affiché dans « Clé et
+   Code d'invitation : redactionInviteEncode({ newsroom, fp: empreinte de la clé la plus haute non retirée de la chaîne
+     au-dessus de la mienne (inviteAnchor), readKey }), affiché dans « Clé et
      équipe » ; « Changer le code d'invitation » tire une nouvelle clé de lecture, utilisée à la publication suivante
      (un changement à publier ; le message « À transmettre à l'équipe » porte alors le nouveau code). Adjoint : la clé
      de lecture de l'équipe s'apprend par le code d'invitation, demandé à la reprise ; d'ici là, ni code ni carnet.
@@ -272,7 +273,7 @@ const STEPS = [
   { id: "key", done: () => true },
   { id: "config", done: (a, fs) => Boolean(fs.config), go: () => goRub("configuration", rubLink("configuration")) },
   { id: "publish", done: (a) => Number(a.lastPublished) > 0, go: () => { showRub("publication"); $("publishBtn").click(); } },
-  { id: "invite", done: (a, fs) => Boolean(fs.invite), go: () => goRub("cle", $("copyInvite")) },
+  { id: "invite", done: (a, fs) => Boolean(fs.invite), go: () => goRub("cle", $("copyInvite")), wait: () => !readKnown },
   { id: "backup", done: (a) => Boolean(a.backupAt), go: () => { showRub("cle"); $("backupKey").click(); } },
 ];
 const stepsOf = (admin) => (admin.firstSteps && typeof admin.firstSteps === "object" ? admin.firstSteps : {});
@@ -300,6 +301,12 @@ function renderSteps(admin) {
       hid.className = "sr-only";
       hid.textContent = " " + t("admin.steps.doneSr");
       li.append(hid);
+    } else if (s.wait && s.wait()) {
+      // Code d'invitation pas encore connu ici (adjoint) : en attente de la reprise, rien à cliquer.
+      const w = document.createElement("span");
+      w.className = "help small adm-step-wait";
+      w.textContent = t("admin.steps." + s.id + "Wait");
+      li.append(" ", w);
     } else if (s.go) {
       const b = document.createElement("button");
       b.type = "button";
@@ -501,7 +508,23 @@ $("copyJoinCode").addEventListener("click", async () => {
 
 /* ---------- Code d'invitation ---------- */
 // Le code de cette rédaction : son nom, l'empreinte de ma clé, la clé de lecture du carnet de la rédaction.
-const inviteOf = async (admin, sec) => redactionInviteEncode({ newsroom: admin.newsroom, fp: await redactionFingerprint(admin.myPub), readKey: fromB64url(sec.readKey) });
+// Clé d'ancrage du code : la plus haute de la chaîne au-dessus de la mienne (liens endorsedBy de redactionAdmin.keys),
+// sans passer par une clé retirée (même pas encore publié : une clé retirée ne doit plus rien faire entrer). La
+// vérification ne descend que la chaîne (redactionVerify) : depuis cette clé, le code ouvre les fichiers signés par
+// tout admin endossé en dessous, et les codes des admins d'une même chaîne sont les mêmes.
+function inviteAnchor(admin) {
+  const byPub = new Map(admin.keys.map((k) => [k.pub, k]));
+  let top = admin.myPub;
+  const seen = new Set([top]);
+  for (;;) {
+    const up = byPub.get(top) && byPub.get(top).endorsedBy;
+    const parent = up && byPub.get(up);
+    if (!parent || parent.revokedAt || seen.has(up)) return top;
+    seen.add(up);
+    top = up;
+  }
+}
+const inviteOf = async (admin, sec) => redactionInviteEncode({ newsroom: admin.newsroom, fp: await redactionFingerprint(inviteAnchor(admin)), readKey: fromB64url(sec.readKey) });
 $("copyInvite").addEventListener("click", async () => {
   const ok = await copyText($("inviteCode").textContent, { timeout: 1000 });
   adminSay($("inviteMsg"), t(ok ? "admin.invite.copied" : "admin.admins.copyFail"), ok ? "ok" : "err");
@@ -1009,6 +1032,10 @@ const revokePending = (k, admin) => Boolean(k.revokedAt) && (k.revoking === true
 // sauf pour sa clé, « Annuler le retrait » tant que le retrait n'est pas publié.
 async function renderAdmins(admin) {
   $("myCode").textContent = myCodeOf(admin);
+  // Chaîne changée (retrait, reprise) : le code d'invitation suit sa clé d'ancrage.
+  if (pageMode === "admin" && readKnown && !$("inviteHave").hidden) {
+    try { const sec = await secretsOf(admin); if (sec && sec.readKey) $("inviteCode").textContent = await inviteOf(admin, sec); } catch (_) { /* carnet verrouillé : la page suit */ }
+  }
   const items = await Promise.all(admin.keys.map(async (k) => {
     const li = document.createElement("li");
     li.dataset.pub = k.pub;

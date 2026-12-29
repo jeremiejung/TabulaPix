@@ -18,7 +18,7 @@ But : la technique devient transparente. Chaque personne a **un seul secret, la 
 ## Décidé avec Jérémie
 
 1. **Plus de phrase d'admin.** La clé de signature et le carnet de la rédaction sont scellés avec la clé du carnet personnel de l'admin. Déverrouiller son carnet suffit pour administrer et publier. L'admin doit donc avoir activé son carnet : la page le propose si ce n'est pas le cas.
-2. **Plus de phrase de lecture ni d'empreinte à comparer.** Elles sont remplacées par un **code d'invitation**, à envoyer à l'équipe séparément du fichier. Il contient la clé de lecture et l'empreinte de la clé qui signe. Côté iconographe, le parcours devient : **Relier… → choisir le fichier → coller le code**.
+2. **Plus de phrase de lecture ni d'empreinte à comparer.** Elles sont remplacées par un **code d'invitation**, à envoyer à l'équipe séparément du fichier. Il contient la clé de lecture et l'empreinte de la clé la plus haute non retirée de la chaîne de la rédaction. Côté iconographe, le parcours devient : **Relier… → choisir le fichier → coller le code**.
    - **Sécurité :** le fichier seul ne suffit pas, le code est un secret au même titre qu'une phrase, et l'empreinte est vérifiée par la machine, ce qui est plus sûr qu'une comparaison à l'œil.
    - **Empreinte :** elle reste visible pour qui veut vérifier, mais ne fait plus partie du parcours.
 3. **Une page en sections, avec un menu en haut** : **Publication**, **Carnet de la rédaction**, **Configuration**, **Clé et équipe**. Une seule section affichée à la fois.
@@ -36,7 +36,7 @@ But : la technique devient transparente. Chaque personne a **un seul secret, la 
 
 - **Forme** : une ligne à coller, sur le modèle des codes de partage existants, par exemple `TabulaPix-redaction:1:<base64url>`. Le contenu est versionné :
   `{ v: 1, newsroom: { id, name }, fp, readKey }`
-  - `fp` est l'empreinte de la clé qui signe ;
+  - `fp` est l'empreinte de la clé la plus haute non retirée de la chaîne de la rédaction : en remontant les endossements depuis la clé de l'admin qui donne le code, sans passer par une clé retirée (la racine en pratique). La vérification ne fait que descendre la chaîne depuis cette clé : le code de n'importe quel admin ouvre les fichiers signés par tout admin endossé en dessous, et les admins d'une même chaîne donnent le même code. Jamais de confiance qui remonte : un endossement est signé par la clé du dessus, n'importe qui pourrait en fabriquer un au-dessus de la clé du code ;
   - `readKey` est la clé AES-256 de lecture du carnet de la rédaction, 32 octets bruts.
 - **Pas de dérivation Argon2id** pour la clé de lecture : c'est une clé aléatoire, pas une phrase. L'enveloppe du carnet de la rédaction dans le fichier devient `{ v: 3, cipher: { iv }, data, keyId }`.
   - `keyId` est un court identifiant (8 octets) de la clé de lecture. Il permet de reconnaître qu'une invitation ne correspond plus au fichier.
@@ -92,7 +92,7 @@ But : la technique devient transparente. Chaque personne a **un seul secret, la 
 - **Clé privée de l'admin** : sa sûreté devient celle du carnet personnel (Argon2id, même phrase). C'est acceptable : la même personne détient les deux, et c'est ce qui réduit le nombre de secrets.
 - **Code d'invitation** : c'est le secret partagé de l'équipe, comme l'était la phrase de lecture. À envoyer séparément du fichier. Au départ d'une personne, « Changer le code d'invitation ».
 - **Clé de lecture** : elle n'est plus dérivée d'une phrase. Elle ne craint donc plus les phrases faibles : c'est une clé aléatoire de 256 bits.
-- **Vérification de l'empreinte par le code** : elle se fait avant toute confiance. Un fichier signé par une clé qui n'est ni celle du code ni dans sa chaîne est refusé, comme aujourd'hui.
+- **Vérification de l'empreinte par le code** : elle se fait avant toute confiance. Un fichier signé par une clé qui n'est ni celle du code ni endossée en dessous d'elle est refusé, comme aujourd'hui.
 - **Fichier de sauvegarde de la clé** : il garde une phrase propre, demandée seulement au moment de sauvegarder ou de restaurer.
 
 ## Hors champ

@@ -452,13 +452,18 @@ const VCF = [
     && (await b.textContent('#pubState')).endsWith('rien à publier'), await b.textContent('#pubState'));
   await openKeys(b);
   const decB = await decode(b, await inviteOf(b));
-  check('adjoint : son code d’invitation donne la même clé de lecture (empreinte de sa propre clé)', decB && decB.readKey === dec1.readKey && decB.fp === fpB, JSON.stringify(decB));
+  check('adjoint : son code d’invitation porte l’empreinte de A (clé la plus haute de la chaîne) et la même clé de lecture : le même code que A',
+    decB && decB.readKey === dec1.readKey && decB.fp === made.fp && (await inviteOf(b)) === invite1, JSON.stringify(decB));
   const v6 = await publish(B, b, v5.text);
   const p6 = payloadOf(v6.text);
   const verify = (text, trust) => r.evaluate(([text, trust]) => redactionVerify(JSON.parse(text), trust).then((x) => ({ ok: x.ok, reason: x.reason, keys: x.keys, revoked: x.revoked })), [text, trust]);
   const onlyA = { newsroomId: adminA.newsroom.id, keys: [adminA.myPub], lastVersion: 3 };
   const res6 = await verify(v6.text, onlyA);
   check('ajouter un admin : une version publiée par B est acceptée par un poste qui ne connaissait que A', p6.version === 6 && res6.ok && res6.keys.includes(adminB.myPub), JSON.stringify(res6));
+  // Code de B, collé par un nouveau poste : relie un fichier signé par A (v5) comme un fichier signé par B (v6).
+  const pinB = { newsroomId: adminA.newsroom.id, keys: [], revoked: [], lastVersion: 0, pinFp: decB.fp };
+  const linkA = await verify(v5.text, pinB), linkB = await verify(v6.text, pinB);
+  check('code de l’adjoint : relie les fichiers signés par A et par B', linkA.ok && linkB.ok, JSON.stringify([linkA.reason, linkB.reason]));
 
   // --- adjoint qui reprend un fichier sans carnet : le code d'invitation est demandé, la clé de lecture apprise ---
   const D = await profile();
@@ -470,6 +475,15 @@ const VCF = [
     const eD = await redactionEndorse(dPub, 'Adjoint 2', base64ToBytes(priv), admin.myPub);
     return JSON.stringify(await redactionSign({ newsroom: admin.newsroom, version: 20, publishedAt: new Date().toISOString(), keys: [{ pub: admin.myPub, label: 'Chef photo', addedAt: 1 }, eD], config: {} }, base64ToBytes(priv), admin.myPub));
   }, [adminA, secA.priv, adminD.myPub]);
+  // Premiers pas d'un poste qui ne connaît pas encore le code : « Inviter l'équipe » en attente, sans bouton.
+  const stepWait = await d.evaluate(() => {
+    renderSteps({ keys: [], lastPublished: 0, firstSteps: {} });
+    const li = document.querySelector('#stepList li[data-step="invite"]');
+    const out = { wait: li && li.querySelector('.adm-step-wait')?.textContent, button: Boolean(li && li.querySelector('button')) };
+    document.getElementById('firstSteps').hidden = true;
+    return out;
+  });
+  check('premiers pas sans code connu : « Inviter l’équipe » en attente, sans bouton vers un code caché', stepWait.wait === 'en attente de la reprise du fichier publié' && !stepWait.button, JSON.stringify(stepWait));
   // Sauvegarde notée avant : elle n'a pas la clé de lecture, elle sera à refaire.
   await D.sw.evaluate(() => chrome.storage.local.get('redactionAdmin').then((x) => chrome.storage.local.set({ redactionAdmin: { ...x.redactionAdmin, backupAt: Date.now() } })));
   await d.evaluate((t) => { __pickText = t; }, noBook);
@@ -491,6 +505,7 @@ const VCF = [
   await openKeys(d);
   await d.waitForSelector('#inviteHave:not([hidden])');
   const decD = await decode(d, await inviteOf(d));
+  check('adjoint D : son code porte l’empreinte de A', decD && decD.fp === made.fp, JSON.stringify(decD));
   check('adjoint, fichier sans carnet : après la reprise, même clé de lecture que le premier admin (même code d’équipe)', (await secretsOf(d)).readKey === dec1.readKey
     && decD && decD.readKey === dec1.readKey && decD.newsroom.id === adminA.newsroom.id && !(await visible(d, '#inviteWait')), JSON.stringify(decD));
   check('adjoint : la sauvegarde de la clé est à refaire (clé de lecture apprise)', !('backupAt' in tookD) && await d.evaluate(() => !document.getElementById('keyUnsaved').hidden));
