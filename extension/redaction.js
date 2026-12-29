@@ -53,7 +53,6 @@
    relu une seconde fois, version = max(lastPublished, en place) + 1, signature, puis write (téléchargement par saveAs
    sans showSaveFilePicker). Le payload ne porte que la configuration des parties cochées (buildConfigExport, jamais la
    dernière recherche ni le carnet personnel). */
-const REDACTION_ADMIN_KEY = "redactionAdmin", REDACTION_ENABLED_KEY = "redactionEnabled";
 const REDACTION_KEY_KIND = "tabulapix-redaction-key", REDACTION_KEY_FILE = "tabulapix-cle-redaction.json";
 const REDACTION_FILE_NAME = "tabulapix-redaction.tabulapix";
 const $ = (id) => document.getElementById(id);

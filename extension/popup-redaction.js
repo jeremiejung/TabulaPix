@@ -69,8 +69,13 @@ const redactionDate = (v) => {
 const redactionUsesPicker = (trust) => (trust ? trust.mode === "linked" : RedactionFile.supported());
 
 async function renderRedaction() {
-  const d = await chrome.storage.local.get([REDACTION_ON_KEY, REDACTION_TRUST_KEY]);
+  const d = await chrome.storage.local.get([REDACTION_ON_KEY, REDACTION_TRUST_KEY, REDACTION_ADMIN_KEY]);
   const on = d[REDACTION_ON_KEY] === true || redactionTempOn, trust = d[REDACTION_TRUST_KEY] || null;
+  // Une clé créée ici : « Administrer la rédaction », en bouton ; avant, le lien du premier départ.
+  const admin = document.getElementById("redactionAdminOpen");
+  admin.dataset.i18n = d[REDACTION_ADMIN_KEY] ? "opt.redaction.manage" : "opt.redaction.admin";
+  admin.textContent = t(admin.dataset.i18n);
+  admin.className = d[REDACTION_ADMIN_KEY] ? "secondary" : "link inline";
   redactionOn.checked = on;
   document.getElementById("redactionOnHelp").hidden = on; // à quoi elle sert : tant qu'elle n'est pas cochée
   redactionBox.hidden = !on;
@@ -343,7 +348,7 @@ document.getElementById("redactionUnlink").addEventListener("click", () => redac
   redactionCode.focus();
 }));
 
-// « Je publie la configuration de ma rédaction… » : la page Rédaction (redaction.html), son onglet s'il est ouvert.
+// « Je publie la configuration de ma rédaction… » ou « Administrer la rédaction » : la page Rédaction (redaction.html), son onglet s'il est ouvert.
 document.getElementById("redactionAdminOpen").addEventListener("click", async () => {
   try { await openExtensionTab("redaction.html"); } catch (e) { console.error("Page Rédaction :", e); redactionSay(t("opt.redaction.error.open"), "err"); }
 });
@@ -351,7 +356,8 @@ document.getElementById("redactionAdminOpen").addEventListener("click", async ()
 // Réglé ailleurs (autre fenêtre, configuration d'usine) : l'encart suit, options ouvertes.
 chrome.storage.local.onChanged.addListener((c) => {
   if (c[CARNET_ON_KEY] && c[CARNET_ON_KEY].newValue === true) document.getElementById("redactionCarnetOffer").hidden = true;
-  if (!(c[REDACTION_ON_KEY] || c[REDACTION_TRUST_KEY])) return;
+  const a = c[REDACTION_ADMIN_KEY], adminCame = Boolean(a) && Boolean(a.oldValue) !== Boolean(a.newValue); // créée ou retirée
+  if (!(c[REDACTION_ON_KEY] || c[REDACTION_TRUST_KEY] || adminCame)) return;
   if (!settingsView.hidden) renderRedaction();
   redactionShowBanner().catch(() => {}); // version appliquée ailleurs, case décochée : le bandeau suit
 });

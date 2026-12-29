@@ -328,10 +328,11 @@
     </div>
   </dialog>
 
-  <dialog id="eraseDialog" class="pix-box" aria-labelledby="erTitle" aria-describedby="erText">
+  <dialog id="eraseDialog" class="pix-box" aria-labelledby="erTitle" aria-describedby="erText erLoss">
     <form id="erForm" method="dialog" novalidate>
       <h2 id="erTitle" class="warn-title"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.5l6 11H2z"/><path d="M8 6.5v3.2M8 11.6v.1"/></svg><span data-i18n="carnet.erase.title">Effacer le carnet de photographes ?</span></h2>
       <p id="erText" class="help"><span data-i18n="carnet.erase.text">L'effacement est définitif : les fiches ne pourront pas être récupérées, même avec la phrase secrète. Gardez d'abord une copie (fichier chiffré).</span> <span id="erHint"></span></p>
+      <div id="erLoss" class="redaction-loss" hidden></div>
       <p class="erase-word"><label for="erWord" id="erWordLabel"></label> <input id="erWord" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters"></p>
       <p id="erMsg" class="status err" role="alert"></p>
       <div class="acts">

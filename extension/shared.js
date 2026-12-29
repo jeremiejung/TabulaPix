@@ -63,19 +63,45 @@ async function installCarnetRefererRule() {
 // mis devant), sinon un nouvel onglet. Pour la fenêtre (bouton, lien, Options) et l'arrière-plan (menu de l'icône,
 // raccourci). Lève en cas d'échec.
 const openCarnetTab = () => openExtensionTab("carnet.html");
+// page peut finir par « #rubrique » : l'onglet déjà ouvert y est mené (même document, sans rechargement).
 async function openExtensionTab(page) {
-  const url = chrome.runtime.getURL(page);
+  const [path, hash] = page.split("#");
+  const url = chrome.runtime.getURL(path);
   let [tab] = await chrome.tabs.query({ url }).catch(() => []);
   if (!tab && chrome.runtime.getContexts) {
-    const [c] = await chrome.runtime.getContexts({ contextTypes: ["TAB"], documentUrls: [url] }).catch(() => []);
+    const all = await chrome.runtime.getContexts({ contextTypes: ["TAB"] }).catch(() => []);
+    const c = all.find((x) => String(x.documentUrl || "").split("#")[0] === url);
     if (c && c.tabId >= 0) tab = await chrome.tabs.get(c.tabId).catch(() => undefined);
   }
   if (tab) {
-    await chrome.tabs.update(tab.id, { active: true });
+    await chrome.tabs.update(tab.id, hash ? { active: true, url: `${url}#${hash}` } : { active: true });
     await chrome.windows.update(tab.windowId, { focused: true });
   } else {
-    await chrome.tabs.create({ url });
+    await chrome.tabs.create({ url: chrome.runtime.getURL(page) });
   }
+}
+
+/* ---------- Poste d'admin de la rédaction ---------- */
+
+const REDACTION_ADMIN_KEY = "redactionAdmin", REDACTION_ENABLED_KEY = "redactionEnabled";
+// Effacer ou remplacer le carnet personnel d'un poste d'admin efface aussi la clé de rédaction et le carnet de la
+// rédaction, gardés dedans. Chaque confirmation (Options, page du carnet, configuration d'usine, import) le dit dans
+// `box` (.redaction-loss, vide et masquée sinon), avec de quoi sauvegarder la clé d'abord. Rien n'est bloqué.
+async function showRedactionLoss(box) {
+  const { [REDACTION_ADMIN_KEY]: admin } = await chrome.storage.local.get(REDACTION_ADMIN_KEY);
+  box.hidden = !admin;
+  if (!admin) { box.replaceChildren(); return; }
+  const c = admin.bookChanges || {}; // fiches ajoutées, modifiées ou retirées, pas encore publiées
+  const n = (c.added || 0) + (c.changed || 0) + (c.removed || 0);
+  const text = document.createElement("p");
+  text.textContent = n ? tn("redaction.loss.book", n, { n }) : t("redaction.loss.key");
+  const backup = document.createElement("button");
+  backup.type = "button";
+  backup.className = "secondary";
+  backup.dataset.i18n = "redaction.loss.backup";
+  backup.textContent = t("redaction.loss.backup");
+  backup.addEventListener("click", () => openExtensionTab("redaction.html#cle").catch((e) => console.error("Page Rédaction :", e)));
+  box.replaceChildren(text, backup);
 }
 const OPTION_BY_ID = new Map(OPTIONS.map((o) => [o.id, o]));
 

@@ -411,3 +411,5 @@ dialog::backdrop { background: rgb(20 20 20 / .35); }
 /* Mot à taper avant d'effacer le carnet (« EFFACER ») */
 .erase-word { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 0; }
 .erase-word input { width: 100%; box-sizing: border-box; letter-spacing: .04em; }
+.redaction-loss { margin: 10px 0 0; } /* avertissement de perte de la clé de rédaction, et « Sauvegarder la clé d\'abord » */
+.redaction-loss p { margin: 0 0 6px; }

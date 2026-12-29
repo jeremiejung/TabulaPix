@@ -577,6 +577,7 @@ function closeCarnetErase(focus = true) {
 carnetErase.addEventListener("click", () => {
   carnetErase.hidden = true;
   armEraseWord(document.getElementById("carnetEraseWordLabel"), document.getElementById("carnetEraseWord"), document.getElementById("carnetEraseOk"));
+  showRedactionLoss(document.getElementById("carnetEraseLoss")); // poste d'admin : la clé de rédaction part avec
   carnetEraseBox.hidden = false;
   carnetEraseBox.scrollIntoView({ block: "nearest" });
   document.getElementById("carnetEraseCancel").focus(); // le choix sans risque d'abord

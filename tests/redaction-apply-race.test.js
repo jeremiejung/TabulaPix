@@ -157,13 +157,13 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   // --- Configuration d'usine : clé de signature et carnet de la rédaction annoncés sur un poste d'admin ---
   p = await open({});
   await p.click('#factoryBtn'); await p.waitForSelector('#factoryConfirm:not([hidden])');
-  const noAdmin = await p.textContent('#factoryList');
+  const noAdmin = await p.textContent('#factoryConfirm');
   await p.click('#factoryCancel');
   await sw.evaluate(() => chrome.storage.local.set({ redactionAdmin: { newsroom: { id: 'nr-exemple', name: 'Exemple' }, keys: [], myPub: 'x', privSealed: {}, lastPublished: 0 } }));
   await p.click('#factoryBtn'); await p.waitForSelector('#factoryConfirm:not([hidden])');
-  const withAdmin = await p.textContent('#factoryList');
-  check('configuration d’usine : poste d’admin → « votre clé de signature de la rédaction et le carnet de la rédaction — gardez une sauvegarde de la clé »',
-    withAdmin.includes('votre clé de signature de la rédaction et le carnet de la rédaction — gardez une sauvegarde de la clé') && !noAdmin.includes('clé de signature'), withAdmin);
+  const withAdmin = await p.textContent('#factoryConfirm');
+  check('configuration d’usine : poste d’admin → « Votre clé de rédaction sera aussi effacée. » et « Sauvegarder la clé d’abord »',
+    withAdmin.includes('Votre clé de rédaction sera aussi effacée.') && withAdmin.includes("Sauvegarder la clé d'abord") && !noAdmin.includes('clé de rédaction'), withAdmin);
   await p.click('#factoryCancel');
   await p.close();
 

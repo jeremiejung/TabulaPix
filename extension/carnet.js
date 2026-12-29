@@ -2167,6 +2167,7 @@ function askErase() {
   $("erHint").textContent = open ? "" : t("carnet.erase.lockHint"); // ouvert : « Exporter d'abord » est là
   $("eraseExport").hidden = !open;
   $("erMsg").textContent = "";
+  showRedactionLoss($("erLoss")); // poste d'admin : la clé de rédaction part avec
   armEraseWord($("erWordLabel"), $("erWord"), $("eraseGo")); // « EFFACER » à taper : le bouton reste grisé avant
   $("eraseDialog").showModal();
   $("eraseCancel").focus(); // le choix sans risque d'abord

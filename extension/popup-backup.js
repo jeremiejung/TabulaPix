@@ -668,6 +668,7 @@ function showCarnetStep(on) {
   carnetStep.hidden = !on;
   if (!on) { if (pendingImport) renderImportChoice(); return; }
   $id("importTitleText").textContent = t("backup.carnetStep.title");
+  showRedactionLoss($id("importRedactionLoss"));
   importConfirm.setAttribute("role", "alertdialog");
   $id("importCarnetBack").focus(); // le choix sans risque d'abord
 }
@@ -807,9 +808,6 @@ $id("factoryBtn").addEventListener("click", async () => {
   // Le carnet de photographes part aussi (enveloppe chiffrée, activation, serveur de cartes).
   const tilesPerm = await chrome.permissions.contains({ origins: [CARNET_TILES_ORIGIN] }).catch(() => false);
   if (st[CARNET_KEY] !== undefined || st[CARNET_ON_KEY] !== undefined || st[CARNET_TILES_KEY] !== undefined || tilesPerm) items.push(t(tilesPerm ? "factory.fx.carnetAccess" : "factory.fx.carnet"));
-  // Poste d'admin de la rédaction : sa clé de signature et le carnet de la rédaction partent aussi (sans sauvegarde de la
-  // clé, plus personne ne peut publier avec elle).
-  if (st.redactionAdmin) items.push(t("factory.fx.redactionAdmin"));
   items.push(t("factory.fx.always"));
   $id("factoryList").replaceChildren(...items.map((text) => { const li = document.createElement("li"); li.textContent = text; return li; }));
   $id("factoryMsg").textContent = "";
@@ -818,6 +816,8 @@ $id("factoryBtn").addEventListener("click", async () => {
   $id("factoryWordLine").hidden = !withCarnet;
   if (withCarnet) armEraseWord($id("factoryWordLabel"), $id("factoryWord"), $id("factoryOk"));
   else $id("factoryOk").disabled = false;
+  // Poste d'admin de la rédaction : sa clé de rédaction part aussi, avec de quoi la sauvegarder d'abord.
+  await showRedactionLoss($id("factoryLoss"));
   $id("factoryBtn").hidden = true;
   factoryBox.hidden = false;
   factoryBox.scrollIntoView({ block: "nearest" });

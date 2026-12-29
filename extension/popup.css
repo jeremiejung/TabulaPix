@@ -670,7 +670,9 @@ html.sel-editing #go { display: none; }
 .redaction-steps .status { margin-top: 4px; }
 .redaction-step-title { display: block; font-weight: 600; margin-bottom: 3px; }
 #redactionCode { font: 12px ui-monospace, monospace; }
-.redaction-admin { margin: 8px 0 0; } /* « Je publie la configuration de ma rédaction… » : la page Rédaction */
+.redaction-admin { margin: 8px 0 0; } /* « Je publie… » ou « Administrer la rédaction » : la page Rédaction */
+.redaction-loss { margin: 6px 0 8px; } /* avertissement de perte de la clé de rédaction, et « Sauvegarder la clé d'abord » */
+.redaction-loss button { width: 100%; }
 .redaction-note { margin: 4px 0 0; font-size: 12px; color: var(--muted); } /* bandeau et ligne d'état de la rédaction, sous la recherche */
 .status-slot > .redaction-note:first-child, .status-slot > #msg:empty + .redaction-note { margin-top: 0; }
 #redactionApplyConflicts { margin-top: 6px; }
