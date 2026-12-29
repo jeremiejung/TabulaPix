@@ -121,7 +121,7 @@ const RedactionFile = (() => {
 
     // Choix de l'emplacement seul, sans rien écrire (Chromium vide un fichier existant dès « Remplacer » : seulement
     // pour une première publication déclarée) : à appeler dans le geste du clic, avant un long calcul (la
-    // signature attend la phrase d'admin). Le descripteur est gardé sous « write » ; write() écrit ensuite.
+    // signature attend la clé lue dans le carnet). Le descripteur est gardé sous « write » ; write() écrit ensuite.
     // Rend "picked", "download" (pas de showSaveFilePicker : saveAs téléchargera) ou null (annulé, échec).
     async pickSave(suggestedName) {
       if (typeof showSaveFilePicker !== "function") return "download";

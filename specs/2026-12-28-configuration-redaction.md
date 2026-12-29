@@ -1,5 +1,7 @@
 # Configuration de rédaction — conception
 
+> **Amendée par [la deuxième passe](2026-12-28-configuration-redaction-v2.md)** : un code d'invitation et la phrase du carnet personnel remplacent la phrase d'admin, la phrase de lecture et la confirmation de l'empreinte décrites ci-dessous.
+
 Branche : `claude/config-redaction` (partie de `main` après la 4.0.3 ; `claude/sharp-tesla-wp5ca7` reste libre pour les petites corrections).
 
 ## Intention

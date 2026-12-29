@@ -98,7 +98,7 @@ TabulaPix lets picture editors run the same keyword search on several news pictu
 **storage**
 
 ```text
-Stores the user's settings locally (chrome.storage.local): ticked agencies and their order, saved selections, hidden, added or edited agencies, the last search, the interface language and the Pixpalace subdomain. If the user turns on the optional photographer address book, also stores its entries, encrypted (AES-256-GCM) with a key derived from the user's passphrase by Argon2id; the passphrase is never stored. If the user turns on the optional newsroom configuration (off by default), also stores what is needed to check and compare the newsroom file the user chose (its trusted public keys, version and last applied configuration); for the person publishing it, the signing key, encrypted. Nothing is transmitted by the extension.
+Stores the user's settings locally (chrome.storage.local): ticked agencies and their order, saved selections, hidden, added or edited agencies, the last search, the interface language and the Pixpalace subdomain. If the user turns on the optional photographer address book, also stores its entries, encrypted (AES-256-GCM) with a key derived from the user's passphrase by Argon2id; the passphrase is never stored. If the user turns on the optional newsroom configuration (off by default), also stores what is needed to check and compare the newsroom file the user chose (its trusted public keys, version and last applied configuration) and, for its address book, the reading key from the newsroom's invitation code (in the encrypted address book, or in session memory until it is available); for the person publishing it, the signing key, encrypted in their address book. Nothing is transmitted by the extension.
 ```
 
 **tabs**

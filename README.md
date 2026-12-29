@@ -159,11 +159,12 @@ An optional address book of the photographers your newsroom works with, for find
 
 For a photo desk where everyone would otherwise set up TabulaPix on their own: one signed file on a network drive holds the newsroom's agencies, folders, selections, settings and, if wanted, a shared photographer address book. It is off by default: tick **Newsroom configuration** in the settings (**Backup and sharing**).
 
-- **Link**: **Link…**, choose the file, then check the key fingerprint against the one your admin gave you. Where the browser cannot link a file (Brave by default), **Import the newsroom configuration…** does the same, to repeat at each new version. TabulaPix reads the file and sends nothing.
+- **Link**: paste the **invitation code** received from your newsroom, then **Choose the file…**. TabulaPix itself checks that the file matches the code. Where the browser cannot link a file (Brave by default), the file is imported (**Import the file…**), to repeat at each new version. TabulaPix reads the file and sends nothing.
 - **Updates**: when a new version is found, a banner offers to **View** it. You choose which parts to apply; **Settings** are left unticked. What you changed or added yourself is kept, and you can take the newsroom's version item by item.
-- **Newsroom address book**: encrypted in the file; its reading passphrase is asked once. It needs your own address book. Its entries are read-only and marked **Newsroom**; **Edit** creates your own version.
-- **Publish** (admin): **I publish my newsroom's configuration…** creates a signing key, protected by an admin passphrase (forgotten passphrase = lost key; back the key up), and opens the **Newsroom** page: what is published, the newsroom address book, then **Publish…**. The published configuration is your own TabulaPix's.
-- The file holds no agency login or password. Except for the address book, it can be read by anyone with access to it.
+- **Newsroom address book**: encrypted in the file; the invitation code opens it. It needs your own address book (without it, the configuration still applies). Its entries are read-only and marked **Newsroom**; **Edit** creates your own version, and **Back to the newsroom version** replaces it.
+- **Publish** (admin): **I publish my newsroom's configuration…** opens the **Newsroom** page, with your photographer address book's passphrase (turn the address book on first). It creates the newsroom key, then has four sections: **Publishing**, **Newsroom address book**, **Configuration** and **Key and team** (invitation code, admins, key backup). The published configuration is your own TabulaPix's.
+- **Secrets**: one passphrase to remember, your address book's. The invitation code is sent to the team separately from the file; the admin can give it again, or change it. The key backup has its own passphrase, chosen when backing up. No passphrase can be recovered.
+- The signature guarantees that the file is authentic. The published configuration is not encrypted: anyone with access to the file can read it; only the newsroom address book is encrypted. The file holds no agency login or password.
 
 ## Privacy
 
