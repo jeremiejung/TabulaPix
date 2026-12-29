@@ -223,6 +223,25 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
     return (await Carnet.adminGet()).book.people[0].notes;
   });
   check('relecture du carnet personnel : la modification en attente est écrite ensuite, pas perdue', kept === 'Gardée pendant la relecture' && (await p.textContent('#bookStaleMsg')) === '', kept);
+  // Délai « à la fermeture de l'onglet » (aucune clé de session gardée) : la relecture se fait avec la clé en mémoire,
+  // sans verrou de passage ; la page reste ouverte et la modification en attente est écrite.
+  const tabMode = await p.evaluate(async () => {
+    // Comme ce délai : aucune clé de session (retirée sans que la page y voie un verrou venu d'ailleurs).
+    rereading = true;
+    await chrome.storage.session.remove('carnetSessionKey');
+    await new Promise((r) => setTimeout(r, 100));
+    rereading = false;
+    Carnet.LOCK_MS = 0;
+    try {
+      carnetChanged({ data: 'écrit-ailleurs-tab' });
+      const during = Carnet.isUnlocked();
+      book.people[0] = { ...book.people[0], notes: 'Gardée sans clé de session', rev: book.people[0].rev + 1, modified: Date.now() };
+      await persistBook();
+      return { during, after: Carnet.isUnlocked(), mode: pageMode, notes: (await Carnet.adminGet()).book.people[0].notes };
+    } finally { Carnet.setLockMinutes(240); } // délai d'avant, clé de session de nouveau gardée
+  });
+  check('relecture, délai « à la fermeture de l’onglet » : jamais verrouillée, la modification écrite', tabMode.during && tabMode.after && tabMode.mode === 'admin'
+    && tabMode.notes === 'Gardée sans clé de session' && (await p.textContent('#bookStaleMsg')) === '', JSON.stringify(tabMode));
   const stale = await p.evaluate(async () => {
     book.known = '{"people":[]}'; // le carnet de la rédaction enregistré n'est plus celui que la page a lu
     carnetChanged({ data: 'écrit-ailleurs-2' });
@@ -231,7 +250,7 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
     return { msg: document.getElementById('bookStaleMsg').textContent, notes: (await Carnet.adminGet()).book.people[0].notes };
   });
   check('carnet de la rédaction changé ailleurs : rechargé, et la page dit que la modification n’a pas été enregistrée', stale.msg.includes('modifié dans un autre onglet')
-    && stale.msg.includes('pas été enregistrée') && stale.notes === 'Gardée pendant la relecture', JSON.stringify(stale));
+    && stale.msg.includes('pas été enregistrée') && stale.notes === 'Gardée sans clé de session', JSON.stringify(stale));
 
   // --- Verrou venu d'ailleurs : la clé de session reste ; « Verrouiller » l'efface ---
   const sessKey = () => sw.evaluate(() => chrome.storage.session.get('carnetSessionKey').then((x) => Boolean(x.carnetSessionKey)));

@@ -97,6 +97,8 @@ const VCF = [
   // Fiches du carnet de la rédaction gardé chez l'admin (dans son carnet personnel, meta.admin).
   const bookOf = async (P, p) => p.evaluate(() => Carnet.adminGet().then((s) => (s ? s.book.people : null)));
   const secretsOf = (p) => p.evaluate(() => Carnet.adminGet());
+  // keyId de la clé de lecture gardée dans le carnet (celle du code d'invitation en cours).
+  const keyIdOf = (p) => p.evaluate(() => Carnet.adminGet().then((s) => (s && s.readKey ? redactionReadKeyId(fromB64url(s.readKey)) : null)));
   const inviteOf = async (p) => (await p.textContent('#inviteCode')).trim();
   // Code d'invitation → { newsroom, fp, readKey (base64url) }.
   const decode = (p, code) => p.evaluate((code) => { const r = redactionInviteDecode(code); return r.ok ? { ...r.invite, readKey: toB64url(r.invite.readKey) } : null; }, code);
@@ -266,8 +268,9 @@ const VCF = [
   const at1 = Date.parse(p1.publishedAt);
   const opened1 = await openWith(a, p1.carnet, invite0);
   const st1 = await A.store('redactionAdmin');
+  const kid1 = await keyIdOf(a);
   check('publier : payload.carnet en enveloppe v3 (keyId du code), { people: [{ id, rev, revAt, … }] } sans la provenance', p1.carnet && p1.carnet.v === 3 && p1.carnet.cipher.name === 'AES-GCM'
-    && p1.carnet.keyId === st1.inviteKeyId && opened1.people.length === 2 && opened1.people.every((x) => x.id && Number.isInteger(x.rev) && !('from' in x) && x.revAt === at1)
+    && p1.carnet.keyId === kid1 && opened1.people.length === 2 && opened1.people.every((x) => x.id && Number.isInteger(x.rev) && !('from' in x) && x.revAt === at1)
     && !v1.text.includes('Quillev'), JSON.stringify(opened1));
   check('publier : ni la clé de lecture ni les fiches en clair dans le stockage', !JSON.stringify(st1).includes(secA.readKey) && !JSON.stringify(await A.sw.evaluate(() => chrome.storage.local.get(null))).includes(secA.readKey));
   check('publier : la date de publication (revAt) est gardée sur les fiches publiées', (await bookOf(A, a)).every((x) => x.revAt === at1));
@@ -302,19 +305,35 @@ const VCF = [
   await a.click('#inviteChange');
   await a.waitForSelector('#inviteChangeBox:not([hidden])');
   check('changer le code d’invitation : confirmation d’abord, rien ne change avant', (await a.textContent('#inviteChangeText')).includes('chaque poste devra le coller')
-    && (await A.store('redactionAdmin')).inviteKeyId === st1.inviteKeyId);
+    && (await keyIdOf(a)) === kid1 && !(await A.store('redactionAdmin')).inviteChanged);
+  // Sauvegarde notée : le code changé la fait revenir (« Clé non sauvegardée »), la sauvegarde n'a pas la nouvelle clé.
+  await A.sw.evaluate(() => chrome.storage.local.get('redactionAdmin').then((d) => chrome.storage.local.set({ redactionAdmin: { ...d.redactionAdmin, backupAt: Date.now() } })));
   await a.click('#inviteChangeGo');
-  const st2 = await waitStorage(A.sw, 'redactionAdmin', (v) => v.inviteKeyId !== st1.inviteKeyId);
+  const st2 = await waitStorage(A.sw, 'redactionAdmin', (v) => v.inviteChanged === true);
   await a.waitForFunction((old) => document.getElementById('inviteCode').textContent.trim() !== old, invite0);
+  const kid2 = await keyIdOf(a);
   const invite1 = await inviteOf(a);
   const dec1 = await decode(a, invite1);
   check('changer le code d’invitation : nouveau code (même rédaction, même empreinte, autre clé de lecture), message',
-    dec1 && dec1.fp === made.fp && dec1.newsroom.id === adminA.newsroom.id && dec1.readKey !== secA.readKey && (await msgOf(a, '#inviteMsg')).startsWith('✓'), invite1);
+    dec1 && dec1.fp === made.fp && dec1.newsroom.id === adminA.newsroom.id && dec1.readKey !== secA.readKey && (await msgOf(a, '#inviteMsg')).startsWith('✓') && kid2 !== kid1, invite1);
+  check('changer le code : « Valable après la prochaine publication. Publiez, puis envoyez le nouveau code. »', await visible(a, '#invitePending')
+    && (await a.textContent('#invitePending')) === 'Valable après la prochaine publication. Publiez, puis envoyez le nouveau code.');
+  check('changer le code : la sauvegarde de la clé est à refaire (backupAt effacé, « Clé non sauvegardée »)', !('backupAt' in st2)
+    && await a.evaluate(() => !document.getElementById('keyUnsaved').hidden));
+  await go(a, 'publication');
+  await a.waitForFunction(() => / · 2 changements à publier$/.test(document.getElementById('pubState').textContent));
+  check('changer le code : compté comme un changement à publier (ligne d’édition, point sur Publication)', await visible(a, '#rubs a[data-rub="publication"] .rub-dot'),
+    await a.textContent('#pubState'));
   const v3 = await publish(A, a, v2.text);
+  const done3 = await a.textContent('#pubDoneText');
+  check('changer le code : le message « À transmettre à l’équipe » porte le nouveau code', done3.includes(invite1) && !done3.includes(invite0), done3);
+  await a.waitForFunction(() => document.getElementById('pubState').textContent.endsWith('rien à publier'));
+  check('changer le code : après la publication, rien à publier, plus de « Valable après… »', !(await A.store('redactionAdmin')).inviteChanged && !(await visible(a, '#invitePending'))
+    && !(await visible(a, '#rubs a[data-rub="publication"] .rub-dot')));
   const p3 = payloadOf(v3.text);
   const at3 = Date.parse(p3.publishedAt);
   const opened3 = await openWith(a, p3.carnet, invite1);
-  check('changer le code : la publication suivante a le nouveau keyId (celui de inviteKeyId)', p3.carnet.keyId === st2.inviteKeyId && p3.carnet.keyId !== p1.carnet.keyId);
+  check('changer le code : la publication suivante a le nouveau keyId (celui de la clé gardée)', p3.carnet.keyId === kid2 && p3.carnet.keyId !== p1.carnet.keyId);
   check('revAt : posé sur la fiche modifiée seulement (les autres gardent la date de leur publication)', opened3.people.find((x) => x.id === anaRid).revAt === at3
     && opened3.people.find((x) => x.id === brunoRid).revAt === at1 && at3 > at1, JSON.stringify(opened3.people.map((x) => [x.lastName, x.rev, x.revAt])));
   const r3 = await apply(p3, null);
@@ -359,8 +378,8 @@ const VCF = [
   const bookA = await bookOf(A, a), bookR = await bookOf(R, r);
   const strip = (l) => JSON.stringify(l.map(({ from: _f, created: _c, modified: _m, ...x }) => x).sort((x, y) => (x.id < y.id ? -1 : 1)));
   check('reprendre : même carnet (rid, rev et revAt compris)', strip(bookA) === strip(bookR) && bookR.find((x) => x.id === anaRid).revAt === at3, strip(bookR));
-  check('reprendre : lastPublished = 3, chaîne de clés et libellés du fichier, même inviteKeyId', JSON.stringify(took.keys) === JSON.stringify(p3.keys) && took.keys[0].label === 'Chef photo'
-    && took.inviteKeyId === p3.carnet.keyId, JSON.stringify(took.keys));
+  check('reprendre : lastPublished = 3, chaîne de clés et libellés du fichier, même clé de lecture', JSON.stringify(took.keys) === JSON.stringify(p3.keys) && took.keys[0].label === 'Chef photo'
+    && (await keyIdOf(r)) === p3.carnet.keyId, JSON.stringify(took.keys));
   check('reprendre : message', (await msgOf(r, '#takeMsg')).startsWith('✓'));
   await openKeys(r);
   check('clé restaurée : même code d’invitation que chez A', (await inviteOf(r)) === invite1, await inviteOf(r));
@@ -382,6 +401,12 @@ const VCF = [
     && await visible(b, '#joinTake') && await b.evaluate(() => document.getElementById('joinTake').classList.contains('pix-go'))
     && (await b.textContent('#edJoin')).includes('Envoyez ce code à un admin de votre rédaction') && !(await visible(b, '#configSec')) && !(await visible(b, '#bookSec'))
     && !(await b.evaluate(() => document.getElementById('inviteBlock').checkVisibility({ visibilityProperty: true }) && !document.getElementById('inviteBlock').hidden)), codeB);
+  check('« Je rejoins… » : aucune clé de lecture inventée (elle viendra de la reprise)', (await secretsOf(b)).readKey === undefined);
+  await openKeys(b);
+  check('« Je rejoins… » : Clé et équipe dit que le code d’invitation viendra de la reprise, pas de code ni « Changer »', await visible(b, '#inviteWait')
+    && (await b.textContent('#inviteWait')).includes('reprise du fichier publié') && !(await visible(b, '#inviteCode')) && !(await visible(b, '#inviteChange'))
+    && (await b.textContent('#inviteCode')) === '');
+  await go(b, 'publication');
   await openKeys(r);
   await r.fill('#addAdminCode', 'tabulapix-admin:pas-une-cle:X');
   await r.click('#addAdminGo');
@@ -419,7 +444,7 @@ const VCF = [
   await b.click('#takeGo');
   const tookB = await waitStorage(B.sw, 'redactionAdmin', (v) => v.lastPublished === 5, { timeout: 30000 });
   check('ajouter un admin : B reprend (même rédaction, chaîne du fichier, clé de lecture du code)', tookB.newsroom.id === adminA.newsroom.id && tookB.keys.length === 2
-    && tookB.inviteKeyId === p5.carnet.keyId && (await secretsOf(b)).readKey === dec1.readKey && (await bookOf(B, b)).length === 2);
+    && (await keyIdOf(b)) === p5.carnet.keyId && (await secretsOf(b)).readKey === dec1.readKey && (await bookOf(B, b)).length === 2);
   await go(b, 'publication');
   await b.waitForSelector('#edNormal:not([hidden])');
   check('« Je rejoins… » : après la reprise, la rédaction est rejointe (nom, Publier…, rien à publier)', !('joining' in tookB) && tookB.newsroom.name === 'Service photo — Exemple'
@@ -434,6 +459,42 @@ const VCF = [
   const onlyA = { newsroomId: adminA.newsroom.id, keys: [adminA.myPub], lastVersion: 3 };
   const res6 = await verify(v6.text, onlyA);
   check('ajouter un admin : une version publiée par B est acceptée par un poste qui ne connaissait que A', p6.version === 6 && res6.ok && res6.keys.includes(adminB.myPub), JSON.stringify(res6));
+
+  // --- adjoint qui reprend un fichier sans carnet : le code d'invitation est demandé, la clé de lecture apprise ---
+  const D = await profile();
+  const d = await openAdmin(D);
+  await createKey(d, null, 'Adjoint 2');
+  const adminD = await D.store('redactionAdmin');
+  // Fichier de la rédaction signé par A, D endossé par A, sans partie Carnet.
+  const noBook = await r.evaluate(async ([admin, priv, dPub]) => {
+    const eD = await redactionEndorse(dPub, 'Adjoint 2', base64ToBytes(priv), admin.myPub);
+    return JSON.stringify(await redactionSign({ newsroom: admin.newsroom, version: 20, publishedAt: new Date().toISOString(), keys: [{ pub: admin.myPub, label: 'Chef photo', addedAt: 1 }, eD], config: {} }, base64ToBytes(priv), admin.myPub));
+  }, [adminA, secA.priv, adminD.myPub]);
+  // Sauvegarde notée avant : elle n'a pas la clé de lecture, elle sera à refaire.
+  await D.sw.evaluate(() => chrome.storage.local.get('redactionAdmin').then((x) => chrome.storage.local.set({ redactionAdmin: { ...x.redactionAdmin, backupAt: Date.now() } })));
+  await d.evaluate((t) => { __pickText = t; }, noBook);
+  await d.click('#joinTake');
+  await d.waitForSelector('#takeBox:not([hidden])');
+  check('adjoint, fichier sans carnet : le code d’invitation est demandé quand même', await visible(d, '#takeCode'));
+  await d.click('#takeGo');
+  check('adjoint, fichier sans carnet : sans code → message, rien ne change', (await msgOf(d, '#takeMsg')) !== '' && (await D.store('redactionAdmin')).lastPublished === 0);
+  // Code de la bonne rédaction mais d'aucun admin du fichier : refusé.
+  const strayCode = await d.evaluate((nr) => redactionInviteEncode({ newsroom: nr, fp: 'ABCD-EFGH-JKMN-PQRS', readKey: redactionNewReadKey() }), adminA.newsroom);
+  await d.evaluate(() => { document.getElementById('takeMsg').textContent = ''; });
+  await d.fill('#takeCode', strayCode);
+  await d.click('#takeGo');
+  check('adjoint, fichier sans carnet : code d’aucun admin du fichier → « Ce code ne correspond pas à ce fichier »', (await msgOf(d, '#takeMsg')) === "Ce code ne correspond pas à ce fichier. Rien n'a changé."
+    && (await D.store('redactionAdmin')).lastPublished === 0 && (await secretsOf(d)).readKey === undefined);
+  await d.fill('#takeCode', invite1);
+  await d.click('#takeGo');
+  const tookD = await waitStorage(D.sw, 'redactionAdmin', (v) => v.lastPublished === 20, { timeout: 30000 });
+  await openKeys(d);
+  await d.waitForSelector('#inviteHave:not([hidden])');
+  const decD = await decode(d, await inviteOf(d));
+  check('adjoint, fichier sans carnet : après la reprise, même clé de lecture que le premier admin (même code d’équipe)', (await secretsOf(d)).readKey === dec1.readKey
+    && decD && decD.readKey === dec1.readKey && decD.newsroom.id === adminA.newsroom.id && !(await visible(d, '#inviteWait')), JSON.stringify(decD));
+  check('adjoint : la sauvegarde de la clé est à refaire (clé de lecture apprise)', !('backupAt' in tookD) && await d.evaluate(() => !document.getElementById('keyUnsaved').hidden));
+  await D.ctx.close();
 
   // --- reprise : les fiches du carnet pas encore publiées sur ce poste ne sont pas perdues ---
   // R modifie Bruno (rev 2 → 3) et ajoute une fiche, puis veut publier : refusé (v6 de B plus récente) ; la reprise de
@@ -646,6 +707,20 @@ const VCF = [
   await a.click('#restartGo');
   check('repartir : ancien code → « Ce code ne correspond pas à ce fichier », rien d’écrit', (await msgOf(a, '#restartMsg')) === "Ce code ne correspond pas à ce fichier. Rien n'a changé."
     && (await A.store('redactionAdmin')).myPub === adminA.myPub && (await secretsOf(a)) === null);
+  // Fichier de la même rédaction signé par une clé sans lien avec celle du code : refusé, rien n'est repris.
+  const forged = await a.evaluate(async (p) => { const k = await redactionGenerateKey(); return JSON.stringify(await redactionSign({ ...p, version: 50, keys: [{ pub: k.pub, label: 'Autre', addedAt: 1 }] }, k.priv, k.pub)); }, p8b);
+  await a.click('#restartCancel');
+  await a.evaluate((t) => { __pickText = t; }, forged);
+  await a.click('#restartBtn');
+  await a.waitForSelector('#restartBox:not([hidden])');
+  await a.fill('#restartCode', invite1);
+  await a.click('#restartGo');
+  check('repartir : fichier signé par une clé sans lien avec le code → refusé, rien d’écrit', (await msgOf(a, '#restartMsg')) === "Ce code ne correspond pas à ce fichier. Rien n'a changé."
+    && (await A.store('redactionAdmin')).myPub === adminA.myPub && (await secretsOf(a)) === null);
+  await a.click('#restartCancel');
+  await a.evaluate((t) => { __pickText = t; }, v8b.text);
+  await a.click('#restartBtn');
+  await a.waitForSelector('#restartBox:not([hidden])');
   await a.evaluate(() => { document.getElementById('restartMsg').textContent = ''; });
   await a.fill('#restartCode', invite1);
   await a.fill('#restartLabel', 'Chef photo');
@@ -657,7 +732,7 @@ const VCF = [
   check('repartir : nouvelle clé, même rédaction, version du fichier, chaîne réduite à la nouvelle clé', again.newsroom.id === adminA.newsroom.id && again.newsroom.name === 'Service photo — Exemple'
     && again.lastPublished === 8 && again.keys.length === 1 && again.keys[0].pub === again.myPub && again.keys[0].label === 'Chef photo' && secAgain.pub === again.myPub, JSON.stringify(again));
   check('repartir : fiches publiées reprises (rid, rev, revAt), nouvelle clé de lecture', strip(bookAgain) === strip(opened8.people) && secAgain.readKey !== dec1.readKey
-    && again.inviteKeyId !== p8b.carnet.keyId, strip(bookAgain));
+    && (await keyIdOf(a)) !== p8b.carnet.keyId, strip(bookAgain));
   check('repartir : message (publier, puis envoyer le nouveau code)', (await msgOf(a, '#pubMsg')).includes('nouveau code d\'invitation'), await a.textContent('#pubMsg'));
   await openKeys(a);
   const invite2 = await inviteOf(a);

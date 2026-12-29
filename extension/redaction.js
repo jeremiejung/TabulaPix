@@ -2,8 +2,9 @@
    Ouverte par « Je publie la configuration de ma rédaction… » (Options, case « Configuration de la rédaction » cochée).
    Case décochée : la page ne propose rien et ne lit aucun fichier.
    Un seul secret : la phrase du carnet personnel. La clé de la rédaction et son carnet sont rangés dans les métadonnées
-   chiffrées du carnet (Carnet.adminGet/adminSet : meta.admin = { pub, priv (pkcs8 en base64), readKey (32 octets en
-   base64url), prevReadKey? (clé de lecture d'avant « Changer le code d'invitation », jusqu'à la publication suivante),
+   chiffrées du carnet (Carnet.adminGet/adminSet : meta.admin = { pub, priv (pkcs8 en base64), readKey? (32 octets en
+   base64url ; absente chez un adjoint tant qu'une reprise ne l'a pas apprise : elle n'est jamais inventée par lui),
+   prevReadKey? (clé de lecture d'avant « Changer le code d'invitation », jusqu'à la publication suivante),
    book: { people, dismissed? }, bookPublished? ({ rid: rev } des fiches de la dernière version publiée ou reprise) }).
    Carnet de photographes désactivé ou pas encore créé : la page le dit et mène aux Options ou au carnet. Carnet
    verrouillé : une seule boîte, la phrase du carnet (Carnet.unlock) ouvre toute la page ; « Verrouiller » (bandeau)
@@ -12,12 +13,13 @@
    redactionAdmin (chrome.storage.local, rien de secret) : { newsroom: { id, name }, keys: [{ pub, label, addedAt, … }]
      (chaîne de redaction-format.js ; une clé ajoutée ici porte pending: true jusqu'à la publication qui l'endosse ; une
      clé retirée garde son entrée avec revokedAt), myPub, lastPublished (dernière version publiée depuis ce poste, 0
-     sinon), lastPublishedAt, inviteKeyId (keyId de la clé de lecture du code d'invitation en cours), joining? (clé créée
-     par « Je rejoins une rédaction qui publie déjà » : rien à publier avant une reprise), backupAt? (sauvegarde de la clé
-     téléchargée, ou clé restaurée : sinon « Clé non sauvegardée » reste affiché, avec un point sur la rubrique Clé et
-     équipe), firstSteps? ({ config?, invite?, done? } : rubrique Configuration ouverte une fois, code d'invitation
-     copié une fois, premiers pas tous faits : la liste ne revient plus), publishedConfig? (parties de la
-     configuration de la dernière version publiée ou reprise, pour compter les changements à publier), bookChanges?
+     sinon), lastPublishedAt, inviteChanged? (code d'invitation changé, pas encore publié : un changement à publier),
+     joining? (clé créée par « Je rejoins une rédaction qui publie déjà » : rien à publier avant une reprise), backupAt?
+     (sauvegarde de la clé téléchargée, ou clé restaurée : sinon « Clé non sauvegardée » reste affiché, avec un point
+     sur la rubrique Clé et équipe ; effacé quand la clé de lecture change, la sauvegarde ne l'a pas), firstSteps?
+     ({ config?, invite?, done? } : rubrique Configuration ouverte une fois, code d'invitation copié une fois, premiers
+     pas tous faits : la liste ne revient plus), publishedConfig? (parties de la configuration de la dernière version
+     publiée ou reprise, pour compter les changements à publier), bookChanges?
      ({ added, changed, removed } : un compte seulement) }. Une clé retirée pas encore publiée porte aussi revoking.
      La clé n'est « présente » que si meta.admin.pub vaut myPub ; sinon (carnet effacé ou remplacé) la page propose de
      la restaurer ou de repartir du fichier publié.
@@ -31,15 +33,19 @@
      Configuration, Clé et équipe (code d'invitation, admins, sauvegarde, reprise, empreinte). Les mots de
      cryptographie ne paraissent que dans Clé et équipe. Un adjoint qui rejoint n'a que Publication et Clé et équipe.
    Code d'invitation : redactionInviteEncode({ newsroom, fp: empreinte de ma clé, readKey }), affiché dans « Clé et
-     équipe » ; « Changer le code d'invitation » tire une nouvelle clé de lecture, utilisée à la publication suivante.
+     équipe » ; « Changer le code d'invitation » tire une nouvelle clé de lecture, utilisée à la publication suivante
+     (un changement à publier ; le message « À transmettre à l'équipe » porte alors le nouveau code). Adjoint : la clé
+     de lecture de l'équipe s'apprend par le code d'invitation, demandé à la reprise ; d'ici là, ni code ni carnet.
    Mon code d'admin : « tabulapix-admin:<clé publique>:<libellé encodé> », collé chez un autre admin (Ajouter un admin).
    Reprendre depuis le fichier publié : la clé de ce poste doit être dans la chaîne du fichier ; reprend la rédaction,
      la chaîne de clés, la version, et le carnet (rid, rev et revAt compris), ouvert avec la clé de lecture du carnet
-     personnel, sinon avec le code d'invitation demandé ; ce que ce poste n'a pas encore publié (clés ajoutées ou
-     retirées, fiches du carnet : takenKeys, takenBook) est gardé.
+     personnel, sinon avec le code d'invitation demandé (toujours demandé à un adjoint qui ne connaît pas encore la clé
+     de lecture, même sans carnet dans le fichier) ; fichier vérifié avec les clés connues de ce poste s'il a déjà publié
+     ou repris, sinon sans confiance (première reprise : l'admin compare l'empreinte affichée) ; ce que ce poste n'a pas
+     encore publié (clés ajoutées ou retirées, fiches du carnet : takenKeys, takenBook) est gardé.
    Repartir du fichier publié (seul admin, clé perdue sans sauvegarde) : nouvelle clé et nouvelle clé de lecture ; la
-     rédaction, la version, la configuration et les fiches sont lues dans le fichier avec le code d'invitation, sans
-     confiance de signature. Chaque poste devra se relier avec le nouveau code.
+     rédaction, la version, la configuration et les fiches sont lues dans le fichier avec le code d'invitation, après
+     vérification de la signature par la clé du code (et sa chaîne). Chaque poste devra se relier avec le nouveau code.
    La clé privée n'existe en clair qu'en mémoire, le temps de signer. Sauvegarde de clé : tabulapix-cle-redaction.json
    = { kind: "tabulapix-redaction-key", v: 2, newsroom, pub, sealed } où sealed = sealCarnet({ priv, readKey }, phrase
    choisie pour ce fichier), téléchargée (jamais par saveAs, qui retiendrait le fichier comme celui de la publication).
@@ -62,6 +68,7 @@ let restoreFile = null; // sauvegarde de clé choisie, en attente de sa phrase
 let lastConfig = null; // configuration de ce TabulaPix, lue par renderParts (comptes de la ligne d'édition)
 let conflictText = null; // fichier en place plus récent, lu par Publier… : « Reprendre cette version… » le reprend
 let pageMode = null; // vue affichée : off, carnetOff, carnetNew, locked, create, admin
+let readKnown = true; // clé de lecture de l'équipe connue ici (faux : adjoint qui n'a pas encore repris le fichier publié)
 
 const adminGet = async () => (await chrome.storage.local.get(REDACTION_ADMIN_KEY))[REDACTION_ADMIN_KEY] || null;
 // Écritures de redactionAdmin et des secrets depuis cette page : l'une après l'autre (carnet enregistré à chaque
@@ -129,6 +136,9 @@ async function render() {
   $("adminView").hidden = mode !== "admin";
   $("rubs").hidden = mode !== "admin";
   renderLock();
+  // Arrivée par « Sauvegarder la clé d'abord » (#cle) sans page ouverte : pourquoi déverrouiller, ou activer le carnet.
+  $("lockForKey").hidden = !(mode === "locked" && location.hash === "#cle");
+  $("carnetOffForKey").hidden = !(mode === "carnetOff" && location.hash === "#cle");
   if (mode !== "admin") { closePublish(); closeTake(); closeBook(); closeBackup(); closeInviteChange(); $("inviteCode").textContent = ""; }
   if (mode !== "create") { closeRestart(); }
   if (mode === "carnetOff" || mode === "carnetNew") {
@@ -147,12 +157,16 @@ async function render() {
   $("edNormal").hidden = joining;
   $("edJoin").hidden = !joining;
   // Adjoint qui rejoint : ni carnet ni configuration avant la reprise.
-  rubLink("carnet").hidden = joining;
+  // Clé de lecture pas encore apprise (adjoint) : ni code d'invitation ni carnet de la rédaction, une phrase dit pourquoi.
+  readKnown = Boolean(sec.readKey);
+  rubLink("carnet").hidden = joining || !readKnown;
   rubLink("configuration").hidden = joining;
-  $("inviteBlock").hidden = joining; // la clé de lecture d'un adjoint vient de la reprise
+  $("inviteWait").hidden = readKnown;
+  $("inviteHave").hidden = !readKnown;
+  $("partBookWait").hidden = readKnown;
   $("keyFp").textContent = await redactionFingerprint(admin.myPub);
   $("joinCode").textContent = myCodeOf(admin);
-  if (!joining) $("inviteCode").textContent = await inviteOf(admin, sec);
+  $("inviteCode").textContent = readKnown ? await inviteOf(admin, sec) : "";
   showRub(location.hash.slice(1));
   if (!book || book.myPub !== admin.myPub) openBook(admin, sec);
   await renderAdmins(admin);
@@ -186,6 +200,7 @@ function pendingCount(admin) {
     const c = bookCounts(admin);
     if (c) { known = true; n += (c.added || 0) + (c.changed || 0) + (c.removed || 0); }
   }
+  if (admin.inviteChanged) { known = true; n++; } // code d'invitation changé : il part à la prochaine publication
   return known ? n : null;
 }
 // Ligne d'édition : « Version N publiée le JJ/MM · K changements à publier », ou « Pas encore publiée » ; le rappel de
@@ -203,6 +218,7 @@ function renderEdition(admin) {
   $("keyUnsaved").hidden = Boolean(admin.backupAt);
   $("keySaved").hidden = !admin.backupAt;
   if (admin.backupAt) $("keySaved").textContent = t("admin.backup.savedAt", { date: adminLongDate(admin.backupAt) });
+  $("invitePending").hidden = !admin.inviteChanged;
   // Points des rubriques : des changements à publier (ou rien de publié encore) ; la clé pas sauvegardée.
   const joining = Boolean(admin.joining);
   const pend = Number(admin.lastPublished) > 0 ? pendingCount(admin) : null;
@@ -319,7 +335,7 @@ async function renderParts() {
   const c = await buildConfigExport([...EXPORT_PARTS]);
   lastConfig = c;
   const admin = await adminGet();
-  const parts = hasBook() ? [...EXPORT_PARTS, "carnet"] : [...EXPORT_PARTS];
+  const parts = hasBook() && readKnown ? [...EXPORT_PARTS, "carnet"] : [...EXPORT_PARTS];
   box.replaceChildren(...parts.map((part) => {
     const row = document.createElement("label");
     row.className = "import-part";
@@ -411,15 +427,15 @@ $("createBack").addEventListener("click", () => {
 });
 
 // Nouvelle clé de signature et nouvelle clé de lecture : les secrets d'abord (dans le carnet), puis redactionAdmin.
-// book : le carnet de la rédaction de départ ; extra : le reste de redactionAdmin.
-async function writeNewKey(newsroom, label, { people = [], published = null, ...extra } = {}) {
+// book : le carnet de la rédaction de départ ; noReadKey : adjoint qui rejoint (la clé de lecture de l'équipe viendra
+// de la reprise, jamais inventée ici) ; extra : le reste de redactionAdmin.
+async function writeNewKey(newsroom, label, { people = [], published = null, noReadKey = false, ...extra } = {}) {
   const { pub, priv } = await redactionGenerateKey();
-  const readKey = redactionNewReadKey();
+  const readKey = noReadKey ? null : redactionNewReadKey();
   try {
-    await Carnet.adminSet({ pub, priv: bytesToBase64(priv), readKey: toB64url(readKey), book: { people }, ...(published ? { bookPublished: published } : {}) });
-  } finally { priv.fill(0); readKey.fill(0); }
-  const sec = await Carnet.adminGet();
-  const admin = { newsroom, keys: [{ pub, label, addedAt: Date.now() }], myPub: pub, lastPublished: 0, inviteKeyId: await redactionReadKeyId(fromB64url(sec.readKey)), ...extra };
+    await Carnet.adminSet({ pub, priv: bytesToBase64(priv), ...(readKey ? { readKey: toB64url(readKey) } : {}), book: { people }, ...(published ? { bookPublished: published } : {}) });
+  } finally { priv.fill(0); if (readKey) readKey.fill(0); }
+  const admin = { newsroom, keys: [{ pub, label, addedAt: Date.now() }], myPub: pub, lastPublished: 0, ...extra };
   await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: admin });
   book = null; // relu depuis les secrets au rendu
   return admin;
@@ -434,7 +450,7 @@ $("createForm").addEventListener("submit", (e) => {
     if (!join && !name) { adminSay(msg, t("admin.err.name"), "err"); $("nrName").focus(); return; }
     if (await secretsOf(await adminGet())) { await render(); return; } // créée entre-temps dans un autre onglet
     adminSay(msg, t("admin.working"), "info");
-    await writeNewKey({ id: crypto.randomUUID(), name }, label, join ? { joining: true } : {});
+    await writeNewKey({ id: crypto.randomUUID(), name }, label, join ? { joining: true, noReadKey: true } : {});
     $("createForm").reset();
     $("createForm").hidden = true;
     $("createChoice").hidden = false;
@@ -457,10 +473,20 @@ $("joinNewBox").addEventListener("submit", (e) => {
   adminRun($("joinMsg"), "admin.err.generic", async () => {
     const name = $("joinName").value.trim();
     if (!name) { adminSay($("joinMsg"), t("admin.err.name"), "err"); $("joinName").focus(); return; }
-    const next = await adminUpdate((cur) => {
-      if (!cur.joining) return null;
+    // Première admin de sa rédaction, finalement : sa clé de lecture est tirée maintenant (la sauvegarde d'avant ne l'a pas).
+    const next = await adminQueue(async () => {
+      const cur = await adminGet();
+      if (!cur || !cur.joining) return null;
+      const sec = await secretsOf(cur);
+      if (!sec) return null;
       const out = { ...cur, newsroom: { ...cur.newsroom, name } };
       delete out.joining;
+      if (!sec.readKey) {
+        const fresh = redactionNewReadKey();
+        try { await Carnet.adminSet({ ...sec, readKey: toB64url(fresh) }); } finally { fresh.fill(0); }
+        delete out.backupAt;
+      }
+      await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: out });
       return out;
     });
     $("joinNewBox").reset();
@@ -491,18 +517,21 @@ $("inviteChangeGo").addEventListener("click", () => adminRun($("inviteMsg"), "ad
   const next = await adminQueue(async () => {
     const admin = await adminGet();
     const sec = await secretsOf(admin);
-    if (!sec) return null;
+    if (!sec || !sec.readKey) return null;
     const fresh = redactionNewReadKey();
-    const readKey = toB64url(fresh), keyId = await redactionReadKeyId(fresh);
+    const readKey = toB64url(fresh);
     fresh.fill(0);
     await Carnet.adminSet({ ...sec, readKey, prevReadKey: sec.prevReadKey || sec.readKey });
-    const out = { ...admin, inviteKeyId: keyId };
+    // Un changement à publier ; la sauvegarde de la clé n'a pas la nouvelle clé de lecture.
+    const out = { ...admin, inviteChanged: true };
+    delete out.backupAt;
     await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: out });
     return out;
   });
   closeInviteChange();
   if (!next) { await render(); return; }
   $("inviteCode").textContent = await inviteOf(next, await secretsOf(next));
+  renderEdition(next);
   adminSay($("inviteMsg"), t("admin.invite.changed"), "ok");
   $("copyInvite").focus();
 }));
@@ -524,7 +553,7 @@ $("backupBox").addEventListener("submit", (e) => {
     const sec = await secretsOf(admin);
     if (!sec) { await render(); return; }
     adminSay(msg, t("admin.working"), "info");
-    const sealed = await sealCarnet({ priv: sec.priv, readKey: sec.readKey }, p1);
+    const sealed = await sealCarnet({ priv: sec.priv, ...(sec.readKey ? { readKey: sec.readKey } : {}) }, p1); // adjoint : sans clé de lecture
     const file = { kind: REDACTION_KEY_KIND, v: 2, newsroom: admin.newsroom, pub: admin.myPub, sealed };
     downloadFile(REDACTION_KEY_FILE, JSON.stringify(file, null, 2), "application/json");
     closeBackup();
@@ -563,11 +592,6 @@ async function keysMatch(priv, pub) {
   const probe = redactionUtf8("tabulapix-key-check");
   try { return await redactionVerifyBytes(pub, await redactionSignBytes(priv, probe), probe); } catch (_) { return false; }
 }
-// Clé de lecture en base64url → 32 octets, ou null.
-function readKeyBytes(text) {
-  if (typeof text !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(text)) return null;
-  try { const k = fromB64url(text); return k.length === 32 ? k : null; } catch (_) { return null; }
-}
 
 $("restoreBox").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -582,18 +606,19 @@ $("restoreBox").addEventListener("submit", (e) => {
       if (err && err.message === "bad-passphrase") { adminSay(msg, t("admin.backup.badPass"), "err"); $("restorePass").select(); return; }
       adminSay(msg, t("admin.restore.bad"), "err"); return;
     }
-    const readKey = opened && readKeyBytes(opened.readKey);
-    if (!readKey || typeof opened.priv !== "string") { adminSay(msg, t("admin.restore.bad"), "err"); return; }
+    // Sauvegarde d'un adjoint qui n'avait pas encore repris le fichier publié : sans clé de lecture.
+    const readKey = opened && opened.readKey !== undefined ? redactionReadKeyFrom(opened.readKey) : null;
+    if (!opened || typeof opened.priv !== "string" || (opened.readKey !== undefined && !readKey)) { adminSay(msg, t("admin.restore.bad"), "err"); return; }
     const priv = base64ToBytes(opened.priv);
     try { if (!(await keysMatch(priv, restoreFile.pub))) { adminSay(msg, t("admin.restore.bad"), "err"); return; } } finally { priv.fill(0); }
     if (await secretsOf(await adminGet())) { await render(); return; }
     // La chaîne de clés complète, les libellés et le carnet de la rédaction viennent du fichier publié (« Reprendre
     // depuis le fichier publié ») ; d'ici là, la clé seule. Clé restaurée depuis sa sauvegarde : la sauvegarde existe.
     const { newsroom, pub } = restoreFile;
-    await Carnet.adminSet({ pub, priv: opened.priv, readKey: opened.readKey, book: { people: [] } });
+    await Carnet.adminSet({ pub, priv: opened.priv, ...(readKey ? { readKey: opened.readKey } : {}), book: { people: [] } });
     await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: { newsroom, keys: [{ pub, label: "Admin", addedAt: Date.now() }], myPub: pub, lastPublished: 0,
-      inviteKeyId: await redactionReadKeyId(readKey), backupAt: Date.now() } });
-    readKey.fill(0);
+      backupAt: Date.now() } });
+    if (readKey) readKey.fill(0);
     book = null;
     restoreFile = null;
     $("restoreBox").hidden = true;
@@ -604,7 +629,7 @@ $("restoreBox").addEventListener("submit", (e) => {
 });
 
 /* ---------- Repartir du fichier publié (seul admin, clé perdue sans sauvegarde) ---------- */
-let restartFile = null; // { payload } : fichier lu (forme seulement), en attente du code
+let restartFile = null; // { file, payload } : fichier lu (forme seulement), en attente du code qui le vérifie
 function closeRestart() { restartFile = null; $("restartBox").reset(); $("restartBox").hidden = true; }
 $("restartBtn").addEventListener("click", () => adminRun($("restartMsg"), "admin.err.generic", async () => {
   $("restartMsg").textContent = "";
@@ -615,7 +640,7 @@ $("restartBtn").addEventListener("click", () => adminRun($("restartMsg"), "admin
   if (text === null) return;
   const read = redactionRead(text);
   if (!read.ok) { adminSay($("restartMsg"), t("admin.take.bad"), "err"); return; }
-  restartFile = { payload: read.payload };
+  restartFile = { file: read.file, payload: read.payload };
   $("restartInfo").textContent = t("admin.restart.info", { name: read.payload.newsroom.name, n: read.payload.version });
   $("restartBox").hidden = false;
   $("restartCode").focus();
@@ -631,6 +656,14 @@ $("restartBox").addEventListener("submit", (e) => {
     const code = redactionInviteDecode($("restartCode").value);
     if (!code.ok) { adminSay(msg, t("admin.take.codeBad"), "err"); $("restartCode").select(); return; }
     if (code.invite.newsroom.id !== p.newsroom.id) { adminSay(msg, t("admin.take.codeOther"), "err"); $("restartCode").select(); return; }
+    // Le fichier doit venir de la clé du code (ou de sa chaîne) : sinon ni sa version ni sa configuration ne sont reprises.
+    const res = await redactionVerify(restartFile.file, { newsroomId: code.invite.newsroom.id, keys: [], revoked: [], lastVersion: 0, pinFp: code.invite.fp });
+    if (!res.ok) {
+      const other = res.reason === "unknown-key" || res.reason === "newsroom";
+      adminSay(msg, t(other ? "admin.take.codeOther" : "admin.take.bad"), "err");
+      if (other) $("restartCode").select();
+      return;
+    }
     let people = [];
     if (p.carnet) {
       let data;
@@ -848,6 +881,7 @@ async function confirmPublish() {
   try { sec = await secretsOf(admin); } catch (err) { await dropPicked(); throw err; }
   if (!sec) { await dropPicked(); await render(); return; }
   const priv = base64ToBytes(sec.priv);
+  const pubReadKey = sec.readKey; // clé de lecture de cette publication : le code d'invitation qui va avec
   const now = Date.now(), publishedAt = new Date(now).toISOString();
   let text, version, keys, carnet = null, writtenName = null;
   try {
@@ -890,9 +924,11 @@ async function confirmPublish() {
       publishedConfig: publishedParts(now2.publishedConfig, config, parts) };
     try {
       const cur = await secretsOf(now2);
+      // Code d'invitation publié (pas changé de nouveau entre-temps) : l'ancienne clé de lecture n'a plus d'usage.
+      if (!cur || cur.readKey === pubReadKey) delete out.inviteChanged;
       if (cur) {
         const s2 = { ...cur };
-        delete s2.prevReadKey;
+        if (cur.readKey === pubReadKey) delete s2.prevReadKey;
         if (carnet) {
           const dated = new Map(carnet.people.map((x) => [x.id, x.revAt]));
           const people = cur.book.people.map((x) => (dated.has(x.id) && carnet.revs[x.id] === (Number(x.rev) || 0) ? { ...x, revAt: dated.get(x.id) } : x));
@@ -920,7 +956,7 @@ async function confirmPublish() {
 async function showDone(admin, version, name) {
   const file = name ? name : t("admin.done.downloaded", { file: REDACTION_FILE_NAME });
   const sec = await secretsOf(admin);
-  if (!sec) return;
+  if (!sec || !sec.readKey) return;
   $("pubDoneText").textContent = t("admin.done.msg", { name: admin.newsroom.name, n: version, file, code: await inviteOf(admin, sec) });
   $("pubDoneMsg").textContent = "";
   $("pubDone").hidden = false;
@@ -1935,26 +1971,36 @@ function closeTake() {
   if (!adminPending) $("publishBtn").hidden = false;
 }
 
-// Fichier choisi (ou version plus récente lue par Publier…) : signé par une clé de sa propre chaîne, où figure la clé
-// de ce poste (non retirée). Une autre rédaction n'est reprise que si ce poste n'a encore rien publié (adjoint qui
-// vient de créer sa clé) ; une version plus ancienne que la dernière publiée d'ici, jamais.
+// Fichier choisi (ou version plus récente lue par Publier…) : où figure la clé de ce poste (non retirée). Poste qui a
+// déjà publié ou repris : signé par une clé qu'il connaît (ou endossée par elles), de la même rédaction. Première
+// reprise (adjoint, clé restaurée, rien publié encore) : signé par une clé de sa propre chaîne, l'admin compare
+// l'empreinte affichée. Une version plus ancienne que la dernière publiée d'ici, jamais.
 async function startTake(text) {
   const msg = $("takeMsg");
   closeTake();
   closePublish();
   showRub("cle"); // la reprise montre l'empreinte de la clé qui signe : rubrique Clé et équipe
   msg.textContent = "";
-  const read = redactionRead(text);
-  const res = read.ok ? await redactionVerify(read.file, null) : read;
-  if (!res.ok) { adminSay(msg, t("admin.take.bad"), "err"); return; }
   const admin = await adminGet();
   if (!admin) return;
+  // Retrait publié : définitif ; retrait pas encore publié (annulable) : la clé reste de confiance d'ici là.
+  const known = (Number(admin.lastPublished) || 0) > 0;
+  const gone = (k) => Boolean(k.revokedAt) && !revokePending(k, admin);
+  const trust = known ? { newsroomId: admin.newsroom.id, keys: admin.keys.filter((k) => !gone(k)).map((k) => k.pub),
+    revoked: admin.keys.filter(gone).map((k) => k.pub), lastVersion: 0 } : null;
+  const read = redactionRead(text);
+  const res = read.ok ? await redactionVerify(read.file, trust) : read;
+  if (!res.ok) {
+    const key = { newsroom: "admin.take.otherNewsroom", "unknown-key": "admin.take.unknownKey" }[res.reason] || "admin.take.bad";
+    adminSay(msg, t(key), "err");
+    return;
+  }
   const p = res.payload;
   if (!res.keys.includes(admin.myPub)) { adminSay(msg, t("admin.take.notInChain"), "err"); return; }
   if (p.newsroom.id !== admin.newsroom.id && (Number(admin.lastPublished) || 0) > 0) { adminSay(msg, t("admin.take.otherNewsroom"), "err"); return; }
   if (p.version < (Number(admin.lastPublished) || 0)) { adminSay(msg, t("admin.take.older", { n: admin.lastPublished }), "err"); return; }
   const info = await inPlaceFromText(text, { newsroom: p.newsroom });
-  takeFile = { payload: p };
+  takeFile = { payload: p, keys: res.keys };
   // Seule garantie de la reprise : l'empreinte de la clé qui signe, que l'admin compare à celle qu'il connaît (le nom,
   // le libellé et la version viennent du fichier lui-même). Elle seule en gras.
   const [before, after = ""] = t("admin.take.info", { name: p.newsroom.name, n: p.version, label: info.label, date: adminLongDate(p.publishedAt), fp: "\u0000" }).split("\u0000");
@@ -1974,9 +2020,12 @@ async function startTake(text) {
     return li;
   }));
   // Carnet du fichier : ouvert avec la clé de lecture de ce poste (ou celle d'avant « Changer le code d'invitation ») ;
-  // sinon (adjoint, clé restaurée d'une autre époque) le code d'invitation est demandé.
-  if (p.carnet) takeFile.data = await openWithMine(p.carnet, await secretsOf(admin));
-  $("takeCodeRow").hidden = !p.carnet || Boolean(takeFile.data);
+  // sinon (adjoint, clé restaurée d'une autre époque) le code d'invitation est demandé. Adjoint qui ne connaît pas
+  // encore la clé de lecture de l'équipe : le code est demandé même sans carnet dans le fichier (il l'apprend ici).
+  const sec = await secretsOf(admin);
+  takeFile.noRead = !(sec && sec.readKey);
+  if (p.carnet) takeFile.data = await openWithMine(p.carnet, sec);
+  $("takeCodeRow").hidden = !takeFile.noRead && (!p.carnet || Boolean(takeFile.data));
   $("takeBox").hidden = false;
   $("publishBtn").hidden = true; // une seule action principale : Reprendre
   $("joinTake").hidden = true;
@@ -1985,7 +2034,7 @@ async function startTake(text) {
 // Carnet d'un fichier publié ouvert avec une clé de lecture des secrets : ses données, ou null.
 async function openWithMine(env, sec) {
   for (const k of sec ? [sec.readKey, sec.prevReadKey] : []) {
-    const key = readKeyBytes(k);
+    const key = redactionReadKeyFrom(k);
     if (!key) continue;
     try { return await redactionOpenBook(env, key); } catch (_) { /* pas cette clé */ } finally { key.fill(0); }
   }
@@ -2057,15 +2106,28 @@ $("takeBox").addEventListener("submit", (e) => {
     if (!takeFile) return;
     const p = takeFile.payload;
     let people = null, codeKey = null, kept = 0;
+    // Le code d'invitation de la rédaction : de la même rédaction que le fichier (null : message dit, rien ne change).
+    const typedCode = () => {
+      const typed = $("takeCode").value;
+      if (!typed.trim()) { adminSay(msg, t("admin.take.codeEmpty"), "err"); $("takeCode").focus(); return null; }
+      const code = redactionInviteDecode(typed);
+      if (!code.ok) { adminSay(msg, t("admin.take.codeBad"), "err"); $("takeCode").select(); return null; }
+      if (code.invite.newsroom.id !== p.newsroom.id) { adminSay(msg, t("admin.take.codeOther"), "err"); $("takeCode").select(); return null; }
+      return code;
+    };
+    if (!p.carnet && takeFile.noRead) {
+      // Pas de carnet pour vérifier le code : il doit au moins venir d'un admin de la chaîne du fichier.
+      const code = typedCode();
+      if (!code) return;
+      if (!(await redactionFindByFingerprint(takeFile.keys, code.invite.fp))) { adminSay(msg, t("admin.take.codeOther"), "err"); $("takeCode").select(); return; }
+      codeKey = code.invite.readKey;
+    }
     if (p.carnet) {
       let data = takeFile.data;
       if (!data) {
-        // Le code d'invitation de la rédaction : de la même rédaction que le fichier, et qui ouvre son carnet.
-        const typed = $("takeCode").value;
-        if (!typed.trim()) { adminSay(msg, t("admin.take.codeEmpty"), "err"); $("takeCode").focus(); return; }
-        const code = redactionInviteDecode(typed);
-        if (!code.ok) { adminSay(msg, t("admin.take.codeBad"), "err"); $("takeCode").select(); return; }
-        if (code.invite.newsroom.id !== p.newsroom.id) { adminSay(msg, t("admin.take.codeOther"), "err"); $("takeCode").select(); return; }
+        // Le code doit aussi ouvrir le carnet du fichier.
+        const code = typedCode();
+        if (!code) return;
         try { data = await redactionOpenBook(p.carnet, code.invite.readKey); } catch (err) {
           if (err && err.message === "bad-key") { adminSay(msg, t("admin.take.codeOther"), "err"); $("takeCode").select(); return; }
           adminSay(msg, t("admin.take.bad"), "err");
@@ -2089,10 +2151,12 @@ $("takeBox").addEventListener("submit", (e) => {
       delete out.joining; // adjoint : la rédaction est rejointe
       const s2 = { ...sec };
       if (codeKey) {
-        // Clé de lecture de la rédaction, apprise par le code : c'est désormais la mienne (le code reste le même).
+        // Clé de lecture de la rédaction, apprise par le code : c'est désormais la mienne (le code reste le même) ;
+        // une sauvegarde de la clé faite avant ne l'a pas.
         s2.readKey = toB64url(codeKey);
         delete s2.prevReadKey;
-        out.inviteKeyId = await redactionReadKeyId(codeKey);
+        delete out.inviteChanged;
+        if (sec.readKey !== s2.readKey) delete out.backupAt;
       }
       if (people) {
         // Le carnet d'ici : celui ouvert dans la page (le plus récent), sinon celui des secrets.
@@ -2133,7 +2197,7 @@ chrome.storage.local.onChanged.addListener((c) => {
 // n'est plus la bonne ; il est relu avec la clé de session gardée. Le carnet de la rédaction ouvert ici reste tel quel
 // (modifications en attente comprises, écrites après la relecture) si l'autre onglet n'y a pas touché ; sinon il est
 // rouvert depuis le carnet relu, et une modification d'ici pas encore écrite est dite perdue (« modifié dans un autre
-// onglet »), jamais en silence. Sans clé de session, ou carnet effacé : la boîte.
+// onglet »), jamais en silence. Carnet verrouillé ailleurs, refermé par une autre phrase, ou effacé : la boîte.
 let rereading = false, rereadDone = null;
 function carnetChanged(env) {
   if (env === undefined) { onCarnetLocked(); return; }
@@ -2142,8 +2206,9 @@ function carnetChanged(env) {
   if (Carnet.isOwnWrite(env) || rereading) return;
   rereading = true;
   const local = book;
-  Carnet.lock(true);
-  rereadDone = Carnet.resume().then(async (ok) => {
+  // Relu avec la clé en mémoire, sans verrou entre-temps (délai « à la fermeture de l'onglet » compris, sans clé de
+  // session) : une écriture du carnet de la rédaction en attente n'est pas perdue par un verrou de passage.
+  rereadDone = Carnet.reload().then(async (ok) => {
     if (!ok) { onCarnetLocked(t("admin.lock.changed")); return; }
     const admin = await adminGet();
     const sec = admin ? await secretsOf(admin) : null;

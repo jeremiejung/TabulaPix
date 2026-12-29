@@ -166,10 +166,10 @@ const AGS = [
   const sec0 = await secrets(p);
   const made = await p.evaluate(async ([admin, sec]) => ({ fp: await redactionFingerprint(admin.myPub), shown: document.getElementById('keyFp').textContent,
     keyId: await redactionReadKeyId(fromB64url(sec.readKey)), note: document.getElementById('keyNote').textContent, warn: document.getElementById('backupWarn').textContent }), [admin, sec0]);
-  check('créer : redactionAdmin sans rien de secret (id aléatoire, nom, clé {pub, label, addedAt}, myPub, lastPublished 0, inviteKeyId)',
+  check('créer : redactionAdmin sans rien de secret (id aléatoire, nom, clé {pub, label, addedAt}, myPub, lastPublished 0, pas de code changé)',
     /^[0-9a-f-]{36}$/.test(admin.newsroom.id) && admin.newsroom.name === 'Service photo — Exemple' && admin.keys.length === 1
     && admin.keys[0].pub === admin.myPub && admin.keys[0].label === 'Chef photo' && admin.keys[0].addedAt > 0 && admin.lastPublished === 0
-    && admin.inviteKeyId === made.keyId && !('privSealed' in admin) && !('carnetSealed' in admin) && !('readSalt' in admin), JSON.stringify(admin));
+    && !('inviteKeyId' in admin) && !('inviteChanged' in admin) && typeof made.keyId === 'string' && !('privSealed' in admin) && !('carnetSealed' in admin) && !('readSalt' in admin), JSON.stringify(admin));
   check('créer : clé privée, clé de lecture et carnet de la rédaction dans le carnet personnel (meta.admin)', sec0 && sec0.pub === admin.myPub && typeof sec0.priv === 'string'
     && sec0.priv.length > 40 && /^[A-Za-z0-9_-]{43}$/.test(sec0.readKey) && Array.isArray(sec0.book.people) && !sec0.book.people.length, JSON.stringify(Object.keys(sec0 || {})));
   const everything = JSON.stringify(await sw.evaluate(() => Promise.all([chrome.storage.local.get(null), chrome.storage.session.get(null)])));
@@ -232,7 +232,16 @@ const AGS = [
   check('verrouiller : le carnet se verrouille, toute la page laisse place à la boîte (code d’invitation effacé de la page)', !(await unlocked(p))
     && !(await visible(p, '#adminView')) && !(await p.evaluate(() => Carnet.isUnlocked())) && (await p.textContent('#inviteCode')) === ''
     && !(await sw.evaluate(() => chrome.storage.session.get('carnetSessionKey').then((d) => d.carnetSessionKey))));
+  // Arrivée par « Sauvegarder la clé d'abord » (redaction.html#cle) sur la boîte : elle dit pourquoi déverrouiller.
+  await p.evaluate(() => { history.replaceState(null, '', '#cle'); });
+  await p.reload();
+  await p.waitForFunction(() => document.body.dataset.ready === '1');
+  await p.waitForSelector('#lockView:not([hidden])');
+  check('#cle sur la boîte : « Déverrouillez votre carnet pour sauvegarder la clé de la rédaction. »', await visible(p, '#lockForKey')
+    && (await p.textContent('#lockForKey')) === 'Déverrouillez votre carnet pour sauvegarder la clé de la rédaction.', await p.textContent('#lockForKey'));
   await unlockAdmin(p);
+  await p.waitForSelector('#keySec:not([hidden])');
+  check('#cle : déverrouillé, la rubrique Clé et équipe s’ouvre', await visible(p, '#backupKey') && !(await visible(p, '#lockForKey')));
   await p.waitForSelector('#adminView:not([hidden])');
   check('déverrouiller : la page revient, avec le même code d’invitation', await unlocked(p) && (await p.textContent('#inviteCode')).trim() === invite0);
   await go(p, 'publication');
@@ -348,9 +357,11 @@ const AGS = [
 
   // --- Pas d'écrasement : version 5 en place, lastPublished 3 ---
   await patchAdmin({ lastPublished: 3 });
+  // Version signée par un autre admin, endossé par la clé de ce poste (la reprise vérifie avec les clés connues d'ici).
   const v5 = await p.evaluate(async (admin) => {
     const other = await redactionGenerateKey();
-    const payload = { newsroom: admin.newsroom, version: 5, publishedAt: '2027-01-03T10:00:00Z', keys: [...admin.keys, { pub: other.pub, label: 'Adjoint', addedAt: 1 }],
+    const eOther = await redactionEndorse(other.pub, 'Adjoint', base64ToBytes((await Carnet.adminGet()).priv), admin.myPub);
+    const payload = { newsroom: admin.newsroom, version: 5, publishedAt: '2027-01-03T10:00:00Z', keys: [...admin.keys, eOther],
       config: { format: 'tabulapix-config', formatVersion: 8, contains: [] } };
     return JSON.stringify(await redactionSign(payload, other.priv, other.pub));
   }, admin);
@@ -372,6 +383,17 @@ const AGS = [
   check('reprendre : boîte carrée à escalier dans Clé et équipe (l’empreinte n’y paraît que là), une seule action principale', await p.evaluate(() => document.getElementById('takeBox').classList.contains('pix-box')
     && [...document.querySelectorAll('.pix-go')].filter((b) => b.checkVisibility()).length === 1) && await visible(p, '#keySec'));
   await p.click('#takeCancel');
+  // Poste qui a déjà publié : la reprise vérifie avec ses clés connues ; un fichier de la rédaction signé par une clé
+  // que personne d'ici n'a endossée est refusé (même s'il porte la clé de ce poste dans sa chaîne).
+  const stray = await p.evaluate(async (admin) => {
+    const other = await redactionGenerateKey();
+    const payload = { newsroom: admin.newsroom, version: 6, publishedAt: '2027-01-04T10:00:00Z', keys: [...admin.keys, { pub: other.pub, label: 'Inconnu', addedAt: 1 }], config: {} };
+    return JSON.stringify(await redactionSign(payload, other.priv, other.pub));
+  }, admin);
+  await p.evaluate((t) => { __pickText = t; document.getElementById('takeMsg').textContent = ''; }, stray);
+  await p.click('#takeBtn');
+  check('reprendre (clés connues ici) : signé par une clé que ce poste ne connaît pas → refusé', (await msgOf(p, '#takeMsg')) === "Ce fichier n'est pas signé par un admin que ce poste connaît. Rien n'a changé."
+    && !(await visible(p, '#takeBox')) && (await store('redactionAdmin')).lastPublished === 3, await p.textContent('#takeMsg'));
   await go(p, 'publication');
   // Le fichier en place devient plus récent entre le résumé et la confirmation : même arrêt.
   await p.evaluate((t) => { __inPlace = t; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; }, published2);
@@ -546,7 +568,7 @@ const AGS = [
   const secR = await secrets(p);
   check('restaurer : même rédaction, même clé, empreinte affichée, clé privée et clé de lecture dans le carnet', restored.myPub === admin.myPub
     && JSON.stringify(restored.newsroom) === JSON.stringify(admin.newsroom) && restored.keys[0].pub === admin.myPub && (await p.textContent('#keyFp')) === made.fp
-    && secR.priv === sec0.priv && secR.readKey === sec0.readKey && restored.inviteKeyId === admin.inviteKeyId, JSON.stringify(restored));
+    && secR.priv === sec0.priv && secR.readKey === sec0.readKey && !('inviteKeyId' in restored), JSON.stringify(restored));
   check('restaurer : même code d’invitation', (await p.textContent('#inviteCode')).trim() === invite0);
   check('restaurer : la sauvegarde existe (backupAt, pas de point ni de « Clé non sauvegardée »), Publication ouverte', restored.backupAt > 0
     && !(await p.evaluate(() => document.getElementById('keyUnsaved').hidden === false)) && !(await visible(p, '#rubs a[data-rub="cle"] .rub-dot')) && await visible(p, '#pubSec'));

@@ -110,7 +110,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await patchTrust({ revoked: [pub] });
   await w5.click('#redactionApplyOk');
   const m5 = await msg(w5);
-  check('clé qui signe révoquée entre-temps : refusée (clé inconnue), rien d’appliqué', m5.startsWith('Ce fichier est signé par une clé que ce poste ne connaît pas') && (await store('redactionTrust')).lastVersion === 4, m5);
+  check('clé qui signe révoquée entre-temps : refusée (clé inconnue), rien d’appliqué', m5.startsWith('Ce fichier ne vient pas de la rédaction de ce code. Rien n\'a été appliqué.') && (await store('redactionTrust')).lastVersion === 4, m5);
   await patchTrust({ revoked: [] });
   await w5.close();
 

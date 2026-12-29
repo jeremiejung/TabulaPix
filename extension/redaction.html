@@ -36,6 +36,7 @@
     <!-- Carnet de photographes désactivé (ou pas encore créé) : la clé de la rédaction y est rangée, il faut l'activer -->
     <section id="carnetOffView" class="adm-box pix-box" aria-labelledby="carnetOffTitle" hidden>
       <h2 id="carnetOffTitle" data-i18n="admin.carnetOff.title">Activez votre carnet de photographes</h2>
+      <p id="carnetOffForKey" class="adm-state adm-state-todo" data-i18n="admin.carnetOff.forKey" hidden></p>
       <p id="carnetOffText" class="help"></p>
       <button id="carnetOffGo" type="button" class="primary pix-go adm-go"></button>
     </section>
@@ -44,6 +45,8 @@
     <section id="lockView" class="adm-box pix-box" aria-labelledby="lockTitle" hidden>
       <form id="lockForm" novalidate>
         <h2 id="lockTitle" data-i18n="admin.lock.title">Déverrouillez votre carnet pour administrer la rédaction</h2>
+        <!-- Arrivée par « Sauvegarder la clé d'abord » (#cle) : pourquoi déverrouiller -->
+        <p id="lockForKey" class="adm-state adm-state-todo" data-i18n="admin.lock.forKey" hidden></p>
         <p class="help adm-lead" data-i18n="admin.lock.help"></p>
         <label for="unlockPass" class="lbl" data-i18n="admin.lock.pass">Phrase secrète de votre carnet</label>
         <input id="unlockPass" type="password" autocomplete="current-password" spellcheck="false">
@@ -256,6 +259,7 @@
         <h2 id="configTitle" data-i18n="admin.config.title">Configuration</h2>
         <p class="help" data-i18n="admin.config.help"></p>
         <div id="partList" class="adm-parts"></div>
+        <p id="partBookWait" class="help small" data-i18n="admin.book.wait" hidden></p>
       </section>
 
       <!-- Clé et équipe, dans l'ordre d'utilité : code d'invitation, admins, sauvegarde de la clé, reprise, empreinte.
@@ -265,8 +269,13 @@
         <!-- Code d'invitation : rédaction, empreinte de ma clé et clé de lecture du carnet de la rédaction, à envoyer à l'équipe -->
         <div id="inviteBlock">
           <h3 id="inviteTitle" class="adm-h3" data-i18n="admin.invite.title">Code d'invitation</h3>
+          <!-- Adjoint qui n'a pas encore repris le fichier publié : le code de la rédaction n'est pas encore connu ici -->
+          <p id="inviteWait" class="help" data-i18n="admin.invite.wait" hidden></p>
+          <div id="inviteHave">
           <p class="help" data-i18n="admin.invite.help"></p>
           <div class="adm-row adm-code-row"><code id="inviteCode" class="adm-code"></code><button id="copyInvite" type="button" class="secondary" data-i18n="admin.admins.copy">Copier</button></div>
+          <!-- Code changé, pas encore publié -->
+          <p id="invitePending" class="adm-state adm-state-todo" data-i18n="admin.invite.pending" hidden></p>
           <p class="adm-restore"><button id="inviteChange" type="button" class="link inline" data-i18n="admin.invite.change">Changer le code d'invitation…</button></p>
           <div id="inviteChangeBox" class="adm-sub pix-box" role="group" hidden>
             <p id="inviteChangeText" class="adm-confirm-text" data-i18n="admin.invite.changeAsk"></p>
@@ -274,6 +283,7 @@
               <button id="inviteChangeGo" type="button" class="secondary" data-i18n="admin.invite.changeGo">Changer le code</button>
               <button id="inviteChangeCancel" type="button" class="secondary" data-i18n="backup.replace.cancel">Annuler</button>
             </div>
+          </div>
           </div>
           <p id="inviteMsg" class="status" role="status"></p>
         </div>
