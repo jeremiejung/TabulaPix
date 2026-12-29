@@ -210,6 +210,7 @@ const T = { timeout: 15000 };
   const [dlK] = await Promise.all([p.waitForEvent('download', T), p.click('#exGo')]);
   const keepBody = fs.readFileSync(await dlK.path(), 'utf8'), keepFile = JSON.parse(keepBody), envNow = JSON.parse(await stored()).carnet;
   check('garder : fichier tabulapix-carnet v2, sel et réglages Argon2id du carnet, iv neuf, rien en clair', keepFile.kind === 'tabulapix-carnet' && keepFile.v === 2 && keepFile.kdf.salt === envNow.kdf.salt && keepFile.kdf.m === envNow.kdf.m && keepFile.kdf.t === envNow.kdf.t && keepFile.cipher.iv !== envNow.cipher.iv && !/Durand|Petit|03 89|06 99/.test(keepBody), keepBody.slice(0, 160));
+  await p.waitForFunction(() => /Il s'ouvre avec la phrase secrète du carnet/.test(document.getElementById('setMsg').textContent), null, T).catch(() => {}); // le message suit le téléchargement : l'attendre
   check('garder : message « Il s’ouvre avec la phrase secrète du carnet. »', /Il s'ouvre avec la phrase secrète du carnet/.test(await p.textContent('#setMsg')), await p.textContent('#setMsg'));
   const opened = await ev(async ([f, a, b]) => { const r = {}; try { r.carnet = (await openCarnet(f, a)).people.length; } catch (x) { r.carnet = x.message; } try { await openCarnet(f, b); r.other = 'ok'; } catch (x) { r.other = x.message; } return r; }, [keepFile, PASS, FP]);
   check('garder : la phrase du carnet ouvre le fichier (2 fiches), une autre non', opened.carnet === 2 && opened.other === 'bad-passphrase', JSON.stringify(opened));
