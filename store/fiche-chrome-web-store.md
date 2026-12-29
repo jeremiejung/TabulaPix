@@ -35,7 +35,7 @@ Une agence ou un dossier se partage par un code court ; la configuration entièr
 
 Un carnet de photographes facultatif, désactivé par défaut, garde vos contacts (nom, e-mail, téléphone, jusqu'à 5 lieux, site web et liens, notes) chiffrés sur votre ordinateur, avec une carte et une recherche de lieu qui trie par distance. Le bouton « Itinéraire » d'une fiche ouvre openstreetmap.org dans un onglet, avec le point de départ et le lieu de la fiche le plus proche ; rien n'est envoyé sans ce clic. Les contacts d'un carnet d'adresses peuvent y être importés depuis des fichiers vCard (.vcf), lus sur l'ordinateur. Sans la phrase secrète, aucune récupération n'est possible. L'export complet de la configuration peut inclure le carnet, toujours chiffré ; les codes de partage ne le contiennent jamais.
 
-Une rédaction peut aussi partager sa configuration par un fichier signé, posé sur un lecteur réseau (facultatif, désactivé par défaut) : TabulaPix lit ce fichier choisi par vous, sans rien envoyer, et vous choisissez ce que vous appliquez.
+Une rédaction peut aussi partager sa configuration par un fichier signé, posé dans un dossier partagé (facultatif, désactivé par défaut) : TabulaPix lit ce fichier choisi par vous, sans rien envoyer, et vous choisissez ce que vous appliquez.
 
 TabulaPix fonctionne sur votre ordinateur, sans serveur ni compte : vos réglages restent dans Chrome. Aucune requête réseau, sauf les fonds de carte quand vous utilisez le carnet de photographes. L'accès à l'« historique de navigation » sert seulement à retrouver l'onglet d'une agence déjà ouvert.
 
@@ -57,7 +57,7 @@ An agency or a folder is shared with a short code; the whole configuration expor
 
 An optional photographer address book, off by default, keeps your contacts (name, email, phone, up to 5 places, website and links, notes) encrypted on your computer, with a map and a place search that sorts by distance. The “Directions” button of an entry opens openstreetmap.org in a tab, with the starting point and the entry's nearest place; nothing is sent without that click. Contacts from an address book can be imported from vCard (.vcf) files, read on the computer. Without the passphrase, there is no recovery. The full configuration export can include the address book, still encrypted; share codes never contain it.
 
-A newsroom can also share its configuration through a signed file on a network drive (optional, off by default): TabulaPix reads that file, chosen by you, sends nothing, and you choose what to apply.
+A newsroom can also share its configuration through a signed file in a shared folder (optional, off by default): TabulaPix reads that file, chosen by you, sends nothing, and you choose what to apply.
 
 TabulaPix works on your computer, with no server or account: your settings stay in Chrome. No network request, except for map tiles when you use the photographer address book. Access to your “browsing history” is only used to find an agency tab that is already open.
 
