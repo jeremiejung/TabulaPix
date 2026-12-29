@@ -509,7 +509,8 @@ $("copyJoinCode").addEventListener("click", async () => {
 /* ---------- Code d'invitation ---------- */
 // Le code de cette rédaction : son nom, l'empreinte de ma clé, la clé de lecture du carnet de la rédaction.
 // Clé d'ancrage du code : la plus haute de la chaîne au-dessus de la mienne (liens endorsedBy de redactionAdmin.keys),
-// sans passer par une clé retirée (même pas encore publié : une clé retirée ne doit plus rien faire entrer). La
+// sans passer par une clé dont le retrait est publié (un retrait en attente, annulable, ne déplace rien avant sa
+// publication). Les liens viennent de clés vérifiées (takenKeys ne garde que celles de la chaîne vérifiée). La
 // vérification ne descend que la chaîne (redactionVerify) : depuis cette clé, le code ouvre les fichiers signés par
 // tout admin endossé en dessous, et les codes des admins d'une même chaîne sont les mêmes.
 function inviteAnchor(admin) {
@@ -519,7 +520,7 @@ function inviteAnchor(admin) {
   for (;;) {
     const up = byPub.get(top) && byPub.get(top).endorsedBy;
     const parent = up && byPub.get(up);
-    if (!parent || parent.revokedAt || seen.has(up)) return top;
+    if (!parent || (parent.revokedAt && !revokePending(parent, admin)) || seen.has(up)) return top;
     seen.add(up);
     top = up;
   }
@@ -2027,7 +2028,9 @@ async function startTake(text) {
   if (p.newsroom.id !== admin.newsroom.id && (Number(admin.lastPublished) || 0) > 0) { adminSay(msg, t("admin.take.otherNewsroom"), "err"); return; }
   if (p.version < (Number(admin.lastPublished) || 0)) { adminSay(msg, t("admin.take.older", { n: admin.lastPublished }), "err"); return; }
   const info = await inPlaceFromText(text, { newsroom: p.newsroom });
-  takeFile = { payload: p, keys: res.keys };
+  // Première reprise (aucune clé connue ici) : le code d'invitation est exigé, et le fichier n'est repris que s'il
+  // vient de la clé du code ou d'un admin endossé en dessous (redactionVerify épinglé, à la confirmation).
+  takeFile = { payload: p, keys: res.keys, file: read.file, firstTake: !known };
   // Seule garantie de la reprise : l'empreinte de la clé qui signe, que l'admin compare à celle qu'il connaît (le nom,
   // le libellé et la version viennent du fichier lui-même). Elle seule en gras.
   const [before, after = ""] = t("admin.take.info", { name: p.newsroom.name, n: p.version, label: info.label, date: adminLongDate(p.publishedAt), fp: "\u0000" }).split("\u0000");
@@ -2052,7 +2055,7 @@ async function startTake(text) {
   const sec = await secretsOf(admin);
   takeFile.noRead = !(sec && sec.readKey);
   if (p.carnet) takeFile.data = await openWithMine(p.carnet, sec);
-  $("takeCodeRow").hidden = !takeFile.noRead && (!p.carnet || Boolean(takeFile.data));
+  $("takeCodeRow").hidden = !takeFile.firstTake && !takeFile.noRead && (!p.carnet || Boolean(takeFile.data));
   $("takeBox").hidden = false;
   $("publishBtn").hidden = true; // une seule action principale : Reprendre
   $("joinTake").hidden = true;
@@ -2081,9 +2084,12 @@ $("takeCancel").addEventListener("click", () => {
 });
 
 // Chaîne reprise : celle du fichier, plus ce que ce poste n'a pas encore publié (clés ajoutées en attente, retraits),
-// qui partira à la publication suivante. Un retrait local n'est jamais perdu par une reprise.
-function takenKeys(fileKeys, localKeys) {
-  const out = fileKeys.map((k) => {
+// qui partira à la publication suivante. Un retrait local n'est jamais perdu par une reprise. Seules les entrées de la
+// chaîne vérifiée (trusted : clés de confiance du fichier) sont gardées, avec les retraits (la chaîne est cumulative) ;
+// une entrée non vérifiée n'apporte aucun lien (inviteAnchor ne remonte que par celles-ci).
+function takenKeys(fileKeys, localKeys, trusted) {
+  const ok = new Set(trusted);
+  const out = fileKeys.filter((k) => ok.has(k.pub) || (k.revokedAt !== undefined && k.revokedAt !== null)).map((k) => {
     const mine = localKeys.find((x) => x.pub === k.pub);
     return mine && mine.revokedAt && !k.revokedAt ? { ...k, revokedAt: mine.revokedAt, revoking: true } : { ...k };
   });
@@ -2142,19 +2148,30 @@ $("takeBox").addEventListener("submit", (e) => {
       if (code.invite.newsroom.id !== p.newsroom.id) { adminSay(msg, t("admin.take.codeOther"), "err"); $("takeCode").select(); return null; }
       return code;
     };
+    let code = null;
+    if (takeFile.firstTake || takeFile.noRead || (p.carnet && !takeFile.data)) { code = typedCode(); if (!code) return; }
+    let trusted = takeFile.keys;
+    if (takeFile.firstTake) {
+      // Première reprise : la confiance vient du code, jamais du fichier seul (une chaîne forgée n'entre pas).
+      const pinned = await redactionVerify(takeFile.file, { newsroomId: code.invite.newsroom.id, keys: [], revoked: [], lastVersion: 0, pinFp: code.invite.fp });
+      if (!pinned.ok) {
+        const other = pinned.reason === "unknown-key" || pinned.reason === "newsroom";
+        adminSay(msg, t(other ? "admin.take.codeOther" : "admin.take.bad"), "err");
+        if (other) $("takeCode").select();
+        return;
+      }
+      trusted = pinned.keys;
+      if (!trusted.includes((await adminGet() || {}).myPub)) { adminSay(msg, t("admin.take.notInChain"), "err"); return; }
+    }
     if (!p.carnet && takeFile.noRead) {
-      // Pas de carnet pour vérifier le code : il doit au moins venir d'un admin de la chaîne du fichier.
-      const code = typedCode();
-      if (!code) return;
-      if (!(await redactionFindByFingerprint(takeFile.keys, code.invite.fp))) { adminSay(msg, t("admin.take.codeOther"), "err"); $("takeCode").select(); return; }
+      // Pas de carnet pour vérifier le code : il doit au moins venir d'un admin de la chaîne vérifiée.
+      if (!(await redactionFindByFingerprint(trusted, code.invite.fp))) { adminSay(msg, t("admin.take.codeOther"), "err"); $("takeCode").select(); return; }
       codeKey = code.invite.readKey;
     }
     if (p.carnet) {
       let data = takeFile.data;
       if (!data) {
         // Le code doit aussi ouvrir le carnet du fichier.
-        const code = typedCode();
-        if (!code) return;
         try { data = await redactionOpenBook(p.carnet, code.invite.readKey); } catch (err) {
           if (err && err.message === "bad-key") { adminSay(msg, t("admin.take.codeOther"), "err"); $("takeCode").select(); return; }
           adminSay(msg, t("admin.take.bad"), "err");
@@ -2173,7 +2190,7 @@ $("takeBox").addEventListener("submit", (e) => {
       const cur = await adminGet();
       const sec = await secretsOf(cur);
       if (!sec) return null;
-      const out = { ...cur, newsroom: { id: p.newsroom.id, name: String(p.newsroom.name || "") }, keys: takenKeys(p.keys, cur.keys),
+      const out = { ...cur, newsroom: { id: p.newsroom.id, name: String(p.newsroom.name || "") }, keys: takenKeys(p.keys, cur.keys, trusted),
         lastPublished: p.version, lastPublishedAt: Date.parse(p.publishedAt) || Date.now(), publishedConfig: publishedParts(null, config, fileParts) };
       delete out.joining; // adjoint : la rédaction est rejointe
       const s2 = { ...sec };

@@ -371,8 +371,11 @@ const VCF = [
   check('reprendre : empreinte de la clé qui signe affichée, à vérifier', takeInfo.includes(made.fp) && takeInfo.includes('Vérifiez qu'), takeInfo);
   check('reprendre : fichier lu, version, signataire et configuration affichés pour information', takeInfo.includes('version 3') && takeInfo.includes('Chef photo')
     && takeConfig.includes('Agences'), takeInfo + ' | ' + takeConfig);
-  check('reprendre : le carnet du fichier s’ouvre avec la clé de lecture restaurée, aucun code ni phrase demandé', !(await visible(r, '#takeCode'))
-    && !(await r.$('#takeBox input[type=password]')));
+  // Première reprise (rien de publié ni repris ici) : le code d'invitation est exigé, il confirme d'où vient le fichier.
+  check('reprendre (première fois) : le code d’invitation est demandé, aucune phrase', await visible(r, '#takeCode') && !(await r.$('#takeBox input[type=password]')));
+  await r.click('#takeGo');
+  check('reprendre (première fois) : sans code → message, rien ne change', (await msgOf(r, '#takeMsg')) !== '' && (await R.store('redactionAdmin')).lastPublished === 0);
+  await r.fill('#takeCode', invite1);
   await r.click('#takeGo');
   const took = await waitStorage(R.sw, 'redactionAdmin', (v) => v.lastPublished === 3, { timeout: 30000 });
   const bookA = await bookOf(A, a), bookR = await bookOf(R, r);
@@ -486,6 +489,25 @@ const VCF = [
   check('premiers pas sans code connu : « Inviter l’équipe » en attente, sans bouton vers un code caché', stepWait.wait === 'en attente de la reprise du fichier publié' && !stepWait.button, JSON.stringify(stepWait));
   // Sauvegarde notée avant : elle n'a pas la clé de lecture, elle sera à refaire.
   await D.sw.evaluate(() => chrome.storage.local.get('redactionAdmin').then((x) => chrome.storage.local.set({ redactionAdmin: { ...x.redactionAdmin, backupAt: Date.now() } })));
+  // Fichier forgé : la vraie clé de A, plus D « endossé » par une clé C de l'attaquant, signé par C. Refusé à la
+  // reprise (le code épingle A), rien d'écrit : sinon le code de D épinglerait C pour chaque nouveau poste.
+  const forgedTake = await r.evaluate(async ([admin, dPub]) => {
+    const C = await redactionGenerateKey();
+    const eD = await redactionEndorse(dPub, 'Adjoint 2', C.priv, C.pub);
+    return JSON.stringify(await redactionSign({ newsroom: admin.newsroom, version: 30, publishedAt: new Date().toISOString(),
+      keys: [{ pub: admin.myPub, label: 'Chef photo', addedAt: 1 }, eD, { pub: C.pub, label: 'C', addedAt: 1 }], config: {} }, C.priv, C.pub));
+  }, [adminA, adminD.myPub]);
+  const beforeForged = JSON.stringify(await D.store('redactionAdmin'));
+  await d.evaluate((t) => { __pickText = t; }, forgedTake);
+  await d.click('#joinTake');
+  await d.waitForSelector('#takeBox:not([hidden])');
+  await d.fill('#takeCode', invite1);
+  await d.click('#takeGo');
+  check('reprise d’un fichier forgé (D « endossé » par une clé inconnue) : refusée avec le code, rien d’écrit', (await msgOf(d, '#takeMsg')) === "Ce code ne correspond pas à ce fichier. Rien n'a changé."
+    && JSON.stringify(await D.store('redactionAdmin')) === beforeForged && (await secretsOf(d)).readKey === undefined, await d.textContent('#takeMsg'));
+  await d.click('#takeCancel');
+  await d.evaluate(() => { document.getElementById('takeMsg').textContent = ''; });
+  await go(d, 'publication');
   await d.evaluate((t) => { __pickText = t; }, noBook);
   await d.click('#joinTake');
   await d.waitForSelector('#takeBox:not([hidden])');
@@ -564,7 +586,14 @@ const VCF = [
   check('retirer un admin : pas de « Retirer » pour sa propre clé', !(await b.$(`#adminList li[data-pub="${adminB.myPub}"] .adm-revoke`)) && Boolean(await b.$(`#adminList li[data-pub="${adminA.myPub}"] .adm-revoke`)));
   await revoke(b, adminA.myPub);
   check('retirer un admin : retiré à la prochaine publication', (await msgOf(b, '#adminMsg')).startsWith('✓') && (await B.store('redactionAdmin')).keys.find((k) => k.pub === adminA.myPub).revokedAt > 0);
+  await openKeys(b);
+  const pendingAnchor = await decode(b, await inviteOf(b));
+  check('code d’invitation : retrait de A en attente, le code épingle toujours A', pendingAnchor.fp === made.fp, JSON.stringify(pendingAnchor));
   const v7 = await publish(B, b, v6.text);
+  await openKeys(b);
+  await b.waitForFunction((fp) => { const c = document.getElementById('inviteCode').textContent.trim(); try { return redactionInviteDecode(c).invite.fp !== fp; } catch (_) { return false; } }, made.fp, { timeout: 30000 });
+  const publishedAnchor = await decode(b, await inviteOf(b));
+  check('code d’invitation : retrait de A publié, le code épingle B', publishedAnchor.fp === fpB, JSON.stringify(publishedAnchor));
   const p7 = payloadOf(v7.text);
   const res7 = await verify(v7.text, { ...onlyA, lastVersion: 6 });
   check('retirer un admin : version 7 signée par B, A listé avec revokedAt', p7.keys.find((k) => k.pub === adminA.myPub).revokedAt > 0 && res7.ok && res7.revoked.includes(adminA.myPub), JSON.stringify(res7));
