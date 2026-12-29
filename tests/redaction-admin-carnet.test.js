@@ -77,12 +77,14 @@ const VCF = [
     await p.fill('#nrLabel', label);
     await p.click('#createGo');
     await p.waitForSelector('#adminView:not([hidden])', { timeout: 30000 });
-    await p.waitForFunction(() => document.getElementById('keyMsg').textContent !== '', null, { timeout: 30000 });
+    await p.waitForFunction(() => document.getElementById(document.getElementById('edJoin').hidden ? 'pubMsg' : 'joinMsg').textContent !== '', null, { timeout: 30000 });
   };
   // Page ouverte : « Verrouiller » visible dans le bandeau.
   const unlocked = (p) => p.evaluate(() => !document.body.classList.contains('locked'));
-  // « Clé et admins » est replié : ouvert pour agir sur les admins.
-  const openKeys = (p) => p.evaluate(() => { document.getElementById('keySec').open = true; });
+  // Rubriques de la page (Publication, Carnet de la rédaction, Configuration, Clé et équipe) : une seule affichée.
+  const go = async (p, rub) => { await p.click(`#rubs a[data-rub="${rub}"]`); await p.waitForFunction((r) => !document.querySelector(`#adminView > [data-rub="${r}"]`).hidden, rub); };
+  // Clé et équipe : code d'invitation, admins, sauvegarde, reprise.
+  const openKeys = (p) => go(p, 'cle');
   // Retirer un admin : « Retirer », puis la confirmation qui nomme la personne.
   const revoke = async (p, pub) => {
     await openKeys(p);
@@ -103,6 +105,7 @@ const VCF = [
   // Publier… : emplacement en place `inPlace` (null : première publication) ; rend le texte écrit.
   const publish = async (P, p, inPlace) => {
     const before = (await P.store('redactionAdmin')).lastPublished;
+    await go(p, 'publication');
     await p.evaluate((t) => { __inPlace = t; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; }, inPlace);
     await p.click('#publishBtn');
     if (inPlace === null) { await p.waitForSelector('#pubManual:not([hidden])'); await p.click('#pubSkipInPlace'); }
@@ -132,12 +135,15 @@ const VCF = [
   const invite0 = await inviteOf(a);
 
   // --- Carnet de la rédaction ouvert avec la page ; « Verrouiller » verrouille toute la page ---
+  await go(a, 'carnet');
   check('après la création : carnet de la rédaction ouvert, sans phrase', await unlocked(a) && await visible(a, '#bookOpenView') && !(await a.$('#bookSec input[type=password]:visible')));
   await a.click('#lockNow');
   await a.waitForSelector('#lockView:not([hidden])');
   check('verrouiller : toute la page (carnet de la rédaction compris), le carnet personnel est verrouillé', !(await unlocked(a)) && !(await visible(a, '#bookOpenView'))
     && !(await visible(a, '#adminView')) && (await a.$$('#bookTable tbody tr')).length === 0 && !(await a.evaluate(() => Carnet.isUnlocked())));
   await unlockAdmin(a);
+  await a.waitForSelector('#adminView:not([hidden])');
+  await go(a, 'carnet');
   await a.waitForSelector('#bookOpenView:not([hidden])');
   check('déverrouiller avec la phrase du carnet : carnet de la rédaction vide, ouvert', (await a.$$('#bookTable tbody tr[data-rid]')).length === 0
     && (await a.$$('#bookTable tbody tr.adm-new')).length === 1 && await unlocked(a));
@@ -288,6 +294,7 @@ const VCF = [
     p2.version === 2 && p2.carnet.keyId === p1.carnet.keyId && p2.carnet.cipher.iv !== p1.carnet.cipher.iv && opened2.people.every((x) => x.revAt === at1) && r2.ok, JSON.stringify(r2));
 
   // --- une fiche modifiée et « Changer le code d'invitation » : revAt posé sur elle seule, nouveau keyId ---
+  await go(a, 'carnet');
   await a.fill(`#bookTable tr[data-rid="${anaRid}"] [data-f="notes"]`, 'Portraits, Lyon');
   await a.press(`#bookTable tr[data-rid="${anaRid}"] [data-f="notes"]`, 'Tab');
   for (let i = 0; i < 80 && (await bookOf(A, a)).find((x) => x.id === anaRid).rev !== 3; i++) await a.waitForTimeout(100);
@@ -321,6 +328,7 @@ const VCF = [
   check('mon code d’admin : tabulapix-admin:<pub>:<label>', myCodeA === `tabulapix-admin:${adminA.myPub}:Chef%20photo`, myCodeA);
 
   // --- reprendre : second poste admin (avec son carnet), clé restaurée de la sauvegarde v2 ---
+  await openKeys(a);
   await a.click('#backupKey');
   await a.fill('#bkPass1', BK); await a.fill('#bkPass2', BK);
   const [dlA] = await Promise.all([a.waitForEvent('download', { timeout: 30000 }), a.click('#backupGo')]);
@@ -336,6 +344,7 @@ const VCF = [
   await r.waitForSelector('#adminView:not([hidden])', { timeout: 30000 });
   check('reprendre : clé restaurée (libellé provisoire)', (await R.store('redactionAdmin')).lastPublished === 0);
   await r.evaluate((t) => { __pickText = t; }, v3.text);
+  await openKeys(r);
   await r.click('#takeBtn');
   await r.waitForSelector('#takeBox:not([hidden])');
   const takeInfo = await r.textContent('#takeInfo');
@@ -411,6 +420,7 @@ const VCF = [
   const tookB = await waitStorage(B.sw, 'redactionAdmin', (v) => v.lastPublished === 5, { timeout: 30000 });
   check('ajouter un admin : B reprend (même rédaction, chaîne du fichier, clé de lecture du code)', tookB.newsroom.id === adminA.newsroom.id && tookB.keys.length === 2
     && tookB.inviteKeyId === p5.carnet.keyId && (await secretsOf(b)).readKey === dec1.readKey && (await bookOf(B, b)).length === 2);
+  await go(b, 'publication');
   await b.waitForSelector('#edNormal:not([hidden])');
   check('« Je rejoins… » : après la reprise, la rédaction est rejointe (nom, Publier…, rien à publier)', !('joining' in tookB) && tookB.newsroom.name === 'Service photo — Exemple'
     && (await b.textContent('#nrTitle')) === 'Service photo — Exemple' && await visible(b, '#publishBtn') && !(await visible(b, '#edJoin'))
@@ -428,6 +438,7 @@ const VCF = [
   // --- reprise : les fiches du carnet pas encore publiées sur ce poste ne sont pas perdues ---
   // R modifie Bruno (rev 2 → 3) et ajoute une fiche, puis veut publier : refusé (v6 de B plus récente) ; la reprise de
   // la v6 garde les deux (et la publication suivante les porte).
+  await go(r, 'carnet');
   await r.fill(`#bookTable tr[data-rid="${brunoRid}"] [data-f="notes"]`, 'Sport, Bretagne, Normandie');
   await r.press(`#bookTable tr[data-rid="${brunoRid}"] [data-f="notes"]`, 'Tab');
   const cloeCode = await r.evaluate(() => encodeCode(CARNET_CODE_PREFIX, 1, { people: [{ firstName: 'Cloé', lastName: 'Tanguy', email: 'cloe.t@example.org' }] }));
@@ -437,6 +448,7 @@ const VCF = [
   await msgOf(r, '#collectMsg');
   for (let i = 0; i < 80; i++) { const bk = await bookOf(R, r); if (bk.some((x) => x.lastName === 'Tanguy') && bk.find((x) => x.id === brunoRid).rev === 3) break; await r.waitForTimeout(100); }
   await r.evaluate((t) => { __inPlace = t; document.getElementById('pubMsg').textContent = ''; }, v6.text);
+  await go(r, 'publication');
   await r.click('#publishBtn');
   check('carnet modifié ici, publication refusée : une version plus récente existe', /plus récente/.test(await msgOf(r, '#pubMsg')), await r.textContent('#pubMsg'));
   await r.evaluate(() => closePublish());
@@ -487,6 +499,7 @@ const VCF = [
 
   // --- tableau : plusieurs lieux (montrés, ajoutés, retirés, rendus principaux) et ajout rapide par une ligne ---
   // Sur le poste de B (carnet ouvert par sa dernière publication).
+  await go(b, 'carnet');
   await b.waitForSelector('#bookOpenView:not([hidden])');
   const bookB = async () => bookOf(B, b);
   const waitB = async (pred) => { let bk; for (let i = 0; i < 80 && !pred(bk = await bookB()); i++) await b.waitForTimeout(100); return bk; };
@@ -590,6 +603,7 @@ const VCF = [
     && pubBruno && pubBruno.places.map((x) => x.city).join() === 'Nice,Marseille,Lyon,Rennes,Brest' && pubBruno.rev === revB0 + 8, JSON.stringify(opened8 && opened8.people));
 
   // --- Tableau à 760 px : rien de coupé sans le dire ---
+  await go(b, 'carnet');
   await b.setViewportSize({ width: 760, height: 900 });
   const narrow = await b.evaluate(() => {
     const wrap = document.getElementById('bookWrap');

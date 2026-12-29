@@ -7,8 +7,8 @@
   <link rel="stylesheet" href="carnet.css">
   <link rel="stylesheet" href="pix.css">
 </head>
-<!-- Page Rédaction (côté admin) : ouverte par le carnet personnel déverrouillé ; ligne d'édition (publication, reprise),
-     configuration publiée, carnet de la rédaction, puis clé et admins repliés. redaction.js -->
+<!-- Page Rédaction (côté admin) : ouverte par le carnet personnel déverrouillé ; quatre rubriques sous le bandeau
+     (Publication, Carnet de la rédaction, Configuration, Clé et équipe), une seule affichée. redaction.js -->
 <body class="adm locked">
   <header class="mast">
     <h1 class="brand"><picture><source media="(prefers-color-scheme: dark)" srcset="icons/icon-16-dark.png 1x, icons/icon-32-dark.png 2x"><img src="icons/icon-16.png" srcset="icons/icon-16.png 1x, icons/icon-32.png 2x" width="16" height="16" alt=""></picture><span class="brand-name">TabulaPix</span><span class="mast-sep" aria-hidden="true">·</span><span data-i18n="admin.title">Rédaction</span></h1>
@@ -17,6 +17,14 @@
       <button id="lockNow" type="button" class="secondary mast-btn" data-i18n-title="carnet.lockNow" title="Verrouiller"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3" y="7.2" width="10" height="6.8" rx="1.4"/><path d="M5.4 7.2V5.1a2.6 2.6 0 0 1 5.2 0v2.1"/></svg><span class="btn-lbl" data-i18n="carnet.lockNow">Verrouiller</span></button>
     </div>
   </header>
+  <!-- Rubriques, comme dans un journal : celle qui est ouverte soulignée d'un trait d'encre (aria-current), un point
+       discret sur ce qui demande une action ; l'URL garde la rubrique (#publication…) ; flèches gauche et droite -->
+  <nav id="rubs" class="adm-rubs" data-i18n-aria="admin.rub.nav" aria-label="Rubriques" hidden>
+    <a href="#publication" data-rub="publication"><span data-i18n="admin.rub.publication">Publication</span><span class="rub-dot" hidden><span class="sr-only" data-i18n="admin.rub.todo">à faire</span></span></a>
+    <a href="#carnet" data-rub="carnet"><span data-i18n="admin.book.title">Carnet de la rédaction</span></a>
+    <a href="#configuration" data-rub="configuration"><span data-i18n="admin.config.title">Configuration</span></a>
+    <a href="#cle" data-rub="cle"><span data-i18n="admin.rub.cle">Clé et équipe</span><span class="rub-dot" hidden><span class="sr-only" data-i18n="admin.rub.todo">à faire</span></span></a>
+  </nav>
 
   <main class="adm-page">
     <!-- Case « Configuration de la rédaction » décochée dans les Options : rien n'est proposé -->
@@ -99,94 +107,75 @@
       <p id="restartMsg" class="status" role="status"></p>
     </section>
 
-    <!-- Clé présente : la ligne d'édition (état de la publication, Publier…), la configuration, le carnet de la
-         rédaction, puis « Clé et admins » replié -->
+    <!-- Clé présente : quatre rubriques sous le bandeau (#rubs), une seule affichée à la fois (hash d'URL) -->
     <div id="adminView" hidden>
-      <section id="edition" class="adm-edition" aria-labelledby="nrTitle">
-        <h2 id="nrTitle"></h2>
-        <!-- Admin d'une rédaction qui publie : « Version N publiée le JJ/MM · K changements à publier · Publier… » -->
-        <div id="edNormal">
-          <div class="adm-ed-line">
-            <p id="pubState" class="adm-ed-state"></p>
-            <button id="publishBtn" type="button" class="primary pix-go adm-go" data-i18n="admin.pub.open">Publier…</button>
-          </div>
-          <form id="publishBox" class="adm-sub pix-box" novalidate hidden>
-            <!-- Emplacement inconnu de ce poste : le fichier publié actuellement (vérifié puis remplacé), ou « Première publication » -->
-            <div id="pubManual" hidden>
-              <p class="help" data-i18n="admin.pub.manual"></p>
-              <div class="adm-acts">
-                <button id="pubPickInPlace" class="secondary" type="button" data-i18n="admin.pub.pickInPlace">Choisir le fichier publié actuellement…</button>
-                <button id="pubSkipInPlace" class="secondary" type="button" data-i18n="admin.pub.skip">Première publication</button>
+      <!-- Publication, ouverte par défaut : la ligne d'édition, « À transmettre à l'équipe », les premiers pas -->
+      <section id="pubSec" class="adm-rub" data-rub="publication" aria-labelledby="nrTitle">
+        <div id="edition" class="adm-edition">
+          <h2 id="nrTitle"></h2>
+          <!-- Admin d'une rédaction qui publie : « Version N publiée le JJ/MM · K changements à publier · Publier… » -->
+          <div id="edNormal">
+            <div class="adm-ed-line">
+              <p id="pubState" class="adm-ed-state"></p>
+              <button id="publishBtn" type="button" class="primary pix-go adm-go" data-i18n="admin.pub.open">Publier…</button>
+            </div>
+            <form id="publishBox" class="adm-sub pix-box" novalidate hidden>
+              <!-- Emplacement inconnu de ce poste : le fichier publié actuellement (vérifié puis remplacé), ou « Première publication » -->
+              <div id="pubManual" hidden>
+                <p class="help" data-i18n="admin.pub.manual"></p>
+                <div class="adm-acts">
+                  <button id="pubPickInPlace" class="secondary" type="button" data-i18n="admin.pub.pickInPlace">Choisir le fichier publié actuellement…</button>
+                  <button id="pubSkipInPlace" class="secondary" type="button" data-i18n="admin.pub.skip">Première publication</button>
+                </div>
               </div>
+              <div id="pubConfirm" hidden>
+                <p id="pubSummaryTitle" class="adm-sub-title"></p>
+                <ul id="pubSummary" class="adm-summary"></ul>
+                <p id="pubSummaryNone" class="help small" data-i18n="admin.pub.summaryNone" hidden></p>
+              </div>
+              <div class="adm-acts">
+                <button id="publishGo" class="primary pix-go" type="submit" data-i18n="admin.pub.go">Publier</button>
+                <button id="publishCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
+              </div>
+            </form>
+            <p id="pubMsg" class="status" role="status"></p>
+            <p id="pubTakeNewerLine" hidden><button id="pubTakeNewer" type="button" class="secondary" data-i18n="admin.pub.takeNewer">Reprendre cette version…</button></p>
+            <p id="pubElsewhereLine" hidden><button id="pubElsewhere" type="button" class="link inline" data-i18n="admin.pub.elsewhere">Publier à un autre emplacement…</button></p>
+            <!-- Après une publication : ce que l'équipe doit savoir (fichier, comment relier, code d'invitation), à copier -->
+            <div id="pubDone" class="adm-done" hidden>
+              <h3 class="adm-h3" data-i18n="admin.done.title">À transmettre à l'équipe</h3>
+              <p id="pubDoneText" class="adm-done-text"></p>
+              <div class="adm-acts"><button id="pubDoneCopy" type="button" class="secondary" data-i18n="admin.done.copy">Copier le message</button></div>
+              <p id="pubDoneMsg" class="status" role="status"></p>
             </div>
-            <div id="pubConfirm" hidden>
-              <p id="pubSummaryTitle" class="adm-sub-title"></p>
-              <ul id="pubSummary" class="adm-summary"></ul>
-              <p id="pubSummaryNone" class="help small" data-i18n="admin.pub.summaryNone" hidden></p>
-            </div>
-            <div class="adm-acts">
-              <button id="publishGo" class="primary pix-go" type="submit" data-i18n="admin.pub.go">Publier</button>
-              <button id="publishCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
-            </div>
-          </form>
-          <p id="pubMsg" class="status" role="status"></p>
-          <p id="pubTakeNewerLine" hidden><button id="pubTakeNewer" type="button" class="secondary" data-i18n="admin.pub.takeNewer">Reprendre cette version…</button></p>
-          <p id="pubElsewhereLine" hidden><button id="pubElsewhere" type="button" class="link inline" data-i18n="admin.pub.elsewhere">Publier à un autre emplacement…</button></p>
-          <!-- Après une publication : ce que l'équipe doit savoir (fichier, comment relier, code d'invitation), à copier -->
-          <div id="pubDone" class="adm-done" hidden>
-            <h3 class="adm-h3" data-i18n="admin.done.title">À transmettre à l'équipe</h3>
-            <p id="pubDoneText" class="adm-done-text"></p>
-            <div class="adm-acts"><button id="pubDoneCopy" type="button" class="secondary" data-i18n="admin.done.copy">Copier le message</button></div>
-            <p id="pubDoneMsg" class="status" role="status"></p>
           </div>
-          <!-- Reprendre depuis le fichier publié : nouvel ordinateur après restauration de la clé, version plus récente -->
-          <p class="adm-restore"><button id="takeBtn" type="button" class="link inline" data-i18n="admin.take.open">Reprendre depuis le fichier publié…</button></p>
+          <!-- Adjoint qui rejoint une rédaction : son code d'admin à envoyer, puis la reprise du fichier publié -->
+          <div id="edJoin" hidden>
+            <p class="lbl" data-i18n="admin.admins.mine">Mon code d'admin</p>
+            <div class="adm-row adm-code-row"><code id="joinCode" class="adm-code"></code><button id="copyJoinCode" type="button" class="secondary" data-i18n="admin.admins.copy">Copier</button></div>
+            <p class="help" data-i18n="admin.join.help">Envoyez ce code à l'admin de votre rédaction. Quand il a publié, reprenez le fichier publié.</p>
+            <p id="joinMsg" class="status" role="status"></p>
+            <button id="joinTake" type="button" class="primary pix-go adm-go" data-i18n="admin.take.open">Reprendre depuis le fichier publié…</button>
+            <p class="adm-restore"><button id="joinNew" type="button" class="link inline" data-i18n="admin.join.new">Ma rédaction ne publie pas encore…</button></p>
+            <form id="joinNewBox" class="adm-sub pix-box" novalidate hidden>
+              <label for="joinName" class="lbl" data-i18n="admin.create.name">Nom de la rédaction</label>
+              <input id="joinName" maxlength="120" autocomplete="off" data-i18n-placeholder="admin.create.namePh">
+              <div class="adm-acts">
+                <button id="joinNewGo" class="secondary" type="submit" data-i18n="admin.join.newGo">Publier sous ce nom</button>
+                <button id="joinNewCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
+              </div>
+            </form>
+          </div>
         </div>
-        <!-- Adjoint qui rejoint une rédaction : son code d'admin à envoyer, puis la reprise du fichier publié -->
-        <div id="edJoin" hidden>
-          <p class="lbl" data-i18n="admin.admins.mine">Mon code d'admin</p>
-          <div class="adm-row adm-code-row"><code id="joinCode" class="adm-code"></code><button id="copyJoinCode" type="button" class="secondary" data-i18n="admin.admins.copy">Copier</button></div>
-          <p class="help" data-i18n="admin.join.help">Envoyez ce code à l'admin de votre rédaction. Quand il a publié, reprenez le fichier publié.</p>
-          <p id="joinMsg" class="status" role="status"></p>
-          <button id="joinTake" type="button" class="primary pix-go adm-go" data-i18n="admin.take.open">Reprendre depuis le fichier publié…</button>
-          <p class="adm-restore"><button id="joinNew" type="button" class="link inline" data-i18n="admin.join.new">Ma rédaction ne publie pas encore…</button></p>
-          <form id="joinNewBox" class="adm-sub pix-box" novalidate hidden>
-            <label for="joinName" class="lbl" data-i18n="admin.create.name">Nom de la rédaction</label>
-            <input id="joinName" maxlength="120" autocomplete="off" data-i18n-placeholder="admin.create.namePh">
-            <div class="adm-acts">
-              <button id="joinNewGo" class="secondary" type="submit" data-i18n="admin.join.newGo">Publier sous ce nom</button>
-              <button id="joinNewCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
-            </div>
-          </form>
-        </div>
-        <!-- Rappel discret, tant que la clé de ce poste n'a pas été sauvegardée (redactionAdmin.backupAt) -->
-        <p id="keyUnsaved" class="adm-quiet" hidden><span data-i18n="admin.key.unsaved">Clé non sauvegardée</span> · <button id="keyUnsavedGo" type="button" class="link inline" data-i18n="admin.key.backup">Sauvegarder la clé…</button></p>
-        <form id="takeBox" class="adm-sub pix-box" novalidate hidden>
-          <p id="takeInfo" class="adm-take-info"></p>
-          <ul id="takeConfig" class="adm-summary"></ul>
-          <p class="help small" data-i18n="admin.take.help"></p>
-          <!-- Carnet du fichier qui ne s'ouvre pas avec la clé de ce poste (adjoint, clé de lecture changée) : le code -->
-          <div id="takeCodeRow" hidden>
-            <label for="takeCode" class="lbl" data-i18n="admin.invite.title">Code d'invitation</label>
-            <input id="takeCode" autocomplete="off" spellcheck="false" data-i18n-placeholder="admin.invite.ph" aria-describedby="takeCodeHelp">
-            <p id="takeCodeHelp" class="help small" data-i18n="admin.take.codeHelp"></p>
-          </div>
-          <div class="adm-acts">
-            <button id="takeGo" class="primary pix-go" type="submit" data-i18n="admin.take.go">Reprendre</button>
-            <button id="takeCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
-          </div>
-        </form>
-        <p id="takeMsg" class="status" role="status"></p>
-      </section>
-
-      <section id="configSec" class="adm-sec" aria-labelledby="configTitle">
-        <h2 id="configTitle" data-i18n="admin.config.title">Configuration</h2>
-        <p class="help" data-i18n="admin.config.help"></p>
-        <div id="partList" class="adm-parts"></div>
+        <!-- Premiers pas : cinq lignes cochées au fil de l'eau (redactionAdmin.firstSteps), cachées quand tout est fait -->
+        <section id="firstSteps" class="adm-steps" aria-labelledby="stepsTitle" hidden>
+          <h3 id="stepsTitle" class="adm-h3" data-i18n="admin.steps.title">Premiers pas</h3>
+          <ol id="stepList" class="adm-step-list"></ol>
+        </section>
       </section>
 
       <!-- Carnet de la rédaction : rangé dans le carnet personnel (meta.admin), ouvert avec lui -->
-      <section id="bookSec" class="adm-sec" aria-labelledby="bookTitle">
+      <section id="bookSec" class="adm-rub" data-rub="carnet" aria-labelledby="bookTitle" hidden>
         <h2 id="bookTitle" data-i18n="admin.book.title">Carnet de la rédaction</h2>
         <p class="help" data-i18n="admin.book.help"></p>
         <div id="bookOpenView" hidden>
@@ -200,10 +189,14 @@
           </form>
           <div class="adm-acts">
             <button id="fileBtn" type="button" class="secondary" data-i18n="admin.book.file">Importer des .vcf ou un export de carnet…</button>
-            <button id="mineBtn" type="button" class="secondary" data-i18n="admin.book.mine">Copier depuis mon carnet…</button>
             <input id="fileIn" type="file" accept=".vcf,.vcard,.tabulapix,.json,text/vcard,application/json" multiple hidden>
           </div>
-          <!-- Phrase demandée par un code chiffré, un export de carnet ou le carnet personnel -->
+          <!-- Mon carnet personnel, ouvert avec la page : une liste à cases, ou tout d'un coup -->
+          <div class="adm-acts">
+            <button id="mineBtn" type="button" class="secondary" data-i18n="admin.book.mine">Importer depuis mon carnet…</button>
+            <button id="mineAllBtn" type="button" class="secondary" data-i18n="admin.book.mineAll">Importer tout mon carnet</button>
+          </div>
+          <!-- Phrase demandée par un code chiffré ou un export de carnet -->
           <form id="askPassBox" class="adm-sub pix-box" novalidate hidden>
             <label id="askPassLabel" for="askPass" class="lbl"></label>
             <input id="askPass" type="password" autocomplete="off" spellcheck="false">
@@ -213,10 +206,11 @@
             </div>
           </form>
           <form id="mineBox" class="adm-sub pix-box" novalidate hidden>
-            <p class="adm-sub-title" data-i18n="admin.book.mineTitle">Fiches de votre carnet à copier</p>
+            <p class="adm-sub-title" data-i18n="admin.book.mineTitle">Fiches de votre carnet à importer</p>
+            <label class="import-part adm-mine-all"><input id="mineSelAll" type="checkbox"> <span data-i18n="admin.book.mineSelAll">Tout sélectionner</span></label>
             <div id="mineList" class="adm-mine"></div>
             <div class="adm-acts">
-              <button id="mineGo" class="secondary" type="submit" data-i18n="admin.book.mineGo">Copier la sélection</button>
+              <button id="mineGo" class="secondary" type="submit" data-i18n="admin.book.mineGo">Importer la sélection</button>
               <button id="mineCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
             </div>
           </form>
@@ -257,9 +251,17 @@
         <p id="bookStaleMsg" class="status" role="status"></p>
       </section>
 
-      <!-- Clé et admins, replié : ouvert seulement juste après la création de la clé, tant qu'elle n'est pas sauvegardée -->
-      <details id="keySec" class="adm-sec adm-keys">
-        <summary><h2 id="keySecTitle" data-i18n="admin.keys.title">Clé et admins</h2></summary>
+      <!-- Configuration : les parties qui partiront, avec leurs comptes -->
+      <section id="configSec" class="adm-rub" data-rub="configuration" aria-labelledby="configTitle" hidden>
+        <h2 id="configTitle" data-i18n="admin.config.title">Configuration</h2>
+        <p class="help" data-i18n="admin.config.help"></p>
+        <div id="partList" class="adm-parts"></div>
+      </section>
+
+      <!-- Clé et équipe, dans l'ordre d'utilité : code d'invitation, admins, sauvegarde de la clé, reprise, empreinte.
+           Les mots de cryptographie (clé de lecture, empreinte, signature) ne paraissent qu'ici. -->
+      <section id="keySec" class="adm-rub" data-rub="cle" aria-labelledby="keySecTitle" hidden>
+        <h2 id="keySecTitle" data-i18n="admin.rub.cle">Clé et équipe</h2>
         <!-- Code d'invitation : rédaction, empreinte de ma clé et clé de lecture du carnet de la rédaction, à envoyer à l'équipe -->
         <div id="inviteBlock">
           <h3 id="inviteTitle" class="adm-h3" data-i18n="admin.invite.title">Code d'invitation</h3>
@@ -276,24 +278,6 @@
           <p id="inviteMsg" class="status" role="status"></p>
         </div>
 
-        <h3 class="adm-h3" data-i18n="admin.key.title">Clé de la rédaction</h3>
-        <p class="adm-fp"><span data-i18n="admin.key.fp">Empreinte de la clé :</span> <code id="keyFp"></code></p>
-        <p id="keyNote" class="help" data-i18n="admin.key.note"></p>
-        <p id="keyMsg" class="status" role="status"></p>
-        <div class="adm-acts"><button id="backupKey" type="button" class="secondary" data-i18n="admin.key.backup">Sauvegarder la clé…</button></div>
-        <p id="backupWarn" class="help small" data-i18n="admin.key.backupWarn"></p>
-        <!-- Sauvegarde : la seule phrase qui reste, choisie maintenant et propre à ce fichier -->
-        <form id="backupBox" class="adm-sub pix-box" novalidate hidden>
-          <label for="bkPass1" class="lbl" data-i18n="admin.backup.pass">Phrase de la sauvegarde</label>
-          <input id="bkPass1" type="password" autocomplete="new-password" spellcheck="false">
-          <label for="bkPass2" class="lbl" data-i18n="admin.backup.confirm">Confirmer la phrase de la sauvegarde</label>
-          <input id="bkPass2" type="password" autocomplete="new-password" spellcheck="false">
-          <div class="adm-acts">
-            <button id="backupGo" class="secondary" type="submit" data-i18n="admin.backup.go">Télécharger la sauvegarde</button>
-            <button id="backupCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
-          </div>
-        </form>
-
         <!-- Admins : son propre code à transmettre, les clés de la chaîne, ajouter (endossée à la publication suivante), retirer -->
         <h3 id="adminsTitle" class="adm-h3" data-i18n="admin.admins.title">Admins</h3>
         <p class="help" data-i18n="admin.admins.help"></p>
@@ -309,7 +293,51 @@
         <p class="lbl" data-i18n="admin.admins.mine">Mon code d'admin</p>
         <p class="help small" data-i18n="admin.admins.mineHelp"></p>
         <div class="adm-row adm-code-row"><code id="myCode" class="adm-code"></code><button id="copyMyCode" type="button" class="secondary" data-i18n="admin.admins.copy">Copier</button></div>
-      </details>
+
+        <!-- Sauvegarde : son état (redactionAdmin.backupAt), puis la seule phrase qui reste, propre à ce fichier -->
+        <h3 class="adm-h3" data-i18n="admin.backup.title">Sauvegarde de la clé</h3>
+        <p id="keyUnsaved" class="adm-state adm-state-todo" data-i18n="admin.key.unsaved" hidden>Clé non sauvegardée</p>
+        <p id="keySaved" class="adm-state" hidden></p>
+        <p id="backupWarn" class="help small" data-i18n="admin.key.backupWarn"></p>
+        <div class="adm-acts"><button id="backupKey" type="button" class="secondary" data-i18n="admin.key.backup">Sauvegarder la clé…</button></div>
+        <form id="backupBox" class="adm-sub pix-box" novalidate hidden>
+          <label for="bkPass1" class="lbl" data-i18n="admin.backup.pass">Phrase de la sauvegarde</label>
+          <input id="bkPass1" type="password" autocomplete="new-password" spellcheck="false">
+          <label for="bkPass2" class="lbl" data-i18n="admin.backup.confirm">Confirmer la phrase de la sauvegarde</label>
+          <input id="bkPass2" type="password" autocomplete="new-password" spellcheck="false">
+          <div class="adm-acts">
+            <button id="backupGo" class="secondary" type="submit" data-i18n="admin.backup.go">Télécharger la sauvegarde</button>
+            <button id="backupCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
+          </div>
+        </form>
+        <p id="keyMsg" class="status" role="status"></p>
+
+        <!-- Reprendre depuis le fichier publié : nouvel ordinateur après restauration de la clé, version plus récente,
+             adjoint qui rejoint -->
+        <h3 class="adm-h3" data-i18n="admin.take.title">Reprendre</h3>
+        <p class="adm-restore adm-take-open"><button id="takeBtn" type="button" class="link inline" data-i18n="admin.take.open">Reprendre depuis le fichier publié…</button></p>
+        <form id="takeBox" class="adm-sub pix-box" novalidate hidden>
+          <p id="takeInfo" class="adm-take-info"></p>
+          <ul id="takeConfig" class="adm-summary"></ul>
+          <p class="help small" data-i18n="admin.take.help"></p>
+          <!-- Carnet du fichier qui ne s'ouvre pas avec la clé de ce poste (adjoint, clé de lecture changée) : le code -->
+          <div id="takeCodeRow" hidden>
+            <label for="takeCode" class="lbl" data-i18n="admin.invite.title">Code d'invitation</label>
+            <input id="takeCode" autocomplete="off" spellcheck="false" data-i18n-placeholder="admin.invite.ph" aria-describedby="takeCodeHelp">
+            <p id="takeCodeHelp" class="help small" data-i18n="admin.take.codeHelp"></p>
+          </div>
+          <div class="adm-acts">
+            <button id="takeGo" class="primary pix-go" type="submit" data-i18n="admin.take.go">Reprendre</button>
+            <button id="takeCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
+          </div>
+        </form>
+        <p id="takeMsg" class="status" role="status"></p>
+
+        <!-- Pour qui veut vérifier : l'empreinte de la clé de ce poste -->
+        <h3 class="adm-h3" data-i18n="admin.key.title">Clé de la rédaction</h3>
+        <p class="adm-fp"><span data-i18n="admin.key.fp">Empreinte de la clé :</span> <code id="keyFp"></code></p>
+        <p id="keyNote" class="help" data-i18n="admin.key.note"></p>
+      </section>
     </div>
   </main>
 

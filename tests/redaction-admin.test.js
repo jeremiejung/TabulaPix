@@ -82,6 +82,8 @@ const AGS = [
     await p.waitForSelector('#lockView', { state: 'hidden', timeout: 30000 });
   };
   const secrets = (p) => p.evaluate(() => Carnet.adminGet());
+  // Rubriques de la page (Publication, Carnet de la rédaction, Configuration, Clé et équipe) : une seule affichée.
+  const go = async (p, rub) => { await p.click(`#rubs a[data-rub="${rub}"]`); await p.waitForFunction((r) => !document.querySelector(`#adminView > [data-rub="${r}"]`).hidden, rub); };
 
   // --- Bouton dans les Options : seulement case cochée ; ouvre la page dans un onglet ---
   let pop = await ctx.newPage();
@@ -160,7 +162,7 @@ const AGS = [
   await p.click('#createGo');
   const admin = await waitStorage(sw, 'redactionAdmin', (v) => v !== undefined, { timeout: 20000 });
   await p.waitForSelector('#adminView:not([hidden])');
-  await p.waitForFunction(() => document.getElementById('keyMsg').textContent !== '', null, { timeout: 30000 });
+  await p.waitForFunction(() => document.getElementById('pubMsg').textContent !== '', null, { timeout: 30000 });
   const sec0 = await secrets(p);
   const made = await p.evaluate(async ([admin, sec]) => ({ fp: await redactionFingerprint(admin.myPub), shown: document.getElementById('keyFp').textContent,
     keyId: await redactionReadKeyId(fromB64url(sec.readKey)), note: document.getElementById('keyNote').textContent, warn: document.getElementById('backupWarn').textContent }), [admin, sec0]);
@@ -174,20 +176,25 @@ const AGS = [
   check('créer : ni la clé privée ni la clé de lecture en clair dans le stockage', !everything.includes(sec0.priv) && !everything.includes(sec0.readKey) && !everything.includes(sec0.priv.slice(20, 60)));
   check('créer : empreinte affichée conforme, pour qui veut vérifier', made.shown === made.fp && /^[A-HJKMNP-Z2-9]{4}(-[A-HJKMNP-Z2-9]{4}){3}$/.test(made.fp)
     && made.note.startsWith('Pour qui veut vérifier'), JSON.stringify(made));
+  check('créer : Publication ouverte, avec les premiers pas et le message « Clé de la rédaction créée »', await visible(p, '#firstSteps') && await visible(p, '#publishBtn')
+    && (await p.textContent('#pubMsg')).startsWith('✓ Clé de la rédaction créée') && !(await visible(p, '#keySec')));
+  await go(p, 'cle');
   check('créer : sauvegarde de la clé proposée, avec « Phrase oubliée = sauvegarde perdue »', await visible(p, '#backupKey') && made.warn.includes('Phrase oubliée = sauvegarde perdue'), made.warn);
   // Code d'invitation : la rédaction, l'empreinte de la clé, la clé de lecture.
   const invite0 = (await p.textContent('#inviteCode')).trim();
   const inv = await p.evaluate((code) => { const r = redactionInviteDecode(code); return r.ok ? { ...r.invite, readKey: toB64url(r.invite.readKey) } : r; }, invite0);
-  check('code d’invitation : affiché dans « Clé et admins », décodable (rédaction, empreinte de la clé, clé de lecture)', invite0.startsWith('TabulaPix-redaction:1:')
+  check('code d’invitation : affiché dans « Clé et équipe », décodable (rédaction, empreinte de la clé, clé de lecture)', invite0.startsWith('TabulaPix-redaction:1:')
     && inv.newsroom && inv.newsroom.id === admin.newsroom.id && inv.newsroom.name === admin.newsroom.name && inv.fp === made.fp && inv.readKey === sec0.readKey, JSON.stringify(inv));
-  check('créer : « Clé et admins » ouvert juste après la création, rappel « Clé non sauvegardée » dans la ligne d’édition',
-    await p.evaluate(() => document.getElementById('keySec').open) && await visible(p, '#keyUnsaved') && (await p.textContent('#keyUnsaved')).includes('Clé non sauvegardée'));
+  check('créer : « Clé non sauvegardée » dans Clé et équipe, avec un point sur la rubrique',
+    await visible(p, '#keyUnsaved') && (await p.textContent('#keyUnsaved')).includes('Clé non sauvegardée') && await visible(p, '#rubs a[data-rub="cle"] .rub-dot'));
+  await go(p, 'publication');
   check('ligne d’édition en haut : « Pas encore publiée » et Publier…, avant la configuration', (await p.textContent('#pubState')) === 'Pas encore publiée' && await visible(p, '#publishBtn')
     && await p.evaluate(() => Boolean(document.getElementById('edition').compareDocumentPosition(document.getElementById('configSec')) & Node.DOCUMENT_POSITION_FOLLOWING)));
   check('créer : page ouverte (Verrouiller visible), la phrase du carnet jamais dans le stockage',
     await unlocked(p) && !JSON.stringify(await sw.evaluate(() => chrome.storage.local.get(null))).includes(PERSO));
 
   // Sauvegarde de la clé : une phrase propre au fichier, puis un téléchargement, jamais le fichier publié.
+  await go(p, 'cle');
   await p.click('#backupKey');
   await p.waitForSelector('#backupBox:not([hidden])');
   check('sauvegarde : la phrase de la sauvegarde est demandée (deux fois), boîte carrée à escalier', await visible(p, '#bkPass1') && await visible(p, '#bkPass2')
@@ -228,6 +235,7 @@ const AGS = [
   await unlockAdmin(p);
   await p.waitForSelector('#adminView:not([hidden])');
   check('déverrouiller : la page revient, avec le même code d’invitation', await unlocked(p) && (await p.textContent('#inviteCode')).trim() === invite0);
+  await go(p, 'publication');
 
   // --- Emplacement inconnu : étape « Choisir le fichier publié actuellement… » / « Première publication » ---
   await p.click('#publishBtn');
@@ -361,9 +369,10 @@ const AGS = [
     weight: getComputedStyle(document.getElementById('takeInfo')).fontWeight, picked: __calls.some((c) => c[0] === 'pickText') }));
   check('reprendre cette version : version 5 d’Adjoint, sans sélecteur, seule l’empreinte en gras', takeNewer.info.includes('version 5') && takeNewer.info.includes('Adjoint') && !takeNewer.picked
     && takeNewer.bold.length === 1 && /^[A-HJKMNP-Z2-9]{4}(-[A-HJKMNP-Z2-9]{4}){3}$/.test(takeNewer.bold[0]) && Number(takeNewer.weight) < 600, JSON.stringify(takeNewer));
-  check('reprendre : boîte carrée à escalier, une seule action principale', await p.evaluate(() => document.getElementById('takeBox').classList.contains('pix-box')
-    && [...document.querySelectorAll('.pix-go')].filter((b) => b.checkVisibility()).length === 1));
+  check('reprendre : boîte carrée à escalier dans Clé et équipe (l’empreinte n’y paraît que là), une seule action principale', await p.evaluate(() => document.getElementById('takeBox').classList.contains('pix-box')
+    && [...document.querySelectorAll('.pix-go')].filter((b) => b.checkVisibility()).length === 1) && await visible(p, '#keySec'));
   await p.click('#takeCancel');
+  await go(p, 'publication');
   // Le fichier en place devient plus récent entre le résumé et la confirmation : même arrêt.
   await p.evaluate((t) => { __inPlace = t; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; }, published2);
   await p.click('#publishBtn');
@@ -539,8 +548,8 @@ const AGS = [
     && JSON.stringify(restored.newsroom) === JSON.stringify(admin.newsroom) && restored.keys[0].pub === admin.myPub && (await p.textContent('#keyFp')) === made.fp
     && secR.priv === sec0.priv && secR.readKey === sec0.readKey && restored.inviteKeyId === admin.inviteKeyId, JSON.stringify(restored));
   check('restaurer : même code d’invitation', (await p.textContent('#inviteCode')).trim() === invite0);
-  check('restaurer : la sauvegarde existe (backupAt, pas de rappel), « Clé et admins » replié', restored.backupAt > 0 && !(await visible(p, '#keyUnsaved'))
-    && !(await p.evaluate(() => document.getElementById('keySec').open)));
+  check('restaurer : la sauvegarde existe (backupAt, pas de point ni de « Clé non sauvegardée »), Publication ouverte', restored.backupAt > 0
+    && !(await p.evaluate(() => document.getElementById('keyUnsaved').hidden === false)) && !(await visible(p, '#rubs a[data-rub="cle"] .rub-dot')) && await visible(p, '#pubSec'));
   await p.close();
   await sw.evaluate((a) => chrome.storage.local.set({ redactionAdmin: a }), saved);
 

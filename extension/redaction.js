@@ -14,7 +14,9 @@
      clé retirée garde son entrée avec revokedAt), myPub, lastPublished (dernière version publiée depuis ce poste, 0
      sinon), lastPublishedAt, inviteKeyId (keyId de la clé de lecture du code d'invitation en cours), joining? (clé créée
      par « Je rejoins une rédaction qui publie déjà » : rien à publier avant une reprise), backupAt? (sauvegarde de la clé
-     téléchargée, ou clé restaurée : sinon « Clé non sauvegardée » reste affiché), publishedConfig? (parties de la
+     téléchargée, ou clé restaurée : sinon « Clé non sauvegardée » reste affiché, avec un point sur la rubrique Clé et
+     équipe), firstSteps? ({ config?, invite?, done? } : rubrique Configuration ouverte une fois, code d'invitation
+     copié une fois, premiers pas tous faits : la liste ne revient plus), publishedConfig? (parties de la
      configuration de la dernière version publiée ou reprise, pour compter les changements à publier), bookChanges?
      ({ added, changed, removed } : un compte seulement) }. Une clé retirée pas encore publiée porte aussi revoking.
      La clé n'est « présente » que si meta.admin.pub vaut myPub ; sinon (carnet effacé ou remplacé) la page propose de
@@ -24,8 +26,12 @@
      dismissed?: ["ridA\nridB"] (paires écartées des doublons) }. Publié dans l'enveloppe v3 (redactionSealBook, clé de
      lecture du code d'invitation) : payload.carnet = { people: [{ id, rev, revAt, created, modified, …champs }] } (sans
      la provenance). À chaque publication, une fiche dont la rev a changé depuis la précédente reçoit revAt = publishedAt.
+   Rubriques sous le bandeau, une seule affichée (hash #publication, #carnet, #configuration, #cle ; flèches gauche et
+     droite) : Publication (ligne d'édition, « À transmettre à l'équipe », premiers pas), Carnet de la rédaction,
+     Configuration, Clé et équipe (code d'invitation, admins, sauvegarde, reprise, empreinte). Les mots de
+     cryptographie ne paraissent que dans Clé et équipe. Un adjoint qui rejoint n'a que Publication et Clé et équipe.
    Code d'invitation : redactionInviteEncode({ newsroom, fp: empreinte de ma clé, readKey }), affiché dans « Clé et
-     admins » ; « Changer le code d'invitation » tire une nouvelle clé de lecture, utilisée à la publication suivante.
+     équipe » ; « Changer le code d'invitation » tire une nouvelle clé de lecture, utilisée à la publication suivante.
    Mon code d'admin : « tabulapix-admin:<clé publique>:<libellé encodé> », collé chez un autre admin (Ajouter un admin).
    Reprendre depuis le fichier publié : la clé de ce poste doit être dans la chaîne du fichier ; reprend la rédaction,
      la chaîne de clés, la version, et le carnet (rid, rev et revAt compris), ouvert avec la clé de lecture du carnet
@@ -54,7 +60,6 @@ const $ = (id) => document.getElementById(id);
 let adminBusy = false;
 let adminPending = null; // Publier… ouvert : { config, parts, manual, inPlace (une fois le résumé affiché ; first : emplacement à choisir par pickSave) }
 let restoreFile = null; // sauvegarde de clé choisie, en attente de sa phrase
-let justCreated = false; // clé créée dans cette visite : « Clé et admins » ouvert tant qu'elle n'est pas sauvegardée
 let lastConfig = null; // configuration de ce TabulaPix, lue par renderParts (comptes de la ligne d'édition)
 let conflictText = null; // fichier en place plus récent, lu par Publier… : « Reprendre cette version… » le reprend
 let pageMode = null; // vue affichée : off, carnetOff, carnetNew, locked, create, admin
@@ -123,6 +128,7 @@ async function render() {
   $("lockView").hidden = mode !== "locked";
   $("createView").hidden = mode !== "create";
   $("adminView").hidden = mode !== "admin";
+  $("rubs").hidden = mode !== "admin";
   renderLock();
   if (mode !== "admin") { closePublish(); closeTake(); closeBook(); closeBackup(); closeInviteChange(); $("inviteCode").textContent = ""; }
   if (mode !== "create") { closeRestart(); }
@@ -141,13 +147,14 @@ async function render() {
   $("nrTitle").textContent = joining ? t("admin.join.title") : admin.newsroom.name;
   $("edNormal").hidden = joining;
   $("edJoin").hidden = !joining;
-  $("configSec").hidden = joining;
-  $("bookSec").hidden = joining;
+  // Adjoint qui rejoint : ni carnet ni configuration avant la reprise.
+  rubLink("carnet").hidden = joining;
+  rubLink("configuration").hidden = joining;
   $("inviteBlock").hidden = joining; // la clé de lecture d'un adjoint vient de la reprise
   $("keyFp").textContent = await redactionFingerprint(admin.myPub);
   $("joinCode").textContent = myCodeOf(admin);
   if (!joining) $("inviteCode").textContent = await inviteOf(admin, sec);
-  if (justCreated && !admin.backupAt) $("keySec").open = true;
+  showRub(location.hash.slice(1));
   if (!book || book.myPub !== admin.myPub) openBook(admin, sec);
   await renderAdmins(admin);
   renderBookView(admin);
@@ -193,9 +200,107 @@ function renderEdition(admin) {
     if (k !== null) text += " · " + (k ? tn("admin.ed.pending", k, { n: k }) : t("admin.ed.upToDate"));
   }
   $("pubState").textContent = text;
+  // Sauvegarde de la clé, dans Clé et équipe : son état.
   $("keyUnsaved").hidden = Boolean(admin.backupAt);
+  $("keySaved").hidden = !admin.backupAt;
+  if (admin.backupAt) $("keySaved").textContent = t("admin.backup.savedAt", { date: adminLongDate(admin.backupAt) });
+  // Points des rubriques : des changements à publier (ou rien de publié encore) ; la clé pas sauvegardée.
+  const joining = Boolean(admin.joining);
+  const pend = Number(admin.lastPublished) > 0 ? pendingCount(admin) : null;
+  rubDot("publication", !joining && (!(Number(admin.lastPublished) > 0) || pend > 0));
+  rubDot("cle", !admin.backupAt);
+  renderSteps(admin);
 }
 const refreshEdition = () => adminGet().then(renderEdition).catch(() => {});
+
+/* ---------- Rubriques ---------- */
+// Publication · Carnet de la rédaction · Configuration · Clé et équipe : une seule affichée ; l'URL la garde (#cle…),
+// un rechargement y revient. Rubrique inconnue ou absente (adjoint qui rejoint) : Publication.
+const RUBS = ["publication", "carnet", "configuration", "cle"];
+const rubLink = (name) => document.querySelector(`#rubs a[data-rub="${name}"]`);
+const rubLinks = () => [...document.querySelectorAll("#rubs a[data-rub]")].filter((a) => !a.hidden);
+function showRub(name) {
+  if (!RUBS.includes(name) || rubLink(name).hidden) name = "publication";
+  for (const sec of document.querySelectorAll("#adminView > [data-rub]")) sec.hidden = sec.dataset.rub !== name;
+  for (const a of document.querySelectorAll("#rubs a[data-rub]")) {
+    if (a.dataset.rub === name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  }
+  if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
+  // Premiers pas : « Choisir ce qui part » est fait dès que la rubrique Configuration a été ouverte.
+  if (name === "configuration" && pageMode === "admin") markStep("config");
+}
+// Point discret « à faire » (texte caché pour les lecteurs d'écran).
+function rubDot(name, on) { rubLink(name).querySelector(".rub-dot").hidden = !on; }
+addEventListener("hashchange", () => { if (pageMode === "admin") showRub(location.hash.slice(1)); });
+// Flèches gauche et droite (Début, Fin) : la rubrique voisine s'ouvre, le focus la suit.
+$("rubs").addEventListener("keydown", (e) => {
+  const links = rubLinks(), i = links.indexOf(document.activeElement);
+  if (i < 0) return;
+  const to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: links.length - 1 }[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  const a = links[(to + links.length) % links.length];
+  showRub(a.dataset.rub);
+  a.focus();
+});
+// Ouvre une rubrique depuis une action de la page (premiers pas, reprise) ; focus : l'élément à atteindre.
+function goRub(name, focus) {
+  showRub(name);
+  if (focus) focus.focus();
+}
+
+/* ---------- Premiers pas ---------- */
+// Cinq lignes, cochées au fil de l'eau : clé créée, ce qui part (rubrique Configuration ouverte une fois), publié, code
+// d'invitation copié une fois, clé sauvegardée. Chaque ligne pas encore faite mène à sa rubrique ou à son action. La
+// liste disparaît quand tout est fait (firstSteps.done : elle ne revient plus).
+const STEPS = [
+  { id: "key", done: () => true },
+  { id: "config", done: (a, fs) => Boolean(fs.config), go: () => goRub("configuration", rubLink("configuration")) },
+  { id: "publish", done: (a) => Number(a.lastPublished) > 0, go: () => { showRub("publication"); $("publishBtn").click(); } },
+  { id: "invite", done: (a, fs) => Boolean(fs.invite), go: () => goRub("cle", $("copyInvite")) },
+  { id: "backup", done: (a) => Boolean(a.backupAt), go: () => { showRub("cle"); $("backupKey").click(); } },
+];
+const stepsOf = (admin) => (admin.firstSteps && typeof admin.firstSteps === "object" ? admin.firstSteps : {});
+function renderSteps(admin) {
+  const fs = stepsOf(admin);
+  const state = STEPS.map((s) => s.done(admin, fs));
+  const all = state.every(Boolean);
+  $("firstSteps").hidden = Boolean(admin.joining) || Boolean(fs.done) || all;
+  if (all && !fs.done) markStep("done");
+  if ($("firstSteps").hidden) { $("stepList").replaceChildren(); return; }
+  $("stepList").replaceChildren(...STEPS.map((s, i) => {
+    const li = document.createElement("li");
+    li.dataset.step = s.id;
+    li.className = state[i] ? "adm-step done" : "adm-step";
+    const mark = document.createElement("span");
+    mark.className = "adm-step-mark";
+    mark.setAttribute("aria-hidden", "true");
+    mark.textContent = state[i] ? "✓" : String(i + 1);
+    const label = document.createElement("span");
+    label.className = "adm-step-label";
+    label.textContent = t("admin.steps." + s.id);
+    li.append(mark, label);
+    if (state[i]) {
+      const hid = document.createElement("span");
+      hid.className = "sr-only";
+      hid.textContent = " " + t("admin.steps.doneSr");
+      li.append(hid);
+    } else if (s.go) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "link inline adm-step-go";
+      b.textContent = t("admin.steps." + s.id + "Go");
+      b.addEventListener("click", s.go);
+      li.append(" ", b);
+    }
+    return li;
+  }));
+}
+// Étape notée une fois (config, invite ; done quand tout est fait), puis la liste suit.
+function markStep(key) {
+  adminUpdate((cur) => (stepsOf(cur)[key] ? null : { ...cur, firstSteps: { ...stepsOf(cur), [key]: true } }))
+    .then((next) => { if (next) renderEdition(next); }).catch(() => {});
+}
 
 // Ce que contient une partie d'une configuration (page et fichier repris) : « 12 agences »…
 function partDetail(part, c) {
@@ -241,9 +346,10 @@ async function renderParts() {
 // Le bouton « Verrouiller » du bandeau n'apparaît que lorsque la page est ouverte.
 function renderLock() { document.body.classList.toggle("locked", pageMode !== "admin" && pageMode !== "create"); }
 // Carnet verrouillé (ici, ailleurs, par le délai) ou devenu illisible : tout ce qui était ouvert se ferme, sans rien
-// écrire ; la boîte de déverrouillage revient (note : pourquoi).
-function onCarnetLocked(note = "") {
-  if (Carnet.isUnlocked()) Carnet.lock();
+// écrire ; la boîte de déverrouillage revient (note : pourquoi). Seul « Verrouiller » (clear) efface la clé de session
+// du carnet ; un verrou venu d'ailleurs (autre onglet, délai, carnet changé) ne touche pas à ce que l'autre côté garde.
+function onCarnetLocked(note = "", { clear = false } = {}) {
+  if (Carnet.isUnlocked()) Carnet.lock(!clear);
   closePublish();
   closeTake();
   closeBook();
@@ -257,7 +363,7 @@ function onCarnetLocked(note = "") {
 }
 $("lockNow").addEventListener("click", () => {
   if (adminBusy) return;
-  onCarnetLocked();
+  onCarnetLocked("", { clear: true });
 });
 $("lockForm").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -334,10 +440,13 @@ $("createForm").addEventListener("submit", (e) => {
     $("createForm").hidden = true;
     $("createChoice").hidden = false;
     msg.textContent = "";
-    justCreated = true;
+    showRub("publication");
     await render();
-    adminSay($("keyMsg"), t("admin.create.done"), "ok");
-    $("backupKey").focus();
+    // Nouvelle rédaction : les premiers pas, le premier à faire en focus ; adjoint : son code d'admin à envoyer.
+    if (join) { adminSay($("joinMsg"), t("admin.create.doneJoin"), "ok"); $("copyJoinCode").focus(); return; }
+    adminSay($("pubMsg"), t("admin.create.done"), "ok");
+    const next = $("stepList").querySelector(".adm-step-go");
+    (next || $("publishBtn")).focus();
   });
 });
 
@@ -371,6 +480,7 @@ const inviteOf = async (admin, sec) => redactionInviteEncode({ newsroom: admin.n
 $("copyInvite").addEventListener("click", async () => {
   const ok = await copyText($("inviteCode").textContent, { timeout: 1000 });
   adminSay($("inviteMsg"), t(ok ? "admin.invite.copied" : "admin.admins.copyFail"), ok ? "ok" : "err");
+  if (ok) markStep("invite");
 });
 function closeInviteChange() { $("inviteChangeBox").hidden = true; }
 $("inviteChange").addEventListener("click", () => { $("inviteMsg").textContent = ""; $("inviteChangeBox").hidden = false; $("inviteChangeGo").focus(); });
@@ -425,8 +535,6 @@ $("backupBox").addEventListener("submit", (e) => {
     $("backupKey").focus();
   });
 });
-// Rappel « Clé non sauvegardée » : ouvre « Clé et admins » sur la sauvegarde.
-$("keyUnsavedGo").addEventListener("click", () => { $("keySec").open = true; $("backupKey").click(); });
 
 // Sauvegarde de clé lue sans confiance : rend { newsroom, pub, sealed } ou null. Seulement la forme v2.
 function readKeyBackup(text) {
@@ -543,7 +651,7 @@ $("restartBox").addEventListener("submit", (e) => {
       lastPublished: p.version, lastPublishedAt: Date.parse(p.publishedAt) || Date.now(), publishedConfig: publishedParts(null, config, fileParts),
     });
     closeRestart();
-    justCreated = true;
+    showRub("publication");
     await render();
     adminSay($("pubMsg"), t("admin.restart.done", { n: p.version }), "ok");
     $("publishBtn").focus();
@@ -821,6 +929,7 @@ async function showDone(admin, version, name) {
 $("pubDoneCopy").addEventListener("click", async () => {
   const ok = await copyText($("pubDoneText").textContent, { timeout: 1000 });
   adminSay($("pubDoneMsg"), t(ok ? "admin.done.copied" : "admin.done.copyFail"), ok ? "ok" : "err");
+  if (ok) markStep("invite"); // le message contient le code d'invitation
 });
 
 $("publishBtn").addEventListener("click", () => adminRun($("pubMsg"), "admin.pub.error", startPublish));
@@ -1062,24 +1171,29 @@ function closeBook() {
   $("askPassBox").hidden = true;
   $("mineBox").hidden = true;
   $("bookOpenView").hidden = true;
+  $("bookStaleMsg").textContent = "";
   clearUndo();
   if ($("bookMsg").querySelector(".adm-undo")) $("bookMsg").textContent = "";
 }
 
 // Secrets réécrits à partir de book tel qu'il est au moment de l'écriture. Carnet de la rédaction changé ailleurs
-// (autre onglet) depuis que la page l'a lu : rien n'est écrit, la version enregistrée est rouverte. Carnet verrouillé :
-// rien n'est écrit, la page revient à la boîte.
+// (autre onglet) depuis que la page l'a lu : rien n'est écrit, la version enregistrée est rouverte, et la page le dit.
+// Carnet personnel relu entre-temps (carnetChanged) : l'écriture attend la relecture ; carnet de la rédaction rouvert
+// par elle sans cette modification : elle le dit aussi. Carnet verrouillé : rien n'est écrit, la page revient à la boîte.
+const bookUnsaved = (b) => JSON.stringify(bookData(b)) !== b.known;
+const sayBookStale = () => adminSay($("bookStaleMsg"), t("admin.book.stale"), "err");
 function persistBook() {
   const b = book;
   if (!b) return Promise.resolve();
   return adminQueue(async () => {
-    if (book !== b) return;
+    if (rereadDone) await rereadDone;
+    if (book !== b) { if (book && bookUnsaved(b)) sayBookStale(); return; }
     const cur = await adminGet();
     const sec = await secretsOf(cur);
     if (!sec || JSON.stringify(sec.book) !== b.known) {
       closeBook();
       if (sec) { openBook(cur, sec); renderBookView(cur); }
-      adminSay($("bookStaleMsg"), t("admin.book.stale"), "err");
+      sayBookStale();
       return;
     }
     const data = bookData(b);
@@ -1239,16 +1353,26 @@ async function collectFiles(files) {
   next();
 }
 
-// Copier depuis mon carnet : il est ouvert avec la page ; ses fiches personnelles (jamais celles de la rédaction).
+// Importer depuis mon carnet : il est ouvert avec la page ; ses fiches personnelles (jamais celles de la rédaction),
+// une liste à cases avec « Tout sélectionner », ou « Importer tout mon carnet » d'un coup.
+const minePeople = () => Carnet.list().filter((p) => !p.redaction);
 $("mineBtn").addEventListener("click", () => adminRun($("collectMsg"), "admin.err.generic", async () => {
   if (!book) return;
   $("collectMsg").textContent = "";
   closeAsk();
   showMine();
 }));
+$("mineAllBtn").addEventListener("click", () => adminRun($("collectMsg"), "admin.err.generic", async () => {
+  if (!book) return;
+  $("collectMsg").textContent = "";
+  closeAsk();
+  closeMine();
+  const list = minePeople();
+  if (!list.length) { adminSay($("collectMsg"), t("admin.book.mineEmpty"), "info"); return; }
+  await addEntries(list.map(({ origin: _o, ...p }) => p), "mine");
+}));
 function showMine() {
-  let list;
-  list = Carnet.list().filter((p) => !p.redaction);
+  const list = minePeople();
   if (!list.length) { adminSay($("collectMsg"), t("admin.book.mineEmpty"), "info"); return; }
   mineCache = list;
   $("mineList").replaceChildren(...list.map((p, i) => {
@@ -1262,11 +1386,21 @@ function showMine() {
     return row;
   }));
   $("askPassBox").hidden = true;
+  $("mineSelAll").checked = false;
+  $("mineSelAll").indeterminate = false;
   $("mineBox").hidden = false;
-  const first = $("mineList").querySelector("input");
-  if (first) first.focus();
+  $("mineSelAll").focus();
 }
 function closeMine() { mineCache = null; $("mineList").replaceChildren(); $("mineBox").hidden = true; }
+// « Tout sélectionner » coche ou décoche toute la liste ; il suit les cases cochées une à une.
+$("mineSelAll").addEventListener("change", () => {
+  for (const b of $("mineList").querySelectorAll("input")) b.checked = $("mineSelAll").checked;
+});
+$("mineList").addEventListener("change", () => {
+  const boxes = [...$("mineList").querySelectorAll("input")], on = boxes.filter((b) => b.checked).length;
+  $("mineSelAll").checked = on > 0 && on === boxes.length;
+  $("mineSelAll").indeterminate = on > 0 && on < boxes.length;
+});
 $("mineBox").addEventListener("submit", (e) => {
   e.preventDefault();
   adminRun($("collectMsg"), "admin.err.generic", async () => {
@@ -1809,6 +1943,7 @@ async function startTake(text) {
   const msg = $("takeMsg");
   closeTake();
   closePublish();
+  showRub("cle"); // la reprise montre l'empreinte de la clé qui signe : rubrique Clé et équipe
   msg.textContent = "";
   const read = redactionRead(text);
   const res = read.ok ? await redactionVerify(read.file, null) : read;
@@ -1867,7 +2002,7 @@ $("joinTake").addEventListener("click", pickTake);
 $("takeCancel").addEventListener("click", () => {
   closeTake();
   $("takeMsg").textContent = "";
-  ($("edJoin").hidden ? $("takeBtn") : $("joinTake")).focus();
+  $("takeBtn").focus();
 });
 
 // Chaîne reprise : celle du fichier, plus ce que ce poste n'a pas encore publié (clés ajoutées en attente, retraits),
@@ -1996,22 +2131,30 @@ chrome.storage.local.onChanged.addListener((c) => {
   if (c[REDACTION_ADMIN_KEY] && Boolean(c[REDACTION_ADMIN_KEY].oldValue) !== Boolean(c[REDACTION_ADMIN_KEY].newValue)) render().catch(() => {});
 });
 // Carnet personnel écrit ailleurs (autre onglet : une fiche personnelle, une autre page Rédaction) : la copie en mémoire
-// n'est plus la bonne ; il est relu avec la clé de session gardée (le carnet de la rédaction ouvert ici aussi). Sans
-// elle, ou carnet effacé : la boîte.
-let rereading = false;
+// n'est plus la bonne ; il est relu avec la clé de session gardée. Le carnet de la rédaction ouvert ici reste tel quel
+// (modifications en attente comprises, écrites après la relecture) si l'autre onglet n'y a pas touché ; sinon il est
+// rouvert depuis le carnet relu, et une modification d'ici pas encore écrite est dite perdue (« modifié dans un autre
+// onglet »), jamais en silence. Sans clé de session, ou carnet effacé : la boîte.
+let rereading = false, rereadDone = null;
 function carnetChanged(env) {
   if (env === undefined) { onCarnetLocked(); return; }
   // Carnet créé (ou rouvert) dans un autre onglet : sa clé de session ouvre la page.
   if (!Carnet.isUnlocked()) { if (pageMode === "carnetNew" || pageMode === "locked") Carnet.resume().then(() => render()).catch(() => {}); return; }
   if (Carnet.isOwnWrite(env) || rereading) return;
   rereading = true;
+  const local = book;
   Carnet.lock(true);
-  Carnet.resume().then(async (ok) => {
+  rereadDone = Carnet.resume().then(async (ok) => {
     if (!ok) { onCarnetLocked(t("admin.lock.changed")); return; }
-    book = null; // relu depuis les secrets au rendu
+    const admin = await adminGet();
+    const sec = admin ? await secretsOf(admin) : null;
+    if (!(local && book === local && sec && local.myPub === admin.myPub && JSON.stringify(sec.book) === local.known)) {
+      if (local && book === local && bookUnsaved(local)) sayBookStale();
+      book = null; // relu depuis les secrets au rendu
+    }
     closeTake();
     await render();
-  }).catch(() => onCarnetLocked(t("admin.lock.changed"))).finally(() => { rereading = false; });
+  }).catch(() => onCarnetLocked(t("admin.lock.changed"))).finally(() => { rereading = false; rereadDone = null; });
 }
 // Carnet verrouillé dans un autre onglet (Verrouiller, délai) : sa clé de session disparaît, la page se verrouille.
 chrome.storage.session.onChanged.addListener((c) => {

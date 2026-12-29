@@ -211,12 +211,38 @@ input[type=search]::-webkit-search-cancel-button:hover { opacity: .9; }
 .red-compare thead th { border-top: 0; font-weight: 650; color: var(--ink-2, var(--ink)); }
 .red-compare tbody th { width: 26%; font-weight: 600; color: var(--muted, GrayText); }
 
-/* Page Rédaction (redaction.html, côté admin) : sur le papier du carnet (carnet.css), une colonne de lecture. En haut, la
+/* Page Rédaction (redaction.html, côté admin) : sur le papier du carnet (carnet.css), une colonne de lecture. Sous le
+   bandeau, la ligne de rubriques d'un journal (Publication · Carnet de la rédaction · Configuration · Clé et équipe) :
+   la rubrique ouverte soulignée d'un trait d'encre, un pixel rouge pour ce qui demande une action. Publication : la
    ligne d'édition (nom de la rédaction, « Version N publiée le JJ/MM · K changements à publier », Publier…) sous un
-   filet d'encre ; puis Configuration et Carnet de la rédaction, sections titrées comme celles des Options, séparées de
-   filets fins ; « Clé et admins » replié en bas. Écrans sans clé et désactivé, sous-formulaires (publier, reprendre,
-   phrases, confirmation d'un retrait) : la boîte à escalier (pix-box). */
+   filet d'encre, puis les premiers pas. Écrans sans clé et désactivé, sous-formulaires (publier, reprendre, phrases,
+   confirmation d'un retrait) : la boîte à escalier (pix-box). */
 body.adm { display: block; height: auto; min-height: 100%; }
+.adm .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* Rubriques : alignées sur la colonne (560 px, 16 px de marge), sur un filet fin qui court sous le bandeau. */
+.adm-rubs { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 0 16px; padding: 0 max(0px, calc((100% - 560px) / 2)); /* % : largeur de la page, marges comprises */ border-bottom: 1px solid var(--hair); }
+.adm-rubs a { display: inline-flex; align-items: center; min-height: 34px; margin-bottom: -1px; padding: 4px 0 1px; border-bottom: 3px solid transparent; color: var(--ink-2); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.adm-rubs a:hover { color: var(--ink); border-bottom-color: var(--hair); }
+.adm-rubs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); }
+.adm-rubs a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.rub-dot { display: inline-block; flex: none; width: 5px; height: 5px; margin: 0 0 7px 4px; background: var(--pix); } /* un pixel, le rouge du logo */
+.adm-rub > h2 { margin: 16px 0 4px; font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
+/* Premiers pas : cinq lignes numérotées, un ✓ en gris pour ce qui est fait, l'action en lien à la suite. */
+.adm-steps { padding: 4px 0 12px; border-bottom: 1px solid var(--hair); }
+.adm-step-list { margin: 4px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.adm-step { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 30px; padding: 2px 0; border-top: 1px solid var(--line); }
+.adm-step:first-child { border-top: 0; }
+.adm-step-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 18px; height: 18px; border: 1px solid var(--ink); font: 650 11px/1 system-ui, sans-serif; }
+.adm-step.done .adm-step-mark { border-color: var(--hair); color: var(--muted); }
+.adm-step.done .adm-step-label { color: var(--muted); }
+.adm-step-label { font-weight: 600; }
+.adm-step-go { margin-left: auto; }
+.adm-state { margin: 2px 0 0; font-size: 13px; color: var(--ink-2); }
+.adm-state-todo { font-weight: 650; color: var(--ink); }
+.adm-state-todo::before { content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 6px 2px 0; background: var(--pix); }
+.adm-mine input, .adm-mine-all input { accent-color: var(--ink); }
+.adm-take-open { margin-top: 4px; }
+.adm-mine-all { display: flex; gap: 7px; margin-top: 6px; padding: 2px 0 4px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 600; cursor: pointer; }
 .adm-page { max-width: 560px; margin: 0 auto; padding: 18px 16px 40px; }
 .adm-box { margin: 24px 0 0; padding: 22px 24px 20px; border: 1px solid var(--hair); --pix-edge-c: var(--hair); }
 .adm-box h2 { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
@@ -224,9 +250,6 @@ body.adm { display: block; height: auto; min-height: 100%; }
 .adm-go { margin-top: 14px; min-height: 36px; padding: 0 18px; }
 #createGo { width: 100%; }
 .adm-restore { margin: 18px 0 0; font-size: 12px; color: var(--muted); }
-.adm-sec { padding: 14px 0 16px; border-bottom: 1px solid var(--hair); }
-.adm-sec:last-child { border-bottom: 0; }
-.adm-sec h2 { margin-bottom: 4px; }
 .adm-fp { margin: 8px 0 0; }
 #keyFp { font: 600 14px ui-monospace, monospace; letter-spacing: .05em; white-space: nowrap; }
 .adm-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -243,20 +266,12 @@ body.adm { display: block; height: auto; min-height: 100%; }
 .adm-ed-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .adm-ed-state { flex: 1 1 16em; margin: 0; font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .adm-ed-line .adm-go { margin-top: 0; }
-.adm-quiet { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
 .adm-done { margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid var(--hair); }
 .adm-done .adm-h3 { margin-top: 0; }
 .adm-done-text { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 .adm-take-info { margin: 0; overflow-wrap: anywhere; }
 .adm-take-fp { font: 700 13px ui-monospace, monospace; letter-spacing: .04em; white-space: nowrap; }
 #edJoin .adm-go { margin-top: 12px; }
-/* « Clé et admins », replié : le titre est le bouton, un chevron le précède. */
-.adm-keys > summary { display: flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; }
-.adm-keys > summary::-webkit-details-marker { display: none; }
-.adm-keys > summary::before { content: ""; flex: none; width: 6px; height: 6px; margin: 0 3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform .15s; }
-.adm-keys[open] > summary::before { transform: rotate(45deg); }
-.adm-keys > summary h2 { margin: 0; }
-@media (prefers-reduced-motion: reduce) { .adm-keys > summary::before { transition: none; } }
 .adm-confirm { margin: 6px 0 4px; padding: 10px 12px; }
 .adm-confirm-text { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 .adm-sub-title { margin: 0; font-weight: 650; }
