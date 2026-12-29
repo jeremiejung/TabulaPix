@@ -89,7 +89,7 @@ const CONFIG = { format: 'tabulapix-config', formatVersion: 8, minReaderVersion:
   await p.click('#redactionApplyOk');
   await p.waitForFunction(() => document.getElementById('redactionApply').hidden, null, T);
   st = await all();
-  check('appliquer : carnet en attente (phrase de lecture redemandée au carnet), marque effacée', st.redactionPendingCarnet && st.redactionPendingCarnet.version === 5 && st.redactionPendingCarnet.envelope.data === NR.data && !('carnetLost' in st.redactionTrust) && st.redactionTrust.lastVersion === 5, JSON.stringify(st.redactionTrust));
+  check('appliquer : carnet en attente (code d’invitation redemandé au carnet), marque effacée', st.redactionPendingCarnet && st.redactionPendingCarnet.version === 5 && st.redactionPendingCarnet.envelope.data === NR.data && !('carnetLost' in st.redactionTrust) && st.redactionTrust.lastVersion === 5, JSON.stringify(st.redactionTrust));
   await verify(p);
   check('ensuite : de nouveau à jour', (await p.textContent('#redactionMsg')) === '✓ À jour : version 5.' && !(await p.isVisible('#redactionApply')), await p.textContent('#redactionMsg'));
 
