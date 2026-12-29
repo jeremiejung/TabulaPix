@@ -6,8 +6,8 @@
   var T = {
     fr: {
       examples: ["Estonie frontière", "Groenland \"terres rares\"", "grève OR manifestation", "G20 sommet", "France campagne présidentielle"],
-      sep: " : ",
-      opened: function (n) { return n ? "Démonstration : " + n + (n > 1 ? " onglets ouverts" : " onglet ouvert") + " en arrière-plan" : "Démonstration : aucune agence cochée"; },
+      sep: "\u00a0: ",
+      opened: function (n) { return n ? "Démonstration\u00a0: " + n + (n > 1 ? " onglets ouverts" : " onglet ouvert") + " en arrière-plan" : "Démonstration\u00a0: aucune agence cochée"; },
       tabsLabel: function (n) { return "· " + n + (n > 1 ? " onglets" : " onglet"); },
       count: function (n, t) { return n + (n > 1 ? " agences cochées sur " : " agence cochée sur ") + t; }
     },
