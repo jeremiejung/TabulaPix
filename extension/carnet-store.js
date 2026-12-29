@@ -577,6 +577,25 @@ const Carnet = (() => {
 
     isUnlocked() { return sess !== null; },
 
+    // Carnet écrit ailleurs (autre onglet : la page Rédaction, un autre carnet) : relu avec la clé en mémoire, sans
+    // verrou. false, sans rien changer : verrouillé depuis (la clé de session n'est plus là ; délai « onglet » : aucune
+    // n'est gardée), effacé, autre phrase (autre sel) ou enveloppe illisible. La page verrouille alors.
+    reload() {
+      return enqueue(async () => {
+        const s = sess, myGen = gen;
+        if (s === null) return false;
+        try {
+          if (api.LOCK_MS > 0 && !(await chrome.storage.session.get(SESSION_KEY))[SESSION_KEY]) return false;
+          const env = await readEnvelope();
+          if (!env || env.v !== 2 || env.kdf.salt !== bytesToBase64(s.salt)) return false;
+          const d = await openDataKey(env, s);
+          if (gen !== myGen) return false;
+          people = d.people; meta = d.meta; known = dataOf(env);
+          return true;
+        } catch { return false; }
+      });
+    },
+
     // Au chargement de la page : une clé de session gardée, non expirée, qui ouvre l'enveloppe enregistrée,
     // rouvre le carnet sans la phrase. Sinon (expirée, enveloppe changée, délai « onglet ») : effacée, false.
     resume() {

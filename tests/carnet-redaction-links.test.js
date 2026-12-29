@@ -91,7 +91,7 @@ const T = { timeout: 15000 };
   if (await p.isVisible('#redLinksDialog')) await p.click('#rlClose');
   const rous = p.locator('#people li[data-id]', { hasText: 'Roussel' });
   await p.waitForFunction(() => /La rédaction a mis à jour cette fiche/.test([...document.querySelectorAll('#people li[data-id]')].find((l) => /Roussel/.test(l.textContent))?.textContent || ''), null, T);
-  await rous.getByRole('button', { name: /^Voir/ }).click();
+  await rous.getByRole('button', { name: /^Comparer/ }).click();
   await p.waitForSelector('#redCompareDialog[open]', T);
   check('comparaison : « Reprendre » retire la fiche d’ici, même liée (phrase visible)', await p.isVisible('#rcTakeNote')
     && (await p.textContent('#rcTakeNote')) === '« Reprendre celle de la rédaction » retire votre fiche de ce carnet, même une fiche que vous aviez avant de la lier.', await p.textContent('#rcTakeNote'));

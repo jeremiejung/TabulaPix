@@ -821,19 +821,35 @@ function row(p) {
   head.append(tabs);
   const wrap = document.createElement("div");
   wrap.className = "card-main";
-  wrap.append(top, acts);
-  // Version personnelle dont la fiche de la rédaction a changé : « La rédaction a mis à jour cette fiche · Voir ».
-  if (redUpdates.has(p.id)) {
-    const up = document.createElement("p");
-    up.className = "red-update";
-    const see = document.createElement("button");
-    see.type = "button"; see.className = "link inline";
-    see.textContent = t("carnet.redaction.see");
-    see.setAttribute("aria-label", t("carnet.redaction.see.aria", { name: n }));
-    see.addEventListener("click", () => openCompare(p.id, see));
-    up.append(t("carnet.redaction.updated") + " · ", see);
-    wrap.append(up);
+  wrap.append(top);
+  // Version personnelle (ou fiche liée), au-dessus des actions : la mise à jour datée de la rédaction, s'il y en a une
+  // (« La rédaction a mis à jour cette fiche le 12/03 · Comparer »), puis le retour à sa fiche, toujours proposé.
+  if (p.origin) {
+    const link = (label, aria, fn) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "link inline";
+      b.textContent = label;
+      b.setAttribute("aria-label", aria);
+      b.addEventListener("click", () => fn(p.id, b));
+      return b;
+    };
+    const update = redUpdates.get(p.id);
+    if (update) {
+      const up = document.createElement("p");
+      up.className = "red-update";
+      const date = update.revAt ? shortDate(update.revAt) : "";
+      up.append((date ? t("carnet.redaction.updatedOn", { date }) : t("carnet.redaction.updated")) + " · ",
+        link(t("carnet.redaction.see"), t("carnet.redaction.see.aria", { name: n }), openCompare));
+      wrap.append(up);
+    }
+    const back = document.createElement("p");
+    back.className = "red-revert";
+    const linked = p.origin.kind === "link";
+    back.append(link(t(linked ? "carnet.redaction.use" : "carnet.redaction.revert"),
+      t(linked ? "carnet.redaction.use.aria" : "carnet.redaction.revert.aria", { name: n }), openRevert));
+    wrap.append(back);
   }
+  wrap.append(acts);
   li.append(title, head, wrap);
   if (p.id === chosenId) { li.classList.add("chosen"); li.setAttribute("aria-current", "true"); }
   // Clic sur la fiche (hors onglets, boutons et liens ; l'onglet du nom compte comme la fiche, au clavier Entrée ou
@@ -869,12 +885,14 @@ function row(p) {
 // dans la ligne le change (cardTab), et la ligne est alors déjà à jour.
 let rowCache = new Map();
 const rowSig = (p) => JSON.stringify(p) + "|" + [origin ? [origin.lat, origin.lon, origin.label, origin.country].join() : "",
-  selecting, selected.has(p.id), LANG, unit, redUpdates.has(p.id)].join("|");
-// Versions personnelles qu'une fiche de la rédaction plus récente attend : personalId → { rid, rev } (relu à chaque rendu).
+  selecting, selected.has(p.id), LANG, unit, JSON.stringify(redUpdates.get(p.id))].join("|");
+// Versions personnelles qu'une fiche de la rédaction plus récente attend : personalId → { rid, rev, revAt? } (relu à
+// chaque rendu ; revAt : date de publication de cette révision).
 let redUpdates = new Map();
+const shortDate = (ms) => new Date(ms).toLocaleDateString(LANG === "fr" ? "fr-FR" : "en-GB", { day: "2-digit", month: "2-digit" });
 function render(pinsLater = false) {
   if (!isOpen) return;
-  redUpdates = new Map(Carnet.isUnlocked() ? Carnet.redactionUpdates().map((u) => [u.personalId, u]) : []);
+  redUpdates = new Map(Carnet.isUnlocked() ? Carnet.redactionUpdates().map((u) => [u.personalId, { ...u, revAt: Carnet.redactionEntry(u.rid).revAt }]) : []);
   const ul = $("people"), list = visiblePeople();
   ul.querySelector(":scope > .undo-row")?.remove(); // reposée plus bas, neuve
   const next = new Map();
@@ -2012,6 +2030,45 @@ async function compareChoice(take) {
   if (take) say(t("carnet.redaction.taken"), "ok");
 }
 
+// « Revenir à la version de la rédaction » (copie) ou « Utiliser la fiche de la rédaction » (fiche liée), après
+// confirmation : la version personnelle est supprimée, la fiche de la rédaction réapparaît.
+let reverting = null; // { personalId, opener }
+function openRevert(personalId, opener) {
+  const mine = people.find((x) => x.id === personalId);
+  if (!mine || !mine.origin) return;
+  reverting = { personalId, opener };
+  const linked = mine.origin.kind === "link";
+  $("rvTitle").textContent = t(linked ? "carnet.redaction.use.title" : "carnet.redaction.revert.title");
+  $("rvWho").textContent = fullName(mine);
+  $("rvText").textContent = t(linked ? "carnet.redaction.use.text" : "carnet.redaction.revert.text");
+  $("rvGo").textContent = t(linked ? "carnet.redaction.use.go" : "carnet.redaction.revert.go");
+  $("rvMsg").textContent = "";
+  $("redRevertDialog").showModal();
+  $("rvCancel").focus(); // le choix sans risque d'abord
+}
+async function onRevert() {
+  if (!reverting) return;
+  const { personalId } = reverting;
+  const mine = people.find((x) => x.id === personalId);
+  const rid = mine && mine.origin ? mine.origin.id : null;
+  const btn = $("rvGo");
+  btn.disabled = true;
+  try { await writeOp(Carnet.revertToRedaction(personalId)); } catch (err) {
+    if (lockedByOther(err)) return;
+    if (isLockedErr(err)) return onLocked();
+    $("rvMsg").textContent = errText(err, "save");
+    return;
+  } finally { btn.disabled = false; }
+  if (!Carnet.isUnlocked()) return lockedAfterWrite(t("carnet.lock.checkAfter"));
+  people = Carnet.list();
+  reverting = null;
+  $("redRevertDialog").close();
+  render();
+  const back = people.find((x) => x.redaction && x.rid === rid);
+  if (back) focusRow(back.id);
+  say(t("carnet.redaction.taken"), "ok");
+}
+
 // « Modifier » sur une fiche de la rédaction : sa version personnelle est créée, puis le formulaire habituel s'ouvre.
 // Annuler sans enregistrer retire la version tout juste créée (la fiche de la rédaction revient telle quelle).
 async function editRedaction(p) {
@@ -2067,7 +2124,8 @@ async function onRemoveRedaction() {
 function closeRedaction() {
   redLater = null;
   comparing = null;
-  for (const id of ["redCodeDialog", "redLinksDialog", "redCompareDialog", "redRemoveDialog"]) if ($(id).open) $(id).close();
+  reverting = null;
+  for (const id of ["redCodeDialog", "redLinksDialog", "redCompareDialog", "redRevertDialog", "redRemoveDialog"]) if ($(id).open) $(id).close();
   $("rkForm").reset();
   $("rlList").textContent = "";
   $("rcBody").textContent = "";
@@ -2085,6 +2143,13 @@ function wireRedaction() {
     const c = comparing;
     comparing = null;
     if (c && c.opener && c.opener.isConnected) c.opener.focus();
+  });
+  $("rvGo").addEventListener("click", onRevert);
+  $("rvCancel").addEventListener("click", () => $("redRevertDialog").close());
+  $("redRevertDialog").addEventListener("close", () => {
+    const r = reverting;
+    reverting = null;
+    if (r && r.opener && r.opener.isConnected) r.opener.focus();
   });
   $("redRemove").addEventListener("click", openRemove);
   $("rrGo").addEventListener("click", onRemoveRedaction);
@@ -2184,16 +2249,39 @@ function onSettingsChanged(c) {
   } else if (c[CARNET_KEY] && !Carnet.isOwnWrite(c[CARNET_KEY].newValue)) onChangedElsewhere();
 }
 
-// Le carnet a été écrit par un autre onglet : la copie en mémoire n'est plus la bonne, la page
-// se verrouille (une écriture en cours ici sera refusée, stale) et demande de déverrouiller à nouveau.
-// La clé de session reste : ce n'est pas un verrou voulu, et l'autre onglet (la page Rédaction, qui range ses secrets
-// dans le carnet) ne doit pas se verrouiller pour autant.
+// Le carnet a été écrit par un autre onglet (souvent la page Rédaction, qui range le carnet de la rédaction dedans) :
+// il est relu avec la clé en mémoire et la page suit, sans rien dire. Le verrou seulement s'il a été vraiment verrouillé
+// ou refermé par une autre phrase (Carnet.reload), ou si une écriture d'ici est en vol : elle sera refusée (stale).
+// La clé de session reste : ce n'est pas un verrou voulu, et l'autre onglet ne doit pas se verrouiller pour autant.
 function onChangedElsewhere() {
+  if (!isOpen && !Carnet.isUnlocked()) { if (lockMode === "create") showLock(); return; } // créé ailleurs : proposer de le déverrouiller
+  if (writing) return lockChanged();
+  Carnet.reload().then((ok) => { if (!ok) lockChanged(); else if (isOpen) showReread(); });
+}
+function lockChanged() {
+  const draft = !$("personForm").hidden && !writing; // rien en vol : le brouillon est perdu
   Carnet.lock(true);
-  if (isOpen) {
-    const draft = !$("personForm").hidden && !writing; // rien en vol : le brouillon est perdu
-    onLocked(t(draft ? "carnet.lock.changedDraft" : "carnet.lock.changed"));
-  } else if (lockMode === "create") showLock(); // créé dans un autre onglet : proposer de le déverrouiller
+  onLocked(t(draft ? "carnet.lock.changedDraft" : "carnet.lock.changed"));
+}
+// La liste relue : filtre, sélection, fiche choisie et défilement restent. La fiche en cours de modification, changée
+// ou supprimée ailleurs : le formulaire se ferme et le dit (l'enregistrer écraserait l'autre changement).
+function showReread() {
+  const before = new Map(people.map((p) => [p.id, p.modified]));
+  people = Carnet.list();
+  const now = new Map(people.map((p) => [p.id, p.modified]));
+  const changed = (id) => before.get(id) !== now.get(id);
+  for (const id of [...selected]) if (!now.has(id)) selected.delete(id);
+  if (comparing && changed(comparing.personalId)) $("redCompareDialog").close();
+  if (reverting && changed(reverting.personalId)) $("redRevertDialog").close();
+  if ($("redLinksDialog").open) {
+    const still = new Set(Carnet.redactionMatches().map((m) => m.personalId + "\n" + m.rid));
+    for (const x of [...$("rlList").children]) if (!still.has(x.dataset.key)) x.remove();
+    if (!$("rlList").children.length) $("redLinksDialog").close();
+  }
+  if (editing && editing.id && changed(editing.id)) {
+    closeForm();
+    say(t("carnet.changed.draft"), "err");
+  } else render();
 }
 
 (async () => {

@@ -197,7 +197,12 @@ input[type=search]::-webkit-search-cancel-button:hover { opacity: .9; }
 .pix-mark { flex: none; display: inline-block; padding: 0 6px; border: 1px solid var(--line-28); border-radius: 999px; font: 600 11px/17px system-ui, sans-serif; color: var(--muted, GrayText); white-space: nowrap; }
 .card-acts .red-mark, .card-acts .red-mine { margin-left: auto; }
 .card-acts .red-mine { font-size: 11px; font-style: italic; color: var(--muted, GrayText); white-space: nowrap; }
-.red-update { margin: 4px 0 0; font-size: 12px; color: var(--ink-2, var(--ink)); }
+/* Mise à jour de la rédaction : en encre pleine, menée par le pixel rouge ; le retour à sa fiche reste un lien discret. */
+.red-update { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: var(--ink); }
+.red-update::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; vertical-align: 1px; background: var(--pix); }
+.red-update .link { font-weight: 600; }
+.red-revert { margin: 0; }
+.red-revert .link { color: var(--muted, GrayText); }
 .red-remove-line { margin: 12px 0 0; }
 .red-links { margin: 10px 0 0; padding: 0; list-style: none; max-height: 50vh; overflow: auto; }
 .red-links > li { padding: 8px 0; border-top: 1px solid var(--line); }

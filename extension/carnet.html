@@ -307,6 +307,17 @@
     </div>
   </dialog>
 
+  <dialog id="redRevertDialog" class="pix-box" aria-labelledby="rvTitle" aria-describedby="rvText">
+    <h2 id="rvTitle"></h2>
+    <p id="rvWho" class="help"></p>
+    <p id="rvText" class="help"></p>
+    <p id="rvMsg" class="status err" role="alert"></p>
+    <div class="acts">
+      <button id="rvGo" type="button" class="danger"></button>
+      <button id="rvCancel" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
+    </div>
+  </dialog>
+
   <dialog id="redRemoveDialog" class="pix-box" aria-labelledby="rrTitle" aria-describedby="rrText">
     <h2 id="rrTitle" data-i18n="carnet.redaction.remove.title">Retirer les fiches de la rédaction ?</h2>
     <p id="rrText" class="help" data-i18n="carnet.redaction.remove.text">Elles sont retirées de ce carnet, avec la clé de lecture gardée. Vos versions personnelles et vos fiches liées restent, sans lien avec la rédaction.</p>
