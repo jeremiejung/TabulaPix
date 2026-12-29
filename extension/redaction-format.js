@@ -98,6 +98,14 @@ async function redactionSign(payload, priv, pub) {
   };
 }
 
+// Fichier d'une version plus récente de TabulaPix, que celle-ci ne sait pas lire : minReaderVersion (absent : égal à
+// formatVersion) plus haut que celle de ce lecteur. Dit à part (« Mettez TabulaPix à jour »), jamais « illisible ».
+function redactionTooNew(file) {
+  if (!redactionIsObj(file) || file.format !== REDACTION_FORMAT || !Number.isInteger(file.formatVersion) || file.formatVersion < 1) return false;
+  const minReader = file.minReaderVersion === undefined ? file.formatVersion : file.minReaderVersion;
+  return Number.isInteger(minReader) && minReader > REDACTION_FORMAT_VERSION;
+}
+
 // Contrôle de forme, sans aucune confiance : rend le payload lu, ou null. Un formatVersion plus récent n'est lisible
 // que si le fichier déclare minReaderVersion ≤ celle de ce lecteur (absent : égal à formatVersion).
 function redactionCheckShape(file) {
@@ -118,13 +126,18 @@ function redactionCheckShape(file) {
   return payload;
 }
 
-// Lit le texte d'un fichier (JSON tronqué compris) sans lui faire confiance.
+// Lit le texte d'un fichier (JSON tronqué compris) sans lui faire confiance. Refus : reason "format", ou "newer"
+// (fichier d'une version plus récente de TabulaPix).
 function redactionRead(text) {
   let file;
   try { file = JSON.parse(text); } catch (_) { return { ok: false, reason: "format" }; }
   const payload = redactionCheckShape(file);
-  return payload ? { ok: true, file, payload } : { ok: false, reason: "format" };
+  return payload ? { ok: true, file, payload } : { ok: false, reason: redactionTooNew(file) ? "newer" : "format" };
 }
+
+// Confiance de départ donnée par un code d'invitation : la clé du fichier dont l'empreinte est celle du code, puis sa
+// chaîne (redactionVerify épinglé).
+const redactionPinnedTrust = (invite) => ({ newsroomId: invite.newsroom.id, keys: [], revoked: [], lastVersion: 0, pinFp: invite.fp });
 
 // Clé d'une entrée dont l'empreinte vaut fp, parmi une liste de clés publiques.
 async function redactionFindByFingerprint(pubs, fp) {
@@ -139,7 +152,7 @@ async function redactionFindByFingerprint(pubs, fp) {
 //   ok → { ok: true, payload, keys, revoked, fingerprint } ; sinon { ok: false, reason }.
 async function redactionVerify(file, trust) {
   const payload = redactionCheckShape(file);
-  if (!payload) return { ok: false, reason: "format" };
+  if (!payload) return { ok: false, reason: redactionTooNew(file) ? "newer" : "format" };
   const entries = payload.keys;
   const fileRevoked = entries.filter((k) => k.revokedAt !== undefined && k.revokedAt !== null).map((k) => k.pub);
   // Révocations déjà retenues par le poste : jamais réintégrées par la chaîne, jamais acceptées comme signataires.

@@ -41,7 +41,7 @@ Elles complètent le document de conception. Pour chacune : ce qui a été déci
 17. **Emplacement inconnu** : on ne passe jamais par « Enregistrer sous » d'abord, car Chrome vide le fichier choisi. L'admin choisit le fichier publié, qui est vérifié puis réécrit. « Enregistrer sous » ne sert qu'après « Première publication ».
     *Coût :* une étape de plus pour l'admin.
 18. **Reprise par un admin** : elle fait confiance à la chaîne du fichier choisi, après confirmation du nom, de l'empreinte de la clé qui signe et de la version.
-    *Coût :* un adjoint pourrait reprendre un fichier piégé, mais les postes refuseraient ses publications.
+    *Coût :* un nouvel admin pourrait reprendre un fichier piégé, mais les postes refuseraient ses publications.
 19. **Lecteurs des codes et des .vcf** : ils sont déplacés sans changement dans `carnet-read.js`, pour les réutiliser sur la page admin.
     *Coût :* aucun.
 20. **Reprise par un admin, changements d'admins non publiés** : les ajouts et les révocations de ce poste sont gardés.

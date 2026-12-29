@@ -199,7 +199,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (LANG_KEY in changes) loadLang();
   if (MODE_KEY in changes) syncActionWithPanel();
   // redactionAdmin est réécrit souvent (page Rédaction) : le menu ne suit que son apparition et sa disparition.
-  const a = changes[REDACTION_ADMIN_KEY], adminCame = Boolean(a) && Boolean(a.oldValue) !== Boolean(a.newValue);
+  const adminCame = redactionAdminCame(changes);
   if (CARNET_ON_KEY in changes || LANG_KEY in changes || REDACTION_ENABLED_KEY in changes || adminCame) syncActionMenu();
   clearCarnetSession(changes);
 });

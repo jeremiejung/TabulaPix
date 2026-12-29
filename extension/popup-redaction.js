@@ -20,8 +20,8 @@
    redactionBase : { agencies?, folders?, selections?, settings? } — chaque partie telle qu'elle était dans la dernière
    version appliquée pour cette partie (point de départ de la fusion à trois points, redaction-merge.js).
    redactionPendingCarnet : { newsroomId, version, envelope } — partie Carnet cochée, reprise par le carnet.
-   Délier oublie le descripteur, la confiance et la clé de lecture en session ; ce qui a été appliqué reste. Décocher
-   garde la confiance. */
+   Délier oublie le descripteur, la confiance, la clé de lecture en session, la partie Carnet en attente et les bases de
+   la fusion (redactionBase) ; ce qui a été appliqué reste. Décocher garde la confiance. */
 const REDACTION_ON_KEY = "redactionEnabled", REDACTION_TRUST_KEY = "redactionTrust";
 const REDACTION_BASE_KEY = "redactionBase", REDACTION_PENDING_CARNET_KEY = "redactionPendingCarnet";
 const REDACTION_DAY_MS = 86_400_000; // lecture automatique : une fois par 24 h au plus
@@ -62,10 +62,7 @@ function redactionWhen(ts) {
   if (min < 24 * 60) return t("opt.redaction.when.hours", { n: Math.floor(min / 60) });
   return t("opt.redaction.when.date", { date: redactionDate(ts) });
 }
-const redactionDate = (v) => {
-  const d = new Date(v);
-  return isNaN(d) ? "" : d.toLocaleDateString(LANG === "fr" ? "fr-FR" : "en-GB", { day: "2-digit", month: "2-digit" });
-};
+const redactionDate = (v) => formatDay(v);
 
 const redactionUsesPicker = (trust) => (trust ? trust.mode === "linked" : RedactionFile.supported());
 
@@ -153,7 +150,7 @@ async function redactionCheckText(text, trust) {
 // Accepté : clé de lecture en session, confiance retenue, dialogue d'application. Rend true si le poste est relié.
 async function redactionLinkWith(invite, held) {
   const read = redactionRead(held.text || "");
-  const res = read.ok ? await redactionVerify(read.file, { newsroomId: invite.newsroom.id, keys: [], revoked: [], lastVersion: 0, pinFp: invite.fp }) : read;
+  const res = read.ok ? await redactionVerify(read.file, redactionPinnedTrust(invite)) : read;
   if (!res.ok) {
     redactionCodeNeutral();
     if (res.reason === "unknown-key" || res.reason === "newsroom") {
@@ -369,7 +366,9 @@ document.getElementById("redactionCheck").addEventListener("click", () => redact
 document.getElementById("redactionUnlink").addEventListener("click", () => redactionRun(async () => {
   await RedactionFile.forget("read");
   await chrome.storage.session.remove(REDACTION_READ_KEY).catch(() => {}); // la clé de lecture collée part aussi
-  await chrome.storage.local.remove(REDACTION_TRUST_KEY); // agences, dossiers, réglages et carnet ne changent pas
+  // Agences, dossiers, réglages et carnet ne changent pas ; la partie Carnet pas encore reprise par le carnet et les
+  // bases de la fusion partent avec la confiance (une liaison suivante repart de zéro).
+  await chrome.storage.local.remove([REDACTION_TRUST_KEY, REDACTION_PENDING_CARNET_KEY, REDACTION_BASE_KEY]);
   await renderRedaction();
   redactionSay(t("opt.redaction.unlinked"), "ok");
   redactionCode.focus();
@@ -383,7 +382,7 @@ document.getElementById("redactionAdminOpen").addEventListener("click", async ()
 // Réglé ailleurs (autre fenêtre, configuration d'usine) : l'encart suit, options ouvertes.
 chrome.storage.local.onChanged.addListener((c) => {
   if (c[CARNET_ON_KEY] && c[CARNET_ON_KEY].newValue === true) document.getElementById("redactionCarnetOffer").hidden = true;
-  const a = c[REDACTION_ADMIN_KEY], adminCame = Boolean(a) && Boolean(a.oldValue) !== Boolean(a.newValue); // créée ou retirée
+  const adminCame = redactionAdminCame(c); // créée ou retirée
   if (!(c[REDACTION_ON_KEY] || c[REDACTION_TRUST_KEY] || adminCame)) return;
   if (!settingsView.hidden) renderRedaction();
   redactionShowBanner().catch(() => {}); // version appliquée ailleurs, case décochée : le bandeau suit
@@ -534,7 +533,7 @@ async function redactionOpenApply(payload, { first } = {}) {
   const trust = (await chrome.storage.local.get(REDACTION_TRUST_KEY))[REDACTION_TRUST_KEY] || {};
   const all = redactionPartsOf(payload, trust);
   const base = !first && trust.lastVersion ? redactionObj((await chrome.storage.local.get(REDACTION_BASE_KEY))[REDACTION_BASE_KEY]) : {};
-  // Une partie sans changement depuis sa dernière version appliquée n'a pas de case : une ligne la nomme.
+  // Une partie sans changement depuis sa dernière version appliquée n'a pas de case (ni de ligne : rien à dire).
   const countOf = (part) => redactionCountText(part, base[part], redactionNextOf(payload, part));
   const parts = all.filter((part) => countOf(part) !== t("redaction.apply.none"));
   const same = all.filter((part) => !parts.includes(part));
@@ -552,9 +551,6 @@ async function redactionOpenApply(payload, { first } = {}) {
     box.addEventListener("change", redactionSyncConflicts);
     return redactionRow(box, t("redaction.apply.part." + part), countOf(part));
   }));
-  const sameLine = document.getElementById("redactionApplySame");
-  sameLine.textContent = same.length ? t("redaction.apply.unchanged", { parts: same.map((part) => t("redaction.apply.part." + part)).join(", ") }) : "";
-  sameLine.hidden = !same.length;
   const nameOf = (c) => {
     const item = c.local || c.theirs || {};
     return String(item.name || (c.part === "agencies" && (AGENCIES.find((a) => a.id === c.id) || {}).name) || c.id);
@@ -664,10 +660,7 @@ async function redactionShowBanner() {
     && !redactionApplying && (Number(trust.lastSeenVersion) > (Number(trust.lastVersion) || 0) || trust.carnetLost === true);
   redactionBannerShow(show ? t("redaction.banner", { n: trust.lastSeenVersion, date: redactionLongDate(trust.publishedAt) }) : "");
 }
-const redactionLongDate = (v) => {
-  const d = new Date(v);
-  return isNaN(d) ? "" : d.toLocaleDateString(LANG === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "long" });
-};
+const redactionLongDate = (v) => formatDay(v, { long: true });
 
 async function redactionAtOpen() {
   await langReady;

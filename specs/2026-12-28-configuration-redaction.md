@@ -8,7 +8,7 @@ Branche : `claude/config-redaction` (partie de `main` après la 4.0.3 ; `claude/
 
 Dans un service photo, chaque iconographe installe TabulaPix lui-même et refait la même configuration que ses collègues : agences, dossiers, sous-domaines Pixpalace et Sirius, réglages. Les photographes de confiance sont éparpillés dans les carnets d'adresses des téléphones ; quand on cherche quelqu'un à Lyon, on demande à la cantonade, ou on fouille les archives pour voir qui a photographié là-bas. Les accès aux agences dorment souvent dans un Excel en clair sur un lecteur partagé.
 
-Le chef photo (l'**admin**) publie un **fichier de rédaction** sur le lecteur réseau : toute la configuration de la rédaction et le carnet commun des photographes. Un TabulaPix fraîchement installé s'y **relie** une fois ; ensuite il voit les nouvelles versions et l'iconographe choisit ce qu'il applique. Le fichier est **signé** par l'admin (personne d'autre ne peut publier une version acceptée) et le carnet y est **chiffré** par une phrase de lecture commune à la rédaction.
+L'**admin** de la rédaction publie un **fichier de rédaction** sur le lecteur réseau : toute la configuration de la rédaction et le carnet commun des photographes. Un TabulaPix fraîchement installé s'y **relie** une fois ; ensuite il voit les nouvelles versions et l'iconographe choisit ce qu'il applique. Le fichier est **signé** par l'admin (personne d'autre ne peut publier une version acceptée) et le carnet y est **chiffré** par une phrase de lecture commune à la rédaction.
 
 ## Objectifs
 
@@ -22,7 +22,7 @@ Le chef photo (l'**admin**) publie un **fichier de rédaction** sur le lecteur r
 ## Hors champ (cette version)
 
 - **Identifiants d'agences** (deuxième étape, voir plus bas) : la première version ne contient aucun identifiant ni mot de passe.
-- **Remontée automatique** des fiches des iconographes vers la rédaction (bouton « Proposer à la rédaction », dossier de propositions) : en première version, les fiches remontent par les codes de partage existants, envoyés au chef photo.
+- **Remontée automatique** des fiches des iconographes vers la rédaction (bouton « Proposer à la rédaction », dossier de propositions) : en première version, les fiches remontent par les codes de partage existants, envoyés à l'admin.
 - Tout serveur, compte, URL intranet ou requête réseau supplémentaire.
 - La configuration poussée par stratégie Chrome (GPO) : les iconographes installent TabulaPix eux-mêmes.
 - L'édition dans Excel : le fichier ne passe jamais en clair sur le disque.
@@ -76,7 +76,7 @@ La signature porte sur **les octets UTF-8 exacts de la chaîne `payload`** (pas 
   "newsroom": { "id": "<identifiant aléatoire stable>", "name": "Service photo — Exemple" },
   "version": 12,                       // entier qui ne fait que monter
   "publishedAt": "2026-12-28T10:00:00Z",
-  "keys": [ { "pub": "<clé publique Ed25519, base64>", "label": "Chef photo" }, … ],
+  "keys": [ { "pub": "<clé publique Ed25519, base64>", "label": "Camille Martin" }, … ],
   "config": { … objet "tabulapix-config" tel qu'exporté aujourd'hui, sans la partie carnet … },
   "carnet": { … enveloppe chiffrée, voir plus bas … } | absent
 }
@@ -92,7 +92,7 @@ La signature porte sur **les octets UTF-8 exacts de la chaîne `payload`** (pas 
 - **Empreinte** : SHA-256 de la clé publique, affichée en 4 groupes de 4 caractères faciles à dicter (alphabet sans 0/O ni 1/l). L'admin la communique de vive voix ou par écrit, hors du fichier.
 - **À la liaison** (ou au premier import manuel), TabulaPix affiche l'empreinte et le nom de la rédaction ; l'iconographe confirme qu'elle correspond. Le poste retient alors : `newsroom.id`, la liste des clés de confiance (celles de `keys`), la dernière `version` appliquée.
 - **Vérification de chaque fichier**, dans cet ordre, avant tout déchiffrement : format connu → `sig.key` est une clé de confiance → signature valide sur `payload` → `newsroom.id` identique → `version` ≥ dernière vue (égale : rien de nouveau ; inférieure : refusée, « version plus ancienne que celle déjà appliquée »).
-- **Plusieurs admins** : `keys` peut lister plusieurs clés (chef photo et adjoint) ; n'importe laquelle signe. *(Choix de conception)* L'adjoint crée sa clé dans son TabulaPix et transmet son empreinte et sa clé publique (un court code à coller) ; l'admin l'ajoute (« Ajouter un admin »), ce qui l'endosse dans la chaîne à la publication suivante.
+- **Plusieurs admins** : `keys` peut lister plusieurs clés (un admin par personne qui publie) ; n'importe laquelle signe. *(Choix de conception)* Le nouvel admin crée sa clé dans son TabulaPix et transmet son empreinte et sa clé publique (un court code à coller) ; l'admin l'ajoute (« Ajouter un admin »), ce qui l'endosse dans la chaîne à la publication suivante.
 - **Passage de relais** *(choix de conception)* : `payload.keys` est une **chaîne cumulative** : chaque clé ajoutée porte la signature, par une clé déjà présente, de sa clé publique et de sa date d'ajout (`endorsedBy`, `endorsement`) ; une clé retirée reste listée avec `revokedAt`. Le poste met à jour sa liste de confiance **dès qu'il lit un fichier valide**, sans attendre qu'une version soit appliquée, en suivant la chaîne depuis une clé qu'il connaît : un poste qui a manqué des versions suit donc le relais. Une version ne peut pas retirer la clé qui la signe.
 - **Clé perdue ou volée** sans autre clé de confiance : l'admin crée une clé neuve ; chaque poste refait la liaison en confirmant la nouvelle empreinte (« Ce fichier est signé par une clé que ce poste ne connaît pas. Si votre rédaction a changé de clé, reliez-vous à nouveau. »). Jamais d'acceptation silencieuse.
 
@@ -103,7 +103,7 @@ La signature porte sur **les octets UTF-8 exacts de la chaîne `payload`** (pas 
 - **Désactivée par défaut**, comme le carnet : rien à l'installation ni à la première ouverture. Dans les Options, section Sauvegarde et partage, une case **Configuration de la rédaction** (décochée). Décochée, aucune trace de la fonction ailleurs dans l'interface (ni bandeau, ni encart, ni mode admin) et aucune lecture de fichier.
 - **Case cochée** : un encart « Configuration de la rédaction » avec **Relier…**, puis, une fois relié, une ligne d'état (« Service photo — Exemple · version 12 du 28/12 · vérifiée il y a 2 h »), **Vérifier maintenant**, **Délier**.
 - **Relier…** ouvre `showOpenFilePicker` (depuis le popup, l'essai l'a montré) ; le descripteur est gardé dans IndexedDB. Puis : vérification, empreinte à confirmer, dialogue d'application.
-- **Sans `showOpenFilePicker`** (Brave par défaut) : le bouton devient **Importer la configuration de la rédaction…** (`<input type="file">`). Même vérification, même confiance retenue, même dialogue ; pas de détection automatique, et l'encart rappelle d'importer à nouveau quand le chef photo annonce une nouvelle version.
+- **Sans `showOpenFilePicker`** (Brave par défaut) : le bouton devient **Importer la configuration de la rédaction…** (`<input type="file">`). Même vérification, même confiance retenue, même dialogue ; pas de détection automatique, et l'encart rappelle d'importer à nouveau quand l'admin annonce une nouvelle version.
 - **Délier** oublie le descripteur et la confiance. Ce qui a été appliqué reste ; le carnet de la rédaction reste visible jusqu'à ce que l'iconographe l'enlève (« Retirer les fiches de la rédaction »).
 
 ### Détection des nouvelles versions
@@ -165,7 +165,7 @@ Configuration de la rédaction : version 13 du 2 janvier   [Voir]   [Plus tard]
 ### Configuration
 
 - La configuration publiée est **celle du TabulaPix de l'admin**, réglée comme d'habitude dans le popup. La page montre ce qui partira (comptes par partie) et laisse décocher des parties.
-- Le chef photo garde la main sur ce qu'il publie : la dernière recherche et son carnet personnel ne partent jamais.
+- L'admin garde la main sur ce qu'il ou elle publie : la dernière recherche et son carnet personnel ne partent jamais.
 
 ### Carnet de la rédaction
 
@@ -181,8 +181,8 @@ Configuration de la rédaction : version 13 du 2 janvier   [Voir]   [Plus tard]
 - Phrase d'admin demandée (clé privée déchiffrée en mémoire le temps de signer), `version` + 1, signature, écriture.
 - Avant d'écrire, la page affiche le résumé des changements depuis la version précédente (le même calcul que chez l'iconographe).
 - L'admin est aussi un poste : il voit son propre fichier comme les autres s'il s'y relie ; il peut aussi s'en passer.
-- **Reprendre depuis le fichier publié** *(choix de conception)* : un admin dont la clé est dans la chaîne (adjoint, nouvel ordinateur après restauration de la clé) choisit le fichier publié et tape la phrase de lecture ; la page reprend tout l'état nécessaire (configuration publiée, carnet de la rédaction avec identifiants et `rev`, numéro de version). Il n'y a donc pas d'état d'admin qui ne puisse se reconstruire depuis le fichier, sauf la clé privée (sauvegarde de clé).
-- **Pas d'écrasement entre admins** *(choix de conception)* : avant d'écrire, la page relit le fichier en place ; si sa `version` dépasse la dernière publiée depuis ce poste, la publication s'arrête (« Une version plus récente a été publiée par Adjoint le 3 janvier. Reprenez-la d'abord. »). Sans accès au fichier en place (Brave), l'admin le choisit à la main pour cette vérification.
+- **Reprendre depuis le fichier publié** *(choix de conception)* : un admin dont la clé est dans la chaîne (nouvel admin, nouvel ordinateur après restauration de la clé) choisit le fichier publié et tape la phrase de lecture ; la page reprend tout l'état nécessaire (configuration publiée, carnet de la rédaction avec identifiants et `rev`, numéro de version). Il n'y a donc pas d'état d'admin qui ne puisse se reconstruire depuis le fichier, sauf la clé privée (sauvegarde de clé).
+- **Pas d'écrasement entre admins** *(choix de conception)* : avant d'écrire, la page relit le fichier en place ; si sa `version` dépasse la dernière publiée depuis ce poste, la publication s'arrête (« Une version plus récente a été publiée par Zoé Laurentin le 3 janvier. Reprenez-la d'abord. »). Sans accès au fichier en place (Brave), l'admin le choisit à la main pour cette vérification.
 
 ## Deuxième étape : identifiants d'agences
 

@@ -44,7 +44,7 @@
         <p id="tgOffer" class="tg-offer" hidden><span data-i18n="tg.offer">Regrouper les onglets par dossier ?</span> <span class="tg-actions"><button type="button" id="tgYes" class="link inline" data-i18n="tg.yes">Activer</button> · <button type="button" id="tgNo" class="link inline" data-i18n="tg.no">Non merci</button></span></p>
         <!-- Configuration de la rédaction : nouvelle version (bandeau), ligne d'état calme -->
         <p id="redactionBanner" class="redaction-note" hidden><span id="redactionBannerText"></span> <span class="tg-actions"><button type="button" id="redactionBannerSee" class="link inline" data-i18n="redaction.banner.see">Voir</button> · <button type="button" id="redactionBannerLater" class="link inline" data-i18n="redaction.banner.later">Plus tard</button></span></p>
-        <p id="redactionLine" class="redaction-note" hidden><span id="redactionLineText"></span><button type="button" id="redactionLinePrompt" class="link inline" data-i18n="redaction.line.prompt" hidden>Vérifier la configuration de la rédaction</button></p>
+        <p id="redactionLine" class="redaction-note" hidden><span id="redactionLineText"></span><button type="button" id="redactionLinePrompt" class="link inline" data-i18n="redaction.line.prompt" hidden>Autoriser la lecture du fichier de la rédaction</button></p>
       </div>
     </div>
     <div id="permBanner" class="perm-line" role="status" hidden>
@@ -304,7 +304,7 @@
     <label class="check-line redaction-on"><input type="checkbox" id="redactionOn" aria-describedby="redactionOnHelp"> <span data-i18n="opt.redaction.enable">Configuration de la rédaction</span></label>
     <p id="redactionKeep" class="status" role="status"></p>
     <!-- Seulement tant que la case est décochée -->
-    <p id="redactionOnHelp" class="help" data-i18n="opt.redaction.help">Synchroniser ou publier les réglages de votre rédaction.</p>
+    <p id="redactionOnHelp" class="help" data-i18n="opt.redaction.help">Recevoir ou publier les agences, dossiers et fiches de votre rédaction.</p>
     <div id="redactionBox" class="redaction-box" data-redaction hidden>
       <p id="redactionState" class="help" data-redaction hidden></p>
       <p id="redactionManualNote" class="help" data-redaction data-i18n="opt.redaction.manualNote" hidden>Importez à nouveau le fichier quand votre rédaction annonce une nouvelle version.</p>
@@ -313,7 +313,7 @@
         <li class="field">
           <label for="redactionCode" data-i18n="opt.redaction.step.code">Code d'invitation</label>
           <input id="redactionCode" autocomplete="off" spellcheck="false" placeholder="TabulaPix-redaction:1:…" aria-describedby="redactionCodeHelp redactionCodeState">
-          <p id="redactionCodeHelp" class="help" data-i18n="opt.redaction.step.codeHelp">Collez le code reçu de votre rédaction.</p>
+          <p id="redactionCodeHelp" class="help" data-i18n="opt.redaction.step.codeHelp">Le code du message envoyé par l'admin de votre rédaction.</p>
           <p id="redactionCodeState" class="status" role="status"></p>
         </li>
         <li class="field">
@@ -333,9 +333,8 @@
       <div id="redactionApply" class="replace-box adding" role="dialog" aria-labelledby="redactionApplyTitle" data-redaction hidden>
         <p id="redactionApplyTitle" class="replace-title"></p>
         <div id="redactionApplyParts" class="import-parts"></div>
-        <p id="redactionApplySame" class="help" hidden></p>
         <div id="redactionApplyConflicts" class="import-parts" hidden>
-          <p class="help" data-i18n="redaction.apply.conflicts">Modifiés ici et par la rédaction. Cochez ceux dont vous reprenez la version de la rédaction :</p>
+          <p class="help" data-i18n="redaction.apply.conflicts">Vous et la rédaction avez modifié les mêmes éléments. Cochez ceux où vous prenez la version de la rédaction&nbsp;; sinon la vôtre reste.</p>
           <div id="redactionApplyConflictList"></div>
         </div>
         <div class="replace-actions">

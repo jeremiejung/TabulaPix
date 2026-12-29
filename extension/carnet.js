@@ -846,10 +846,13 @@ function row(p) {
         link(t("carnet.redaction.see"), t("carnet.redaction.see.aria", { name: n }), openCompare));
       wrap.append(up);
     }
-    const back = document.createElement("p");
-    back.className = "red-revert";
-    back.append(link(t("carnet.redaction.revert"), t("carnet.redaction.revert.aria", { name: n }), openRevert)); // un seul verbe : Prendre
-    wrap.append(back);
+    // Fiche liée identique à celle de la rédaction : rien à prendre, pas de lien.
+    if (p.origin.kind !== "link" || fieldDiffs(p, Carnet.redactionEntry(p.origin.id)).length) {
+      const back = document.createElement("p");
+      back.className = "red-revert";
+      back.append(link(t("carnet.redaction.revert"), t("carnet.redaction.revert.aria", { name: n }), openRevert)); // un seul verbe : Prendre
+      wrap.append(back);
+    }
   }
   wrap.append(acts);
   li.append(title, head, wrap);
@@ -892,7 +895,7 @@ const rowSig = (p) => JSON.stringify(p) + "|" + [origin ? [origin.lat, origin.lo
 // Versions personnelles qu'une fiche de la rédaction plus récente attend : personalId → { rid, rev, revAt? } (relu à
 // chaque rendu ; revAt : date de publication de cette révision).
 let redUpdates = new Map();
-const shortDate = (ms) => new Date(ms).toLocaleDateString(LANG === "fr" ? "fr-FR" : "en-GB", { day: "2-digit", month: "2-digit" });
+const shortDate = (ms) => formatDay(ms);
 function render(pinsLater = false) {
   if (!isOpen) return;
   redUpdates = new Map(Carnet.isUnlocked() ? Carnet.redactionUpdates().map((u) => [u.personalId, { ...u, revAt: Carnet.redactionEntry(u.rid).revAt }]) : []);
@@ -2007,7 +2010,9 @@ function openCompare(personalId, opener) {
   }
   $("rcTable").hidden = !diffs.length;
   $("rcSame").hidden = diffs.length > 0;
+  // Fiche liée : la sienne part avec ses notes (une ligne le dit) ; version personnelle : ses notes sont remplacées.
   $("rcLinkedNote").hidden = mine.origin.kind !== "link";
+  $("rcKeepNote").hidden = mine.origin.kind === "link";
   $("rcMsg").textContent = "";
   $("redCompareDialog").showModal();
   $("rcKeep").focus();

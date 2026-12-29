@@ -4,7 +4,7 @@ Branche : `claude/config-redaction`. Ce document complète `specs/2026-12-28-con
 
 ## Intention
 
-Après les premiers essais de Jérémie, tout fonctionne, mais un chef ou une cheffe photo qui découvre l'outil s'y perd. Les principales difficultés :
+Après les premiers essais de Jérémie, tout fonctionne, mais l'admin d'une rédaction qui découvre l'outil s'y perd. Les principales difficultés :
 
 - **Trop de secrets à retenir** : la phrase de son carnet, la phrase d'admin, la phrase de lecture et l'empreinte.
 - **Une page d'administration qui montre tout à la fois.**
@@ -59,7 +59,7 @@ But : la technique devient transparente. Chaque personne a **un seul secret, la 
 
 **Premier départ** : le choix actuel est gardé.
 - **« Ma rédaction ne publie pas encore »** : nom de la rédaction, puis création de la clé (sans phrase), scellée avec le carnet. Si le carnet est désactivé ou verrouillé, la page le dit et propose de l'activer ou de le déverrouiller.
-- **« Je rejoins une rédaction qui publie déjà »** : la clé est créée, « Mon code d'admin » s'affiche, puis **Reprendre**.
+- **« Je deviens admin moi aussi »** (la rédaction publie déjà) : la clé est créée, « Mon code d'admin » s'affiche, puis **Reprendre**.
 
 **Menu en haut**, quatre sections :
 - **Publication** (section ouverte par défaut) :
@@ -127,7 +127,7 @@ But : la technique devient transparente. Chaque personne a **un seul secret, la 
 ## Brief d'écrans (impeccable « shape », validé par Jérémie sur trois choix)
 
 **Public et situation.**
-- **Le chef ou la cheffe photo** découvre la page une fois, puis y revient de temps en temps : ajouter des fiches, publier, inviter quelqu'un. C'est quelqu'un d'à l'aise avec l'outil, pas un ou une informaticienne.
+- **L'admin de la rédaction** (souvent au service photo, pas forcément à sa tête) découvre la page une fois, puis y revient de temps en temps : ajouter des fiches, publier, inviter quelqu'un. C'est quelqu'un d'à l'aise avec l'outil, pas un ou une informaticienne.
 - **L'iconographe** se relie une fois, en quelques secondes, à partir d'un message reçu.
 
 **Résultat attendu.**
@@ -155,7 +155,7 @@ But : la technique devient transparente. Chaque personne a **un seul secret, la 
 
 **Déverrouillage.** Page verrouillée : une seule boîte carrée à escalier, « Déverrouillez votre carnet pour administrer la rédaction », avec la phrase du carnet. Carnet désactivé : « Activez votre carnet de photographes » et le lien vers les Options.
 
-**Premier départ.** Les deux choix restent (« Ma rédaction ne publie pas encore » / « Je rejoins une rédaction qui publie déjà »), dans la même boîte carrée. Il n'y a plus de phrase d'admin à choisir.
+**Premier départ.** Les deux choix restent (« Première publication » / « Je deviens admin moi aussi »), dans la même boîte carrée. Il n'y a plus de phrase d'admin à choisir.
 
 **Côté iconographe**, dans l'encart des Options, une fois la case cochée :
 1. **« Code d'invitation »** : un champ pour coller le code ; une fois reconnu, « ✓ Service photo — Exemple ».
@@ -164,7 +164,7 @@ But : la technique devient transparente. Chaque personne a **un seul secret, la 
 Une fois relié, l'encart garde la ligne d'état, Vérifier maintenant et Délier, comme aujourd'hui.
 
 **États à couvrir.**
-- Page verrouillée ; carnet désactivé ; premier départ ; premiers pas en cours ; rien à publier ; changements à publier ; conflit de version ; clé non sauvegardée ; adjoint pas encore repris ; aucun doublon ou plusieurs ; carnet de la rédaction vide.
+- Page verrouillée ; carnet désactivé ; premier départ ; premiers pas en cours ; rien à publier ; changements à publier ; conflit de version ; clé non sauvegardée ; nouvel admin pas encore repris ; aucun doublon ou plusieurs ; carnet de la rédaction vide.
 - Côté iconographe : code invalide ; code d'une autre rédaction que le fichier ; code changé par l'admin.
 
 **Limites.**
@@ -174,17 +174,17 @@ Une fois relié, l'encart garde la ligne d'état, Vérifier maintenant et Délie
 
 ## Parcours guidé (Jérémie, 29 décembre)
 
-Pour ne pas rebuter un chef ou une cheffe photo, la première mise en route devient un parcours guidé, chaleureux et sobre, avec un vocabulaire juste.
+Pour ne pas rebuter l'admin d'une rédaction, la première mise en route devient un parcours guidé, chaleureux et sobre, avec un vocabulaire juste.
 
 - **Quand :** la première fois (aucune rédaction sur cet ordinateur, ou une clé créée par le guide et jamais publiée). Il remplace l'ancien premier départ et, pour une rédaction mise en route par lui, les Premiers pas. Ensuite, la page en quatre rubriques reste la vue de tous les jours.
-- **Forme :** un écran à la fois, dans la boîte carrée à escalier. Au-dessus, l'avancement : « Rédaction · Contenu · Fichier · Équipe » (adjoint : « Votre nom · Votre code · Ensuite »). En bas, Retour et l'action de l'écran. Entrée fait avancer. L'écran est gardé : fermer la page et revenir y ramène.
+- **Forme :** un écran à la fois, dans la boîte carrée à escalier. Au-dessus, l'avancement : « Rédaction · Contenu · Fichier · Équipe » (nouvel admin d'une rédaction qui publie déjà : « Votre nom · Votre code · Ensuite »). En bas, Retour et l'action de l'écran. Entrée fait avancer. L'écran est gardé : fermer la page et revenir y ramène.
 - **Écrans :**
-  1. **Accueil** : « Partagez vos agences et vos fiches avec votre équipe. », un petit dessin au trait (coins en pixels, un pixel rouge), deux choix : « Ma rédaction commence » / « Je rejoins une rédaction ». « Vous aviez déjà une rédaction ? Récupérer… » reste.
-  2. **Rédaction** : nom de la rédaction et « Votre nom (vu par les autres admins) ». Carnet désactivé, pas créé ou verrouillé : l'écran le dit d'abord et propose « Activer le carnet » (les Options dans TabulaPix), « Créer le carnet » ou la phrase du carnet. « Suivant » crée la clé.
-  3. **Contenu** : les parties avec leurs comptes, « Importer mon carnet » ou « Plus tard » (notes comprises), et l'aperçu des Options d'un ou une iconographe reliée, qui suit les cases.
-  4. **Fichier** : « Choisissez un dossier que toute l'équipe peut ouvrir. », « Emplacement pour l'équipe », « Publier ». La fenêtre d'enregistrement s'ouvre dans le clic ; toutes les règles de publication restent.
-  5. **Équipe** : « C'est publié. Votre équipe peut se relier. », le message, « Copier le message », puis « Sauvegarder la clé », dernière étape conseillée, et « Terminer ».
-- **Adjoint :** son nom, puis « Envoyez ce code à votre chef ou cheffe photo » avec « Copier », puis « Ensuite » (un admin ajoute le code et publie ; puis « Récupérer la dernière version… »).
+  1. **Accueil** : « Partagez vos agences et vos fiches avec votre équipe. », un petit dessin au trait (coins en pixels, un pixel rouge), deux choix : « Première publication » (« Personne ne publie encore pour votre rédaction. ») / « Je deviens admin moi aussi » (« Votre rédaction publie déjà : un admin vous ajoute. »), puis « Pour seulement recevoir la configuration : Options » (les Options dans TabulaPix). « Vous aviez déjà une rédaction ? Récupérer… » reste.
+  2. **Rédaction** : nom de la rédaction et « Votre nom » (« Votre nom est visible par les autres admins seulement. »). Carnet désactivé, pas créé ou verrouillé : l'écran le dit d'abord et propose « Activer le carnet » (les Options dans TabulaPix), « Créer le carnet » ou la phrase du carnet. « Suivant » crée la clé.
+  3. **Contenu** : les parties avec leurs comptes, « Importer mon carnet » ou « Plus tard », avec « Inclure mes notes » décochée (cochée : « Vos notes partent aussi : toute l'équipe les lira. »), et l'aperçu des Options d'un ou une iconographe reliée, dans l'ordre des cases, qui les suit (« Les réglages arrivent décochés : chacun choisit de les prendre. »). Les parties vides tiennent en une ligne (« Rien à partager : dossiers, sélections ») ; les agences comptent ce qui diffère des agences fournies par TabulaPix.
+  4. **Fichier** : « Publier ouvre une fenêtre : enregistrez le fichier dans un dossier que toute l'équipe peut ouvrir. », « Où se trouve ce dossier (facultatif) » (« Écrit dans le message pour l'équipe. »), « Publier ». La fenêtre d'enregistrement s'ouvre dans le clic ; toutes les règles de publication restent.
+  5. **Équipe** : « C'est publié. Envoyez ce message à l'équipe. », le message, « Copier le message », puis « Sauvegarder la clé », dernière étape conseillée, et « Terminer ».
+- **Nouvel admin :** « Devenir admin » (son nom), puis « Envoyez ce code à l'admin de votre rédaction » avec « Copier », puis « En attente d'ajout » (l'admin ajoute le code et publie ; quand il ou elle prévient, « Choisir le fichier de la rédaction… »).
 - **Sortie :** une fois la clé créée, « Quitter le guide » mène à la page en rubriques, où les Premiers pas prennent le relais.
 - **Côté iconographe :** « Relié à « … » ✓ » dans l'encart des Options ; le dialogue d'application s'intitule « Nouveautés de votre rédaction ».
 - **Stockage :** `redactionGuide` (avant la clé : chemin et écran) et `redactionAdmin.guide` (écran, puis `{ done: true }`). Rien de secret.

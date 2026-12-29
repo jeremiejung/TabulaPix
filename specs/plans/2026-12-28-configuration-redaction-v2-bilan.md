@@ -32,13 +32,13 @@ Pour chaque décision : ce qui a été tranché, puis ce que cela coûte si c'es
 9. **Retirée.** J'avais d'abord demandé que la confiance remonte la chaîne. Ce n'était pas sûr : un faussaire pouvait « valider » la clé du code. L'agent l'a démontré par un test et la règle a été annulée.
 10. **« Changer le code d'invitation »** compte comme un changement à publier. Le nouveau code ne vaut qu'après la prochaine publication (« Publiez, puis envoyez le nouveau code »).
     *Coût :* aucun.
-11. **Clé de lecture d'un adjoint** : il l'apprend de la rédaction, il ne l'invente jamais. Tant qu'il ne l'a pas apprise, son code et le carnet de la rédaction restent cachés, et une reprise lui demande le code.
-    *Coût :* une étape de plus pour l'adjoint.
+11. **Clé de lecture d'un nouvel admin** : il l'apprend de la rédaction, il ne l'invente jamais. Tant qu'il ne l'a pas apprise, son code et le carnet de la rédaction restent cachés, et une reprise lui demande le code.
+    *Coût :* une étape de plus pour le nouvel admin.
 12. **Reprise par un admin qui a déjà publié** : il vérifie avec les clés qu'il connaît déjà.
     *Coût :* aucun.
 13. **Empreinte portée par le code** : celle de la clé la plus haute, non retirée, de la chaîne de la rédaction. En pratique, tous les admins donnent le même code, et il marche quel que soit l'admin qui a publié.
     *Coût :* le code change si une clé du chemin est retirée.
-14. **Sécurité, première reprise** (adjoint, ou clé restaurée sur un nouvel ordinateur) :
+14. **Sécurité, première reprise** (nouvel admin, ou clé restaurée sur un nouvel ordinateur) :
     - elle exige le code d'invitation et vérifie le fichier avec lui ;
     - seules les clés vérifiées sont retenues ;
     - un retrait pas encore publié ne déplace pas l'empreinte du code.
@@ -63,7 +63,7 @@ Pour chaque décision : ce qui a été tranché, puis ce que cela coûte si c'es
   - erreurs de page non vérifiées dans un test ;
   - lien de l'étape 3 actif pendant la publication ;
   - historique du navigateur incohérent entre rubriques ;
-  - pas de test de la vue adjoint.
+  - pas de test de la vue du nouvel admin.
 - **Étape 5** :
   - clé de session écrite avant la confiance ;
   - un descripteur d'une autre fenêtre peut être oublié ;

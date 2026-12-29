@@ -84,6 +84,9 @@ async function openExtensionTab(page) {
 /* ---------- Ordinateur d'admin de la rédaction ---------- */
 
 const REDACTION_ADMIN_KEY = "redactionAdmin", REDACTION_ENABLED_KEY = "redactionEnabled";
+// Changement de chrome.storage.local où la rédaction de ce poste apparaît (clé créée, restaurée) ou disparaît : la
+// page Rédaction, l'encart des Options et le menu de l'icône suivent.
+const redactionAdminCame = (changes) => { const a = changes[REDACTION_ADMIN_KEY]; return Boolean(a) && Boolean(a.oldValue) !== Boolean(a.newValue); };
 // Effacer ou remplacer le carnet personnel d'un poste d'admin efface aussi la clé de rédaction et le carnet de la
 // rédaction, gardés dedans. Chaque confirmation (Options, page du carnet, configuration d'usine, import) le dit dans
 // `box` (.redaction-loss, vide et masquée sinon), avec de quoi sauvegarder la clé d'abord. Rien n'est bloqué.
@@ -680,6 +683,11 @@ const shortList = (names, max, tail) => names.slice(0, max).join(", ") + (names.
 const NAMES_SHOWN = 3;
 const nameList = (names) => shortList(names, NAMES_SHOWN, (rest) => " " + tn("names.more", rest, { n: rest }));
 // Nom daté d'un fichier exporté : « tabulapix-config-AAAA-MM-JJ.json », « tabulapix-carnet-… ».
+// Date d'un jour, dans la langue de l'interface : « 03/12 », ou long : « 3 décembre » ; "" si la valeur n'en est pas une.
+function formatDay(v, { long = false } = {}) {
+  const d = new Date(v);
+  return isNaN(d) ? "" : d.toLocaleDateString(LANG === "fr" ? "fr-FR" : "en-GB", long ? { day: "numeric", month: "long" } : { day: "2-digit", month: "2-digit" });
+}
 const datedName = (kind) => `tabulapix-${kind}-${new Date().toISOString().slice(0, 10)}.json`;
 // Téléchargement d'un texte (aucun envoi nulle part).
 function downloadFile(name, text, type) {
@@ -745,20 +753,29 @@ function carnetPersonalOnly(data) {
   const people = data && Array.isArray(data.people) ? data.people : [];
   return { people: people.filter((p) => !(p && p.source === CARNET_REDACTION_SOURCE)) };
 }
+// Clé de la session du carnet ouvert (chrome.storage.session, écrite par carnet-store.js), si elle est encore valable
+// et tirée de cette enveloppe (même sel, mêmes réglages d'Argon2id) : une CryptoKey AES-GCM pour `usages`, sinon null
+// (carnet verrouillé, délai « à la fermeture de l'onglet » sans clé de session, autre carnet).
+async function carnetSessionCryptoKey(env, usages = ["decrypt"]) {
+  let st;
+  try { st = (await chrome.storage.session.get("carnetSessionKey")).carnetSessionKey; } catch (_) { return null; }
+  if (!st || !(st.exp > Date.now()) || !env || env.v !== 2 || !env.kdf) return null;
+  if (env.kdf.salt !== st.salt || env.kdf.m !== st.m || env.kdf.t !== st.t || env.kdf.p !== st.p) return null;
+  let raw;
+  try { raw = base64ToBytes(st.k); } catch (_) { return null; }
+  try { return raw.length === 32 ? await crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, usages) : null; } catch (_) { return null; } finally { raw.fill(0); }
+}
 // Enveloppe enregistrée → enveloppe exportable, qui s'ouvre toujours avec la phrase du carnet (même sel, même clé,
 // iv neuf). Sans fiches de la rédaction : telle quelle. Sinon déchiffrée en mémoire avec la clé de la session du carnet
-// ouvert (chrome.storage.session) et re-scellée sans elles ; carnet verrouillé : Error("carnet-locked"), rien n'est exporté.
+// ouvert et re-scellée sans elles. Sans clé de session : Error("carnet-locked"), rien n'est exporté (l'appelant demande
+// alors la phrase du carnet, popup-backup.js) ; clé qui n'ouvre pas l'enveloppe : Error("carnet-unreadable").
 async function carnetExportEnvelope(env) {
   if (!env || env.redaction !== true) return env;
-  let st = null;
-  try { st = (await chrome.storage.session.get("carnetSessionKey")).carnetSessionKey; } catch (_) { st = null; }
-  if (!st || !(st.exp > Date.now()) || env.v !== 2 || !env.kdf || env.kdf.salt !== st.salt || env.kdf.m !== st.m || env.kdf.t !== st.t || env.kdf.p !== st.p) throw new Error("carnet-locked");
-  const raw = base64ToBytes(st.k);
-  let key;
-  try { key = await crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]); } catch (_) { throw new Error("carnet-locked"); } finally { raw.fill(0); }
+  const key = await carnetSessionCryptoKey(env, ["encrypt", "decrypt"]);
+  if (!key) throw new Error("carnet-locked");
   const { iv, data } = carnetEnvelopeParts(env);
   let plain;
-  try { plain = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data))); } catch (_) { throw new Error("carnet-locked"); }
+  try { plain = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data))); } catch (_) { throw new Error("carnet-unreadable"); }
   const iv2 = crypto.getRandomValues(new Uint8Array(12));
   const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv2 }, key, new TextEncoder().encode(JSON.stringify(carnetPersonalOnly(plain)))));
   return { v: 2, kdf: { name: "Argon2id", m: env.kdf.m, t: env.kdf.t, p: env.kdf.p, salt: env.kdf.salt }, cipher: { name: "AES-GCM", iv: bytesToBase64(iv2) }, data: bytesToBase64(cipher) };
@@ -1811,6 +1828,8 @@ function mountCarnetSettings(slot) {
 const MIN_PASS = 12; // longueur minimale d'une phrase secrète (création, changement, fichier, code)
 // opts.keep : choix coché à l'ouverture (vrai : garder) ;
 // opts.needCurrent : la phrase actuelle du carnet est demandée avec « une autre phrase » (Options, carnet verrouillé) ;
+// opts.keepNeedsCurrent : elle l'est aussi pour « garder la phrase » (carnet qui contient les fiches de la rédaction,
+//   sans clé de session : il faut l'ouvrir pour les retirer) ;
 // opts.onExport({ keep, pass, current }) : produit le fichier ; rend rien (fini : la fenêtre se ferme) ou
 //   { error: texte, needCurrent?: vrai, focus?: "pass" | "current" } (la fenêtre reste ouverte, l'erreur dedans) ;
 // opts.onClose() : à la fermeture, quelle qu'en soit la raison (fini, Annuler, Échap, verrou).
@@ -1825,23 +1844,24 @@ function filePassDialog() {
   const title = i18n(el("h2", { id: "exTitle" }), "export.pass.title");
   const modes = el("fieldset", { className: "xp-modes" }, i18n(el("legend", { className: "sr-only" }), "export.pass.title"),
     mode("keep", "export.pass.keep"), mode("other", "export.pass.other"));
+  const cur = el("div", { id: "exCur", hidden: true }, lbl("exCurrent", "export.pass.current"), pass("exCurrent"));
   const fresh = el("div", { id: "exNew", hidden: true },
-    el("div", { id: "exCur", hidden: true }, lbl("exCurrent", "export.pass.current"), pass("exCurrent")),
     lbl("exPass", "export.pass.new"), pass("exPass"),
     lbl("exPass2", "carnet.lock.confirm"), pass("exPass2"),
     i18n(el("p", { id: "exHelp", className: "xp-help" }), "export.pass.apart"));
   const go = i18n(el("button", { id: "exGo", type: "submit", className: "primary pix-go" }), "export.pass.go");
   const cancel = i18n(el("button", { id: "exCancel", type: "button", className: "secondary" }), "carnet.f.cancel");
-  const form = el("form", { id: "exForm", method: "dialog", noValidate: true }, title, modes, fresh,
+  const form = el("form", { id: "exForm", method: "dialog", noValidate: true }, title, modes, cur, fresh,
     el("p", { id: "exMsg", className: "status err", role: "alert" }), el("div", { className: "xp-acts" }, go, cancel));
   d = el("dialog", { id: "exportDialog", className: "pix-box xp-dialog" }, form);
   d.setAttribute("aria-labelledby", "exTitle");
   document.body.append(d);
   const $x = (id) => document.getElementById(id);
   const other = () => $x("exMode-other").checked;
+  const wantCurrent = () => Boolean(d.xp && d.xp.needCurrent && (other() || d.xp.keepNeedsCurrent));
   const show = () => {
     fresh.hidden = !other();
-    $x("exCur").hidden = !(other() && d.xp && d.xp.needCurrent);
+    $x("exCur").hidden = !wantCurrent();
   };
   modes.addEventListener("change", () => { $x("exMsg").textContent = ""; show(); }); // le focus reste sur le choix (flèches) ; Tab mène aux champs
   cancel.addEventListener("click", () => d.close());
@@ -1857,20 +1877,22 @@ function filePassDialog() {
     const o = d.xp, msg = $x("exMsg");
     if (!o || go.disabled) return;
     const choice = { keep: !other() };
+    const bad = (key, id) => { msg.textContent = t(key); $x(id).focus(); };
+    if (wantCurrent()) {
+      if (!$x("exCurrent").value) return bad("export.pass.currentMissing", "exCurrent");
+      choice.current = $x("exCurrent").value;
+    }
     if (!choice.keep) {
-      const bad = (key, id) => { msg.textContent = t(key); $x(id).focus(); };
-      if (o.needCurrent && !$x("exCurrent").value) return bad("export.pass.currentMissing", "exCurrent");
       if ($x("exPass").value.length < MIN_PASS) return bad("carnet.err.short", "exPass");
       if ($x("exPass").value !== $x("exPass2").value) return bad("carnet.err.mismatch", "exPass2");
       choice.pass = $x("exPass").value;
-      if (o.needCurrent) choice.current = $x("exCurrent").value;
     }
     go.disabled = true; msg.textContent = "";
     let r;
     try { r = await o.onExport(choice); } finally { go.disabled = false; }
     if (d.xp !== o || !d.open) return; // fermée pendant l'export (verrou)
     if (r && r.error) {
-      if (r.needCurrent) { o.needCurrent = true; show(); }
+      if (r.needCurrent) { o.needCurrent = true; if (r.keepNeedsCurrent) o.keepNeedsCurrent = true; show(); }
       msg.textContent = r.error;
       $x(r.focus === "current" ? "exCurrent" : r.focus === "pass" ? "exPass" : "exGo").focus();
       return;
@@ -1886,7 +1908,8 @@ function openFilePass(opts) {
   document.getElementById("exMode-" + (opts.keep === false ? "other" : "keep")).checked = true;
   document.getElementById("exMsg").textContent = "";
   document.getElementById("exNew").hidden = opts.keep !== false;
-  document.getElementById("exCur").hidden = !(opts.keep === false && opts.needCurrent);
+  const current = Boolean(opts.needCurrent && (opts.keep === false || opts.keepNeedsCurrent));
+  document.getElementById("exCur").hidden = !current;
   d.showModal();
-  document.getElementById(opts.keep === false ? (opts.needCurrent ? "exCurrent" : "exPass") : "exMode-keep").focus();
+  document.getElementById(current ? "exCurrent" : opts.keep === false ? "exPass" : "exMode-keep").focus();
 }

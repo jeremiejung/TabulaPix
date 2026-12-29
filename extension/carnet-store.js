@@ -401,7 +401,7 @@ const Carnet = (() => {
   // (mémoire de Chrome, jamais sur le disque). Passée dans meta.redaction à la première application réussie.
   const REDACTION_SESSION_KEY = "redactionReadKey";
   // Secrets d'admin : forme vérifiée avant d'écrire (clé privée en base64, clé de lecture en base64url — absente chez
-  // un adjoint qui ne l'a pas encore apprise —, carnet).
+  // un nouvel admin qui ne l'a pas encore apprise —, carnet).
   function cleanAdmin(a) {
     if (!a || typeof a !== "object" || Array.isArray(a)) throw new Error("bad-admin");
     if (typeof a.priv !== "string" || !a.priv || (a.readKey !== undefined && !redactionReadKeyFrom(a.readKey))) throw new Error("bad-admin");
@@ -719,7 +719,8 @@ const Carnet = (() => {
     // seulement pour la même rédaction et si son keyId est celui de l'enveloppe. Aucune clé : need-code ; une clé qui ne
     // correspond pas (code changé par l'admin) : code-changed ; dans les deux cas rien ne change et l'attente reste.
     // Carnet verrouillé : locked, rien n'est lu (la partie attend le déverrouillage).
-    // Attente d'une autre rédaction que celle de redactionTrust : other-newsroom, l'attente est retirée.
+    // Attente d'une autre rédaction que celle de redactionTrust : other-newsroom, l'attente est retirée. Poste délié
+    // (plus de redactionTrust) : unlinked, l'attente est retirée aussi, rien n'est appliqué sans confiance.
     // Succès : tout l'ensemble « Rédaction » est remplacé (les fiches personnelles ne changent pas, sauf une version
     // personnelle dont la fiche d'origine a disparu, qui perd son lien), la clé est gardée dans meta.redaction
     // ({ newsroomId, keyId, keyRaw, dismissed }), l'entrée de session (si c'est la même clé) et l'attente sont effacées ; links : les doublons
@@ -728,12 +729,13 @@ const Carnet = (() => {
       if (pending === undefined || pending === null) pending = (await chrome.storage.local.get(REDACTION_PENDING_KEY))[REDACTION_PENDING_KEY];
       if (sess === null) return { ok: false, reason: "locked" };
       if (!pending || typeof pending !== "object" || typeof pending.newsroomId !== "string" || !pending.newsroomId) throw new Error("bad-envelope");
-      // Attente laissée par une autre rédaction (poste relié depuis à une autre) : retirée, jamais appliquée.
+      // Attente laissée par une autre rédaction (poste relié depuis à une autre), ou par un poste délié depuis : retirée,
+      // jamais appliquée.
       const trustNow = (await chrome.storage.local.get("redactionTrust")).redactionTrust;
-      if (trustNow && trustNow.newsroomId !== pending.newsroomId) {
+      if (!trustNow || trustNow.newsroomId !== pending.newsroomId) {
         const cur = (await chrome.storage.local.get(REDACTION_PENDING_KEY))[REDACTION_PENDING_KEY];
         if (cur && cur.newsroomId === pending.newsroomId && cur.version === pending.version) await chrome.storage.local.remove(REDACTION_PENDING_KEY);
-        return { ok: false, reason: "other-newsroom" };
+        return { ok: false, reason: trustNow ? "other-newsroom" : "unlinked" };
       }
       const env = pending.envelope, newsroomId = pending.newsroomId;
       if (!env || typeof env !== "object" || env.v !== 3 || typeof env.keyId !== "string") throw new Error("bad-envelope");

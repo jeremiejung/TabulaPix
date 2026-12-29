@@ -56,7 +56,7 @@
     </section>
 
     <!-- Parcours guidé, la première fois (pas encore de clé, ou clé créée et jamais publiée) : un écran à la fois, dans
-         une boîte carrée à escalier. Nouvelle rédaction : Accueil, puis Rédaction · Contenu · Fichier · Équipe ; adjoint :
+         une boîte carrée à escalier. Nouvelle rédaction : Accueil, puis Rédaction · Contenu · Fichier · Équipe ; nouvel admin :
          Accueil, puis Votre nom · Votre code · Ensuite. L'écran en cours est gardé (redactionGuide avant la clé,
          redactionAdmin.guide ensuite) : fermer la page et revenir y ramène. redaction.js, « Parcours guidé ». -->
     <section id="guide" class="g pix-box" data-i18n-aria="guide.head" aria-label="Mise en route de la rédaction" hidden>
@@ -78,9 +78,11 @@
         <!-- Clé de la rédaction absente du carnet (carnet effacé ou remplacé) : la restaurer, ou repartir du fichier publié -->
         <p id="orphanNote" class="status err" hidden></p>
         <div class="adm-choices">
-          <button id="choiceNew" type="button" class="adm-choice"><strong data-i18n="guide.choice.new">Ma rédaction commence</strong><span class="help small" data-i18n="guide.choice.newHelp"></span></button>
-          <button id="choiceJoin" type="button" class="adm-choice"><strong data-i18n="guide.choice.join">Je rejoins une rédaction</strong><span class="help small" data-i18n="guide.choice.joinHelp"></span></button>
+          <button id="choiceNew" type="button" class="adm-choice"><strong data-i18n="guide.choice.new">Première publication</strong><span class="help small" data-i18n="guide.choice.newHelp"></span></button>
+          <button id="choiceJoin" type="button" class="adm-choice"><strong data-i18n="guide.choice.join">Je deviens admin moi aussi</strong><span class="help small" data-i18n="guide.choice.joinHelp"></span></button>
         </div>
+        <!-- Recevoir seulement (iconographe) : ce n'est pas ici, mais dans les Options, ouvertes dans TabulaPix même -->
+        <p class="g-receive"><span data-i18n="guide.choice.receive">Pour seulement recevoir la configuration :</span> <button id="receiveOpts" type="button" class="link inline" data-i18n="guide.choice.receiveGo">Options</button></p>
         <!-- Une rédaction d'avant (nouvel ordinateur, carnet effacé) : un seul lien ouvre les deux chemins -->
         <p class="adm-restore"><span data-i18n="admin.recover.ask">Vous aviez déjà une rédaction ?</span> <button id="recoverBtn" type="button" class="link inline" aria-expanded="false" aria-controls="recoverBox" data-i18n="admin.recover.open">Récupérer…</button></p>
         <div id="recoverBox" class="adm-recover" hidden>
@@ -118,9 +120,10 @@
         </div>
       </div>
 
-      <!-- Rédaction (ou « Votre nom » pour un adjoint) : le carnet d'abord s'il n'est pas ouvert, puis les noms -->
+      <!-- Rédaction (ou « Votre nom » pour un nouvel admin) : le carnet d'abord s'il n'est pas ouvert, puis les noms -->
       <div id="gName" class="g-screen" data-step="name" hidden>
         <h2 id="createFormTitle" class="g-title" tabindex="-1"></h2>
+        <p class="g-lead" data-i18n="guide.name.lead">Votre nom est visible par les autres admins seulement.</p>
         <div id="gGateName" class="g-gate-slot"></div>
         <form id="createForm" novalidate>
           <div id="gNameFields">
@@ -128,7 +131,7 @@
               <label for="nrName" class="lbl" data-i18n="admin.create.name">Nom de la rédaction</label>
               <input id="nrName" maxlength="120" autocomplete="off" data-i18n-placeholder="admin.create.namePh">
             </div>
-            <label for="nrLabel" class="lbl" data-i18n="admin.create.label">Votre nom (vu par les autres admins)</label>
+            <label for="nrLabel" class="lbl" data-i18n="admin.create.label">Votre nom</label>
             <input id="nrLabel" maxlength="80" autocomplete="off" data-i18n-placeholder="admin.create.labelPh">
           </div>
           <p id="createMsg" class="status err" role="alert"></p>
@@ -164,6 +167,9 @@
             <div id="gParts" class="g-parts-slot"></div>
             <div id="gBookOffer" class="g-offer" hidden>
               <p id="gBookAsk" class="g-offer-ask"></p>
+              <!-- Notes personnelles : jamais par défaut ; cochées, une ligne dit que toute l'équipe les lira -->
+              <label class="import-part g-notes"><input id="gBookNotes" type="checkbox"> <span data-i18n="guide.content.bookNotes">Inclure mes notes</span></label>
+              <p id="gBookNotesWarn" class="adm-state adm-state-todo" data-i18n="guide.content.bookNotesWarn" hidden></p>
               <div class="adm-acts">
                 <button id="gBookGo" type="button" class="secondary" data-i18n="guide.content.bookGo">Importer mon carnet</button>
                 <button id="gBookLater" type="button" class="link inline" data-i18n="guide.content.bookLater">Plus tard</button>
@@ -174,6 +180,7 @@
           <figure class="g-mini">
             <figcaption data-i18n="guide.mini.cap">Chez votre équipe, dans les Options</figcaption>
             <div id="gMini" class="g-mini-win" role="img" data-i18n-aria="guide.mini.aria" aria-label="Aperçu des Options d'un ou une iconographe"></div>
+            <p class="g-mini-note" data-i18n="guide.mini.note">Les réglages arrivent décochés : chacun choisit de les prendre.</p>
           </figure>
         </div>
         <div class="g-nav">
@@ -186,9 +193,9 @@
       <form id="gFile" class="g-screen" data-step="file" novalidate hidden>
         <h2 class="g-title" tabindex="-1" data-i18n="guide.file.title">Le fichier de la rédaction</h2>
         <p id="gFileLead" class="g-lead"></p>
-        <label for="gPlace" class="lbl" data-i18n="admin.place.label">Emplacement pour l'équipe</label>
+        <label for="gPlace" class="lbl" data-i18n="guide.file.place">Où se trouve ce dossier (facultatif)</label>
         <input id="gPlace" maxlength="200" autocomplete="off" spellcheck="false" data-i18n-placeholder="admin.place.ph" aria-describedby="gPlaceHelp">
-        <p id="gPlaceHelp" class="help small" data-i18n="admin.place.help"></p>
+        <p id="gPlaceHelp" class="help small" data-i18n="guide.file.placeHelp"></p>
         <p id="gPubMsg" class="status" role="status"></p>
         <p id="gElsewhereLine" hidden><button id="gElsewhere" type="button" class="link inline" data-i18n="admin.pub.elsewhere">Publier à un autre emplacement…</button></p>
         <div class="g-nav">
@@ -199,7 +206,7 @@
 
       <!-- Équipe : c'est publié ; le message à copier, puis la sauvegarde de la clé, dernière étape conseillée -->
       <div id="gTeam" class="g-screen" data-step="team" hidden>
-        <h2 class="g-title" tabindex="-1" data-i18n="guide.team.title">C'est publié. Votre équipe peut se relier.</h2>
+        <h2 class="g-title" tabindex="-1" data-i18n="guide.team.title">C'est publié. Envoyez ce message à l'équipe.</h2>
         <p id="gTeamFile" class="adm-state adm-state-todo" data-i18n="admin.done.downloaded" hidden></p>
         <figure class="g-msg">
           <figcaption data-i18n="guide.team.msg">Message pour l'équipe</figcaption>
@@ -220,9 +227,9 @@
         </div>
       </div>
 
-      <!-- Adjoint : son code d'admin à envoyer, en grand -->
+      <!-- Nouvel admin d'une rédaction qui publie déjà : son code d'admin à envoyer, en grand -->
       <div id="gCode" class="g-screen" data-step="code" hidden>
-        <h2 class="g-title" tabindex="-1" data-i18n="guide.code.title">Envoyez ce code à votre chef ou cheffe photo</h2>
+        <h2 class="g-title" tabindex="-1" data-i18n="guide.code.title">Envoyez ce code à l'admin de votre rédaction</h2>
         <code id="gCodeText" class="adm-code g-code"></code>
         <div class="adm-acts"><button id="gCodeCopy" type="button" class="primary pix-go g-big" data-i18n="admin.admins.copy">Copier</button></div>
         <p id="gCodeMsg" class="status" role="status"></p>
@@ -233,14 +240,14 @@
         </div>
       </div>
 
-      <!-- Adjoint : ce qui se passe ensuite, puis la récupération du fichier publié -->
+      <!-- Nouvel admin : en attente d'ajout ; ce qui se passe ensuite, puis le fichier publié, choisi quand l'admin prévient -->
       <div id="gWait" class="g-screen" data-step="wait" hidden>
-        <h2 class="g-title" tabindex="-1" data-i18n="guide.wait.title">Ensuite</h2>
+        <h2 class="g-title" tabindex="-1" data-i18n="guide.wait.title">En attente d'ajout</h2>
         <ol class="g-next-list">
-          <li data-i18n="guide.wait.one">Votre chef ou cheffe photo ajoute votre code, puis publie.</li>
-          <li data-i18n="guide.wait.two">Vous récupérez alors la dernière version.</li>
+          <li data-i18n="guide.wait.one">L'admin de votre rédaction ajoute votre code, puis publie.</li>
+          <li data-i18n="guide.wait.two">Quand il ou elle vous prévient, choisissez le fichier de la rédaction (dans le dossier partagé).</li>
         </ol>
-        <div class="adm-acts"><button id="gTake" type="button" class="primary pix-go" data-i18n="admin.take.open">Récupérer la dernière version…</button></div>
+        <div class="adm-acts"><button id="gTake" type="button" class="secondary" data-i18n="guide.wait.take">Choisir le fichier de la rédaction…</button></div>
         <p id="gWaitMsg" class="status" role="status"></p>
         <div class="g-nav">
           <button id="gWaitBack" type="button" class="secondary g-back" data-i18n="guide.back">Retour</button>
@@ -289,6 +296,8 @@
             <p id="pubMsg" class="status" role="status"></p>
             <p id="pubTakeNewerLine" hidden><button id="pubTakeNewer" type="button" class="secondary" data-i18n="admin.pub.takeNewer">Récupérer cette version</button></p>
             <p id="pubElsewhereLine" hidden><button id="pubElsewhere" type="button" class="link inline" data-i18n="admin.pub.elsewhere">Publier à un autre emplacement…</button></p>
+            <!-- La version publiée par un autre admin, ou depuis un autre ordinateur : à sa place, sous la ligne d'édition -->
+            <p id="takeLine" class="adm-take-line"><button id="takeBtn" type="button" class="link inline" data-i18n="admin.take.open">Récupérer la dernière version…</button></p>
             <!-- Après une publication : le message pour l'équipe (lignes numérotées : Options, code d'invitation, fichier et
                  son emplacement), à copier. L'emplacement est demandé une fois (redactionAdmin.teamPlace) ; un fichier
                  téléchargé (sans accès direct au disque) se dit à l'admin seul, hors du message. -->
@@ -308,7 +317,7 @@
               <p id="pubDoneMsg" class="status" role="status"></p>
             </div>
           </div>
-          <!-- Adjoint qui rejoint une rédaction : en attente ; son code d'admin à envoyer, puis la récupération du fichier publié -->
+          <!-- Nouvel admin d'une rédaction qui publie déjà : en attente ; son code d'admin à envoyer, puis le fichier publié -->
           <div id="edJoin" hidden>
             <p id="joinWait" class="adm-state adm-state-todo" data-i18n="admin.join.wait"></p>
             <p class="lbl" data-i18n="admin.admins.mine">Mon code d'admin</p>
@@ -327,12 +336,12 @@
             </form>
           </div>
           <!-- Récupérer la dernière version publiée : nouvel ordinateur après restauration de la clé, version plus récente,
-               adjoint qui rejoint. L'empreinte de la clé qui signe n'est montrée qu'à la première récupération. -->
+               nouvel admin. L'empreinte de la clé qui signe n'est montrée qu'à la première récupération. -->
           <form id="takeBox" class="adm-sub pix-box" novalidate hidden>
             <p id="takeInfo" class="adm-take-info"></p>
             <ul id="takeConfig" class="adm-summary"></ul>
             <p class="help small" data-i18n="admin.take.help"></p>
-            <!-- Carnet du fichier qui ne s'ouvre pas avec la clé de cet ordinateur (adjoint, code changé) : le code -->
+            <!-- Carnet du fichier qui ne s'ouvre pas avec la clé de cet ordinateur (nouvel admin, code changé) : le code -->
             <div id="takeCodeRow" hidden>
               <label for="takeCode" class="lbl" data-i18n="admin.invite.title">Code d'invitation</label>
               <input id="takeCode" autocomplete="off" spellcheck="false" data-i18n-placeholder="admin.invite.ph" aria-describedby="takeCodeHelp">
@@ -388,6 +397,9 @@
             <p class="adm-sub-title" data-i18n="admin.book.mineTitle">Fiches de votre carnet à importer</p>
             <label class="import-part adm-mine-all"><input id="mineSelAll" type="checkbox"> <span data-i18n="admin.book.mineSelAll">Tout sélectionner</span></label>
             <div id="mineList" class="adm-mine"></div>
+            <!-- Notes personnelles : jamais par défaut ; cochées, une ligne dit que toute l'équipe les lira -->
+            <label class="import-part adm-notes"><input id="mineNotes" type="checkbox"> <span data-i18n="guide.content.bookNotes">Inclure mes notes</span></label>
+            <p id="mineNotesWarn" class="adm-state adm-state-todo" data-i18n="guide.content.bookNotesWarn" hidden></p>
             <div class="adm-acts">
               <button id="mineGo" class="secondary" type="submit" data-i18n="admin.book.mineGo">Importer la sélection</button>
               <button id="mineCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
@@ -440,15 +452,14 @@
       </section>
 
       <!-- Clé et équipe, par besoin : 1 code d'invitation et emplacement pour l'équipe, 2 sauvegarde de la clé, 3 admins ;
-           puis deux volets fermés : « Pour un ou une adjointe » (mon code d'admin) et « Vérification » (empreinte, une
-           seule fois dans la page, et « Récupérer la dernière version… »). L'empreinte ne paraît que là, et à la première
-           récupération. -->
+           puis deux volets fermés : « Ajouter un autre admin : votre code » (mon code d'admin) et « Vérification »
+           (empreinte, une seule fois dans la page). L'empreinte ne paraît que là, et à la première récupération. -->
       <section id="keySec" class="adm-rub" data-rub="cle" aria-labelledby="keySecTitle" hidden>
         <h2 id="keySecTitle" data-i18n="admin.rub.cle">Clé et équipe</h2>
         <!-- Code d'invitation : rédaction, empreinte de la clé d'ancrage et clé de lecture du carnet de la rédaction -->
         <div id="inviteBlock">
           <h3 id="inviteTitle" class="adm-h3" data-i18n="admin.invite.title">Code d'invitation</h3>
-          <!-- Adjoint qui n'a pas encore récupéré le fichier publié : le code de la rédaction n'est pas encore connu ici -->
+          <!-- Nouvel admin qui n'a pas encore récupéré le fichier publié : le code de la rédaction n'est pas encore connu ici -->
           <p id="inviteWait" class="help" data-i18n="admin.invite.wait" hidden></p>
           <div id="inviteHave">
             <p class="help" data-i18n="admin.invite.help"></p>
@@ -511,7 +522,7 @@
         <p id="adminMsg" class="status" role="status"></p>
 
         <details id="deputyBox" class="adm-disc">
-          <summary data-i18n="admin.admins.deputy">Pour un ou une adjointe</summary>
+          <summary data-i18n="admin.admins.deputy">Ajouter un autre admin : votre code</summary>
           <p class="lbl" data-i18n="admin.admins.mine">Mon code d'admin</p>
           <p class="help small" data-i18n="admin.admins.mineHelp"></p>
           <div class="adm-row adm-code-row"><code id="myCode" class="adm-code"></code><button id="copyMyCode" type="button" class="secondary" data-i18n="admin.admins.copy">Copier</button></div>
@@ -522,7 +533,6 @@
           <summary data-i18n="admin.verify.title">Vérification</summary>
           <p class="adm-fp"><span data-i18n="admin.key.fp">Empreinte de la clé :</span> <code id="keyFp"></code></p>
           <p id="keyNote" class="help small" data-i18n="admin.key.note"></p>
-          <p class="adm-restore"><button id="takeBtn" type="button" class="link inline" data-i18n="admin.take.open">Récupérer la dernière version…</button></p>
         </details>
       </section>
     </div>

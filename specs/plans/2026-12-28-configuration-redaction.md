@@ -77,7 +77,7 @@
     - Avec `trust === null`, la clé qui signe doit figurer dans `payload.keys` et ne pas être révoquée ; `fingerprint` est celle de cette clé.
 
 - [ ] **Step 1 : écrire les tests qui échouent** (`tests/redaction-format.test.js`)
-  - `aller-retour` : générer une clé, signer `{ newsroom:{id:"n1",name:"Ex"}, version:1, publishedAt:"2026-12-28T10:00:00Z", keys:[{pub,label:"Chef photo",addedAt:1}], config:{} }`, puis `redactionVerify(f, null)` donne `ok:true`, `payload.version === 1` et `fingerprint` conforme à `/^[A-HJKMNP-Z2-9]{4}(-[A-HJKMNP-Z2-9]{4}){3}$/`.
+  - `aller-retour` : générer une clé, signer `{ newsroom:{id:"n1",name:"Ex"}, version:1, publishedAt:"2026-12-28T10:00:00Z", keys:[{pub,label:"Camille Martin",addedAt:1}], config:{} }`, puis `redactionVerify(f, null)` donne `ok:true`, `payload.version === 1` et `fingerprint` conforme à `/^[A-HJKMNP-Z2-9]{4}(-[A-HJKMNP-Z2-9]{4}){3}$/`.
   - `empreinte stable` : la même `pub` donne deux fois la même empreinte, deux clés donnent deux empreintes différentes.
   - `un octet changé` : un caractère de `payload` modifié donne `reason === "signature"`.
   - `tronqué` : `redactionRead(text.slice(0, text.length/2))` donne `reason === "format"`.
@@ -346,7 +346,7 @@
   - **Phrase de lecture** : choisie à la première publication avec carnet (deux fois), puis « Changer la phrase de lecture » (nouveau sel).
   - **Publier** ajoute `payload.carnet = sealCarnet(fiches, phraseLecture)`.
   - **Reprendre depuis le fichier publié** : la clé doit être dans la chaîne ; choisir le fichier, phrase de lecture ; reprend `config` (affichée pour information), le carnet (`rid` et `rev` compris), `lastPublished = version` et `keys`.
-  - **Ajouter un admin** : coller le code `tabulapix-admin:<pub>:<label>` produit par « Mon code d'admin » chez l'adjoint ; l'entrée est endossée à la publication suivante. **Retirer un admin** : `revokedAt`.
+  - **Ajouter un admin** : coller le code `tabulapix-admin:<pub>:<label>` produit par « Mon code d'admin » chez le nouvel admin ; l'entrée est endossée à la publication suivante. **Retirer un admin** : `revokedAt`.
 
 - [ ] **Step 1 : écrire les tests qui échouent :**
   - `collecter` : un code de partage et un .vcf de 2 contacts donnent 3 fiches avec `rid` ;

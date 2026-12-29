@@ -507,6 +507,12 @@ label.with-status { display: flex; align-items: baseline; gap: 8px; }
 .import-part.is-off { cursor: default; }
 .import-part.is-off strong { color: var(--muted); font-weight: 600; }
 .import-part.is-off .only-replace { display: inline; font-style: italic; }
+#redactionApply .import-part { min-height: 24px; box-sizing: border-box; } /* cibles d'au moins 24 px */
+/* Thème sombre : « Appliquer » en clair sur le fond sombre, pour qu'il se lise actif (comme sur la page Rédaction) */
+@media (prefers-color-scheme: dark) {
+  #redactionApplyOk { color: #141516; background: #dcdbd6; }
+  #redactionApplyOk:hover { background: #f1f0ec; }
+}
 /* Réglages un par un, sous « Réglages » */
 .import-subs { margin: 0 0 2px 22px; }
 .import-sub { display: flex; align-items: flex-start; gap: 7px; padding: 2px 0; font-size: 12px; line-height: 1.35; cursor: pointer; }

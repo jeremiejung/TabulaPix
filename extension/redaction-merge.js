@@ -199,8 +199,27 @@ function redactionMerge(local, base, next, part, { take = new Set(), options = {
 // « + 3 · − 1 · 2 modifiées », « 1 nouveau », « langue, délai pour annuler ». base absent : tout est nouveau.
 // Seule fonction de ce fichier qui dépend des traductions (t, tn : i18n.js).
 const REDACTION_SETTING_NAMES = ["language", "options", "tabGroups", "undoSeconds"];
+// Agences d'une configuration qui diffèrent des agences fournies par TabulaPix : ajoutées, ou fournies et modifiées
+// (adresse, nom, remplissage, connexion…). Les cases, l'ordre et les agences masquées ne comptent pas ici.
+const REDACTION_AGENCY_EDITS = ["url", "payload", "encode", "fill", "login", "ascii"];
+function redactionOwnAgencies(list) {
+  const shipped = new Map(AGENCIES.map((a) => [a.id, a]));
+  return redactionList(list).filter((a) => {
+    if (a.builtin !== true) return true;
+    const ship = shipped.get(a.id);
+    return !ship || (a.name !== undefined && a.name !== ship.name) || REDACTION_AGENCY_EDITS.some((k) => a[k] !== undefined);
+  }).length;
+}
+// « 3 agences ajoutées ou modifiées », ou « agences fournies par TabulaPix » : le compte montré la première fois
+// (Configuration, résumé de la première publication, aperçu et dialogue d'une première version).
+function redactionAgenciesText(list) {
+  const n = redactionOwnAgencies(list);
+  return n ? tn("admin.config.count.agenciesOwn", n, { n }) : t("admin.config.count.agenciesBuiltin");
+}
+
 function redactionCountText(part, base, next) {
   if (part === "carnet") return t("redaction.apply.carnet");
+  if (part === "agencies" && (base === undefined || base === null)) return redactionAgenciesText(next); // première fois
   const d = redactionDiff(base === undefined ? null : base, next, part);
   if (part === "settings") {
     const emptyOptions = !Object.keys(redactionObj(redactionObj(next).options)).length; // rien à régler
