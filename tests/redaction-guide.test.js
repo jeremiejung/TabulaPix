@@ -126,6 +126,9 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
     content.title === "Ce que l'équipe reçoit" && content.inGuide && JSON.stringify(content.parts) === JSON.stringify(['settings', 'agencies'])
     && (await p.textContent('#gParts .adm-parts-none')) === 'Rien à partager : dossiers, sélections'
     && (await p.textContent('#gParts input[value="agencies"] + span .help')) === '1 agence ajoutée ou modifiée', JSON.stringify(content));
+  check('Contenu : Réglages nomme ce que la partie contient, valeurs par défaut comprises, comme l’aperçu (sans options des sites quand aucune n’est réglée)',
+    (await p.textContent('#gParts input[value="settings"] + span .help')) === "langue, groupes d'onglets, délai pour annuler"
+    && (await p.textContent('#gMini')).includes("langue, groupes d'onglets, délai pour annuler"));
   check('Contenu : sous l’aperçu, « Les réglages arrivent décochés : chaque personne choisit de les prendre. »', (await p.textContent('.g-mini-note')) === 'Les réglages arrivent décochés : chaque personne choisit de les prendre.');
   check('Contenu : aperçu inerte des Options de l’équipe, « ✓ Relié à « … » » et « Nouveautés de votre rédaction »', content.role === 'img'
     && content.mini.includes('✓ Relié à « Service photo — Exemple »') && content.mini.includes('Nouveautés de votre rédaction') && content.mini.includes('Agences')

@@ -371,7 +371,10 @@ function markStep(key) {
 // Ce que contient une partie d'une configuration (page et fichier repris) : « 12 agences »…
 function partDetail(part, c) {
   const n = (list) => (Array.isArray(list) ? list.length : 0);
-  if (part === "settings") return t("admin.config.count.settings");
+  if (part === "settings") { // ce que la partie contient, réglages par défaut compris (comme l'aperçu du guide)
+    const names = redactionCountText("settings", null, c.settings);
+    return names === t("redaction.apply.none") ? t("admin.config.count.settings") : names;
+  }
   if (part === "agencies") return redactionAgenciesText(c.agencies); // seulement ce qui diffère des agences fournies
   if (part === "carnet") return book ? tn("admin.config.count.carnet", book.people.length, { n: book.people.length }) : t("redaction.apply.carnet");
   return tn("admin.config.count." + part, n(c[part]), { n: n(c[part]) });

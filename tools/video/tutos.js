@@ -51,7 +51,7 @@ const SETUP = async (S) => {
   await st.untip(S); await st.click(S, '#settings'); await sleep(600);
   await st.rect(S, '#opt-siriusSubdomain'); // les Options défilent jusqu'à « Sites d'agences » : ses deux champs à l'image
   await st.zoom(S, true);
-  c = say(['Options › Sites d’agences', 'Sous-domaine Pixpalace : tapez la partie avant « .pixpalace.com », puis Entrée.'], ['Settings › Agency sites', 'Pixpalace subdomain: type the part before “.pixpalace.com”, then Enter.']);
+  c = say(['Options › Sites d’agences', 'Sous-domaine Pixpalace : tapez la partie avant « .pixpalace.com », puis Entrée.'], ['Options › Agency sites', 'Pixpalace subdomain: type the part before “.pixpalace.com”, then Enter.']);
   await st.tip(S, '#opt-pixpalaceSubdomain', c); await st.click(S, '#opt-pixpalaceSubdomain'); await S.p.keyboard.press('Control+A'); await S.p.keyboard.type('exemple', { delay: 90 }); await S.p.keyboard.press('Enter'); await sleep(Math.max(1200, st.read(c) - 2300));
   c = say(['Sous-domaine Sirius', 'Même principe, avec la partie avant « .sirius.press ».'], ['Sirius subdomain', 'Same idea, with the part before “.sirius.press”.']);
   await st.tip(S, '#opt-siriusSubdomain', c); await st.click(S, '#opt-siriusSubdomain'); await S.p.keyboard.press('Control+A'); await S.p.keyboard.type('exemple', { delay: 90 }); await S.p.keyboard.press('Enter'); await sleep(Math.max(1200, st.read(c) - 2300));
@@ -259,12 +259,12 @@ const CARNET = async (S) => {
   await st.click(S, '#fb-ext'); await sleep(900); // la petite fenêtre s'ouvre sous l'icône
   await st.click(S, '#settings'); await sleep(500);
   await st.zoom(S, true);
-  let c = say(['Cochez « Carnet de photographes »', 'Dans les Options, section Photographes.'], ['Tick “Photographer address book”', 'In the Settings, Photographers section.']);
+  let c = say(['Cochez « Carnet de photographes »', 'Dans les Options, section Photographes.'], ['Tick “Photographer address book”', 'In the Options, Photographers section.']);
   await tipClick('#carnetOn', '#carnetOn', c); await sleep(400);
   c = say(['Autorisez la carte', 'D’OpenStreetMap.'], ['Allow the map', 'From OpenStreetMap.']);
   await tipClick('#fb-perm', '#fb-perm .ok', c, { place: 'left' }); await st.untip(S);
   await st.click(S, '#back'); await sleep(200);
-  c = say(['Le bouton « Photographes » ouvre le carnet', 'Ou clic droit sur l’icône › « Carnet de photographes », ou « Ouvrir le carnet » dans les Options.'], ['The “Photographers” button opens it', 'Or right-click the icon › “Photographer address book”, or “Open the address book” in the Settings.']);
+  c = say(['Le bouton « Photographes » ouvre le carnet', 'Ou clic droit sur l’icône › « Carnet de photographes », ou « Ouvrir le carnet » dans les Options.'], ['The “Photographers” button opens it', 'Or right-click the icon › “Photographer address book”, or “Open the address book” in the Options.']);
   await st.tip(S, '#carnetBtn', c, { place: 'left' }); await sleep(rd(c) - 1500); await st.click(S, '#carnetBtn'); await st.untip(S); await st.zoom(S, false);
   await toCarnet(S);
   c = say(['Une phrase secrète', 'Elle chiffre vos fiches. Sans elle, personne ne peut les lire, vous non plus.'], ['A passphrase', 'It encrypts your entries. Without it, nobody can read them, not even you.']);
