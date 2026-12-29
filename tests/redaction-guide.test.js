@@ -122,6 +122,8 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
   check('Contenu : aperçu inerte des Options de l’équipe, « Relié à « … » ✓ » et « Nouveautés de votre rédaction »', content.role === 'img'
     && content.mini.includes('Relié à « Service photo — Exemple » ✓') && content.mini.includes('Nouveautés de votre rédaction') && content.mini.includes('Agences')
     && !(await p.$('#gMini button, #gMini input')), content.mini);
+  const dlg = await p.evaluate(() => [...document.querySelectorAll('#gMini .g-mini-dialog .g-mini-row')].map((r) => [r.querySelector('strong').textContent, r.querySelector('.g-mini-box').classList.contains('on')]));
+  check('aperçu : comme la fenêtre des Options (Agences, puis Réglages décochés par défaut)', JSON.stringify(dlg) === JSON.stringify([['Agences', true], ['Réglages', false]]), JSON.stringify(dlg));
   await p.uncheck('#gParts input[value="agencies"]');
   check('aperçu : il suit les cases (Agences décochée, plus dans l’aperçu)', !(await p.textContent('#gMini')).includes('Agences'));
   await p.check('#gParts input[value="agencies"]');

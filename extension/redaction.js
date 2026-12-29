@@ -1072,12 +1072,22 @@ async function showDone(admin, { downloaded = doneDownloaded } = {}) {
   const text = await teamMessage(admin);
   if (!text) return;
   doneDownloaded = downloaded;
-  $("pubDoneText").textContent = text;
+  showMessage($("pubDoneText"), text);
   $("pubDoneFile").hidden = !downloaded;
   $("placeAsk").hidden = Boolean(admin.teamPlace);
   $("pubDoneMsg").textContent = "";
   $("pubDone").hidden = false;
   renderSteps(admin); // « Copier le message » est maintenant juste au-dessus
+}
+// Le message tel qu'il sera copié, ligne à ligne ; la ligne du code d'invitation en caractères à chasse fixe, coupée
+// n'importe où (jamais à son tiret, qui ferait croire à deux morceaux).
+function showMessage(el, text) {
+  el.replaceChildren(...String(text).split("\n").flatMap((line, i) => {
+    const span = document.createElement("span");
+    span.textContent = line;
+    if (line.startsWith(REDACTION_INVITE_PREFIX)) span.className = "adm-done-code";
+    return i ? ["\n", span] : [span];
+  }));
 }
 // Copie le message pour l'équipe (bouton de « À transmettre à l'équipe », ou étape « Inviter l'équipe »).
 async function copyTeamMessage(msgEl) {
@@ -2529,7 +2539,7 @@ function renderGuide(admin) {
     guideBorrow($("backupBox"), $("gBackupSlot"));
     guideBorrow($("keyMsg"), $("gBackupSlot"));
     $("gTeamFile").hidden = !doneDownloaded;
-    teamMessage(admin).then((text) => { $("gTeamText").textContent = text || ""; }).catch(() => {});
+    teamMessage(admin).then((text) => showMessage($("gTeamText"), text || "")).catch(() => {});
     renderGuideBackup(admin);
   } else if (step === "code") {
     $("gCodeText").textContent = myCodeOf(admin);
@@ -2619,20 +2629,24 @@ $("gBookLater").addEventListener("click", () => adminRun($("gBookMsg"), "admin.e
 function renderMini(admin) {
   const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text !== undefined) x.textContent = text; return x; };
   const tick = (on) => el("span", on ? "g-mini-box on" : "g-mini-box");
-  const parts = checkedParts(), c = lastConfig || {};
-  const rows = parts.map((part) => {
+  // Comme là-bas : les parties dans l'ordre de l'encart, le carnet à la fin ; une partie sans rien de nouveau n'a pas
+  // de case, une ligne la nomme.
+  const checked = checkedParts(), c = lastConfig || {};
+  const parts = [...REDACTION_PARTS, "carnet"].filter((part) => checked.includes(part));
+  const count = (part) => redactionCountText(part, null, c[part]);
+  const changed = parts.filter((part) => count(part) !== t("redaction.apply.none"));
+  const same = parts.filter((part) => !changed.includes(part));
+  const rows = changed.map((part) => {
     const row = el("span", "g-mini-row");
-    const count = part === "carnet" ? (book ? tn("admin.config.count.carnet", book.people.length, { n: book.people.length }) : "")
-      : redactionCountText(part, null, c[part]);
     const text = el("span");
-    text.append(el("strong", "", t("redaction.apply.part." + part)), " ", el("span", "g-mini-count", count));
+    text.append(el("strong", "", t("redaction.apply.part." + part)), " ", el("span", "g-mini-count", count(part)));
     row.append(tick(part !== "settings"), text);
     return row;
   });
   const dialog = el("span", "g-mini-dialog");
-  dialog.append(el("span", "g-mini-dtitle", t("redaction.apply.title")), ...rows,
-    el("span", "g-mini-acts"));
-  dialog.lastChild.append(el("span", "g-mini-btn go", t("redaction.apply.ok")), el("span", "g-mini-btn", t("redaction.apply.later")));
+  dialog.append(el("span", "g-mini-dtitle", t("redaction.apply.title")), ...rows);
+  if (same.length) dialog.append(el("span", "g-mini-count", t("redaction.apply.unchanged", { parts: same.map((part) => t("redaction.apply.part." + part)).join(", ") })));
+  dialog.append(el("span", "g-mini-btn go", t("redaction.apply.ok")), el("span", "g-mini-btn", t("redaction.apply.later")));
   const on = el("span", "g-mini-row g-mini-on");
   on.append(tick(true), el("span", "", t("opt.redaction.enable")));
   $("gMini").replaceChildren(el("span", "g-mini-sec", t("backup.title")), on,
