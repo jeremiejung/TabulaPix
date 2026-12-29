@@ -301,7 +301,7 @@
     </div>
     <p id="backupMsg" class="status" role="status"></p>
     <!-- Configuration de la rédaction (facultative, décochée par défaut) : popup-redaction.js -->
-    <label class="check-line redaction-on"><input type="checkbox" id="redactionOn" aria-describedby="redactionOnHelp"> <span data-i18n="opt.redaction.enable">Configuration de la rédaction</span> <span id="redactionSaved" class="saved" role="status"></span></label>
+    <label class="check-line redaction-on"><input type="checkbox" id="redactionOn" aria-describedby="redactionOnHelp"> <span data-i18n="opt.redaction.enable">Configuration de la rédaction</span></label>
     <p id="redactionKeep" class="status" role="status"></p>
     <!-- Seulement tant que la case est décochée -->
     <p id="redactionOnHelp" class="help" data-i18n="opt.redaction.help">Recevoir la configuration publiée par votre rédaction. Vous choisissez ce que vous appliquez.</p>
@@ -333,6 +333,7 @@
       <div id="redactionApply" class="replace-box adding" role="dialog" aria-labelledby="redactionApplyTitle" data-redaction hidden>
         <p id="redactionApplyTitle" class="replace-title"></p>
         <div id="redactionApplyParts" class="import-parts"></div>
+        <p id="redactionApplySame" class="help" hidden></p>
         <div id="redactionApplyConflicts" class="import-parts" hidden>
           <p class="help" data-i18n="redaction.apply.conflicts">Modifiés ici et par la rédaction. Cochez ceux dont vous reprenez la version de la rédaction :</p>
           <div id="redactionApplyConflictList"></div>

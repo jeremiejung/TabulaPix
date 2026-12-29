@@ -81,7 +81,7 @@ async function openExtensionTab(page) {
   }
 }
 
-/* ---------- Poste d'admin de la rédaction ---------- */
+/* ---------- Ordinateur d'admin de la rédaction ---------- */
 
 const REDACTION_ADMIN_KEY = "redactionAdmin", REDACTION_ENABLED_KEY = "redactionEnabled";
 // Effacer ou remplacer le carnet personnel d'un poste d'admin efface aussi la clé de rédaction et le carnet de la
@@ -94,7 +94,10 @@ async function showRedactionLoss(box) {
   const c = admin.bookChanges || {}; // fiches ajoutées, modifiées ou retirées, pas encore publiées
   const n = (c.added || 0) + (c.changed || 0) + (c.removed || 0);
   const text = document.createElement("p");
-  text.textContent = n ? tn("redaction.loss.book", n, { n }) : t("redaction.loss.key");
+  // La clé : sauvegardée (et quand), ou rien pour publier encore ; puis les fiches pas encore publiées, s'il y en a.
+  const saved = Number(admin.backupAt) > 0 ? new Date(admin.backupAt) : null;
+  const key = saved ? t("redaction.loss.keySaved", { date: saved.toLocaleDateString(LANG === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "long" }) }) : t("redaction.loss.key");
+  text.textContent = n ? key + " " + tn("redaction.loss.book", n, { n }) : key;
   const backup = document.createElement("button");
   backup.type = "button";
   backup.className = "secondary";
@@ -1450,6 +1453,33 @@ function dismissLater(el, done) {
   unfold(el);
   const text = el.textContent;
   el._msgTimer = setTimeout(() => { if (el.textContent === text) fold(el, () => { if (el.textContent === text) done(); }); }, Math.max(MSG_MS, text.length * 70));
+}
+// Erreur qui reste : jamais repliée par le temps, effacée seulement par la prochaine action de la personne (clic sur un
+// bouton, un lien ou un résumé, saisie, Entrée dans un champ), avant que cette action ne parle à son tour. Pages de la
+// rédaction (redaction.html) et encart de la rédaction dans les Options.
+function holdError(el, text) {
+  clearTimeout(el._msgTimer);
+  el.className = "status err";
+  el.textContent = text;
+  if (!text) { delete el.dataset.held; return; }
+  el.dataset.held = "1";
+  unfold(el);
+}
+function clearHeldErrors(root = document) {
+  for (const el of root.querySelectorAll("[data-held]")) { delete el.dataset.held; el.textContent = ""; }
+}
+let heldErrorsWatched = false;
+function watchHeldErrors() {
+  if (heldErrorsWatched) return;
+  heldErrorsWatched = true;
+  const act = (e) => {
+    const t = e.target;
+    if (!(t instanceof Element)) return;
+    if (e.type === "click" && !t.closest("button, a, summary, label")) return;
+    if (e.type === "keydown" && !(e.key === "Enter" && t.closest("input, textarea"))) return;
+    clearHeldErrors();
+  };
+  for (const type of ["click", "input", "keydown"]) document.addEventListener(type, act, true);
 }
 /* ---------- Icônes (SVG dessinés, même trait partout : fenêtre et carnet) ----------
    Tracés fixes (aucune donnée) en 16 × 16, trait de la page. Les pictogrammes des réseaux (Simple Icons, 24 × 24)

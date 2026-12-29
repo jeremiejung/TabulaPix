@@ -18,7 +18,7 @@
   --pix-shadow: 0 2px 1px -1px rgb(20 20 20 / .22);
   --pix-on: #fff;
   --pix-r: 7px;                /* arrondi des coins gauches ; les coins droits sont en pixels */
-  --pix-line: color-mix(in srgb, CanvasText 28%, Canvas); /* bord du champ principal */
+  --pix-line: color-mix(in srgb, CanvasText 50%, Canvas); /* bord du champ principal : au moins 3:1 */
   --pix-focus: CanvasText;     /* focus : le bord passe à l'encre (un contour serait coupé par l'escalier) */
   --pix-fc: #7b8089;           /* gris neutre des dossiers (--c-gray de la fenêtre) */
   --pix-fold-gap: 6px;         /* écart entre deux dossiers (fenêtre) ou deux fiches (carnet) */
@@ -31,6 +31,8 @@
   --line-28: color-mix(in srgb, CanvasText 28%, transparent);
   --line-30: color-mix(in srgb, CanvasText 30%, transparent);
   --line-35: color-mix(in srgb, CanvasText 35%, transparent);
+  /* Bord d'un contrôle (champ, bouton secondaire) : au moins 3:1 sur le papier et les boîtes, dans les deux thèmes. */
+  --line-edge: color-mix(in srgb, var(--ink, CanvasText) 50%, transparent);
   /* Jetons communs à la fenêtre et au carnet : arrondis, couleurs d'état (≥ 4,5:1 sur les deux fonds), icône d'erreur. */
   --r-control: 7px; --r-block: 9px;
   --ok: #2e7d32; --err: #c62828;
@@ -156,7 +158,7 @@ input[type=search]::-webkit-search-cancel-button:hover { opacity: .9; }
 .cset .field { margin: 0 0 10px; }
 .cset label.with-status { display: flex; align-items: baseline; gap: 8px; margin: 0 0 3px; font-size: 13px; font-weight: 500; color: inherit; }
 .cset .saved { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--ok); }
-.cset :is(select, input) { display: block; width: 100%; box-sizing: border-box; min-height: 32px; padding: 6px 9px; font: 13px system-ui, sans-serif; color: inherit; background: var(--cset-bg, Canvas); border: 1px solid var(--line-30); border-radius: var(--r-control); }
+.cset :is(select, input) { display: block; width: 100%; box-sizing: border-box; min-height: 32px; padding: 6px 9px; font: 13px system-ui, sans-serif; color: inherit; background: var(--cset-bg, Canvas); border: 1px solid var(--line-edge); border-radius: var(--r-control); }
 .cset select { padding-right: 6px; cursor: pointer; }
 .cset :is(select, input):hover { border-color: color-mix(in srgb, CanvasText 45%, transparent); }
 .cset :is(select, input):focus-visible { outline: 2px solid CanvasText; outline-offset: 0; border-color: CanvasText; }
@@ -183,7 +185,7 @@ input[type=search]::-webkit-search-cancel-button:hover { opacity: .9; }
 .xp-mode input { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--ink, CanvasText); }
 #exNew { margin: 2px 0 0 23px; }
 .xp-lbl { display: block; margin: 8px 0 3px; font-size: 12px; font-weight: 650; color: var(--ink-2, var(--ink, CanvasText)); }
-.xp-dialog input[type=password] { box-sizing: border-box; width: 100%; min-height: 32px; padding: 6px 9px; font: 13px system-ui, sans-serif; color: inherit; background: var(--pix-box-bg, Canvas); border: 1px solid color-mix(in srgb, var(--ink, CanvasText) 35%, transparent); border-radius: var(--r-control, 7px); }
+.xp-dialog input[type=password] { box-sizing: border-box; width: 100%; min-height: 32px; padding: 6px 9px; font: 13px system-ui, sans-serif; color: inherit; background: var(--pix-box-bg, Canvas); border: 1px solid var(--line-edge); border-radius: var(--r-control, 7px); }
 .xp-dialog input[type=password]:focus-visible { outline: 2px solid var(--ink, CanvasText); outline-offset: 0; }
 .xp-help { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
 .xp-dialog .status { margin: 8px 0 0; }
@@ -261,7 +263,7 @@ body.adm { display: block; height: auto; min-height: 100%; }
 .adm-sub { margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--hair); } /* coins et fond : pix-box */
 /* Choix de l'écran de création : deux grandes cases, le titre et une ligne d'aide. */
 .adm-choices { display: grid; gap: 8px; margin-top: 14px; }
-.adm-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; padding: 11px 14px; text-align: start; border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: var(--r-control); background: var(--card); color: inherit; cursor: pointer; }
+.adm-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; padding: 11px 14px; text-align: start; border: 1px solid var(--line-edge); border-radius: var(--r-control); background: var(--card); color: inherit; cursor: pointer; }
 .adm-choice:hover { background: var(--hover-bg); border-color: var(--ink); }
 .adm-choice strong { font-size: 14px; font-weight: 700; }
 .adm-choice .help.small { margin: 0; }
@@ -273,7 +275,22 @@ body.adm { display: block; height: auto; min-height: 100%; }
 .adm-ed-line .adm-go { margin-top: 0; }
 .adm-done { margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid var(--hair); }
 .adm-done .adm-h3 { margin-top: 0; }
-.adm-done-text { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.adm-done-text { margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--hair); background: var(--card); font-size: 13px; white-space: pre-line; overflow-wrap: anywhere; } /* le message, ligne à ligne */
+.adm-done .adm-state { margin-bottom: 6px; }
+/* Volets fermés de Clé et équipe : « Pour un ou une adjointe », « Vérification » */
+.adm-disc { margin: 16px 0 0; border-top: 1px solid var(--hair); }
+.adm-disc > summary { display: flex; align-items: center; min-height: 32px; padding-top: 6px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.adm-disc[open] > summary { margin-bottom: 2px; }
+.adm-recover { margin: 0 0 0 14px; }
+.adm-recover .adm-restore { margin-top: 8px; }
+/* Collecter : « Importer… » (menu) et le champ du code, sur une ligne */
+.adm-collect { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.adm-menu-wrap { position: relative; flex: none; }
+.adm-menu { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 16em; }
+.adm-code-form { flex: 1 1 18em; }
+.adm-none { margin: 8px 0 0; padding: 10px; border: 1px dashed var(--line-edge); }
+/* Case d'une ligne du tableau : 24 px de cible autour */
+.adm-hit { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; cursor: pointer; }
 .adm-take-info { margin: 0; overflow-wrap: anywhere; }
 .adm-take-fp { font: 700 13px ui-monospace, monospace; letter-spacing: .04em; white-space: nowrap; }
 #edJoin .adm-go { margin-top: 12px; }
@@ -314,18 +331,19 @@ body.adm { display: block; height: auto; min-height: 100%; }
 .adm-table { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 12px; }
 #bookFilter { border-color: color-mix(in srgb, var(--ink) 58%, transparent); } /* au moins 3:1 sur le papier */
 .adm-table th { padding: 0 4px 4px; text-align: start; border-bottom: 1px solid var(--ink); white-space: nowrap; }
-.adm-table th button { padding: 0; border: 0; background: none; color: inherit; font: 650 12px system-ui, sans-serif; cursor: pointer; }
+.adm-table th button { min-height: 24px; padding: 0 2px; border: 0; background: none; color: inherit; font: 650 12px system-ui, sans-serif; cursor: pointer; }
 .adm-table th[aria-sort="ascending"] button::after { content: " ↑"; }
 .adm-table th[aria-sort="descending"] button::after { content: " ↓"; }
 .adm-table td { padding: 1px 2px; border-bottom: 1px solid var(--line); vertical-align: top; }
-.adm-table td input, .adm-table td textarea { box-sizing: border-box; width: 100%; min-width: 80px; margin: 0; padding: 3px 4px; border: 1px solid var(--line); border-radius: var(--r-control); background: transparent; color: inherit; font: 12px system-ui, sans-serif; resize: none; field-sizing: content; max-height: 8em; }
-.adm-table td input:hover, .adm-table td textarea:hover { border-color: var(--line-35); }
+.adm-table td input, .adm-table td textarea { box-sizing: border-box; width: 100%; min-width: 80px; margin: 0; padding: 3px 4px; border: 1px solid var(--line-edge); border-radius: var(--r-control); background: transparent; color: inherit; font: 12px system-ui, sans-serif; resize: none; field-sizing: content; min-height: 24px; max-height: 8em; } /* bord à 3:1 au repos */
+.adm-table td input:hover, .adm-table td textarea:hover { border-color: var(--ink); }
 .adm-table td input:focus, .adm-table td textarea:focus { border-color: var(--ink); background: var(--card); }
 .adm-table .adm-sel { width: 22px; text-align: center; vertical-align: top; }
-.adm-table td.adm-sel input { width: auto; min-width: 0; margin: 6px 0 0; accent-color: var(--ink); }
+.adm-table td.adm-sel input, .adm-table th.adm-sel input { width: auto; min-width: 0; min-height: 0; margin: 0; accent-color: var(--ink); }
+.adm-table .adm-sel { padding: 0; }
 .adm-table td.adm-notes { width: 15em; max-width: 15em; }
-.adm-table .adm-from-h, .adm-table .adm-from { width: 6.5em; max-width: 6.5em; }
-.adm-table .adm-from { padding: 5px 4px; color: var(--muted); font-size: 11.5px; line-height: 1.3; }
+.adm-table .adm-from-h, .adm-table .adm-from { width: 7.5em; }
+.adm-table .adm-from { padding: 5px 4px; color: var(--muted); font-size: 11.5px; line-height: 1.3; white-space: nowrap; } /* « Fiche contact » sur une ligne */
 /* Cellule Lieux : le principal, puis « aussi : … » (lieu secondaire : un bouton qui le rend principal), × pour
    retirer, champ d'ajout discret. Ligne d'ajout rapide : la dernière, nom seul. */
 .adm-table td.adm-places { min-width: 170px; padding: 1px 2px 1px 5px; line-height: 24px; }

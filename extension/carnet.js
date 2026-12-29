@@ -798,12 +798,15 @@ function row(p) {
   edit.setAttribute("aria-label", t("carnet.edit.aria", { name: n }));
   edit.addEventListener("click", () => (p.redaction ? editRedaction(p) : openForm(p.id)));
   acts.append(edit);
-  // Carnet de la rédaction : marqueur discret au bout de la rangée des actions (« Rédaction », ou « votre version »).
+  // Carnet de la rédaction : marqueur discret au bout de la rangée des actions (« Rédaction », « votre version », ou
+  // « liée à la rédaction » pour une fiche à soi liée).
   if (p.redaction || p.origin) {
     const mark = document.createElement("span");
+    const [word, tip] = p.redaction ? ["carnet.redaction.badge", "carnet.redaction.badge.title"]
+      : p.origin.kind === "link" ? ["carnet.redaction.linked", "carnet.redaction.linked.title"] : ["carnet.redaction.mine", "carnet.redaction.mine.title"];
     mark.className = p.redaction ? "red-mark pix-mark" : "red-mine";
-    mark.textContent = t(p.redaction ? "carnet.redaction.badge" : "carnet.redaction.mine");
-    mark.title = t(p.redaction ? "carnet.redaction.badge.title" : "carnet.redaction.mine.title");
+    mark.textContent = t(word);
+    mark.title = t(tip);
     acts.append(mark);
   }
   const head = document.createElement("div");
@@ -845,9 +848,7 @@ function row(p) {
     }
     const back = document.createElement("p");
     back.className = "red-revert";
-    const linked = p.origin.kind === "link";
-    back.append(link(t(linked ? "carnet.redaction.use" : "carnet.redaction.revert"),
-      t(linked ? "carnet.redaction.use.aria" : "carnet.redaction.revert.aria", { name: n }), openRevert));
+    back.append(link(t("carnet.redaction.revert"), t("carnet.redaction.revert.aria", { name: n }), openRevert)); // un seul verbe : Prendre
     wrap.append(back);
   }
   wrap.append(acts);
@@ -2006,6 +2007,7 @@ function openCompare(personalId, opener) {
   }
   $("rcTable").hidden = !diffs.length;
   $("rcSame").hidden = diffs.length > 0;
+  $("rcLinkedNote").hidden = mine.origin.kind !== "link";
   $("rcMsg").textContent = "";
   $("redCompareDialog").showModal();
   $("rcKeep").focus();
@@ -2032,7 +2034,7 @@ async function compareChoice(take) {
   if (take) say(t("carnet.redaction.taken"), "ok");
 }
 
-// « Revenir à la version de la rédaction » (copie) ou « Utiliser la fiche de la rédaction » (fiche liée), après
+// « Prendre la fiche de la rédaction » (copie modifiée, ou fiche à soi liée : le texte de la confirmation diffère), après
 // confirmation : la version personnelle est supprimée, la fiche de la rédaction réapparaît.
 let reverting = null; // { personalId, opener }
 function openRevert(personalId, opener) {
@@ -2040,10 +2042,10 @@ function openRevert(personalId, opener) {
   if (!mine || !mine.origin) return;
   reverting = { personalId, opener };
   const linked = mine.origin.kind === "link";
-  $("rvTitle").textContent = t(linked ? "carnet.redaction.use.title" : "carnet.redaction.revert.title");
+  $("rvTitle").textContent = t("carnet.redaction.revert.title");
   $("rvWho").textContent = fullName(mine);
   $("rvText").textContent = t(linked ? "carnet.redaction.use.text" : "carnet.redaction.revert.text");
-  $("rvGo").textContent = t(linked ? "carnet.redaction.use.go" : "carnet.redaction.revert.go");
+  $("rvGo").textContent = t("carnet.redaction.revert.go");
   $("rvMsg").textContent = "";
   $("redRevertDialog").showModal();
   $("rvCancel").focus(); // le choix sans risque d'abord
@@ -2140,7 +2142,6 @@ function wireRedaction() {
   $("rlClose").addEventListener("click", () => $("redLinksDialog").close());
   $("rcKeep").addEventListener("click", () => compareChoice(false));
   $("rcTake").addEventListener("click", () => compareChoice(true));
-  $("rcClose").addEventListener("click", () => $("redCompareDialog").close());
   $("redCompareDialog").addEventListener("close", () => {
     const c = comparing;
     comparing = null;

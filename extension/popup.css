@@ -76,7 +76,7 @@ header:has(#organize[aria-pressed="true"]) #carnetBtn { display: none; }
 }
 @media (prefers-color-scheme: dark) { #pin[aria-pressed="true"] { background: color-mix(in srgb, CanvasText 26%, Canvas); border-color: color-mix(in srgb, CanvasText 75%, Canvas); } } /* en sombre, un gris plus clair : l'état se voit */
 
-input[type=search] { width: 100%; box-sizing: border-box; padding: 7px 9px; font-size: 14px; border: 1px solid var(--line-35); border-radius: var(--r-control); background: Canvas; color: inherit; }
+input[type=search] { width: 100%; box-sizing: border-box; padding: 7px 9px; font-size: 14px; border: 1px solid var(--line-edge); border-radius: var(--r-control); background: Canvas; color: inherit; }
 input[type=search]:focus-visible { outline-offset: 0; }
 #q { padding: 5px 7px; } /* bord, escalier et pixel rouge : .pix-field (pix.css) */
 .bar { display: flex; gap: 6px; margin: 8px 0 6px; }
@@ -254,6 +254,7 @@ html.organizing #go > .go-paused { display: inline; }
 .status-slot { margin-top: 6px; }
 .status-slot #msg, .status-slot .tg-offer { margin: 0; }
 .status-slot .link.inline { min-height: 0; padding: 0; line-height: inherit; vertical-align: baseline; } /* les boutons de la ligne n'ajoutent pas de hauteur */
+.status-slot #redactionBanner .link.inline { min-height: 24px; vertical-align: middle; } /* « Voir les changements » · « Plus tard » : cibles de 24 px */
 .status-slot:has(> #msg:empty):has(> .tg-offer[hidden]) { margin-top: 0; } /* rien à dire : pas d'espace */
 .status-slot #msg + .tg-offer:not([hidden]) { margin-top: 4px; }
 /* En-tête de la recherche (marque, boutons, mots-clés, Rechercher) : reste en
@@ -271,7 +272,7 @@ html:not(:has(.masthead :focus)) { scroll-padding-top: var(--masthead-h, 0px); }
 .field { margin: 0 0 10px; }
 .field label { display: block; font-weight: 600; margin-bottom: 3px; }
 /* Champs (éditeur, options) : même famille que le champ de recherche */
-.field input, .field textarea, .field select { width: 100%; box-sizing: border-box; min-height: 32px; padding: 6px 9px; font: 13px system-ui, sans-serif; color: inherit; background: Canvas; border: 1px solid var(--line-30); border-radius: var(--r-control); }
+.field input, .field textarea, .field select { width: 100%; box-sizing: border-box; min-height: 32px; padding: 6px 9px; font: 13px system-ui, sans-serif; color: inherit; background: Canvas; border: 1px solid var(--line-edge); border-radius: var(--r-control); }
 .field select { padding-right: 6px; cursor: pointer; }
 /* Option en case à cocher parmi les champs : une ligne case + libellé, comme dans Onglets. */
 .field.check-field label.check-line { display: flex; font-weight: 400; margin-bottom: 0; }
@@ -328,7 +329,7 @@ code { font-size: 12px; }
 .checks .mark { display: inline-grid; place-items: center; color: var(--muted); }
 .checks .mark svg { width: 14px; height: 14px; }
 .checks li.done .mark { color: var(--ok); }
-.secondary { min-height: 30px; padding: 0 12px; font: 600 12px system-ui, sans-serif; color: inherit; background: Canvas; border: 1px solid var(--line-30); border-radius: var(--r-control); cursor: pointer; }
+.secondary { min-height: 30px; padding: 0 12px; font: 600 12px system-ui, sans-serif; color: inherit; background: Canvas; border: 1px solid var(--line-edge); border-radius: var(--r-control); cursor: pointer; }
 .secondary:hover { background: var(--hover-bg); }
 #redetect { margin: 4px 0 10px; }
 #redetect[open] { padding: 0 0 4px; }
@@ -578,7 +579,7 @@ html:not(.panel) .sel-sep { margin-inline: 1px; }
 .sel-menu [role="separator"] { margin: 4px 0; border-top: 1px solid var(--line); }
 /* Nommer : le champ sur toute la largeur, les boutons dessous */
 .sel-naming { margin: var(--space-2) 0 0; }
-.sel-naming input { width: 100%; height: 28px; box-sizing: border-box; padding: 0 9px; font: 13px system-ui, sans-serif; color: inherit; background: Canvas; border: 1px solid var(--line-35); border-radius: var(--r-control); }
+.sel-naming input { width: 100%; height: 28px; box-sizing: border-box; padding: 0 9px; font: 13px system-ui, sans-serif; color: inherit; background: Canvas; border: 1px solid var(--line-edge); border-radius: var(--r-control); }
 .sel-naming input:focus-visible { outline-offset: 0; }
 .sel-naming input[aria-invalid="true"], .sel-input[aria-invalid="true"] { border: 2px solid var(--err); } /* plus épais : distinct de l'anneau de focus, rouge lui aussi */
 .sel-naming input[aria-invalid="true"]:focus-visible { outline-color: var(--err); }

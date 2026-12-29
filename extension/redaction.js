@@ -94,7 +94,8 @@ async function secretsOf(admin) {
   const sec = await Carnet.adminGet();
   return sec && admin && sec.pub === admin.myPub ? sec : null;
 }
-const adminSay = (el, text, kind) => showStatus(el, text, kind);
+// Une erreur reste jusqu'à la prochaine action (holdError, shared.js) ; le reste se replie comme ailleurs.
+const adminSay = (el, text, kind) => (kind === "err" ? holdError(el, text) : showStatus(el, text, kind));
 const adminLongDate = (v) => {
   const d = new Date(v);
   return isNaN(d) ? "" : d.toLocaleDateString(LANG === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "long" });
@@ -104,15 +105,23 @@ const lockedError = (e) => Boolean(e) && ["locked", "stale", "erased"].includes(
 
 // Un clic à la fois : les boutons de la page sont désactivés pendant le travail. Une exception est notée dans la console
 // et dite sans détail (message propre à chaque écran) ; le carnet verrouillé en cours de route ramène à la boîte.
+// focusLater(el) : le focus à poser une fois les boutons réactivés (un bouton désactivé ne le prend pas).
+let pendingFocus = null;
+const focusLater = (el) => { pendingFocus = el; };
 async function adminRun(msgEl, failKey, task) {
   if (adminBusy) return;
   adminBusy = true;
+  pendingFocus = null;
   const buttons = [...document.querySelectorAll("main button")];
   buttons.forEach((b) => { b.disabled = true; });
   try { await task(); } catch (e) {
     if (lockedError(e)) onCarnetLocked(t("admin.lock.midway"));
     else { console.error("Page Rédaction :", e); adminSay(msgEl, t(failKey), "err"); }
-  } finally { adminBusy = false; buttons.forEach((b) => { b.disabled = false; }); }
+  } finally {
+    adminBusy = false; buttons.forEach((b) => { b.disabled = false; });
+    if (pendingFocus && pendingFocus.isConnected && pendingFocus.checkVisibility()) pendingFocus.focus();
+    pendingFocus = null;
+  }
 }
 
 /* ---------- Affichage ---------- */
@@ -142,6 +151,7 @@ async function render() {
   $("carnetOffForKey").hidden = !(mode === "carnetOff" && location.hash === "#cle");
   if (mode !== "admin") { closePublish(); closeTake(); closeBook(); closeBackup(); closeInviteChange(); $("inviteCode").textContent = ""; }
   if (mode !== "create") { closeRestart(); }
+  if (mode === "create" && admin) openRecover(); // rédaction gardée ici, clé absente du carnet : les deux chemins ouverts
   if (mode === "carnetOff" || mode === "carnetNew") {
     const off = mode === "carnetOff";
     $("carnetOffText").textContent = t(off ? "admin.carnetOff.text" : "admin.carnetNew.text");
@@ -165,6 +175,10 @@ async function render() {
   $("inviteWait").hidden = readKnown;
   $("inviteHave").hidden = !readKnown;
   $("partBookWait").hidden = readKnown;
+  // Adjoint en attente : rien à ajouter ni à sauvegarder avant la récupération du fichier publié.
+  $("addAdminLine").hidden = joining;
+  if (joining) closeAddAdmin();
+  if (document.activeElement !== $("placeIn")) $("placeIn").value = admin.teamPlace || "";
   $("keyFp").textContent = await redactionFingerprint(admin.myPub);
   $("joinCode").textContent = myCodeOf(admin);
   $("inviteCode").textContent = readKnown ? await inviteOf(admin, sec) : "";
@@ -224,7 +238,7 @@ function renderEdition(admin) {
   const joining = Boolean(admin.joining);
   const pend = Number(admin.lastPublished) > 0 ? pendingCount(admin) : null;
   rubDot("publication", !joining && (!(Number(admin.lastPublished) > 0) || pend > 0));
-  rubDot("cle", !admin.backupAt);
+  rubDot("cle", !admin.backupAt && !joining); // adjoint : pas de point avant la récupération
   renderSteps(admin);
 }
 const refreshEdition = () => adminGet().then(renderEdition).catch(() => {});
@@ -242,8 +256,6 @@ function showRub(name) {
     if (a.dataset.rub === name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   }
   if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
-  // Premiers pas : « Choisir ce qui part » est fait dès que la rubrique Configuration a été ouverte.
-  if (name === "configuration" && pageMode === "admin") markStep("config");
 }
 // Point discret « à faire » (texte caché pour les lecteurs d'écran).
 function rubDot(name, on) { rubLink(name).querySelector(".rub-dot").hidden = !on; }
@@ -266,14 +278,16 @@ function goRub(name, focus) {
 }
 
 /* ---------- Premiers pas ---------- */
-// Cinq lignes, cochées au fil de l'eau : clé créée, ce qui part (rubrique Configuration ouverte une fois), publié, code
-// d'invitation copié une fois, clé sauvegardée. Chaque ligne pas encore faite mène à sa rubrique ou à son action. La
-// liste disparaît quand tout est fait (firstSteps.done : elle ne revient plus).
+// Quatre lignes, cochées au fil de l'eau : clé créée, publié, équipe invitée (message ou code d'invitation copié une
+// fois), clé sauvegardée. « Inviter l'équipe » dit « après la publication » tant que rien n'est publié, puis « Copier le
+// message ». Une action n'est pas répétée ici quand le même bouton est déjà visible plus haut (Publier…, Copier le
+// message de « À transmettre à l'équipe »). La liste disparaît quand tout est fait (firstSteps.done : elle ne revient plus).
+const published = (a) => Number(a.lastPublished) > 0;
 const STEPS = [
   { id: "key", done: () => true },
-  { id: "config", done: (a, fs) => Boolean(fs.config), go: () => goRub("configuration", rubLink("configuration")) },
-  { id: "publish", done: (a) => Number(a.lastPublished) > 0, go: () => { showRub("publication"); $("publishBtn").click(); } },
-  { id: "invite", done: (a, fs) => Boolean(fs.invite), go: () => goRub("cle", $("copyInvite")), wait: () => !readKnown },
+  { id: "publish", done: published }, // son action est le bouton Publier… de la ligne d'édition, juste au-dessus
+  { id: "invite", done: (a, fs) => Boolean(fs.invite), wait: (a) => !published(a) || !readKnown, go: () => copyTeamMessage($("pubMsg")),
+    shown: () => !$("pubDone").hidden },
   { id: "backup", done: (a) => Boolean(a.backupAt), go: () => { showRub("cle"); $("backupKey").click(); } },
 ];
 const stepsOf = (admin) => (admin.firstSteps && typeof admin.firstSteps === "object" ? admin.firstSteps : {});
@@ -301,13 +315,12 @@ function renderSteps(admin) {
       hid.className = "sr-only";
       hid.textContent = " " + t("admin.steps.doneSr");
       li.append(hid);
-    } else if (s.wait && s.wait()) {
-      // Code d'invitation pas encore connu ici (adjoint) : en attente de la reprise, rien à cliquer.
+    } else if (s.wait && s.wait(admin)) {
       const w = document.createElement("span");
       w.className = "help small adm-step-wait";
       w.textContent = t("admin.steps." + s.id + "Wait");
       li.append(" ", w);
-    } else if (s.go) {
+    } else if (s.go && !(s.shown && s.shown())) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "link inline adm-step-go";
@@ -318,7 +331,7 @@ function renderSteps(admin) {
     return li;
   }));
 }
-// Étape notée une fois (config, invite ; done quand tout est fait), puis la liste suit.
+// Étape notée une fois (invite ; done quand tout est fait), puis la liste suit.
 function markStep(key) {
   adminUpdate((cur) => (stepsOf(cur)[key] ? null : { ...cur, firstSteps: { ...stepsOf(cur), [key]: true } }))
     .then((next) => { if (next) renderEdition(next); }).catch(() => {});
@@ -457,18 +470,17 @@ $("createForm").addEventListener("submit", (e) => {
     if (!join && !name) { adminSay(msg, t("admin.err.name"), "err"); $("nrName").focus(); return; }
     if (await secretsOf(await adminGet())) { await render(); return; } // créée entre-temps dans un autre onglet
     adminSay(msg, t("admin.working"), "info");
-    await writeNewKey({ id: crypto.randomUUID(), name }, label, join ? { joining: true, noReadKey: true } : {});
+    // Nouvelle rédaction (fresh) : aucun fichier n'existe encore, la première publication va droit au résumé.
+    await writeNewKey({ id: crypto.randomUUID(), name }, label, join ? { joining: true, noReadKey: true } : { fresh: true });
     $("createForm").reset();
     $("createForm").hidden = true;
     $("createChoice").hidden = false;
     msg.textContent = "";
     showRub("publication");
     await render();
-    // Nouvelle rédaction : les premiers pas, le premier à faire en focus ; adjoint : son code d'admin à envoyer.
-    if (join) { adminSay($("joinMsg"), t("admin.create.doneJoin"), "ok"); $("copyJoinCode").focus(); return; }
-    adminSay($("pubMsg"), t("admin.create.done"), "ok");
-    const next = $("stepList").querySelector(".adm-step-go");
-    (next || $("publishBtn")).focus();
+    // Nouvelle rédaction : Publier…, la prochaine étape ; adjoint : son code d'admin à envoyer.
+    if (join) { adminSay($("joinMsg"), t("admin.create.doneJoin"), "ok"); focusLater($("copyJoinCode")); return; }
+    focusLater($("publishBtn"));
   });
 });
 
@@ -486,7 +498,7 @@ $("joinNewBox").addEventListener("submit", (e) => {
       if (!cur || !cur.joining) return null;
       const sec = await secretsOf(cur);
       if (!sec) return null;
-      const out = { ...cur, newsroom: { ...cur.newsroom, name } };
+      const out = { ...cur, newsroom: { ...cur.newsroom, name }, ...(Number(cur.lastPublished) > 0 ? {} : { fresh: true }) };
       delete out.joining;
       if (!sec.readKey) {
         const fresh = redactionNewReadKey();
@@ -597,6 +609,14 @@ function readKeyBackup(text) {
   return { newsroom: { id: f.newsroom.id, name: f.newsroom.name }, pub: f.pub, sealed: f.sealed };
 }
 
+// « Vous aviez déjà une rédaction ? Récupérer… » : les deux chemins (sauvegarde de la clé, fichier publié).
+function openRecover() { $("recoverBox").hidden = false; $("recoverBtn").setAttribute("aria-expanded", "true"); }
+$("recoverBtn").addEventListener("click", () => {
+  const open = $("recoverBox").hidden;
+  if (open) { openRecover(); $("restoreBtn").focus(); return; }
+  restoreFile = null; $("restoreBox").hidden = true; closeRestart();
+  $("recoverBox").hidden = true; $("recoverBtn").setAttribute("aria-expanded", "false");
+});
 $("restoreBtn").addEventListener("click", () => adminRun($("restoreMsg"), "admin.err.generic", async () => {
   $("restoreMsg").textContent = "";
   closeRestart();
@@ -748,9 +768,7 @@ function inPlaceAllows(inPlace, admin, { elsewhere = true } = {}) {
     return false;
   }
   if (inPlace.version > (Number(admin.lastPublished) || 0)) {
-    clearTimeout(msg._msgTimer);
-    msg.className = "status err";
-    msg.textContent = t("admin.pub.newer", { label: inPlace.label, date: adminLongDate(inPlace.publishedAt) });
+    holdError(msg, t("admin.pub.newer", { label: inPlace.label, date: adminLongDate(inPlace.publishedAt) }));
     conflictText = inPlace.text || null;
     $("pubTakeNewerLine").hidden = !conflictText;
     return false;
@@ -766,6 +784,7 @@ function closePublish() {
   $("publishBtn").hidden = false;
   $("pubManual").hidden = true;
   $("pubConfirm").hidden = true;
+  $("pubShared").hidden = true;
 }
 const clearPubLines = () => {
   conflictText = null;
@@ -811,6 +830,8 @@ async function showSummary(inPlace) {
   $("pubSummary").hidden = !items.length;
   $("pubSummaryNone").hidden = Boolean(items.length);
   adminPending.inPlace = inPlace;
+  // Premier fichier : la fenêtre d'enregistrement va s'ouvrir ; où le mettre, dit avant elle.
+  $("pubShared").hidden = !inPlace.first;
   $("pubManual").hidden = true;
   $("pubConfirm").hidden = false;
   $("publishGo").hidden = false;
@@ -834,6 +855,10 @@ async function startPublish() {
   // Emplacement inconnu de ce poste (première publication d'ici, clé restaurée, autre emplacement, descripteur perdu) :
   // jamais le sélecteur d'enregistrement d'abord (Chromium vide un fichier existant dès « Remplacer »). L'admin choisit
   // le fichier publié actuellement (vérifié, puis réécrit), ou dit explicitement « Première publication ».
+  // Rédaction tout juste créée ici (« Ma rédaction ne publie pas encore ») et jamais publiée : aucun fichier n'existe,
+  // la question ne se pose pas ; le résumé, puis la fenêtre d'enregistrement. Clé restaurée, autre ordinateur, fichier
+  // perdu : la question reste (jamais le sélecteur d'enregistrement sur un fichier publié).
+  if (inPlace.first && admin.fresh === true && !(Number(admin.lastPublished) > 0)) { await showSummary({ first: true, version: 0 }); return; }
   if (inPlace.first) {
     adminPending.manual = true;
     $("pubManual").hidden = false;
@@ -945,7 +970,8 @@ async function confirmPublish() {
     const now2 = await adminGet();
     if (!now2) return null;
     const out = { ...now2, lastPublished: version, lastPublishedAt: now, keys: mergePublishedKeys(now2.keys, keys),
-      publishedConfig: publishedParts(now2.publishedConfig, config, parts) };
+      publishedConfig: publishedParts(now2.publishedConfig, config, parts), fileName: writtenName || REDACTION_FILE_NAME };
+    delete out.fresh;
     try {
       const cur = await secretsOf(now2);
       // Code d'invitation publié (pas changé de nouveau entre-temps) : l'ancienne clé de lecture n'a plus d'usage.
@@ -972,23 +998,69 @@ async function confirmPublish() {
   await renderAdmins(next);
   await renderParts();
   adminSay(msg, t("admin.pub.done", { n: version }), "ok");
-  await showDone(next, version, target === "download" ? null : writtenName);
+  await showDone(next, { downloaded: target === "download" });
   $("publishBtn").focus();
 }
 
-// « À transmettre à l'équipe » : le message à copier (rédaction, version, fichier, comment relier, code d'invitation).
-async function showDone(admin, version, name) {
-  const file = name ? name : t("admin.done.downloaded", { file: REDACTION_FILE_NAME });
+// Message pour l'équipe, en lignes numérotées : la rédaction et la version, les Options, le code d'invitation, le
+// fichier et son emplacement (redactionAdmin.teamPlace ; sans lui, « le dossier partagé de la rédaction »). null si le
+// code n'est pas connu ici (adjoint) ou rien n'est publié.
+async function teamMessage(admin) {
+  if (!admin || !(Number(admin.lastPublished) > 0)) return null;
   const sec = await secretsOf(admin);
-  if (!sec || !sec.readKey) return;
-  $("pubDoneText").textContent = t("admin.done.msg", { name: admin.newsroom.name, n: version, file, code: await inviteOf(admin, sec) });
+  if (!sec || !sec.readKey) return null;
+  const file = admin.fileName || REDACTION_FILE_NAME, place = String(admin.teamPlace || "").trim();
+  return [t("admin.done.head", { name: admin.newsroom.name, n: admin.lastPublished }), t("admin.done.step1"), t("admin.done.step2"),
+    await inviteOf(admin, sec), place ? t("admin.done.step3", { file, place }) : t("admin.done.step3Shared", { file })].join("\n");
+}
+// « À transmettre à l'équipe », après une publication : le message ; l'emplacement demandé une fois s'il manque ; un
+// fichier téléchargé se dit à l'admin seul (à déposer), jamais dans le message.
+let doneDownloaded = false;
+async function showDone(admin, { downloaded = doneDownloaded } = {}) {
+  const text = await teamMessage(admin);
+  if (!text) return;
+  doneDownloaded = downloaded;
+  $("pubDoneText").textContent = text;
+  $("pubDoneFile").hidden = !downloaded;
+  $("placeAsk").hidden = Boolean(admin.teamPlace);
   $("pubDoneMsg").textContent = "";
   $("pubDone").hidden = false;
+  renderSteps(admin); // « Copier le message » est maintenant juste au-dessus
 }
-$("pubDoneCopy").addEventListener("click", async () => {
-  const ok = await copyText($("pubDoneText").textContent, { timeout: 1000 });
-  adminSay($("pubDoneMsg"), t(ok ? "admin.done.copied" : "admin.done.copyFail"), ok ? "ok" : "err");
+// Copie le message pour l'équipe (bouton de « À transmettre à l'équipe », ou étape « Inviter l'équipe »).
+async function copyTeamMessage(msgEl) {
+  const admin = await adminGet();
+  const text = await teamMessage(admin);
+  if (!text) return;
+  const ok = await copyText(text, { timeout: 1000 });
+  adminSay(msgEl, t(ok ? "admin.done.copied" : "admin.done.copyFail"), ok ? "ok" : "err");
   if (ok) markStep("invite"); // le message contient le code d'invitation
+}
+$("pubDoneCopy").addEventListener("click", () => copyTeamMessage($("pubDoneMsg")));
+
+// Emplacement pour l'équipe (rien de secret) : demandé une fois après la première publication, modifiable dans Clé et
+// équipe ; le message suit.
+const PLACE_MAX = 200;
+async function savePlace(value, msgEl) {
+  const place = String(value || "").replace(/\s+/g, " ").trim().slice(0, PLACE_MAX);
+  const next = await adminUpdate((cur) => {
+    const out = { ...cur };
+    if (place) out.teamPlace = place; else delete out.teamPlace;
+    return out;
+  });
+  if (!next) return;
+  $("placeIn").value = next.teamPlace || "";
+  if (!$("pubDone").hidden) await showDone(next);
+  adminSay(msgEl, t("admin.place.saved"), "ok");
+}
+$("placeAsk").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (!$("placeAskIn").value.trim()) { $("placeAskIn").focus(); return; }
+  adminRun($("pubDoneMsg"), "admin.err.generic", async () => { await savePlace($("placeAskIn").value, $("pubDoneMsg")); $("pubDoneCopy").focus(); });
+});
+$("placeForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  adminRun($("placeMsg"), "admin.err.generic", () => savePlace($("placeIn").value, $("placeMsg")));
 });
 
 $("publishBtn").addEventListener("click", () => adminRun($("pubMsg"), "admin.pub.error", startPublish));
@@ -1029,7 +1101,7 @@ async function readAdminCode(text) {
 // Retrait pas encore publié (annulable) : revoking, ou, pour un retrait noté avant ce marqueur, daté d'après la
 // dernière publication.
 const revokePending = (k, admin) => Boolean(k.revokedAt) && (k.revoking === true || k.revokedAt > (Number(admin.lastPublishedAt) || 0));
-// Liste des clés de la chaîne : libellé, empreinte (à vérifier de vive voix), état ; « Retirer » (avec confirmation)
+// Liste des admins de la chaîne : nom, état ; « Retirer » (avec confirmation)
 // sauf pour sa clé, « Annuler le retrait » tant que le retrait n'est pas publié.
 async function renderAdmins(admin) {
   $("myCode").textContent = myCodeOf(admin);
@@ -1043,15 +1115,13 @@ async function renderAdmins(admin) {
     const label = k.label || "Admin";
     const name = document.createElement("strong");
     name.textContent = label;
-    const fp = document.createElement("code");
-    fp.textContent = await redactionFingerprint(k.pub);
     const state = document.createElement("span");
     state.className = "help small";
     const undoable = revokePending(k, admin);
     if (k.pub === admin.myPub) state.textContent = t("admin.admins.me");
     else if (k.revokedAt) state.textContent = undoable ? t("admin.admins.revoking") : t("admin.admins.revoked", { date: adminLongDate(k.revokedAt) });
     else if (k.pending) state.textContent = t("admin.admins.pending");
-    li.append(name, " ", fp, " ", state);
+    li.append(name, " ", state);
     const action = (cls, text, aria, run) => {
       const b = document.createElement("button");
       b.type = "button";
@@ -1063,7 +1133,7 @@ async function renderAdmins(admin) {
       return b;
     };
     if (k.pub !== admin.myPub && !k.revokedAt) {
-      const open = action("adm-revoke", t("admin.admins.revoke"), t("admin.admins.revokeAria", { label }), () => askRevoke(li, k, label, fp.textContent, open));
+      const open = action("adm-revoke", t("admin.admins.revoke"), t("admin.admins.revokeAria", { label }), () => askRevoke(li, k, label, open));
     } else if (k.pub !== admin.myPub && undoable) {
       action("adm-unrevoke", t("admin.admins.unrevoke"), t("admin.admins.unrevokeAria", { label }), () => adminRun($("adminMsg"), "admin.err.generic", () => unrevokeAdmin(k.pub)));
     }
@@ -1072,8 +1142,8 @@ async function renderAdmins(admin) {
   $("adminList").replaceChildren(...items);
 }
 
-// Confirmation d'un retrait, dans la ligne : le nom et l'empreinte de la personne.
-function askRevoke(li, k, label, fp, opener) {
+// Confirmation d'un retrait, dans la ligne : le nom de la personne.
+function askRevoke(li, k, label, opener) {
   const had = li.querySelector(".adm-confirm");
   if (had) { had.querySelector("button").focus(); return; }
   const box = document.createElement("div");
@@ -1081,7 +1151,7 @@ function askRevoke(li, k, label, fp, opener) {
   box.setAttribute("role", "group");
   const text = document.createElement("p");
   text.className = "adm-confirm-text";
-  text.textContent = t("admin.admins.revokeAsk", { label, fp });
+  text.textContent = t("admin.admins.revokeAsk", { label });
   const acts = document.createElement("div");
   acts.className = "adm-acts";
   const go = document.createElement("button");
@@ -1103,7 +1173,15 @@ function askRevoke(li, k, label, fp, opener) {
   go.focus();
 }
 
-// Clé ajoutée : en attente, endossée par la clé de ce poste à la publication suivante (publishKeys).
+// « Ajouter un admin… » : le champ du code s'ouvre sous la liste.
+function closeAddAdmin() { $("addAdminForm").reset(); $("addAdminForm").hidden = true; $("addAdminOpen").setAttribute("aria-expanded", "false"); }
+$("addAdminOpen").addEventListener("click", () => {
+  if (!$("addAdminForm").hidden) { closeAddAdmin(); return; }
+  $("addAdminForm").hidden = false; $("addAdminOpen").setAttribute("aria-expanded", "true"); $("addAdminCode").focus();
+});
+$("addAdminCancel").addEventListener("click", () => { closeAddAdmin(); $("adminMsg").textContent = ""; $("addAdminOpen").focus(); });
+$("addAdminForm").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); $("addAdminCancel").click(); } });
+// Clé ajoutée : en attente, endossée par la clé de cet ordinateur à la publication suivante (publishKeys).
 $("addAdminForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const msg = $("adminMsg");
@@ -1119,9 +1197,10 @@ $("addAdminForm").addEventListener("submit", (e) => {
     const next = await adminUpdate((cur) => (cur.keys.some((k) => k.pub === code.pub) ? null
       : { ...cur, keys: [...cur.keys, { pub: code.pub, label: code.label, addedAt: Date.now(), pending: true }] }));
     if (!next) return;
-    $("addAdminCode").value = "";
+    closeAddAdmin();
     await renderAdmins(next);
-    adminSay(msg, t("admin.admins.added", { label: code.label, fp: await redactionFingerprint(code.pub) }), "ok");
+    adminSay(msg, t("admin.admins.added", { label: code.label }), "ok");
+    $("addAdminOpen").focus();
   });
 });
 
@@ -1161,7 +1240,7 @@ async function unrevokeAdmin(pub) {
 
 $("copyMyCode").addEventListener("click", async () => {
   const ok = await copyText($("myCode").textContent, { timeout: 1000 });
-  adminSay($("adminMsg"), t(ok ? "admin.admins.copied" : "admin.admins.copyFail"), ok ? "ok" : "err");
+  adminSay($("myCodeMsg"), t(ok ? "admin.admins.copied" : "admin.admins.copyFail"), ok ? "ok" : "err");
 });
 
 // Publication : les clés en attente sont endossées (redactionEndorse) par la clé de ce poste, en gardant un retrait ;
@@ -1371,6 +1450,33 @@ $("codeForm").addEventListener("submit", (e) => {
     askPass(t("admin.book.codePass"), async (pass) => addEntries(await openedPeople(r.env, pass), "code"));
   });
 });
+
+// « Importer… » : un petit menu (fichiers, depuis mon carnet, tout mon carnet). Flèches haut et bas, Échap le ferme
+// (le focus revient au bouton), un clic ailleurs aussi ; un choix le ferme avant de s'ouvrir.
+const importItems = () => [...$("importMenu").querySelectorAll("button")];
+function closeImportMenu(focus = false) {
+  if ($("importMenu").hidden) return;
+  $("importMenu").hidden = true;
+  $("importBtn").setAttribute("aria-expanded", "false");
+  if (focus) $("importBtn").focus();
+}
+$("importBtn").addEventListener("click", () => {
+  if (!$("importMenu").hidden) { closeImportMenu(); return; }
+  $("importMenu").hidden = false;
+  $("importBtn").setAttribute("aria-expanded", "true");
+  importItems()[0].focus();
+});
+$("importMenu").addEventListener("click", (e) => { if (e.target.closest("button")) closeImportMenu(); });
+$("importMenu").addEventListener("keydown", (e) => {
+  const items = importItems(), i = items.indexOf(document.activeElement);
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeImportMenu(true); return; }
+  if (e.key === "Tab") { closeImportMenu(); return; }
+  const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: items.length - 1 }[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  items[(to + items.length) % items.length].focus();
+});
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".adm-menu-wrap")) closeImportMenu(); });
 
 // Fichiers : .vcf (contactsFromVcards, carnet-read.js) et exports de carnet (phrase du fichier, un fichier à la fois).
 $("fileBtn").addEventListener("click", () => $("fileIn").click());
@@ -1679,7 +1785,10 @@ function bookRow(p) {
   const box = document.createElement("input");
   box.type = "checkbox";
   box.className = "row-sel";
-  sel.append(box);
+  const hit = document.createElement("label"); // cible de 24 px autour de la case
+  hit.className = "adm-hit";
+  hit.append(box);
+  sel.append(hit);
   tr.append(sel);
   for (const f of COLS) {
     const td = document.createElement("td");
@@ -1742,7 +1851,10 @@ function renderBook() {
 const entryRows = () => [...$("bookTable").tBodies[0].rows].filter((tr) => tr.dataset.rid);
 function showCount(shown) {
   const n = book ? book.people.length : 0;
-  $("bookCount").textContent = shown !== null ? t("admin.book.countFiltered", { shown, n }) : tn("admin.config.count.carnet", n, { n });
+  $("bookCount").textContent = !n ? "" : shown !== null ? t("admin.book.countFiltered", { shown, n }) : tn("admin.config.count.carnet", n, { n });
+  $("bookCount").hidden = !n;
+  $("bookNone").hidden = Boolean(n); // carnet vide : quoi faire, au lieu de « 0 fiche »
+  syncDelete();
 }
 function applyFilter() {
   const q = bare($("bookFilter").value.trim());
@@ -1753,7 +1865,11 @@ function applyFilter() {
   }
   showCount(q ? shown : null);
   $("bookSelAll").checked = false;
+  syncDelete();
 }
+// « Supprimer la sélection » n'apparaît qu'avec au moins une fiche cochée.
+function syncDelete() { $("bookDelete").hidden = !$("bookTable").tBodies[0].querySelector(".row-sel:checked"); }
+$("bookTable").tBodies[0].addEventListener("change", (e) => { if (e.target.classList && e.target.classList.contains("row-sel")) syncDelete(); });
 $("bookFilter").addEventListener("input", applyFilter);
 $("bookTable").tHead.addEventListener("click", (e) => {
   const b = e.target.closest("button[data-sort]");
@@ -1763,6 +1879,7 @@ $("bookTable").tHead.addEventListener("click", (e) => {
 });
 $("bookSelAll").addEventListener("change", () => {
   for (const tr of entryRows()) if (!tr.hidden) tr.querySelector(".row-sel").checked = $("bookSelAll").checked;
+  syncDelete();
 });
 
 // Lieu du champ d'ajout : seulement une proposition de la recherche de lieux (pays entier ou ville, avec son point),
@@ -2007,7 +2124,7 @@ async function startTake(text) {
   const msg = $("takeMsg");
   closeTake();
   closePublish();
-  showRub("cle"); // la reprise montre l'empreinte de la clé qui signe : rubrique Clé et équipe
+  showRub("publication"); // la récupération se fait sous la ligne d'édition
   msg.textContent = "";
   const admin = await adminGet();
   if (!admin) return;
@@ -2031,13 +2148,15 @@ async function startTake(text) {
   // Première reprise (aucune clé connue ici) : le code d'invitation est exigé, et le fichier n'est repris que s'il
   // vient de la clé du code ou d'un admin endossé en dessous (redactionVerify épinglé, à la confirmation).
   takeFile = { payload: p, keys: res.keys, file: read.file, firstTake: !known };
-  // Seule garantie de la reprise : l'empreinte de la clé qui signe, que l'admin compare à celle qu'il connaît (le nom,
-  // le libellé et la version viennent du fichier lui-même). Elle seule en gras.
-  const [before, after = ""] = t("admin.take.info", { name: p.newsroom.name, n: p.version, label: info.label, date: adminLongDate(p.publishedAt), fp: "\u0000" }).split("\u0000");
-  const fp = document.createElement("strong");
-  fp.className = "adm-take-fp";
-  fp.textContent = res.fingerprint;
-  $("takeInfo").replaceChildren(before, fp, after);
+  // Le nom, le libellé et la version viennent du fichier lui-même. Première récupération seulement : l'empreinte de la
+  // clé qui signe, à comparer à celle d'un admin connu (la confiance vient aussi du code d'invitation exigé).
+  const line = t("admin.take.info", { name: p.newsroom.name, n: p.version, label: info.label, date: adminLongDate(p.publishedAt) });
+  if (takeFile.firstTake) {
+    const fp = document.createElement("strong");
+    fp.className = "adm-take-fp";
+    fp.textContent = res.fingerprint;
+    $("takeInfo").replaceChildren(line + " ", t("admin.key.fp") + " ", fp);
+  } else $("takeInfo").replaceChildren(line);
   const config = redactionObj(p.config);
   const contains = Array.isArray(config.contains) ? config.contains : [];
   const parts = EXPORT_PARTS.filter((part) => contains.includes(part) || (part === "agencies" && Array.isArray(config.agencies)));
@@ -2070,17 +2189,17 @@ async function openWithMine(env, sec) {
   }
   return null;
 }
+$("takeBtn").addEventListener("click", () => { showRub("publication"); pickTake(); });
 const pickTake = () => adminRun($("takeMsg"), "admin.err.generic", async () => {
   $("takeMsg").textContent = "";
   const text = await RedactionFile.pickText();
   if (text !== null) await startTake(text);
 });
-$("takeBtn").addEventListener("click", pickTake);
 $("joinTake").addEventListener("click", pickTake);
 $("takeCancel").addEventListener("click", () => {
   closeTake();
   $("takeMsg").textContent = "";
-  $("takeBtn").focus();
+  (adminGet().then((a) => (a && a.joining ? $("joinTake") : $("publishBtn")).focus()).catch(() => {}));
 });
 
 // Chaîne reprise : celle du fichier, plus ce que ce poste n'a pas encore publié (clés ajoutées en attente, retraits),
@@ -2292,6 +2411,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 (async () => {
+  watchHeldErrors(); // une erreur reste jusqu'à la prochaine action
   await loadLang();
   applyI18n();
   document.title = t("admin.title");

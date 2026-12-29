@@ -269,12 +269,12 @@
   <!-- Carnet de la rédaction : code d'invitation (pas de clé de lecture ici, ou code changé par l'admin) -->
   <dialog id="redCodeDialog" class="pix-box" aria-labelledby="rkTitle" aria-describedby="rkText">
     <form id="rkForm" method="dialog" novalidate>
-      <h2 id="rkTitle" data-i18n="carnet.redaction.code">Code d'invitation de la rédaction</h2>
+      <h2 id="rkTitle" data-i18n="carnet.redaction.code">Recevoir les fiches de la rédaction</h2>
       <p id="rkText" class="help small"></p>
       <label for="rkCode" class="lbl" data-i18n="carnet.redaction.code.label">Code d'invitation</label><input id="rkCode" type="text" autocomplete="off" spellcheck="false" placeholder="TabulaPix-redaction:1:…">
       <p id="rkMsg" class="status err" role="alert"></p>
       <div class="acts">
-        <button id="rkGo" type="submit" class="primary pix-go" data-i18n="carnet.redaction.code.go">Appliquer</button>
+        <button id="rkGo" type="submit" class="primary pix-go" data-i18n="carnet.redaction.code.go">Valider</button>
         <button id="rkLater" type="button" class="secondary" data-i18n="carnet.redaction.later">Plus tard</button>
       </div>
     </form>
@@ -298,12 +298,13 @@
       <tbody id="rcBody"></tbody>
     </table>
     <p id="rcSame" class="help small" data-i18n="carnet.redaction.compare.same" hidden>Les informations sont les mêmes.</p>
-    <p id="rcTakeNote" class="help small" data-i18n="carnet.redaction.compare.takeNote">« Reprendre celle de la rédaction » retire votre fiche de ce carnet, même une fiche que vous aviez avant de la lier.</p>
+    <p id="rcKeepNote" class="help small" data-i18n="carnet.redaction.compare.keepNote">Garder la mienne masque cette mise à jour.</p>
+    <!-- Fiche à soi liée : la prendre supprime la fiche d'ici, notes comprises (dit avant le choix) -->
+    <p id="rcLinkedNote" class="help small" data-i18n="carnet.redaction.compare.linkedNote" hidden>Prendre celle de la rédaction supprime votre fiche et ses notes.</p>
     <p id="rcMsg" class="status err" role="alert"></p>
     <div class="acts">
       <button id="rcKeep" type="button" class="primary pix-go" data-i18n="carnet.redaction.keep">Garder la mienne</button>
       <button id="rcTake" type="button" class="secondary" data-i18n="carnet.redaction.take">Reprendre celle de la rédaction</button>
-      <button id="rcClose" type="button" class="secondary" data-i18n="carnet.f.cancel">Annuler</button>
     </div>
   </dialog>
 

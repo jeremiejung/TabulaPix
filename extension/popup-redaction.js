@@ -40,6 +40,7 @@ let redactionChecked = null; // résultat de la lecture à l'ouverture : { statu
 // Import ordinaire d'un fichier de rédaction, case décochée : l'encart est montré le temps de coller le code, sans
 // rien enregistrer ; la case n'est cochée (redactionEnabled) qu'une fois le poste relié.
 let redactionTempOn = false;
+watchHeldErrors(); // une erreur de l'encart reste jusqu'à la prochaine action
 // Empreinte de la clé qui a signé chaque payload vérifié (revérifiée contre les révocations au moment d'appliquer).
 const redactionSigners = new WeakMap();
 
@@ -71,11 +72,13 @@ const redactionUsesPicker = (trust) => (trust ? trust.mode === "linked" : Redact
 async function renderRedaction() {
   const d = await chrome.storage.local.get([REDACTION_ON_KEY, REDACTION_TRUST_KEY, REDACTION_ADMIN_KEY]);
   const on = d[REDACTION_ON_KEY] === true || redactionTempOn, trust = d[REDACTION_TRUST_KEY] || null;
-  // Une clé créée ici : « Administrer la rédaction », en bouton ; avant, le lien du premier départ.
+  // Une clé créée ici : « Administrer la rédaction », en bouton ; avant, le lien du premier départ, sauf sur un
+  // ordinateur déjà relié (iconographe : le menu de l'icône garde l'entrée).
   const admin = document.getElementById("redactionAdminOpen");
   admin.dataset.i18n = d[REDACTION_ADMIN_KEY] ? "opt.redaction.manage" : "opt.redaction.admin";
   admin.textContent = t(admin.dataset.i18n);
   admin.className = d[REDACTION_ADMIN_KEY] ? "secondary" : "link inline";
+  admin.closest(".redaction-admin").hidden = !d[REDACTION_ADMIN_KEY] && Boolean(trust);
   redactionOn.checked = on;
   document.getElementById("redactionOnHelp").hidden = on; // à quoi elle sert : tant qu'elle n'est pas cochée
   redactionBox.hidden = !on;
@@ -84,7 +87,10 @@ async function renderRedaction() {
   const link = document.getElementById("redactionLink"), state = document.getElementById("redactionState");
   // Pas encore relié : les deux étapes (code, puis fichier). Relié par le sélecteur : « Vérifier maintenant ».
   // Importé : « Importer la configuration de la rédaction… » reste, avec le rappel.
-  redactionSteps.hidden = Boolean(trust);
+  // Ordinateur d'admin (clé créée ici) pas relié : pas d'étapes pour se relier à sa propre rédaction, seulement
+  // « Administrer la rédaction » (sauf un fichier de rédaction qui attend son code, venu de l'import ordinaire).
+  const ownAdmin = Boolean(d[REDACTION_ADMIN_KEY]) && !redactionHeld && !redactionTempOn;
+  redactionSteps.hidden = Boolean(trust) || ownAdmin;
   if (trust) redactionResetSteps();
   document.getElementById("redactionPick").textContent = t(picker ? "opt.redaction.pick" : "opt.redaction.pickImport");
   document.getElementById("redactionStepsCancel").hidden = Boolean(trust) || (!redactionHeld && !redactionTempOn);
@@ -101,7 +107,8 @@ async function renderRedaction() {
   }
 }
 
-function redactionSay(text, kind) { flash(text, redactionMsg, kind); }
+// Une erreur reste jusqu'à la prochaine action (holdError, shared.js) ; le reste se replie.
+function redactionSay(text, kind) { if (kind === "err") holdError(redactionMsg, text); else flash(text, redactionMsg, kind); }
 const redactionRefused = (reason) => t("opt.redaction.refused." + reason);
 
 // Étapes vidées : code, fichier en attente (son descripteur oublié s'il venait du sélecteur), messages.
@@ -110,9 +117,19 @@ function redactionResetSteps() {
   redactionHeld = null;
   redactionInvite = null;
   redactionCode.value = "";
-  for (const id of ["redactionCodeState", "redactionFileState"]) { const el = document.getElementById(id); el.textContent = ""; el.className = "status"; }
+  for (const id of ["redactionCodeState", "redactionFileState"]) { const el = document.getElementById(id); el.textContent = ""; el.className = "status"; delete el.dataset.held; }
 }
-const redactionStepSay = (id, text, kind) => { const el = document.getElementById(id); el.className = "status" + (kind ? " " + kind : ""); el.textContent = text; };
+const redactionStepSay = (id, text, kind) => {
+  const el = document.getElementById(id);
+  if (kind === "err") { holdError(el, text); return; }
+  delete el.dataset.held;
+  el.className = "status" + (kind ? " " + kind : "");
+  el.textContent = text;
+};
+// Code reconnu, mais un fichier vient d'être refusé avec lui : le nom de la rédaction reste, sans ✓ ni vert.
+function redactionCodeNeutral() {
+  if (redactionInvite) redactionStepSay("redactionCodeState", t("opt.redaction.code.seen", { name: redactionInvite.newsroom.name || redactionInvite.newsroom.id }));
+}
 
 // Texte d'un fichier → vérifié avec la confiance du poste (null : première liaison). Rend le résultat de redactionVerify.
 async function redactionCheckText(text, trust) {
@@ -131,6 +148,7 @@ async function redactionLinkWith(invite, held) {
   const read = redactionRead(held.text || "");
   const res = read.ok ? await redactionVerify(read.file, { newsroomId: invite.newsroom.id, keys: [], revoked: [], lastVersion: 0, pinFp: invite.fp }) : read;
   if (!res.ok) {
+    redactionCodeNeutral();
     if (res.reason === "unknown-key" || res.reason === "newsroom") {
       redactionSay(redactionRefused("mismatch"), "err");
       document.getElementById("redactionStepsCancel").hidden = false; // le fichier attend un autre code, ou Annuler
@@ -276,10 +294,10 @@ redactionOn.addEventListener("change", async () => {
   await chrome.storage.local.set({ [REDACTION_ON_KEY]: on });
   redactionMsg.textContent = "";
   await renderRedaction();
-  // Décochée : le dire (masqué, liaison gardée) sous la case, à la place de « ✓ Enregistré ».
-  const keep = document.getElementById("redactionKeep"), saved = document.getElementById("redactionSaved");
-  if (on) { keep.textContent = ""; showSaved(saved); }
-  else { saved.textContent = ""; flash(t("opt.redaction.keep"), keep, "ok"); }
+  // Décochée : le dire (masqué, liaison gardée) sous la case ; cochée, l'encart qui s'ouvre suffit (pas de « Enregistré »).
+  const keep = document.getElementById("redactionKeep");
+  if (on) keep.textContent = "";
+  else flash(t("opt.redaction.keep"), keep, "ok");
 });
 
 // Choisir le fichier (étape 2, ou « Importer la configuration de la rédaction… » d'un poste relié sans sélecteur).
@@ -505,11 +523,17 @@ function redactionSyncConflicts() {
 // Les erreurs remontent à l'appelant (redactionRun ou le bandeau), qui les note et les dit.
 async function redactionOpenApply(payload, { first } = {}) {
   const trust = (await chrome.storage.local.get(REDACTION_TRUST_KEY))[REDACTION_TRUST_KEY] || {};
-  const parts = redactionPartsOf(payload, trust);
+  const all = redactionPartsOf(payload, trust);
+  const base = !first && trust.lastVersion ? redactionObj((await chrome.storage.local.get(REDACTION_BASE_KEY))[REDACTION_BASE_KEY]) : {};
+  // Une partie sans changement depuis sa dernière version appliquée n'a pas de case : une ligne la nomme.
+  const countOf = (part) => redactionCountText(part, base[part], redactionNextOf(payload, part));
+  const parts = all.filter((part) => countOf(part) !== t("redaction.apply.none"));
+  const same = all.filter((part) => !parts.includes(part));
   const { conflicts, refused } = await redactionCompute(payload, { parts });
   if (refused) { redactionCloseApply(); redactionSay(redactionRefused(refused), "err"); return; }
-  const base = !first && trust.lastVersion ? redactionObj((await chrome.storage.local.get(REDACTION_BASE_KEY))[REDACTION_BASE_KEY]) : {};
-  redactionApplying = { payload };
+  // Parties sans changement : sans case, mais appliquées en silence (leur base suit, rien ne change ici), sauf les
+  // Réglages, personnels par nature (jamais appliqués sans une case cochée).
+  redactionApplying = { payload, quiet: same.filter((part) => part !== "settings") };
   document.getElementById("redactionApplyTitle").textContent = t(first ? "redaction.apply.firstTitle" : "redaction.apply.title", { n: payload.version });
   document.getElementById("redactionApplyParts").replaceChildren(...parts.map((part) => {
     const box = document.createElement("input");
@@ -517,8 +541,11 @@ async function redactionOpenApply(payload, { first } = {}) {
     box.value = part;
     box.checked = part !== "settings"; // réglages personnels par nature : décochés par défaut
     box.addEventListener("change", redactionSyncConflicts);
-    return redactionRow(box, t("redaction.apply.part." + part), redactionCountText(part, base[part], redactionNextOf(payload, part)));
+    return redactionRow(box, t("redaction.apply.part." + part), countOf(part));
   }));
+  const sameLine = document.getElementById("redactionApplySame");
+  sameLine.textContent = same.length ? t("redaction.apply.unchanged", { parts: same.map((part) => t("redaction.apply.part." + part)).join(", ") }) : "";
+  sameLine.hidden = !same.length;
   const nameOf = (c) => {
     const item = c.local || c.theirs || {};
     return String(item.name || (c.part === "agencies" && (AGENCIES.find((a) => a.id === c.id) || {}).name) || c.id);
@@ -544,8 +571,8 @@ function redactionCloseApply() {
 
 document.getElementById("redactionApplyOk").addEventListener("click", () => redactionRun(async () => {
   if (!redactionApplying) return;
-  const { payload } = redactionApplying;
-  const parts = [...document.querySelectorAll("#redactionApplyParts input:checked")].map((b) => b.value);
+  const { payload, quiet } = redactionApplying;
+  const parts = [...document.querySelectorAll("#redactionApplyParts input:checked")].map((b) => b.value).concat(quiet);
   const take = {};
   for (const b of document.querySelectorAll("#redactionApplyConflictList input:checked:not(:disabled)")) {
     (take[b.dataset.part] = take[b.dataset.part] || new Set()).add(b.dataset.id);
