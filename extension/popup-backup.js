@@ -663,12 +663,15 @@ $id("shareCodeInput").addEventListener("input", () => checkShareCode($id("shareC
 const carnetStep = $id("importCarnetStep");
 const replacesCarnet = () => Boolean(importChoice && importChoice.carnet === "replace" && pendingImport && pendingImport.carnet
   && importCurrent[CARNET_KEY] && importCurrent[CARNET_KEY].data !== pendingImport.carnet.envelope.data);
-function showCarnetStep(on) {
+async function showCarnetStep(on) {
+  // Seconde étape : décrite par son texte et l'avertissement du poste d'admin ; sinon par le texte de la boîte.
+  // Poste d'admin : la clé de rédaction part avec ; dit avant que l'étape paraisse (boîte fermée entre-temps : rien).
+  if (on) { await showRedactionLoss($id("importRedactionLoss")).catch(() => {}); if (!pendingImport) return; }
+  importConfirm.setAttribute("aria-describedby", on ? "importCarnetStepText importRedactionLoss" : "importConfirmText");
   importConfirm.classList.toggle("carnet-step", on);
   carnetStep.hidden = !on;
   if (!on) { if (pendingImport) renderImportChoice(); return; }
   $id("importTitleText").textContent = t("backup.carnetStep.title");
-  showRedactionLoss($id("importRedactionLoss"));
   importConfirm.setAttribute("role", "alertdialog");
   $id("importCarnetBack").focus(); // le choix sans risque d'abord
 }

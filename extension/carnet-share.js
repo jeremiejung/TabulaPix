@@ -301,6 +301,7 @@ const namesText = (list) => nameList(list.map(fullName));
 
 function renderPreview(pv) {
   const fromCode = Boolean(share && share.code);
+  $("imAdd").disabled = false; $("imReplace").disabled = false; // aperçu à jour : les choix reviennent
   $("imReplace").hidden = fromCode;
   $("imAddHelp").textContent = t(fromCode ? "carnet.code.addHelp" : "carnet.share.addHelp");
   const ul = $("imSummary");
@@ -381,6 +382,7 @@ async function refreshImportPreview() {
   if (!share || !$("importDialog").open || !(share.pv || share.seq)) return; // encore à la phrase : calculé ensuite
   const s = share, seq = s.seq = (s.seq || 0) + 1;
   s.pv = null;
+  for (const id of ["imAdd", "imReplace", "imReplaceGo"]) $(id).disabled = true; // rendus par renderPreview (et renderReplace)
   showStep("preview");
   $("imSummary").textContent = "";
   let pv;
@@ -418,6 +420,7 @@ function renderReplace(pv) {
 }
 
 function askReplace() {
+  if (!share || !share.pv) return; // aperçu en cours de recalcul
   renderReplace(share.pv);
   showStep("confirm");
   $("imBack").focus(); // le choix sans risque d'abord

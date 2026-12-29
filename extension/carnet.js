@@ -2162,12 +2162,14 @@ function wireRedaction() {
 
 // Depuis le carnet ouvert (avec « Exporter d'abord ») ou depuis le verrou (phrase oubliée).
 // Seule la clé du carnet est retirée : réglages et agences ne changent pas.
-function askErase() {
+async function askErase() {
   const open = isOpen && Carnet.isUnlocked();
   $("erHint").textContent = open ? "" : t("carnet.erase.lockHint"); // ouvert : « Exporter d'abord » est là
   $("eraseExport").hidden = !open;
   $("erMsg").textContent = "";
-  showRedactionLoss($("erLoss")); // poste d'admin : la clé de rédaction part avec
+  // Poste d'admin : la clé de rédaction part avec ; dit avant l'ouverture (aria-describedby la lit avec le dialogue).
+  await showRedactionLoss($("erLoss")).catch(() => {});
+  if ($("eraseDialog").open) return; // deuxième clic pendant la lecture
   armEraseWord($("erWordLabel"), $("erWord"), $("eraseGo")); // « EFFACER » à taper : le bouton reste grisé avant
   $("eraseDialog").showModal();
   $("eraseCancel").focus(); // le choix sans risque d'abord

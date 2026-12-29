@@ -217,7 +217,7 @@
     <div id="carnetPermNote" class="perm-note" hidden><p id="carnetPermText" class="help" data-i18n="carnet.opt.permNote">Carte non autorisée. La liste et les distances marchent sans elle.</p> <button type="button" id="carnetPermAsk" class="secondary" aria-describedby="carnetPermText" data-i18n="carnet.opt.permAsk">Autoriser la carte</button></div>
     <p id="carnetPrivacy" class="help small" data-i18n="carnet.opt.privacy" hidden>OpenStreetMap voit la région affichée, jamais vos fiches.</p>
     <p class="carnet-erase-line"><button type="button" id="carnetErase" class="link inline erase-link" data-i18n="carnet.erase" hidden>Effacer le carnet</button></p>
-    <div id="carnetEraseConfirm" class="replace-box" role="alertdialog" aria-labelledby="carnetEraseTitle" aria-describedby="carnetEraseText" hidden>
+    <div id="carnetEraseConfirm" class="replace-box" role="alertdialog" aria-labelledby="carnetEraseTitle" aria-describedby="carnetEraseText carnetEraseLoss" hidden>
       <p id="carnetEraseTitle" class="replace-title"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.5l6 11H2z"/><path d="M8 6.5v3.2M8 11.6v.1"/></svg><span data-i18n="carnet.erase.title">Effacer le carnet de photographes ?</span></p>
       <p id="carnetEraseText"><span data-i18n="carnet.erase.text">L'effacement est définitif : les fiches ne pourront pas être récupérées, même avec la phrase secrète. Gardez d'abord une copie (fichier chiffré).</span></p>
       <div id="carnetEraseLoss" class="redaction-loss" hidden></div>
@@ -378,7 +378,7 @@
 
     <!-- Configuration d'usine : un lien rouge éteint tout en bas, comme « Effacer le carnet » -->
     <p class="factory-line"><button type="button" id="factoryBtn" class="link inline erase-link" data-i18n="factory.button">Rétablir la configuration d'usine…</button></p>
-    <div id="factoryConfirm" class="replace-box" role="alertdialog" aria-labelledby="factoryConfirmTitle" aria-describedby="factoryConfirmLead" hidden>
+    <div id="factoryConfirm" class="replace-box" role="alertdialog" aria-labelledby="factoryConfirmTitle" aria-describedby="factoryConfirmLead factoryLoss" hidden>
       <p id="factoryConfirmTitle" class="replace-title"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.5l6 11H2z"/><path d="M8 6.5v3.2M8 11.6v.1"/></svg><span data-i18n="factory.confirm.title">Tout effacer et revenir à la configuration d'usine ?</span></p>
       <p id="factoryConfirmLead" data-i18n="factory.confirm.lead">Seront effacés, sans retour possible :</p>
       <ul id="factoryList" class="factory-list"></ul>

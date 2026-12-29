@@ -22,15 +22,18 @@ const THREE = 'Votre clé de rédaction sera aussi effacée, ainsi que 3 fiches 
   const setAdmin = (a) => sw.evaluate((a) => (a ? chrome.storage.local.set({ redactionAdmin: a }) : chrome.storage.local.remove('redactionAdmin')), a);
   const menu = (mid) => sw.evaluate((m) => chrome.contextMenus.update(m, {}).then(() => true, () => false), mid);
   const until = async (fn, want) => { for (let i = 0; i < 80; i++) { if (await fn() === want) return true; await new Promise((r) => setTimeout(r, 50)); } return false; };
-  // Texte et bouton de l'avertissement dans la boîte `box`.
-  const loss = async (p, box) => {
-    await p.waitForTimeout(300);
-    return p.evaluate((s) => {
+  // Texte et bouton de l'avertissement dans la boîte `box`, lus dès que la boîte paraît (l'avertissement est déjà là) ;
+  // described : la boîte `dlg` le cite dans aria-describedby (lu avec elle).
+  const loss = async (p, box, dlg = box) => {
+    await p.waitForSelector(box, { state: 'visible' });
+    return p.evaluate(([s, d]) => {
       const el = document.querySelector(s + ' .redaction-loss');
-      return { seen: Boolean(el && el.checkVisibility()), text: el ? el.querySelector('p')?.textContent || '' : '', button: el ? el.querySelector('button')?.textContent || '' : '' };
-    }, box);
+      const by = (document.querySelector(d).getAttribute('aria-describedby') || '').split(/\s+/);
+      return { seen: Boolean(el && el.checkVisibility()), text: el ? el.querySelector('p')?.textContent || '' : '', button: el ? el.querySelector('button')?.textContent || '' : '',
+        described: Boolean(el && el.id && by.includes(el.id)) };
+    }, [box, dlg]);
   };
-  const warned = (l, text) => l.seen && l.text === text && l.button === "Sauvegarder la clé d'abord";
+  const warned = (l, text) => l.seen && l.text === text && l.button === "Sauvegarder la clé d'abord" && l.described;
 
   // --- Les quatre confirmations, sans puis avec redactionAdmin ---
   const pop = await open('popup.html');
@@ -47,7 +50,7 @@ const THREE = 'Votre clé de rédaction sera aussi effacée, ainsi que 3 fiches 
     await pop.click('input[name="importMode"][value="replace"]');
     await pop.check('#importCarnetPart');
     await pop.click('#importOk');
-    const l = await loss(pop, '#importCarnetStep');
+    const l = await loss(pop, '#importCarnetStep', '#importConfirm');
     l.step = await pop.isVisible('#importCarnetStep');
     await pop.click('#importCarnetBack'); await pop.click('#importCancel');
     return l;

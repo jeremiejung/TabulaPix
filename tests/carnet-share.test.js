@@ -277,6 +277,17 @@ const T = { timeout: 15000 };
   check('aperçu : déjà présentes : 1', /déjà présentes : 1/.test(pvText), pvText);
   check('aperçu : « Ajouter » est le bouton par défaut', (await p.evaluate(() => document.activeElement.id)) === 'imAdd' && /primary/.test(await p.getAttribute('#imAdd', 'class')));
   check('aperçu : rien n’a changé', (await stored()) === beforeUi);
+  // Carnet changé dans un autre onglet : pendant le recalcul de l'aperçu, ni « Ajouter » ni « Remplacer ».
+  const recalc = await p.evaluate(() => {
+    const el = (id) => document.getElementById(id);
+    const run = refreshImportPreview();
+    const st = { add: el('imAdd').disabled, rep: el('imReplace').disabled };
+    askReplace(); // un clic sur « Remplacer » pendant le recalcul : rien
+    st.confirm = !el('imConfirm').hidden;
+    return run.then(() => ({ ...st, after: !el('imAdd').disabled && !el('imReplace').disabled && !el('imPreview').hidden }));
+  });
+  check('aperçu recalculé : « Ajouter » et « Remplacer » désactivés pendant le calcul, « Remplacer » sans effet, rendus ensuite',
+    recalc.add && recalc.rep && !recalc.confirm && recalc.after, JSON.stringify(recalc));
   await p.click('#imCancel');
   await p.waitForSelector('#importDialog', { state: 'hidden', ...T });
   check('Annuler : fermé, carnet inchangé', (await stored()) === beforeUi);

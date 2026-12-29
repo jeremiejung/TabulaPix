@@ -574,10 +574,11 @@ function closeCarnetErase(focus = true) {
   carnetErase.hidden = false;
   if (focus) carnetErase.focus();
 }
-carnetErase.addEventListener("click", () => {
+carnetErase.addEventListener("click", async () => {
   carnetErase.hidden = true;
   armEraseWord(document.getElementById("carnetEraseWordLabel"), document.getElementById("carnetEraseWord"), document.getElementById("carnetEraseOk"));
-  showRedactionLoss(document.getElementById("carnetEraseLoss")); // poste d'admin : la clé de rédaction part avec
+  // Poste d'admin : la clé de rédaction part avec ; dit avant que la boîte paraisse (lue avec elle).
+  await showRedactionLoss(document.getElementById("carnetEraseLoss")).catch(() => {});
   carnetEraseBox.hidden = false;
   carnetEraseBox.scrollIntoView({ block: "nearest" });
   document.getElementById("carnetEraseCancel").focus(); // le choix sans risque d'abord

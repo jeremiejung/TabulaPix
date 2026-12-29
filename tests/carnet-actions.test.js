@@ -118,13 +118,13 @@ const T = { timeout: 15000 };
   check('bouton d’annulation du carnet : bord gris à 45 %, pas l’encre', undo.got === undo.want && undo.got !== undo.ink, JSON.stringify(undo));
 
   // Effacer et Remplacer : même largeur, même forme (une ligne en grand, empilés en petit), même ordre.
-  const shapes = () => p.evaluate(() => {
+  const shapes = () => p.evaluate(async () => {
     const look = (sel) => { const bs = [...document.querySelectorAll(sel)].filter((b) => b.offsetParent); const r = bs.map((b) => b.getBoundingClientRect()); return { n: bs.length, row: new Set(r.map((x) => Math.round(x.top))).size === 1, stacked: new Set(r.map((x) => Math.round(x.left))).size === 1 && r.every((x) => Math.abs(x.width - r[0].width) < 1), kinds: bs.map((b) => b.className.split(' ')[0]).join() }; };
     document.getElementById('importDialog').showModal(); renderReplace({ lost: [], reverted: [people[0]], brought: 7, total: 9 }); showStep('confirm');
     const rep = look('#imConfirm .acts button'), wr = document.getElementById('importDialog').getBoundingClientRect().width;
     const backText = document.getElementById('imBack').textContent;
     document.getElementById('importDialog').close();
-    askErase();
+    await askErase(); // l'avertissement du poste d'admin est lu avant l'ouverture
     const er = look('#erForm .acts button'), we = document.getElementById('eraseDialog').getBoundingClientRect().width;
     document.getElementById('eraseDialog').close();
     return { rep, er, wr, we, backText };
