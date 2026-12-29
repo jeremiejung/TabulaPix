@@ -99,6 +99,24 @@ const CHANGED = /modifié dans un autre onglet/;
     && /modifiée dans un autre onglet/.test(await B.textContent('#bookMsg')), await B.textContent('#bookMsg'));
   check('fiche modifiée ailleurs : les notes de A restent', (await A.evaluate(() => Carnet.list().find((x) => x.lastName === 'Initiale').notes)) === 'notes de A');
 
+  // Aperçu puis confirmation d'un « Remplacer » ouverts dans B, A ajoute une fiche : aperçu recalculé, la fiche annoncée.
+  const file = await B.evaluate((fp) => Carnet.exportSealed(fp), PASS2);
+  await B.setInputFiles('#importFile', { name: 'carnet.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) });
+  await B.waitForSelector('#importDialog[open]', T);
+  await B.fill('#imPass', PASS2); await B.click('#imGo');
+  await B.waitForSelector('#imPreview:not([hidden])', T);
+  await B.click('#imReplace');
+  await B.waitForSelector('#imConfirm:not([hidden])', T);
+  await A.evaluate(() => Carnet.save({ lastName: 'Nouvelle' }));
+  await B.waitForSelector('#imPreview:not([hidden]) #imSummary li', T).catch(() => {});
+  check('import : retour à l’aperçu, et dit', await B.isVisible('#imPreview') && !(await B.isVisible('#imConfirm'))
+    && /nouvel aperçu/.test(await B.textContent('#imMsg')), await B.textContent('#importDialog'));
+  await B.click('#imReplace');
+  check('import : « Remplacer » annonce la fiche ajoutée ailleurs', /Nouvelle/.test(await B.textContent('#imConfirmText')), await B.textContent('#imConfirmText'));
+  await B.click('#imBack'); await B.click('#imCancel');
+  await B.evaluate(() => Carnet.remove(Carnet.list().find((x) => x.lastName === 'Nouvelle').id));
+  await A.waitForFunction(() => !Carnet.list().some((x) => x.lastName === 'Nouvelle'), null, T);
+
   // Délai « à la fermeture de l'onglet » (aucune clé de session gardée) : relu aussi.
   await B.evaluate(() => Carnet.setLockMinutes(0));
   await A.evaluate(() => Carnet.save({ lastName: 'Zelie' }));

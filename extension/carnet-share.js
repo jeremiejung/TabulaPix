@@ -375,6 +375,30 @@ async function onPreview(e) {
   $("imAdd").focus();
 }
 
+// Le carnet a changé dans un autre onglet pendant l'aperçu ou la confirmation : l'aperçu est recalculé et remontré.
+// En attendant, pv est vide : ni « Ajouter » ni « Remplacer » ne s'appliquent à un aperçu périmé.
+async function refreshImportPreview() {
+  if (!share || !$("importDialog").open || !(share.pv || share.seq)) return; // encore à la phrase : calculé ensuite
+  const s = share, seq = s.seq = (s.seq || 0) + 1;
+  s.pv = null;
+  showStep("preview");
+  $("imSummary").textContent = "";
+  let pv;
+  try { pv = await Carnet.previewImport(s.env, s.pass); } catch (err) {
+    if (share !== s || s.seq !== seq) return;
+    if (isLockedErr(err)) return lockedOut();
+    $("importDialog").close();
+    say(shareErr(err, "import"), "err");
+    return;
+  }
+  if (share !== s || s.seq !== seq) return; // fermé, ou changé de nouveau entre-temps
+  s.pv = pv;
+  renderPreview(pv);
+  showStep("preview");
+  $("imMsg").textContent = t("carnet.share.imChanged");
+  $("imAdd").focus();
+}
+
 // « Remplacer » : ce qui sera perdu, repris ou ajouté, compté ; seules les lignes qui s'appliquent.
 function renderReplace(pv) {
   const names = (list) => nameList(list.map(fullName));

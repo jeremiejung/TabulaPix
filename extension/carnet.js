@@ -824,7 +824,8 @@ function row(p) {
   wrap.append(top);
   // Version personnelle (ou fiche liée), au-dessus des actions : la mise à jour datée de la rédaction, s'il y en a une
   // (« La rédaction a mis à jour cette fiche le 12/03 · Comparer »), puis le retour à sa fiche, toujours proposé.
-  if (p.origin) {
+  // Rien à reprendre si la fiche de la rédaction n'est pas dans ce carnet (sauvegarde importée sur un autre poste).
+  if (hasTheirs(p)) {
     const link = (label, aria, fn) => {
       const b = document.createElement("button");
       b.type = "button"; b.className = "link inline";
@@ -884,8 +885,9 @@ function row(p) {
 // marques passagères qu'une ligne neuve n'aurait pas (survol, flash). L'onglet ouvert n'y entre pas : seul un clic
 // dans la ligne le change (cardTab), et la ligne est alors déjà à jour.
 let rowCache = new Map();
+const hasTheirs = (p) => Boolean(p.origin) && Carnet.isUnlocked() && Boolean(Carnet.redactionEntry(p.origin.id));
 const rowSig = (p) => JSON.stringify(p) + "|" + [origin ? [origin.lat, origin.lon, origin.label, origin.country].join() : "",
-  selecting, selected.has(p.id), LANG, unit, JSON.stringify(redUpdates.get(p.id))].join("|");
+  selecting, selected.has(p.id), LANG, unit, JSON.stringify(redUpdates.get(p.id)), hasTheirs(p)].join("|");
 // Versions personnelles qu'une fiche de la rédaction plus récente attend : personalId → { rid, rev, revAt? } (relu à
 // chaque rendu ; revAt : date de publication de cette révision).
 let redUpdates = new Map();
@@ -1983,12 +1985,12 @@ async function linkChoice(li, pr) {
 
 // « Voir » sur une version personnelle mise à jour : les champs qui diffèrent, côte à côte ; garder la sienne ou reprendre
 // celle de la rédaction.
-let comparing = null; // { personalId, opener }
+let comparing = null; // { personalId, opener, rid, rev } : rev, la révision de la rédaction montrée
 function openCompare(personalId, opener) {
   const mine = people.find((x) => x.id === personalId);
   const theirs = mine && mine.origin && Carnet.redactionEntry(mine.origin.id);
   if (!theirs) return;
-  comparing = { personalId, opener };
+  comparing = { personalId, opener, rid: theirs.rid, rev: theirs.rev };
   $("rcWho").textContent = fullName(mine);
   const body = $("rcBody");
   body.textContent = "";
@@ -2263,15 +2265,25 @@ function lockChanged() {
   Carnet.lock(true);
   onLocked(t(draft ? "carnet.lock.changedDraft" : "carnet.lock.changed"));
 }
-// La liste relue : filtre, sélection, fiche choisie et défilement restent. La fiche en cours de modification, changée
-// ou supprimée ailleurs : le formulaire se ferme et le dit (l'enregistrer écraserait l'autre changement).
+// La liste relue : filtre, sélection, fiche choisie et défilement restent. Ce qui montrait un état périmé suit : la
+// fiche en cours de modification, changée ou supprimée ailleurs, ferme le formulaire et le dit (l'enregistrer
+// écraserait l'autre changement) ; la comparaison dont l'une des deux fiches a changé se ferme ; l'aperçu d'un import
+// est recalculé si des fiches personnelles ont changé (« Remplacer » ne retire que des fiches annoncées).
 function showReread() {
-  const before = new Map(people.map((p) => [p.id, p.modified]));
+  const sig = (p) => p.modified + "|" + (p.origin ? p.origin.id + "|" + p.origin.rev : "");
+  const sigs = (list) => new Map(list.map((p) => [p.id, sig(p)]));
+  const personal = (list) => JSON.stringify(list.filter((p) => !p.redaction).map((p) => [p.id, sig(p)]).sort());
+  const before = sigs(people), mine = personal(people);
   people = Carnet.list();
-  const now = new Map(people.map((p) => [p.id, p.modified]));
+  const now = sigs(people);
   const changed = (id) => before.get(id) !== now.get(id);
   for (const id of [...selected]) if (!now.has(id)) selected.delete(id);
-  if (comparing && changed(comparing.personalId)) $("redCompareDialog").close();
+  if (comparing && (changed(comparing.personalId) || Carnet.redactionEntry(comparing.rid)?.rev !== comparing.rev)) {
+    comparing = null;
+    $("redCompareDialog").close();
+    say(t("carnet.changed.compare"), "err");
+  }
+  if (personal(people) !== mine) refreshImportPreview();
   if (reverting && changed(reverting.personalId)) $("redRevertDialog").close();
   if ($("redLinksDialog").open) {
     const still = new Set(Carnet.redactionMatches().map((m) => m.personalId + "\n" + m.rid));

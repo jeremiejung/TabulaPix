@@ -181,6 +181,34 @@ const T = { timeout: 15000 };
   await p.waitForSelector('#redCompareDialog[open]', T);
   check('Comparer : la comparaison s’ouvre', /Notice du 12 mars/.test(await p.textContent('#redCompareDialog')));
   await p.click('#rcClose');
+  // La rédaction change la fiche dans un autre onglet pendant la comparaison : elle se ferme, la révision n'est pas vue.
+  const other = await ctx.newPage(); other.on('pageerror', (e) => errs.push(e.message));
+  await other.goto(`chrome-extension://${id}/carnet.html`);
+  await other.waitForSelector('#bookView', { state: 'visible', ...T });
+  await q.getByRole('button', { name: /^Comparer/ }).click();
+  await p.waitForSelector('#redCompareDialog[open]', T);
+  await other.evaluate(async (sess) => {
+    await Carnet.applyRedaction({ newsroomId: 'nr-test', version: 21, envelope: await redactionSealBook({ people: [
+      { id: 'R1', rev: 4, revAt: new Date(2026, 2, 12, 12).getTime(), firstName: 'Ana', lastName: 'Quillevere', notes: 'Notice du 12 mars' },
+      { id: 'R2', rev: 1, firstName: 'Bruno', lastName: 'Vasseur', phone: '+33639980011' }, { id: 'R3', rev: 1, firstName: 'Chloé', lastName: 'Bérangier', email: 'chloe.berangier@example.org', notes: 'Sport' }] }, fromB64url(sess.keyRaw)) });
+  }, SESS);
+  await p.waitForSelector('#redCompareDialog', { state: 'hidden', ...T }).catch(() => {});
+  check('comparaison : fiche de la rédaction changée ailleurs, la fenêtre se ferme et le dit', !(await p.isVisible('#redCompareDialog'))
+    && /comparez-les de nouveau/.test(await p.textContent('#bookMsg')) && (await ev(() => Carnet.redactionUpdates())).length === 1, await p.textContent('#bookMsg'));
+  await other.close();
+  // Fiche de la rédaction absente du carnet (sauvegarde complète importée ailleurs) : aucun retour proposé.
+  await ev(async () => {
+    const x = Carnet.list().find((e) => e.lastName === 'Roussel');
+    await Carnet.restore({ ...x, id: 'orphan', lastName: 'Orpheline', origin: { newsroom: 'nr-test', id: 'ABSENTE', rev: 1, kind: 'copy' } });
+  });
+  await p.reload();
+  await p.waitForSelector('#bookView', { state: 'visible', ...T });
+  await rowOf('Orpheline').waitFor(T);
+  check('fiche de la rédaction absente : pas de lien de retour', (await rowOf('Orpheline').locator('.red-revert').count()) === 0 && (await rowOf('Roussel').locator('.red-revert').count()) === 1);
+  await ev(() => Carnet.remove('orphan'));
+  await p.reload();
+  await p.waitForSelector('#bookView', { state: 'visible', ...T });
+  await q.waitFor(T);
   // Revenir puis confirmer : la fiche de la rédaction est affichée, la copie a disparu.
   await q.locator('.red-revert button').click();
   await p.waitForSelector('#redRevertDialog[open]', T);
@@ -194,16 +222,16 @@ const T = { timeout: 15000 };
   // Version arrivée pendant la modification d'une fiche : elle attend, puis s'applique à la fermeture du formulaire.
   await rowOf('Laurentin').locator('.edit').click();
   await p.waitForSelector('#personForm:not([hidden])', T);
-  await setPending({ ...v2, version: 21 });
+  await setPending({ ...v2, version: 25 });
   await p.waitForTimeout(500);
-  check('formulaire ouvert : la version attend', (await local()).redactionPendingCarnet?.version === 21);
+  check('formulaire ouvert : la version attend', (await local()).redactionPendingCarnet?.version === 25);
   await p.click('#pfCancel');
   await waitStorage(sw, 'redactionPendingCarnet', (v) => v === undefined, T);
   check('formulaire fermé : la version en attente est appliquée', true);
 
   // Verrou puis déverrouillage avec une nouvelle version : appliquée avec la clé gardée, aucune fenêtre.
   await p.click('#lockNow');
-  const v3 = { ...v2, version: 22 };
+  const v3 = { ...v2, version: 26 };
   await setPending(v3);
   await unlock();
   await waitStorage(sw, 'redactionPendingCarnet', (v) => v === undefined, T);
@@ -211,14 +239,14 @@ const T = { timeout: 15000 };
 
   // Code changé par l'admin : la nouvelle version (autre clé de lecture) ouvre la fenêtre « a changé son code » ;
   // l'ancien code est refusé, le nouveau l'applique.
-  await setPending({ newsroomId: 'nr-test', version: 23, envelope: changedEnv });
+  await setPending({ newsroomId: 'nr-test', version: 27, envelope: changedEnv });
   await p.waitForSelector('#redCodeDialog[open]', T);
   check('code changé : « Votre rédaction a changé son code d’invitation. Collez le nouveau code. »', (await p.textContent('#rkText')) === "Votre rédaction a changé son code d'invitation. Collez le nouveau code."
-    && (await local()).redactionPendingCarnet?.version === 23, await p.textContent('#rkText'));
+    && (await local()).redactionPendingCarnet?.version === 27, await p.textContent('#rkText'));
   await p.fill('#rkCode', CODE);
   await p.click('#rkGo');
   await p.waitForFunction(() => /ne correspond pas/.test(document.getElementById('rkMsg').textContent), null, T);
-  check('code changé, ancien code : refusé, rien ne change', (await local()).redactionPendingCarnet?.version === 23 && (await ev(() => Carnet.list())).find((x) => x.rid === 'R2').rev === 1);
+  check('code changé, ancien code : refusé, rien ne change', (await local()).redactionPendingCarnet?.version === 27 && (await ev(() => Carnet.list())).find((x) => x.rid === 'R2').rev === 1);
   await p.fill('#rkCode', CODE2);
   await p.click('#rkGo');
   await waitStorage(sw, 'redactionPendingCarnet', (v) => v === undefined, T);
@@ -242,12 +270,12 @@ const T = { timeout: 15000 };
   await p.keyboard.press('Escape');
 
   // Clé retirée avec les fiches : une nouvelle version arrivée carnet ouvert demande le code ; « Plus tard », elle attend.
-  await setPending({ ...v3, version: 24 });
+  await setPending({ ...v3, version: 28 });
   await p.waitForSelector('#redCodeDialog[open]', T);
   check('fiches retirées puis nouvelle version : la fenêtre du code s’ouvre', (await p.textContent('#rkText')) === "Collez le code d'invitation de votre rédaction pour recevoir ses fiches.");
   await p.click('#rkLater');
   await p.waitForSelector('#redCodeDialog', { state: 'hidden', ...T });
-  check('sans clé : l’attente reste, rien n’est appliqué', (await local()).redactionPendingCarnet?.version === 24 && !(await ev(() => Carnet.list())).some((x) => x.redaction));
+  check('sans clé : l’attente reste, rien n’est appliqué', (await local()).redactionPendingCarnet?.version === 28 && !(await ev(() => Carnet.list())).some((x) => x.redaction));
   // Le code collé dans les Options entre-temps (clé en session) : appliquée au déverrouillage suivant, sans fenêtre.
   await sessionKey();
   await p.click('#lockNow');
