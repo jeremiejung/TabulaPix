@@ -79,13 +79,16 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
   await p.addInitScript(DOUBLE);
   await p.goto(`chrome-extension://${id}/redaction.html`);
   await p.waitForFunction(() => document.body.dataset.ready === '1');
-  await p.waitForSelector('#createView:not([hidden])', { timeout: 15000 });
+  await p.waitForSelector('#guide:not([hidden])', { timeout: 15000 });
   check('premier départ : pas de rubriques avant la clé', !(await visible(p, '#rubs')));
   await shot(p, '1-premier-depart');
   await p.click('#choiceNew');
   await p.fill('#nrName', 'Service photo — Exemple');
   await p.fill('#nrLabel', 'Chef photo');
   await p.click('#createGo');
+  // Le guide continue (Contenu) ; on le quitte : la page en rubriques, avec ses Premiers pas.
+  await p.waitForSelector('#gContent:not([hidden])', { timeout: 30000 });
+  await p.click('#guideQuit');
   await p.waitForSelector('#adminView:not([hidden])', { timeout: 30000 });
   await p.waitForFunction(() => document.getElementById('stepList').children.length === 4, null, { timeout: 30000 });
 

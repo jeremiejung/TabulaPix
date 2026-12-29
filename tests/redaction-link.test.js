@@ -145,10 +145,10 @@ const DOUBLE = () => {
   check('relier : la clé de lecture n’est nulle part dans chrome.storage.local', !JSON.stringify(await sw.evaluate(() => chrome.storage.local.get(null))).includes(keyRaw));
   check('relier : redactionOpenApply appelé (première fois)', JSON.stringify(await p.evaluate(() => __applied)) === JSON.stringify([{ version: 4, first: true }]), JSON.stringify(await p.evaluate(() => __applied)));
   await p.waitForSelector('#redactionCheck:not([hidden])');
-  const linked = await p.evaluate(() => ({ state: document.getElementById('redactionState').textContent, link: document.getElementById('redactionLink').checkVisibility(),
+  const linked = await p.evaluate(() => ({ state: document.getElementById('redactionState').innerText, link: document.getElementById('redactionLink').checkVisibility(),
     check: document.getElementById('redactionCheck').textContent.trim(), unlink: document.getElementById('redactionUnlink').textContent.trim() }));
-  check('relié : ligne d’état, « Vérifier maintenant », « Délier », plus de « Relier… »',
-    linked.state === 'Service photo — Exemple · version 4 du 28/12 · vérifiée à l\'instant' && !linked.link && linked.check === 'Vérifier maintenant' && linked.unlink === 'Délier', JSON.stringify(linked));
+  check('relié : « Relié à « … » ✓ », puis la version sur sa ligne, « Vérifier maintenant », « Délier », plus de « Relier… »',
+    linked.state === 'Relié à « Service photo — Exemple » ✓\nversion 4 du 28/12 · vérifiée à l\'instant' && !linked.link && linked.check === 'Vérifier maintenant' && linked.unlink === 'Délier', JSON.stringify(linked));
 
   // Vérifier maintenant : rien encore appliqué → le dialogue revient ; version appliquée → à jour ; fichier introuvable.
   await p.evaluate(() => { __calls.length = 0; });
@@ -192,7 +192,7 @@ const DOUBLE = () => {
     && !(await p.evaluate(() => [...document.querySelectorAll('[data-redaction]')].some((e) => e.checkVisibility()))));
   await p.check('#redactionOn');
   await p.waitForSelector('#redactionCheck:not([hidden])');
-  check('recocher : de nouveau relié (version 5 vue)', (await p.textContent('#redactionState')).startsWith('Service photo — Exemple · version 5'));
+  check('recocher : de nouveau relié (version 5 vue)', (await p.textContent('#redactionState')).startsWith('Relié à « Service photo — Exemple » ✓version 5'));
 
   // --- Délier : confiance et descripteur oubliés, agences et réglages intacts ---
   await sw.evaluate(() => chrome.storage.local.set({ customAgencies: [{ id: 'custom-abcd', name: 'Photothèque', url: 'https://photos.example.org/s?q={q}' }], undoDelay: 10 }));

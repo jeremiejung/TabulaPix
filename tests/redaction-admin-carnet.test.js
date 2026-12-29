@@ -76,8 +76,11 @@ const VCF = [
     if (name) await p.fill('#nrName', name);
     await p.fill('#nrLabel', label);
     await p.click('#createGo');
+    // Le guide continue (Contenu, ou Votre code pour un adjoint) ; on le quitte pour la page en rubriques.
+    await p.waitForSelector(name ? '#gContent:not([hidden])' : '#gCode:not([hidden])', { timeout: 30000 });
+    await p.click('#guideQuit');
     await p.waitForSelector('#adminView:not([hidden])', { timeout: 30000 });
-    await p.waitForFunction(() => (document.getElementById('edJoin').hidden ? document.activeElement.id === 'publishBtn' : document.getElementById('joinMsg').textContent !== ''), null, { timeout: 30000 });
+    await p.waitForFunction(() => document.activeElement.id === (document.getElementById('edJoin').hidden ? 'publishBtn' : 'copyJoinCode'), null, { timeout: 30000 });
   };
   // Page ouverte : « Verrouiller » visible dans le bandeau.
   const unlocked = (p) => p.evaluate(() => !document.body.classList.contains('locked'));
@@ -752,7 +755,7 @@ const VCF = [
   await a.evaluate(() => Carnet.adminSet(null));
   await a.reload();
   await a.waitForFunction(() => document.body.dataset.ready === '1');
-  await a.waitForSelector('#createView:not([hidden])');
+  await a.waitForSelector('#guide:not([hidden])');
   check('repartir : clé absente du carnet, la page propose de repartir du fichier publié (chemins ouverts d’office)', await visible(a, '#orphanNote') && await visible(a, '#restartBtn'));
   await a.evaluate((t) => { __pickText = t; }, v8b.text);
   await a.click('#restartBtn');

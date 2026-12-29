@@ -101,9 +101,16 @@ async function renderRedaction() {
   document.getElementById("redactionManualNote").hidden = !trust || picker;
   state.hidden = !trust;
   if (trust) {
-    const bits = [trust.name, t("opt.redaction.state.version", { n: trust.lastSeenVersion, date: redactionDate(trust.publishedAt) })];
+    // « Relié à « … » ✓ », puis, en petit, la version vue et la dernière vérification.
+    const head = document.createElement("strong");
+    head.className = "redaction-linked";
+    head.textContent = t("opt.redaction.linked", { name: trust.name });
+    const bits = [t("opt.redaction.state.version", { n: trust.lastSeenVersion, date: redactionDate(trust.publishedAt) })];
     if (trust.lastCheck) bits.push(t("opt.redaction.state.checked", { when: redactionWhen(trust.lastCheck) }));
-    state.textContent = bits.join(" · ");
+    const meta = document.createElement("span");
+    meta.className = "redaction-meta";
+    meta.textContent = bits.join(" · ");
+    state.replaceChildren(head, meta);
   }
 }
 
@@ -536,7 +543,7 @@ async function redactionOpenApply(payload, { first } = {}) {
   // Parties sans changement : sans case, mais appliquées en silence (leur base suit, rien ne change ici), sauf les
   // Réglages, personnels par nature (jamais appliqués sans une case cochée).
   redactionApplying = { payload, quiet: same.filter((part) => part !== "settings") };
-  document.getElementById("redactionApplyTitle").textContent = t(first ? "redaction.apply.firstTitle" : "redaction.apply.title", { n: payload.version });
+  document.getElementById("redactionApplyTitle").textContent = t("redaction.apply.title");
   document.getElementById("redactionApplyParts").replaceChildren(...parts.map((part) => {
     const box = document.createElement("input");
     box.type = "checkbox";

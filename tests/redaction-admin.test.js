@@ -106,15 +106,19 @@ const AGS = [
   // --- Case décochée : la page ne propose rien ---
   await sw.evaluate(() => chrome.storage.local.set({ redactionEnabled: false }));
   let p = await openAdmin();
-  check('case décochée : page désactivée, ni création ni publication', await visible(p, '#offView') && !(await visible(p, '#createView')) && !(await visible(p, '#adminView')));
+  check('case décochée : page désactivée, ni guide ni publication', await visible(p, '#offView') && !(await visible(p, '#guide')) && !(await visible(p, '#adminView')));
   await p.close();
   await sw.evaluate(() => chrome.storage.local.set({ redactionEnabled: true }));
 
-  // --- Carnet de photographes désactivé : la page le dit et mène aux Options ---
+  // --- Première fois, carnet de photographes désactivé : le guide s'ouvre ; son écran Rédaction le dit et mène aux Options ---
   p = await openAdmin();
-  check('carnet désactivé : « Activez votre carnet de photographes », ni création ni déverrouillage', await visible(p, '#carnetOffView')
-    && (await p.textContent('#carnetOffTitle')) === 'Activez votre carnet de photographes' && (await p.textContent('#carnetOffText')).includes('Options')
-    && !(await visible(p, '#createView')) && !(await visible(p, '#lockView')) && !(await unlocked(p)));
+  check('première fois, carnet désactivé : l’accueil du guide (une phrase, deux choix), sans avancement ni rubriques', await visible(p, '#gWelcome')
+    && (await p.textContent('#gWelcomeTitle')) === 'Partagez vos agences et vos fiches avec votre équipe.' && !(await visible(p, '#gProg'))
+    && !(await visible(p, '#rubs')) && !(await visible(p, '#carnetOffView')) && !(await visible(p, '#lockView')) && !(await unlocked(p)));
+  await p.click('#choiceNew');
+  await p.waitForSelector('#gName:not([hidden])');
+  check('carnet désactivé : l’écran Rédaction le dit d’abord, sans les champs', await visible(p, '#gGate') && !(await visible(p, '#nrName')) && !(await visible(p, '#createGo'))
+    && (await p.textContent('#gGateText')) === "La clé de la rédaction se range dans votre carnet de photographes. Activez-le d'abord.");
   // « Ouvrir les Options » : dans TabulaPix même (popup ou colonne), à « Photographes », jamais un onglet pleine page.
   // La vue ouverte n'est pas une page Playwright : lue par chrome.extension.getViews depuis la page Rédaction.
   const viewOf = async (pg, type) => {
@@ -126,7 +130,8 @@ const AGS = [
   const viewNow = (pg, type) => pg.evaluate(async (ty) => {
     const ctxs = await chrome.runtime.getContexts({ contextTypes: [ty] });
     const v = chrome.extension.getViews().find((w) => w !== window && w.location.pathname.endsWith('/popup.html'));
-    if (!ctxs.length || !v || v.document.getElementById('settingsView').hidden) return null;
+    const sv = v && v.document.getElementById('settingsView'); // vue encore en chargement : pas encore là
+    if (!ctxs.length || !sv || sv.hidden) return null;
     const pending = (await chrome.storage.session.get('settingsPending')).settingsPending;
     // « Photographes » en haut de la vue, juste sous le bandeau qui reste affiché.
     const top = v.document.getElementById('carnetOptTitle').getBoundingClientRect().top;
@@ -136,74 +141,89 @@ const AGS = [
   }, type);
   const closeViews = (pg) => pg.evaluate(() => chrome.extension.getViews().filter((w) => w !== window && w.location.pathname.endsWith('/popup.html')).forEach((w) => w.close()));
   const tabsBefore = ctx.pages().length;
-  check('carnet désactivé : bouton « Ouvrir les Options »', (await p.textContent('#carnetOffGo')) === 'Ouvrir les Options');
-  await p.click('#carnetOffGo');
+  check('carnet désactivé : bouton « Activer le carnet »', (await p.textContent('#gCarnetGo')) === 'Activer le carnet');
+  await p.click('#gCarnetGo');
   let v = await viewOf(p, 'POPUP');
-  check('« Ouvrir les Options » (mode fenêtre) : la popup s’ouvre sur les Options, à « Photographes », sans onglet', v.photographes && !v.pending && ctx.pages().length === tabsBefore, JSON.stringify(v));
+  check('« Activer le carnet » (mode fenêtre) : la popup s’ouvre sur les Options, à « Photographes », sans onglet', v.photographes && !v.pending && ctx.pages().length === tabsBefore, JSON.stringify(v));
   await closeViews(p);
   // Mode colonne retenu : la colonne s'ouvre sur les Options.
   await sw.evaluate(() => chrome.storage.local.set({ preferredMode: 'panel' }));
-  await p.click('#carnetOffGo');
+  await p.click('#gCarnetGo');
   v = await viewOf(p, 'SIDE_PANEL');
-  check('« Ouvrir les Options » (mode colonne) : la colonne s’ouvre sur les Options, à « Photographes »', v.photographes && !v.pending && ctx.pages().length === tabsBefore, JSON.stringify(v));
+  check('« Activer le carnet » (mode colonne) : la colonne s’ouvre sur les Options, à « Photographes »', v.photographes && !v.pending && ctx.pages().length === tabsBefore, JSON.stringify(v));
   // Colonne déjà ouverte, revenue à la liste : elle bascule sur les Options.
   await p.evaluate(() => chrome.extension.getViews().find((w) => w !== window && w.location.pathname.endsWith('/popup.html')).showMain());
-  await p.click('#carnetOffGo');
+  await p.click('#gCarnetGo');
   v = await viewOf(p, 'SIDE_PANEL');
   check('colonne déjà ouverte : elle bascule sur les Options, à « Photographes »', v.photographes && !v.pending && ctx.pages().length === tabsBefore, JSON.stringify(v));
   await closeViews(p);
   await sw.evaluate(() => chrome.storage.local.remove('preferredMode'));
   // Ni popup ni colonne possibles : repli sur la fenêtre dans un onglet, à #settings.
   await p.evaluate(() => { chrome.action.openPopup = () => Promise.reject(new Error('refusé')); chrome.sidePanel.open = () => Promise.reject(new Error('refusé')); });
-  const [opts] = await Promise.all([ctx.waitForEvent('page'), p.click('#carnetOffGo')]);
+  const [opts] = await Promise.all([ctx.waitForEvent('page'), p.click('#gCarnetGo')]);
   await opts.waitForSelector('#settingsView:not([hidden])');
   check('repli : popup refusée, les Options dans un onglet, demande en session retirée', opts.url().endsWith('popup.html#settings')
     && !(await sw.evaluate(() => chrome.storage.session.get('settingsPending'))).settingsPending, opts.url());
   await opts.close();
   // Activé mais pas encore créé : le carnet, à créer d'abord.
   await sw.evaluate(() => chrome.storage.local.set({ carnetEnabled: true }));
-  await p.waitForFunction(() => document.getElementById('carnetOffGo').textContent === 'Ouvrir le carnet');
-  check('carnet activé, pas encore créé : « Ouvrir le carnet »', await visible(p, '#carnetOffView') && (await p.textContent('#carnetOffText')).includes('Créez-le'));
+  await p.waitForFunction(() => document.getElementById('gCarnetGo').textContent === 'Créer le carnet');
+  check('carnet activé, pas encore créé : « Créer le carnet »', await visible(p, '#gGate') && (await p.textContent('#gGateText')).includes('Créez-le'));
   // Créé dans un autre onglet (avec une fiche personnelle) : la page s'ouvre avec sa clé de session.
   let cp = await carnetPage();
   await cp.evaluate(async (pass) => { await Carnet.create(pass); await Carnet.save({ firstName: 'Iris', lastName: 'Secretperso', email: 'iris.s@example.org' }); }, PERSO);
-  await p.waitForSelector('#createView:not([hidden])', { timeout: 15000 });
-  check('carnet créé dans un autre onglet : la page s’ouvre (choix de départ), « Verrouiller » visible', await visible(p, '#choiceNew') && await unlocked(p));
-  // Verrouillé dans l'autre onglet : la boîte, avec la phrase du carnet.
+  await p.waitForSelector('#gNameFields:not([hidden])', { timeout: 15000 });
+  check('carnet créé dans un autre onglet : l’écran Rédaction montre ses champs, « Verrouiller » visible', await visible(p, '#nrName') && await visible(p, '#createGo') && await unlocked(p));
+  // Verrouillé dans l'autre onglet : l'écran Rédaction demande la phrase du carnet, à sa place.
   await cp.evaluate(() => Carnet.lock());
-  await p.waitForSelector('#lockView:not([hidden])', { timeout: 15000 });
-  check('carnet verrouillé ailleurs : une seule boîte « Déverrouillez votre carnet pour administrer la rédaction »', (await p.textContent('#lockTitle')) === 'Déverrouillez votre carnet pour administrer la rédaction'
-    && !(await visible(p, '#createView')) && !(await visible(p, '#adminView')) && !(await unlocked(p))
-    && await p.evaluate(() => document.getElementById('lockView').classList.contains('pix-box')));
+  await p.waitForSelector('#gUnlock:not([hidden])', { timeout: 15000 });
+  check('carnet verrouillé ailleurs : l’écran Rédaction demande la phrase du carnet, sans les champs', (await p.textContent('#gGateText')) === 'La clé de la rédaction se range dans votre carnet. Déverrouillez-le.'
+    && await visible(p, '#gUnlockPass') && !(await visible(p, '#nrName')) && !(await visible(p, '#lockView')) && !(await visible(p, '#adminView')) && !(await unlocked(p)));
   await cp.close();
-  await p.fill('#unlockPass', 'pas la bonne phrase du tout');
-  await p.click('#unlockGo');
-  check('déverrouiller : phrase fausse → message', (await msgOf(p, '#unlockMsg')) === 'Phrase incorrecte.' && await visible(p, '#lockView'));
-  await p.fill('#unlockPass', PERSO);
-  await p.click('#unlockGo');
-  await p.waitForSelector('#createView:not([hidden])', { timeout: 30000 });
-  check('déverrouiller : la phrase du carnet ouvre la page, elle ne reste pas dans le champ', (await p.inputValue('#unlockPass')) === '' && await unlocked(p));
+  await p.fill('#gUnlockPass', 'pas la bonne phrase du tout');
+  await p.click('#gUnlockGo');
+  check('déverrouiller : phrase fausse → message', (await msgOf(p, '#gGateMsg')) === 'Phrase incorrecte.' && await visible(p, '#gUnlock'));
+  await p.fill('#gUnlockPass', PERSO);
+  await p.click('#gUnlockGo');
+  await p.waitForSelector('#gNameFields:not([hidden])', { timeout: 30000 });
+  check('déverrouiller : la phrase du carnet ouvre l’écran, elle ne reste pas dans le champ, le focus va au nom de la rédaction', (await p.inputValue('#gUnlockPass')) === '' && await unlocked(p)
+    && await p.evaluate(() => document.activeElement.id === 'nrName'));
   await p.close();
 
   // --- Créer ---
   p = await openAdmin();
-  check('sans clé : écran de création, d’abord le choix (nouvelle rédaction ou rédaction qui publie déjà)', await visible(p, '#createView') && !(await visible(p, '#adminView'))
+  // Page rouverte : le guide reprend où il en était (écran Rédaction), carnet à déverrouiller à sa place.
+  if (await visible(p, '#gUnlock')) { await p.fill('#gUnlockPass', PERSO); await p.click('#gUnlockGo'); }
+  await p.waitForSelector('#gNameFields:not([hidden])', { timeout: 30000 });
+  check('page rouverte : le guide reprend à l’écran Rédaction (avancement « Rédaction » en cours)', await visible(p, '#nrName')
+    && await p.evaluate(() => document.querySelector('#gProg [aria-current="step"]').textContent === 'Rédaction'));
+  await p.click('#createBack');
+  check('sans clé : l’accueil du guide, d’abord le choix (nouvelle rédaction ou rédaction qui publie déjà)', await visible(p, '#guide') && !(await visible(p, '#adminView'))
     && await visible(p, '#choiceNew') && await visible(p, '#choiceJoin') && !(await visible(p, '#nrName'))
-    && (await p.textContent('#choiceJoin')).includes('Je rejoins une rédaction qui publie déjà') && (await p.textContent('#choiceNew')).includes('Ma rédaction ne publie pas encore'));
+    && (await p.textContent('#choiceJoin')).includes('Je rejoins une rédaction') && (await p.textContent('#choiceNew')).includes('Ma rédaction commence'));
   await p.click('#choiceJoin');
-  check('choix « Je rejoins… » : pas de nom de rédaction, « Créer ma clé »', !(await visible(p, '#nrName')) && await visible(p, '#nrLabel') && (await p.textContent('#createGo')) === 'Créer ma clé');
+  check('choix « Je rejoins une rédaction » : pas de nom de rédaction, « Rejoindre une rédaction », Suivant', !(await visible(p, '#nrName')) && await visible(p, '#nrLabel')
+    && (await p.textContent('#createGo')) === 'Suivant' && (await p.textContent('#createFormTitle')) === 'Rejoindre une rédaction'
+    && JSON.stringify(await p.$$eval('#gProg li', (ls) => ls.map((l) => l.firstChild.textContent))) === '["Votre nom","Votre code","Ensuite"]');
   await p.click('#createBack');
   await p.click('#choiceNew');
-  check('choix « Ma rédaction ne publie pas encore » : nom de la rédaction demandé, aucune phrase à choisir', await visible(p, '#nrName') && (await p.textContent('#createGo')) === 'Créer la clé'
-    && !(await p.$('#createForm input[type=password]')));
+  check('choix « Ma rédaction commence » : nom de la rédaction demandé, aucune phrase à choisir, quatre étapes', await visible(p, '#nrName') && (await p.textContent('#createGo')) === 'Suivant'
+    && !(await p.$('#createForm input[type=password]'))
+    && JSON.stringify(await p.$$eval('#gProg li', (ls) => ls.map((l) => l.firstChild.textContent))) === '["Rédaction","Contenu","Fichier","Équipe"]');
   await p.fill('#nrLabel', 'Chef photo');
   await p.click('#createGo');
   check('créer : nom manquant → message, rien d’écrit', (await msgOf(p, '#createMsg')) === 'Le nom de la rédaction est obligatoire.' && (await store('redactionAdmin')) === undefined);
   await p.fill('#nrName', 'Service photo — Exemple');
   await p.click('#createGo');
   const admin = await waitStorage(sw, 'redactionAdmin', (v) => v !== undefined, { timeout: 20000 });
+  await p.waitForSelector('#gContent:not([hidden])', { timeout: 30000 });
+  check('créer : le guide passe à Contenu (gardé dans redactionAdmin.guide), le guide d’avant la clé est retiré', admin.guide && admin.guide.step === 'content'
+    && (await store('redactionGuide')) === undefined);
+  // Quitter le guide : la page en rubriques, avec les Premiers pas (le guide n'est plus là pour les remplacer).
+  await p.click('#guideQuit');
   await p.waitForSelector('#adminView:not([hidden])');
   await p.waitForFunction(() => document.activeElement && document.activeElement.id === 'publishBtn', null, { timeout: 30000 });
+  check('quitter le guide : redactionAdmin.guide retiré', !('guide' in (await store('redactionAdmin'))));
   const sec0 = await secrets(p);
   const made = await p.evaluate(async ([admin, sec]) => ({ fp: await redactionFingerprint(admin.myPub), shown: document.getElementById('keyFp').textContent,
     keyId: await redactionReadKeyId(fromB64url(sec.readKey)), note: document.getElementById('keyNote').textContent, warn: document.getElementById('backupWarn').textContent }), [admin, sec0]);
@@ -594,13 +614,13 @@ const AGS = [
   await p.evaluate(() => Carnet.adminSet(null));
   await p.reload();
   await p.waitForFunction(() => document.body.dataset.ready === '1');
-  await p.waitForSelector('#createView:not([hidden])');
+  await p.waitForSelector('#guide:not([hidden])');
   check('clé absente du carnet : la page le dit, les deux chemins ouverts d’office (restaurer, repartir du fichier publié)', await visible(p, '#orphanNote')
     && (await p.textContent('#orphanNote')).includes('« Service photo — Exemple » n\'est plus dans votre carnet') && await visible(p, '#restoreBtn') && await visible(p, '#restartBtn'));
   await sw.evaluate(() => chrome.storage.local.remove('redactionAdmin'));
   await p.reload();
   await p.waitForFunction(() => document.body.dataset.ready === '1');
-  await p.waitForSelector('#createView:not([hidden])');
+  await p.waitForSelector('#guide:not([hidden])');
   check('sans rédaction gardée : un seul lien « Vous aviez déjà une rédaction ? Récupérer… », pas de note', !(await visible(p, '#restoreBtn')) && !(await visible(p, '#orphanNote'))
     && (await p.textContent('#recoverBtn')) === 'Récupérer…' && (await p.getAttribute('#recoverBtn', 'aria-expanded')) === 'false');
   await p.click('#recoverBtn');

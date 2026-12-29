@@ -678,3 +678,6 @@ html.sel-editing #go { display: none; }
 .status-slot > .redaction-note:first-child, .status-slot > #msg:empty + .redaction-note { margin-top: 0; }
 #redactionApplyConflicts { margin-top: 6px; }
 #redactionApplyConflicts > .help { margin: 0 0 2px; }
+/* Encart relié : « Relié à « … » ✓ » à l'encre, puis la version et la vérification en petit gris, sur leur ligne */
+#redactionState .redaction-linked { display: block; color: var(--ink, CanvasText); font-weight: 650; overflow-wrap: anywhere; }
+#redactionState .redaction-meta { display: block; margin-top: 1px; font-size: 11.5px; font-variant-numeric: tabular-nums; }

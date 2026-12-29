@@ -28,6 +28,8 @@
      dismissed?: ["ridA\nridB"] (paires écartées des doublons) }. Publié dans l'enveloppe v3 (redactionSealBook, clé de
      lecture du code d'invitation) : payload.carnet = { people: [{ id, rev, revAt, created, modified, …champs }] } (sans
      la provenance). À chaque publication, une fiche dont la rev a changé depuis la précédente reçoit revAt = publishedAt.
+   La première fois, le parcours guidé (« Parcours guidé », plus bas) remplace la page : Accueil, puis Rédaction ·
+     Contenu · Fichier · Équipe (adjoint : Votre nom · Votre code · Ensuite), un écran à la fois, repris au même écran.
    Rubriques sous le bandeau, une seule affichée (hash #publication, #carnet, #configuration, #cle ; flèches gauche et
      droite) : Publication (ligne d'édition, « À transmettre à l'équipe », premiers pas), Carnet de la rédaction,
      Configuration, Clé et équipe (code d'invitation, admins, sauvegarde, reprise, empreinte). Les mots de
@@ -62,6 +64,7 @@
    dernière recherche ni le carnet personnel). */
 const REDACTION_KEY_KIND = "tabulapix-redaction-key", REDACTION_KEY_FILE = "tabulapix-cle-redaction.json";
 const REDACTION_FILE_NAME = "tabulapix-redaction.tabulapix";
+const GUIDE_KEY = "redactionGuide"; // guide avant la clé : { path: "new" | "join", step: "name" } (rien de secret)
 const $ = (id) => document.getElementById(id);
 let adminBusy = false;
 let adminPending = null; // Publier… ouvert : { config, parts, manual, inPlace (une fois le résumé affiché ; first : emplacement à choisir par pickSave) }
@@ -125,44 +128,53 @@ async function adminRun(msgEl, failKey, task) {
 }
 
 /* ---------- Affichage ---------- */
-// La vue : case décochée, carnet désactivé ou pas créé, carnet verrouillé, pas de clé (choix, restauration, repartir),
-// ou l'administration.
+// La vue : case décochée ; la première fois (aucune rédaction ici), le parcours guidé, carnet désactivé ou verrouillé
+// compris (il le dit à l'écran Rédaction) ; carnet désactivé, pas créé ou verrouillé ; pas de clé dans le carnet
+// (le guide, avec la clé à restaurer) ; le guide pas encore terminé (clé créée par lui) ; ou l'administration.
+// carnetState : l'état du carnet pour le guide avant la clé (off, new, locked, open).
+let carnetState = "open";
 async function render() {
-  const d = await chrome.storage.local.get([REDACTION_ENABLED_KEY, REDACTION_ADMIN_KEY, CARNET_ON_KEY]);
+  const d = await chrome.storage.local.get([REDACTION_ENABLED_KEY, REDACTION_ADMIN_KEY, CARNET_ON_KEY, GUIDE_KEY]);
   const admin = d[REDACTION_ADMIN_KEY] || null;
   let mode, sec = null;
+  const carnet = d[CARNET_ON_KEY] !== true ? "off" : !(await Carnet.exists()) ? "new" : !Carnet.isUnlocked() ? "locked" : "open";
   if (d[REDACTION_ENABLED_KEY] !== true) mode = "off";
-  else if (d[CARNET_ON_KEY] !== true) mode = "carnetOff";
-  else if (!(await Carnet.exists())) mode = "carnetNew";
-  else if (!Carnet.isUnlocked()) mode = "locked";
+  else if (!admin) mode = "create";
+  else if (carnet === "off") mode = "carnetOff";
+  else if (carnet === "new") mode = "carnetNew";
+  else if (carnet === "locked") mode = "locked";
   else {
-    try { sec = await secretsOf(admin); mode = sec ? "admin" : "create"; } catch (e) { if (!lockedError(e)) throw e; mode = "locked"; }
+    try { sec = await secretsOf(admin); mode = sec ? (guideOn(admin) ? "guide" : "admin") : "create"; } catch (e) { if (!lockedError(e)) throw e; mode = "locked"; }
   }
+  if (mode === "create" && carnet === "open" && !Carnet.isUnlocked()) mode = "locked"; // verrouillé entre-temps
+  carnetState = mode === "create" ? carnet : "open";
   pageMode = mode;
+  const open = mode === "admin" || mode === "guide";
   $("offView").hidden = mode !== "off";
   $("carnetOffView").hidden = mode !== "carnetOff" && mode !== "carnetNew";
   $("lockView").hidden = mode !== "locked";
-  $("createView").hidden = mode !== "create";
+  $("guide").hidden = mode !== "create" && mode !== "guide";
   $("adminView").hidden = mode !== "admin";
   $("rubs").hidden = mode !== "admin";
   renderLock();
   // Arrivée par « Sauvegarder la clé d'abord » (#cle) sans page ouverte : pourquoi déverrouiller, ou activer le carnet.
   $("lockForKey").hidden = !(mode === "locked" && location.hash === "#cle");
   $("carnetOffForKey").hidden = !(mode === "carnetOff" && location.hash === "#cle");
-  if (mode !== "admin") { closePublish(); closeTake(); closeBook(); closeBackup(); closeInviteChange(); $("inviteCode").textContent = ""; }
+  if (!open) { closePublish(); closeTake(); closeBook(); closeBackup(); closeInviteChange(); $("inviteCode").textContent = ""; }
   if (mode !== "create") { closeRestart(); }
-  if (mode === "create" && admin) openRecover(); // rédaction gardée ici, clé absente du carnet : les deux chemins ouverts
+  if (mode !== "guide") guideReturn(mode === "create" ? [$("gGate")] : []); // le carnet à ouvrir reste à sa place
   if (mode === "carnetOff" || mode === "carnetNew") {
     const off = mode === "carnetOff";
     $("carnetOffText").textContent = t(off ? "admin.carnetOff.text" : "admin.carnetNew.text");
     $("carnetOffGo").textContent = t(off ? "admin.carnetOff.go" : "admin.carnetNew.go");
   }
   if (mode === "create") {
-    // Une rédaction gardée ici dont la clé n'est plus dans le carnet (effacé ou remplacé).
+    // Une rédaction gardée ici dont la clé n'est plus dans le carnet (effacé ou remplacé) : les deux chemins ouverts.
     $("orphanNote").hidden = !admin;
-    if (admin) $("orphanNote").textContent = t("admin.orphan", { name: admin.newsroom.name || t("admin.join.title") });
+    if (admin) { $("orphanNote").textContent = t("admin.orphan", { name: admin.newsroom.name || t("admin.join.title") }); openRecover(); }
+    renderGuidePre(d[GUIDE_KEY]);
   }
-  if (mode !== "admin") return;
+  if (!open) return;
   const joining = Boolean(admin.joining);
   $("nrTitle").textContent = joining ? t("admin.join.title") : admin.newsroom.name;
   $("edNormal").hidden = joining;
@@ -182,11 +194,12 @@ async function render() {
   $("keyFp").textContent = await redactionFingerprint(admin.myPub);
   $("joinCode").textContent = myCodeOf(admin);
   $("inviteCode").textContent = readKnown ? await inviteOf(admin, sec) : "";
-  showRub(location.hash.slice(1));
+  if (mode === "admin") showRub(location.hash.slice(1));
   if (!book || book.myPub !== admin.myPub) openBook(admin, sec);
   await renderAdmins(admin);
   renderBookView(admin);
   await renderParts();
+  if (mode === "guide") renderGuide(admin);
 }
 
 const shortDate = (v) => {
@@ -295,7 +308,9 @@ function renderSteps(admin) {
   const fs = stepsOf(admin);
   const state = STEPS.map((s) => s.done(admin, fs));
   const all = state.every(Boolean);
-  $("firstSteps").hidden = Boolean(admin.joining) || Boolean(fs.done) || all;
+  // Rédaction mise en route par le guide : pas de Premiers pas (ils restent pour une rédaction d'avant le guide, ou
+  // quand on quitte le guide).
+  $("firstSteps").hidden = Boolean(admin.joining) || Boolean(fs.done) || all || Boolean(admin.guide);
   if (all && !fs.done) markStep("done");
   if ($("firstSteps").hidden) { $("stepList").replaceChildren(); return; }
   $("stepList").replaceChildren(...STEPS.map((s, i) => {
@@ -375,11 +390,12 @@ async function renderParts() {
     return row;
   }));
   renderEdition(admin);
+  if (pageMode === "guide" && guideAdmin && !$("gContent").hidden) renderMini(guideAdmin); // l'aperçu suit les comptes
 }
 
 /* ---------- Carnet verrouillé, désactivé ---------- */
 // Le bouton « Verrouiller » du bandeau n'apparaît que lorsque la page est ouverte.
-function renderLock() { document.body.classList.toggle("locked", pageMode !== "admin" && pageMode !== "create"); }
+function renderLock() { document.body.classList.toggle("locked", !(pageOpen() && Carnet.isUnlocked())); }
 // Carnet verrouillé (ici, ailleurs, par le délai) ou devenu illisible : tout ce qui était ouvert se ferme, sans rien
 // écrire ; la boîte de déverrouillage revient (note : pourquoi). Seul « Verrouiller » (clear) efface la clé de session
 // du carnet ; un verrou venu d'ailleurs (autre onglet, délai, carnet changé) ne touche pas à ce que l'autre côté garde.
@@ -392,30 +408,34 @@ function onCarnetLocked(note = "", { clear = false } = {}) {
   closeRestart();
   closeInviteChange();
   $("pubMsg").textContent = "";
-  $("unlockMsg").textContent = note;
-  $("unlockMsg").className = note ? "status err" : "status";
-  render().then(() => { if (pageMode === "locked") $("unlockPass").focus(); }).catch(() => {});
+  for (const id of ["unlockMsg", "gGateMsg"]) { $(id).textContent = note; $(id).className = note ? "status err" : "status"; }
+  render().then(() => {
+    if (pageMode === "locked") $("unlockPass").focus();
+    else if (pageMode === "create" && $("gUnlock").checkVisibility()) $("gUnlockPass").focus();
+  }).catch(() => {});
 }
 $("lockNow").addEventListener("click", () => {
   if (adminBusy) return;
   onCarnetLocked("", { clear: true });
 });
-$("lockForm").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const msg = $("unlockMsg");
-  adminRun(msg, "admin.err.generic", async () => {
-    const pass = $("unlockPass").value;
-    if (!pass) { adminSay(msg, t("admin.lock.empty"), "err"); $("unlockPass").focus(); return; }
+// La phrase du carnet ouvre la page : boîte de déverrouillage, ou le guide (écran Rédaction, Récupérer…).
+function unlockWith(input, msg) {
+  return adminRun(msg, "admin.err.generic", async () => {
+    const pass = input.value;
+    if (!pass) { adminSay(msg, t("admin.lock.empty"), "err"); input.focus(); return; }
     adminSay(msg, t("admin.working"), "info");
     try { await Carnet.unlock(pass); } catch (err) {
-      if (err && (err.message === "bad-envelope" || err.message === "bad-passphrase")) { adminSay(msg, t("admin.book.badPass"), "err"); $("unlockPass").select(); return; }
+      if (err && (err.message === "bad-envelope" || err.message === "bad-passphrase")) { adminSay(msg, t("admin.book.badPass"), "err"); input.select(); return; }
       throw err;
     }
-    $("unlockPass").value = "";
+    input.value = "";
     msg.textContent = "";
     await render();
+    if (pageMode === "create") focusLater(guideFirstField());
   });
-});
+}
+$("lockForm").addEventListener("submit", (e) => { e.preventDefault(); unlockWith($("unlockPass"), $("unlockMsg")); });
+$("gUnlock").addEventListener("submit", (e) => { e.preventDefault(); unlockWith($("gUnlockPass"), $("gGateMsg")); });
 // Carnet désactivé : les Options ; pas encore créé : le carnet, qui propose de le créer.
 // Les Options s'ouvrent dans TabulaPix même (colonne ou popup), pas dans un onglet pleine page : la demande part en
 // session (SETTINGS_PENDING_KEY), reprise par la vue de cette fenêtre. Colonne déjà ouverte : elle bascule sur les
@@ -439,7 +459,7 @@ async function readViewState() {
 readViewState();
 addEventListener("focus", readViewState);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) readViewState(); });
-$("carnetOffGo").addEventListener("pointerdown", readViewState); // avant le clic : la colonne a pu s'ouvrir ou se fermer
+for (const id of ["carnetOffGo", "gCarnetGo"]) $(id).addEventListener("pointerdown", readViewState); // avant le clic : la colonne a pu s'ouvrir ou se fermer
 chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.preferredMode) readViewState(); });
 if (chrome.sidePanel && chrome.sidePanel.onOpened) chrome.sidePanel.onOpened.addListener(readViewState);
 if (chrome.sidePanel && chrome.sidePanel.onClosed) chrome.sidePanel.onClosed.addListener(() => setTimeout(readViewState, 100));
@@ -459,31 +479,14 @@ function openSettingsInView() {
 $("carnetOffGo").addEventListener("click", () => {
   (pageMode === "carnetOff" ? openSettingsInView() : openExtensionTab("carnet.html")).catch(() => {});
 });
+// Le même chemin depuis le guide (carnet désactivé : les Options dans TabulaPix ; pas créé : le carnet).
+$("gCarnetGo").addEventListener("click", () => {
+  (carnetState === "off" ? openSettingsInView() : openExtensionTab("carnet.html")).catch(() => {});
+});
 
 /* ---------- Créer la clé ---------- */
-// D'abord le choix : « Ma rédaction ne publie pas encore » (nom de la rédaction, clé, première publication) ou « Je
-// rejoins une rédaction qui publie déjà » (ma clé seule, sans nom : son code part chez un admin, puis la reprise).
-let createMode = "new";
-function showCreateForm(mode) {
-  createMode = mode;
-  const join = mode === "join";
-  $("createChoice").hidden = true;
-  $("createForm").hidden = false;
-  $("nrNameRow").hidden = join;
-  $("createFormTitle").textContent = t(join ? "admin.join.formTitle" : "admin.create.title");
-  $("createFormHelp").textContent = t(join ? "admin.join.formHelp" : "admin.create.help");
-  $("createGo").textContent = t(join ? "admin.join.go" : "admin.create.go");
-  $("createMsg").textContent = "";
-  (join ? $("nrLabel") : $("nrName")).focus();
-}
-$("choiceNew").addEventListener("click", () => showCreateForm("new"));
-$("choiceJoin").addEventListener("click", () => showCreateForm("join"));
-$("createBack").addEventListener("click", () => {
-  $("createForm").reset();
-  $("createForm").hidden = true;
-  $("createChoice").hidden = false;
-  (createMode === "join" ? $("choiceJoin") : $("choiceNew")).focus();
-});
+// Dans le guide (« Parcours guidé », plus bas) : « Ma rédaction commence » (nom de la rédaction, clé, première
+// publication) ou « Je rejoins une rédaction » (ma clé seule, sans nom : son code part chez un admin, puis la reprise).
 
 // Nouvelle clé de signature et nouvelle clé de lecture : les secrets d'abord (dans le carnet), puis redactionAdmin.
 // book : le carnet de la rédaction de départ ; noReadKey : adjoint qui rejoint (la clé de lecture de l'équipe viendra
@@ -496,30 +499,32 @@ async function writeNewKey(newsroom, label, { people = [], published = null, noR
   } finally { priv.fill(0); if (readKey) readKey.fill(0); }
   const admin = { newsroom, keys: [{ pub, label, addedAt: Date.now() }], myPub: pub, lastPublished: 0, ...extra };
   await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: admin });
+  await chrome.storage.local.remove(GUIDE_KEY); // le guide d'avant la clé n'a plus d'usage
   book = null; // relu depuis les secrets au rendu
   return admin;
 }
 
+// Écran Rédaction : avant la clé, elle est créée (puis Contenu, ou Votre code pour un adjoint) ; après (retour depuis
+// Contenu ou Votre code), les noms sont corrigés, rien n'est publié encore.
 $("createForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const msg = $("createMsg");
   adminRun(msg, "admin.err.generic", async () => {
-    const join = createMode === "join";
+    if (pageMode === "guide") { await guideRename(msg); return; }
+    if (pageMode !== "create" || carnetState !== "open") return; // carnet d'abord
+    const join = guidePath() === "join";
     const name = join ? "" : $("nrName").value.trim(), label = $("nrLabel").value.trim() || "Admin";
     if (!join && !name) { adminSay(msg, t("admin.err.name"), "err"); $("nrName").focus(); return; }
     if (await secretsOf(await adminGet())) { await render(); return; } // créée entre-temps dans un autre onglet
     adminSay(msg, t("admin.working"), "info");
-    // Nouvelle rédaction (fresh) : aucun fichier n'existe encore, la première publication va droit au résumé.
-    await writeNewKey({ id: crypto.randomUUID(), name }, label, join ? { joining: true, noReadKey: true } : { fresh: true });
+    // Nouvelle rédaction (fresh) : aucun fichier n'existe encore, la première publication va droit au résumé. Le guide
+    // continue (guide.step) ; ce qui le gardait avant la clé n'a plus d'usage.
+    await writeNewKey({ id: crypto.randomUUID(), name }, label,
+      join ? { joining: true, noReadKey: true, guide: { step: "code" } } : { fresh: true, guide: { step: "content" } });
     $("createForm").reset();
-    $("createForm").hidden = true;
-    $("createChoice").hidden = false;
     msg.textContent = "";
-    showRub("publication");
     await render();
-    // Nouvelle rédaction : Publier…, la prochaine étape ; adjoint : son code d'admin à envoyer.
-    if (join) { adminSay($("joinMsg"), t("admin.create.doneJoin"), "ok"); focusLater($("copyJoinCode")); return; }
-    focusLater($("publishBtn"));
+    focusLater(guideFirstField());
   });
 });
 
@@ -614,8 +619,11 @@ $("inviteChangeGo").addEventListener("click", () => adminRun($("inviteMsg"), "ad
 /* ---------- Sauvegarde et restauration de la clé ---------- */
 // Sauvegarde : une phrase choisie maintenant, propre à ce fichier (la seule phrase en dehors du carnet).
 function closeBackup() { $("backupBox").reset(); $("backupBox").hidden = true; }
-$("backupKey").addEventListener("click", () => { $("keyMsg").textContent = ""; $("backupBox").hidden = false; $("bkPass1").focus(); });
-$("backupCancel").addEventListener("click", () => { closeBackup(); $("keyMsg").textContent = ""; $("backupKey").focus(); });
+// Le bouton qui ouvre la sauvegarde : celui de Clé et équipe, ou celui du guide (écran Équipe).
+const backupOpener = () => (pageMode === "guide" ? $("gBackup") : $("backupKey"));
+function openBackup() { $("keyMsg").textContent = ""; $("backupBox").hidden = false; $("bkPass1").focus(); }
+$("backupKey").addEventListener("click", openBackup);
+$("backupCancel").addEventListener("click", () => { closeBackup(); $("keyMsg").textContent = ""; backupOpener().focus(); });
 $("backupBox").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); $("backupCancel").click(); } });
 $("backupBox").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -634,8 +642,9 @@ $("backupBox").addEventListener("submit", (e) => {
     closeBackup();
     const next = await adminUpdate((cur) => ({ ...cur, backupAt: Date.now() }));
     renderEdition(next);
+    if (pageMode === "guide") renderGuideBackup(next);
     adminSay(msg, t("admin.key.saved"), "ok");
-    $("backupKey").focus();
+    focusLater(backupOpener());
   });
 });
 
@@ -701,6 +710,7 @@ $("restoreBox").addEventListener("submit", (e) => {
     await Carnet.adminSet({ pub, priv: opened.priv, ...(readKey ? { readKey: opened.readKey } : {}), book: { people: [] } });
     await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: { newsroom, keys: [{ pub, label: "Admin", addedAt: Date.now() }], myPub: pub, lastPublished: 0,
       backupAt: Date.now() } });
+    await chrome.storage.local.remove(GUIDE_KEY);
     if (readKey) readKey.fill(0);
     book = null;
     restoreFile = null;
@@ -799,7 +809,7 @@ async function readInPlace(admin) {
 // Arrêt si le fichier en place ne permet pas de publier ; rend vrai si on peut continuer. Une version plus récente :
 // le message reste, avec « Reprendre cette version… » (le texte lu sert à la reprise, sans rien choisir).
 function inPlaceAllows(inPlace, admin, { elsewhere = true } = {}) {
-  const msg = $("pubMsg");
+  const msg = pubMsg();
   if (inPlace.error) {
     const key = { denied: "admin.pub.denied", missing: "admin.pub.readFailed", newsroom: "admin.pub.otherNewsroom", unreadable: "admin.pub.unreadable" }[inPlace.error];
     adminSay(msg, t(key), "err");
@@ -815,6 +825,8 @@ function inPlaceAllows(inPlace, admin, { elsewhere = true } = {}) {
   return true;
 }
 
+// Messages de la publication : sous la ligne d'édition, ou dans le guide (écran Fichier).
+const pubMsg = () => (pageMode === "guide" ? $("gPubMsg") : $("pubMsg"));
 const checkedParts = () => [...$("partList").querySelectorAll("input:checked")].map((b) => b.value);
 
 function closePublish() {
@@ -878,7 +890,7 @@ async function showSummary(inPlace) {
 }
 
 async function startPublish() {
-  const msg = $("pubMsg");
+  const msg = pubMsg();
   closePublish();
   msg.textContent = "";
   clearPubLines();
@@ -940,7 +952,7 @@ function publishedParts(prev, config, parts) {
 }
 
 async function confirmPublish() {
-  const msg = $("pubMsg");
+  const msg = pubMsg();
   if (!adminPending || !adminPending.inPlace) return;
   // Dans le geste du clic, avant tout le reste : l'emplacement (première publication) ou l'autorisation d'écrire.
   // Chrome n'ouvre ces fenêtres que peu après un clic.
@@ -1038,6 +1050,7 @@ async function confirmPublish() {
   await renderParts();
   adminSay(msg, t("admin.pub.done", { n: version }), "ok");
   await showDone(next, { downloaded: target === "download" });
+  if (pageMode === "guide") { await guideStep("team"); return; } // le guide passe à Équipe
   $("publishBtn").focus();
 }
 
@@ -1090,7 +1103,7 @@ async function savePlace(value, msgEl) {
   if (!next) return;
   $("placeIn").value = next.teamPlace || "";
   if (!$("pubDone").hidden) await showDone(next);
-  adminSay(msgEl, t("admin.place.saved"), "ok");
+  if (msgEl) adminSay(msgEl, t("admin.place.saved"), "ok");
 }
 $("placeAsk").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -1424,7 +1437,7 @@ function bookEntry(raw, from) {
   return { ...f, id: crypto.randomUUID(), rev: 1, created: now, modified: now, from };
 }
 // Ajoute des fiches ; une fiche identique à une fiche déjà là (carnetSamePerson sans différence) ne s'ajoute pas.
-async function addEntries(list, from) {
+async function addEntries(list, from, msgEl = $("collectMsg")) {
   let added = 0, same = 0, bad = 0;
   for (const raw of list) {
     let e;
@@ -1436,7 +1449,7 @@ async function addEntries(list, from) {
   if (added) { renderBook(); persistBook(); renderParts().catch(() => {}); }
   const rest = [same && tn("admin.book.already", same, { n: same }), bad && tn("admin.book.noName", bad, { n: bad })].filter(Boolean);
   const text = (added ? tn("admin.book.added", added, { n: added }) : t("admin.book.addedNone")) + (rest.length ? " (" + rest.join(", ") + ")" : "") + ".";
-  adminSay($("collectMsg"), text, added ? "ok" : "info");
+  adminSay(msgEl, text, added ? "ok" : "info");
 }
 
 // Phrase demandée pour lire ce qui vient d'être choisi ; run(pass) lève bad-passphrase si elle ne l'ouvre pas.
@@ -2385,6 +2398,304 @@ $("takeBox").addEventListener("submit", (e) => {
 });
 $("takeBox").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); $("takeCancel").click(); } });
 
+/* ---------- Parcours guidé ---------- */
+// La première fois, un écran à la fois. Nouvelle rédaction : Accueil, puis Rédaction · Contenu · Fichier · Équipe ;
+// adjoint : Accueil, puis Votre nom · Votre code · Ensuite. Avant la clé, l'écran est gardé dans redactionGuide
+// (chrome.storage.local, rien de secret) ; ensuite dans redactionAdmin.guide = { step, bookLater? }, puis { done: true }
+// avec « Terminer » (ou une récupération lancée par un adjoint). « Quitter le guide » retire redactionAdmin.guide : la
+// page en rubriques et ses Premiers pas prennent le relais. Une rédaction d'avant le guide n'a pas de guide.
+// Le carnet de photographes doit être ouvert pour créer la clé : désactivé, pas créé ou verrouillé, l'écran Rédaction
+// (ou « Récupérer… » à l'accueil) le dit d'abord (#gGate). La liste des parties (Configuration) et la sauvegarde de la
+// clé (Clé et équipe) sont prêtées au guide le temps de leur écran (guideBorrow), puis rendues.
+const GUIDE_STEPS = { new: ["name", "content", "file", "team"], join: ["name", "code", "wait"] };
+const GUIDE_LABELS = { name: "guide.prog.name", content: "guide.prog.content", file: "guide.prog.file", team: "guide.prog.team",
+  code: "guide.prog.code", wait: "guide.prog.wait" };
+const guideOn = (admin) => Boolean(admin && admin.guide && typeof admin.guide === "object" && !admin.guide.done);
+let guidePre = {}; // état du guide avant la clé (redactionGuide)
+let guideShown = null; // écran affiché : pour ne remplir les champs qu'en y arrivant
+const guidePath = () => (pageMode === "guide" ? (guideAdmin && guideAdmin.joining ? "join" : "new") : guidePre.path === "join" ? "join" : "new");
+let guideAdmin = null; // redactionAdmin lu au dernier rendu du guide
+
+// Éléments prêtés : rendus à leur place d'origine, sauf ceux que l'écran garde.
+const borrowed = [];
+function guideBorrow(el, slot) {
+  if (el.parentNode === slot) return;
+  borrowed.push([el, el.parentNode, el.nextSibling]);
+  slot.append(el);
+}
+function guideReturn(keep = []) {
+  for (let i = borrowed.length - 1; i >= 0; i--) {
+    const [el, parent, next] = borrowed[i];
+    if (keep.includes(el)) continue;
+    parent.insertBefore(el, next && next.parentNode === parent ? next : null);
+    borrowed.splice(i, 1);
+  }
+}
+
+// Affiche un écran, l'indicateur d'avancement (sans lui à l'accueil) et « Quitter le guide » (clé créée, avant Équipe).
+function guideShow(step, path) {
+  for (const el of $("guide").querySelectorAll(".g-screen")) el.hidden = el.dataset.step !== step;
+  const steps = GUIDE_STEPS[path], at = steps.indexOf(step);
+  $("gProg").hidden = at < 0;
+  $("gProg").replaceChildren(...steps.map((id, i) => {
+    const li = document.createElement("li");
+    li.className = i < at ? "done" : i === at ? "now" : "";
+    li.textContent = t(path === "join" && id === "name" ? "guide.prog.you" : GUIDE_LABELS[id]);
+    if (i === at) li.setAttribute("aria-current", "step");
+    if (i < at) {
+      const sr = document.createElement("span");
+      sr.className = "sr-only";
+      sr.textContent = " " + t("admin.steps.doneSr");
+      li.append(sr);
+    }
+    return li;
+  }));
+  $("gQuitLine").hidden = pageMode !== "guide" || step === "team";
+  const arrived = guideShown !== step + path;
+  guideShown = step + path;
+  return arrived;
+}
+// Le premier champ de l'écran affiché (ou son titre) : le focus en y arrivant.
+function guideFirstField() {
+  const screen = [...$("guide").querySelectorAll(".g-screen")].find((el) => !el.hidden);
+  if (!screen) return null;
+  const field = [...screen.querySelectorAll("input:not([type=checkbox]), #gUnlockPass, #gCarnetGo")].find((el) => el.checkVisibility());
+  return field || screen.querySelector(".g-title");
+}
+const guideFocus = () => { const el = guideFirstField(); if (el) el.focus(); };
+
+// Le carnet, s'il n'est pas ouvert : un texte, puis sa phrase ou le bouton qui l'active ou le crée.
+function renderGate(slot) {
+  const need = carnetState !== "open";
+  if (need) guideBorrow($("gGate"), slot);
+  $("gGate").hidden = !need;
+  if (!need) return false;
+  $("gGateText").textContent = t("guide.gate." + carnetState);
+  $("gUnlock").hidden = carnetState !== "locked";
+  $("gCarnetGo").hidden = carnetState === "locked";
+  if (carnetState !== "locked") $("gCarnetGo").textContent = t(carnetState === "off" ? "guide.gate.offGo" : "guide.gate.newGo");
+  return true;
+}
+
+// Avant la clé : Accueil, ou Rédaction (le chemin choisi) ; le carnet d'abord s'il n'est pas ouvert.
+function renderGuidePre(state) {
+  guidePre = state && typeof state === "object" && state.step === "name" ? state : {};
+  const step = guidePre.step === "name" ? "name" : "welcome", path = guidePath();
+  const arrived = guideShow(step, path);
+  if (step === "welcome") {
+    $("recoverWays").hidden = renderGate($("gGateRecover"));
+    return;
+  }
+  const gate = renderGate($("gGateName"));
+  $("gNameFields").hidden = gate;
+  $("createGo").hidden = gate;
+  $("createBack").hidden = false;
+  $("nrNameRow").hidden = path === "join";
+  $("createFormTitle").textContent = t(path === "join" ? "admin.join.formTitle" : "guide.name.title");
+  if (arrived) $("createMsg").textContent = "";
+}
+
+// Après la clé : l'écran gardé, ramené au bon endroit si la rédaction a avancé ailleurs (déjà publiée : Équipe).
+function renderGuide(admin) {
+  guideAdmin = admin;
+  const path = admin.joining ? "join" : "new";
+  let step = admin.guide.step;
+  if (!GUIDE_STEPS[path].includes(step)) step = path === "join" ? "code" : "content";
+  if (path === "new" && published(admin)) step = "team";
+  else if (step === "team") step = "file";
+  const arrived = guideShow(step, path);
+  guideReturn(step === "content" ? [$("partList")] : step === "team" ? [$("backupBox"), $("keyMsg")] : []);
+  $("gGate").hidden = true;
+  if (step === "name") {
+    $("gNameFields").hidden = false;
+    $("createGo").hidden = false;
+    $("createBack").hidden = true; // la clé existe : pas de retour à l'accueil
+    $("nrNameRow").hidden = path === "join";
+    $("createFormTitle").textContent = t(path === "join" ? "admin.join.formTitle" : "guide.name.title");
+    if (arrived) {
+      const mine = admin.keys.find((k) => k.pub === admin.myPub);
+      $("nrName").value = admin.newsroom.name || "";
+      $("nrLabel").value = (mine && mine.label) || "";
+      $("createMsg").textContent = "";
+    }
+  } else if (step === "content") {
+    guideBorrow($("partList"), $("gParts"));
+    renderBookOffer(admin);
+    renderMini(admin);
+  } else if (step === "file") {
+    $("gFileLead").textContent = t(RedactionFile.supported() ? "guide.file.lead" : "guide.file.leadDownload");
+    if (arrived) { $("gPlace").value = admin.teamPlace || ""; $("gPubMsg").textContent = ""; $("gElsewhereLine").hidden = true; }
+  } else if (step === "team") {
+    guideBorrow($("backupBox"), $("gBackupSlot"));
+    guideBorrow($("keyMsg"), $("gBackupSlot"));
+    $("gTeamFile").hidden = !doneDownloaded;
+    teamMessage(admin).then((text) => { $("gTeamText").textContent = text || ""; }).catch(() => {});
+    renderGuideBackup(admin);
+  } else if (step === "code") {
+    $("gCodeText").textContent = myCodeOf(admin);
+  }
+}
+// Sauvegarde de la clé (écran Équipe) : son état.
+function renderGuideBackup(admin) {
+  $("gBackupState").hidden = !admin.backupAt;
+  if (admin.backupAt) $("gBackupState").textContent = t("admin.backup.savedAt", { date: adminLongDate(admin.backupAt) });
+}
+
+// Passe à un écran (clé créée) : noté dans redactionAdmin.guide, puis affiché, le focus sur son premier champ.
+async function guideStep(step) {
+  const next = await adminUpdate((cur) => (guideOn(cur) ? { ...cur, guide: { ...cur.guide, step } } : null));
+  if (!next) { await render(); return; }
+  renderGuide(next);
+  focusLater(guideFirstField());
+  if (!adminBusy) guideFocus();
+}
+// Fin du guide : Terminer ou une récupération ({ done: true }, plus de Premiers pas), ou Quitter (guide retiré :
+// les Premiers pas prennent le relais). La page en rubriques s'ouvre sur Publication.
+async function guideEnd(quit) {
+  const next = await adminUpdate((cur) => {
+    const out = { ...cur };
+    if (quit) delete out.guide; else out.guide = { done: true };
+    return out;
+  });
+  history.replaceState(null, "", "#publication");
+  await render();
+  return next;
+}
+
+// Accueil : le chemin choisi, gardé ; Retour (avant la clé) revient à l'accueil.
+async function guideChoose(path) {
+  await chrome.storage.local.set({ [GUIDE_KEY]: { path, step: "name" } });
+  renderGuidePre({ path, step: "name" });
+  guideFocus();
+}
+$("choiceNew").addEventListener("click", () => { guideChoose("new").catch(() => {}); });
+$("choiceJoin").addEventListener("click", () => { guideChoose("join").catch(() => {}); });
+$("createBack").addEventListener("click", async () => {
+  const path = guidePath();
+  $("createForm").reset();
+  await chrome.storage.local.remove(GUIDE_KEY);
+  renderGuidePre(null);
+  (path === "join" ? $("choiceJoin") : $("choiceNew")).focus();
+});
+// Rédaction, revue après la clé : les noms (rien n'est encore publié), puis l'écran suivant.
+async function guideRename(msg) {
+  const join = guidePath() === "join";
+  const name = $("nrName").value.trim(), label = $("nrLabel").value.trim().slice(0, ADMIN_LABEL_MAX) || "Admin";
+  if (!join && !name) { adminSay(msg, t("admin.err.name"), "err"); $("nrName").focus(); return; }
+  await adminUpdate((cur) => (published(cur) ? null : { ...cur, ...(join ? {} : { newsroom: { ...cur.newsroom, name } }),
+    keys: cur.keys.map((k) => (k.pub === cur.myPub ? { ...k, label } : k)) }));
+  msg.textContent = "";
+  await render(); // le nom suit partout (titre, code d'invitation, code d'admin)
+  await guideStep(join ? "code" : "content");
+}
+
+// Contenu : les fiches de mon carnet à partager (une fois, si le carnet de la rédaction est vide), l'aperçu.
+function renderBookOffer(admin) {
+  const mine = Carnet.isUnlocked() ? minePeople().length : 0;
+  const show = Boolean(book) && !book.people.length && mine > 0 && !admin.guide.bookLater;
+  $("gBookOffer").hidden = !show;
+  if (!show) return;
+  const notes = document.createElement("span");
+  notes.className = "help small";
+  notes.textContent = t("guide.content.bookNotes");
+  $("gBookAsk").replaceChildren(tn("guide.content.book", mine, { n: mine }), " ", notes);
+}
+$("gBookGo").addEventListener("click", () => adminRun($("gBookMsg"), "admin.err.generic", async () => {
+  if (!book) return;
+  const list = minePeople();
+  await addEntries(list.map(({ origin: _o, ...p }) => p), "mine", $("gBookMsg"));
+  await renderParts();
+  if (guideAdmin) renderBookOffer(guideAdmin);
+  focusLater($("gContentGo"));
+}));
+$("gBookLater").addEventListener("click", () => adminRun($("gBookMsg"), "admin.err.generic", async () => {
+  const next = await adminUpdate((cur) => (guideOn(cur) ? { ...cur, guide: { ...cur.guide, bookLater: true } } : null));
+  if (next) { guideAdmin = next; renderBookOffer(next); }
+  focusLater($("gContentGo"));
+}));
+// Aperçu (inerte) de l'encart des Options chez un ou une iconographe reliée, avec la fenêtre « Nouveautés de votre
+// rédaction » de sa première version : les parties cochées ici, comptées comme là-bas (les Réglages, personnels,
+// décochés par défaut).
+function renderMini(admin) {
+  const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text !== undefined) x.textContent = text; return x; };
+  const tick = (on) => el("span", on ? "g-mini-box on" : "g-mini-box");
+  const parts = checkedParts(), c = lastConfig || {};
+  const rows = parts.map((part) => {
+    const row = el("span", "g-mini-row");
+    const count = part === "carnet" ? (book ? tn("admin.config.count.carnet", book.people.length, { n: book.people.length }) : "")
+      : redactionCountText(part, null, c[part]);
+    const text = el("span");
+    text.append(el("strong", "", t("redaction.apply.part." + part)), " ", el("span", "g-mini-count", count));
+    row.append(tick(part !== "settings"), text);
+    return row;
+  });
+  const dialog = el("span", "g-mini-dialog");
+  dialog.append(el("span", "g-mini-dtitle", t("redaction.apply.title")), ...rows,
+    el("span", "g-mini-acts"));
+  dialog.lastChild.append(el("span", "g-mini-btn go", t("redaction.apply.ok")), el("span", "g-mini-btn", t("redaction.apply.later")));
+  const on = el("span", "g-mini-row g-mini-on");
+  on.append(tick(true), el("span", "", t("opt.redaction.enable")));
+  $("gMini").replaceChildren(el("span", "g-mini-sec", t("backup.title")), on,
+    el("span", "g-mini-state", t("opt.redaction.linked", { name: admin.newsroom.name })), dialog);
+}
+$("gParts").addEventListener("change", () => { if (guideAdmin) renderMini(guideAdmin); });
+$("gContentBack").addEventListener("click", () => adminRun($("gBookMsg"), "admin.err.generic", () => guideStep("name")));
+$("gContentGo").addEventListener("click", () => adminRun($("gBookMsg"), "admin.err.generic", async () => {
+  if (!checkedParts().length) { adminSay($("gBookMsg"), t("admin.pub.noPart"), "err"); return; }
+  await guideStep("file");
+}));
+
+// Fichier : l'emplacement pour l'équipe (gardé pour le message), puis Publier, la fenêtre d'enregistrement ouverte
+// dans le clic (startPublish puis confirmPublish, toutes leurs règles comprises). Un emplacement que cet ordinateur ne
+// connaît pas (un fichier existe peut-être) : la page en rubriques, sur la question du fichier existant.
+$("gFileBack").addEventListener("click", () => adminRun($("gPubMsg"), "admin.err.generic", async () => {
+  savePlace($("gPlace").value, null).catch(() => {});
+  await guideStep("content");
+}));
+async function guidePublish() {
+  savePlace($("gPlace").value, null).catch(() => {}); // dans la file des écritures, avant la publication
+  $("gElsewhereLine").hidden = true;
+  await startPublish();
+  if (adminPending && adminPending.inPlace) await confirmPublish();
+  else if (adminPending && adminPending.manual) { await guideEnd(true); showRub("publication"); focusLater($("pubPickInPlace")); return; }
+  $("gElsewhereLine").hidden = $("pubElsewhereLine").hidden;
+}
+$("gFile").addEventListener("submit", (e) => { e.preventDefault(); adminRun($("gPubMsg"), "admin.pub.error", guidePublish); });
+$("gElsewhere").addEventListener("click", () => adminRun($("gPubMsg"), "admin.pub.error", async () => {
+  await RedactionFile.forget("write");
+  await guidePublish();
+}));
+
+// Équipe : copier le message, sauvegarder la clé (la boîte de Clé et équipe, prêtée), Terminer.
+$("gCopy").addEventListener("click", () => copyTeamMessage($("gCopyMsg")));
+$("gBackup").addEventListener("click", openBackup);
+$("gFinish").addEventListener("click", () => adminRun($("gCopyMsg"), "admin.err.generic", async () => {
+  const next = await guideEnd(false);
+  if (next && published(next)) await showDone(next);
+  focusLater($("publishBtn"));
+}));
+$("guideQuit").addEventListener("click", () => adminRun($("gBookMsg"), "admin.err.generic", async () => {
+  const next = await guideEnd(true);
+  focusLater(next && next.joining ? $("copyJoinCode") : $("publishBtn"));
+}));
+
+// Adjoint : son code (Copier), ce qui se passe ensuite, puis la récupération : le fichier choisi dans le clic, le guide
+// se termine et la récupération continue sous la ligne d'édition (code d'invitation demandé).
+$("gCodeCopy").addEventListener("click", async () => {
+  const ok = await copyText($("gCodeText").textContent, { timeout: 1000 });
+  adminSay($("gCodeMsg"), t(ok ? "admin.admins.copied" : "admin.admins.copyFail"), ok ? "ok" : "err");
+});
+$("gCodeBack").addEventListener("click", () => adminRun($("gCodeMsg"), "admin.err.generic", () => guideStep("name")));
+$("gCodeGo").addEventListener("click", () => adminRun($("gCodeMsg"), "admin.err.generic", () => guideStep("wait")));
+$("gWaitBack").addEventListener("click", () => adminRun($("gWaitMsg"), "admin.err.generic", () => guideStep("code")));
+$("gTake").addEventListener("click", () => adminRun($("gWaitMsg"), "admin.err.generic", async () => {
+  $("gWaitMsg").textContent = "";
+  const text = await RedactionFile.pickText();
+  if (text === null) return; // annulé : le guide reste
+  await guideEnd(false);
+  await startTake(text);
+}));
+
 /* ---------- Démarrage ---------- */
 // Case décochée, clé créée ou restaurée ailleurs, langue changée : la page suit.
 chrome.storage.local.onChanged.addListener((c) => {
@@ -2404,7 +2715,7 @@ let rereading = false, rereadDone = null;
 function carnetChanged(env) {
   if (env === undefined) { onCarnetLocked(); return; }
   // Carnet créé (ou rouvert) dans un autre onglet : sa clé de session ouvre la page.
-  if (!Carnet.isUnlocked()) { if (pageMode === "carnetNew" || pageMode === "locked") Carnet.resume().then(() => render()).catch(() => {}); return; }
+  if (!Carnet.isUnlocked()) { if (pageMode === "carnetNew" || pageMode === "locked" || (pageMode === "create" && carnetState !== "open")) Carnet.resume().then(() => render()).catch(() => {}); return; }
   if (Carnet.isOwnWrite(env) || rereading) return;
   rereading = true;
   const local = book;
@@ -2429,7 +2740,8 @@ chrome.storage.session.onChanged.addListener((c) => {
 });
 // Chaque saisie ou clic repousse le verrou d'inactivité du carnet ; un verrou tombé (ou dû, au retour de veille) est
 // montré tout de suite.
-const pageOpen = () => pageMode === "admin" || pageMode === "create";
+// Page ouverte par le carnet : l'administration, le guide une fois la clé créée, ou le guide avant la clé, carnet ouvert.
+const pageOpen = () => pageMode === "admin" || pageMode === "guide" || (pageMode === "create" && carnetState === "open");
 for (const type of ["input", "click", "keydown"]) {
   document.addEventListener(type, () => { Carnet.checkIdle(); if (Carnet.isUnlocked()) Carnet.touch(); }, true);
 }
@@ -2440,13 +2752,13 @@ addEventListener("pagehide", () => Carnet.lock(true)); // la clé de session res
 // d'édition suivent (une fois, après une courte pause).
 let configTimer = 0;
 chrome.storage.local.onChanged.addListener((c) => {
-  if (Object.keys(c).every((k) => [REDACTION_ADMIN_KEY, LANG_KEY, REDACTION_ENABLED_KEY, CARNET_KEY].includes(k))) return;
+  if (Object.keys(c).every((k) => [REDACTION_ADMIN_KEY, LANG_KEY, REDACTION_ENABLED_KEY, CARNET_KEY, GUIDE_KEY].includes(k))) return;
   clearTimeout(configTimer);
-  configTimer = setTimeout(() => { if (!$("adminView").hidden && !adminBusy) renderParts().catch(() => {}); }, 300);
+  configTimer = setTimeout(() => { if ((pageMode === "admin" || pageMode === "guide") && !adminBusy) renderParts().catch(() => {}); }, 300);
 });
 // Retour sur l'onglet (configuration réglée entre-temps dans la fenêtre) : les comptes des parties suivent.
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && !$("adminView").hidden && !adminBusy) renderParts().catch(() => {});
+  if (document.visibilityState === "visible" && (pageMode === "admin" || pageMode === "guide") && !adminBusy) renderParts().catch(() => {});
 });
 
 (async () => {

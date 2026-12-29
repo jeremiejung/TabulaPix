@@ -55,63 +55,201 @@
       </form>
     </section>
 
-    <!-- Pas encore de clé sur cet ordinateur : d'abord le choix (nouvelle rédaction ou rédaction qui publie déjà), puis la
-         clé ; ou la restaurer depuis sa sauvegarde -->
-    <section id="createView" class="adm-box pix-box" aria-labelledby="createTitle" hidden>
-      <div id="createChoice">
-        <h2 id="createTitle" data-i18n="admin.create.title">Publier la configuration de votre rédaction</h2>
+    <!-- Parcours guidé, la première fois (pas encore de clé, ou clé créée et jamais publiée) : un écran à la fois, dans
+         une boîte carrée à escalier. Nouvelle rédaction : Accueil, puis Rédaction · Contenu · Fichier · Équipe ; adjoint :
+         Accueil, puis Votre nom · Votre code · Ensuite. L'écran en cours est gardé (redactionGuide avant la clé,
+         redactionAdmin.guide ensuite) : fermer la page et revenir y ramène. redaction.js, « Parcours guidé ». -->
+    <section id="guide" class="g pix-box" data-i18n-aria="guide.head" aria-label="Mise en route de la rédaction" hidden>
+      <ol id="gProg" class="g-prog" data-i18n-aria="guide.prog" aria-label="Étapes" hidden></ol>
+
+      <!-- Accueil : une phrase, une illustration au trait (encre, coins en pixels, un pixel rouge), deux choix -->
+      <div id="gWelcome" class="g-screen" data-step="welcome" hidden>
+        <svg class="g-art" viewBox="0 0 240 92" aria-hidden="true" focusable="false">
+          <g class="g-ink">
+            <path d="M44.5 12.5h31v4h4v4h4v56h-39z"/>
+            <path d="M52.5 34.5h22M52.5 44.5h22M52.5 54.5h14"/>
+            <path class="g-dash" d="M88.5 44.5h22M110.5 44.5V16.5h22M110.5 44.5h22M110.5 44.5v28h22"/>
+            <path d="M140.5 6.5h44v3h3v3h3v15h-50zM140.5 34.5h44v3h3v3h3v15h-50zM140.5 62.5h44v3h3v3h3v15h-50z"/>
+            <path d="M148.5 16.5h20M148.5 44.5h20M148.5 72.5h20"/>
+          </g>
+          <rect class="g-red" x="79.75" y="12.75" width="3.5" height="3.5"/>
+        </svg>
+        <h2 id="gWelcomeTitle" class="g-title" tabindex="-1" data-i18n="guide.welcome">Partagez vos agences et vos fiches avec votre équipe.</h2>
         <!-- Clé de la rédaction absente du carnet (carnet effacé ou remplacé) : la restaurer, ou repartir du fichier publié -->
         <p id="orphanNote" class="status err" hidden></p>
-        <p class="help adm-lead" data-i18n="admin.create.help"></p>
         <div class="adm-choices">
-          <button id="choiceNew" type="button" class="adm-choice"><strong data-i18n="admin.choice.new">Ma rédaction ne publie pas encore</strong><span class="help small" data-i18n="admin.choice.newHelp"></span></button>
-          <button id="choiceJoin" type="button" class="adm-choice"><strong data-i18n="admin.choice.join">Je rejoins une rédaction qui publie déjà</strong><span class="help small" data-i18n="admin.choice.joinHelp"></span></button>
+          <button id="choiceNew" type="button" class="adm-choice"><strong data-i18n="guide.choice.new">Ma rédaction commence</strong><span class="help small" data-i18n="guide.choice.newHelp"></span></button>
+          <button id="choiceJoin" type="button" class="adm-choice"><strong data-i18n="guide.choice.join">Je rejoins une rédaction</strong><span class="help small" data-i18n="guide.choice.joinHelp"></span></button>
+        </div>
+        <!-- Une rédaction d'avant (nouvel ordinateur, carnet effacé) : un seul lien ouvre les deux chemins -->
+        <p class="adm-restore"><span data-i18n="admin.recover.ask">Vous aviez déjà une rédaction ?</span> <button id="recoverBtn" type="button" class="link inline" aria-expanded="false" aria-controls="recoverBox" data-i18n="admin.recover.open">Récupérer…</button></p>
+        <div id="recoverBox" class="adm-recover" hidden>
+          <!-- Carnet pas ouvert : il l'est d'abord (la clé y sera rangée) -->
+          <div id="gGateRecover" class="g-gate-slot"></div>
+          <div id="recoverWays">
+            <p class="adm-restore"><button id="restoreBtn" type="button" class="link inline" data-i18n="admin.restore.open">Restaurer une clé…</button> <span class="help small" data-i18n="admin.restore.help"></span></p>
+            <form id="restoreBox" class="adm-sub pix-box" novalidate hidden>
+              <p id="restoreTitle" class="adm-sub-title"></p>
+              <label for="restorePass" class="lbl" data-i18n="admin.backup.pass">Phrase de la sauvegarde</label>
+              <input id="restorePass" type="password" autocomplete="current-password" spellcheck="false">
+              <div class="adm-acts">
+                <button id="restoreGo" class="secondary" type="submit" data-i18n="admin.restore.go">Restaurer</button>
+                <button id="restoreCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
+              </div>
+            </form>
+            <p id="restoreMsg" class="status err" role="alert"></p>
+            <!-- Seul admin, clé perdue sans sauvegarde : nouvelle clé, configuration et fiches reprises du fichier publié
+                 avec le code d'invitation -->
+            <p class="adm-restore"><button id="restartBtn" type="button" class="link inline" data-i18n="admin.restart.open">Repartir du fichier publié…</button> <span class="help small" data-i18n="admin.restart.short"></span></p>
+            <form id="restartBox" class="adm-sub pix-box" novalidate hidden>
+              <p id="restartInfo" class="adm-sub-title"></p>
+              <p class="help small" data-i18n="admin.restart.help"></p>
+              <label for="restartCode" class="lbl" data-i18n="admin.invite.title">Code d'invitation</label>
+              <input id="restartCode" autocomplete="off" spellcheck="false" data-i18n-placeholder="admin.invite.ph">
+              <label for="restartLabel" class="lbl" data-i18n="admin.create.label">Votre nom</label>
+              <input id="restartLabel" maxlength="80" autocomplete="off" data-i18n-placeholder="admin.create.labelPh">
+              <div class="adm-acts">
+                <button id="restartGo" class="secondary" type="submit" data-i18n="admin.restart.go">Repartir de ce fichier</button>
+                <button id="restartCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
+              </div>
+            </form>
+            <p id="restartMsg" class="status" role="status"></p>
+          </div>
         </div>
       </div>
-      <form id="createForm" novalidate hidden>
-        <h2 id="createFormTitle"></h2>
-        <p id="createFormHelp" class="help adm-lead"></p>
-        <div id="nrNameRow">
-          <label for="nrName" class="lbl" data-i18n="admin.create.name">Nom de la rédaction</label>
-          <input id="nrName" maxlength="120" autocomplete="off" data-i18n-placeholder="admin.create.namePh">
+
+      <!-- Rédaction (ou « Votre nom » pour un adjoint) : le carnet d'abord s'il n'est pas ouvert, puis les noms -->
+      <div id="gName" class="g-screen" data-step="name" hidden>
+        <h2 id="createFormTitle" class="g-title" tabindex="-1"></h2>
+        <div id="gGateName" class="g-gate-slot"></div>
+        <form id="createForm" novalidate>
+          <div id="gNameFields">
+            <div id="nrNameRow">
+              <label for="nrName" class="lbl" data-i18n="admin.create.name">Nom de la rédaction</label>
+              <input id="nrName" maxlength="120" autocomplete="off" data-i18n-placeholder="admin.create.namePh">
+            </div>
+            <label for="nrLabel" class="lbl" data-i18n="admin.create.label">Votre nom (vu par les autres admins)</label>
+            <input id="nrLabel" maxlength="80" autocomplete="off" data-i18n-placeholder="admin.create.labelPh">
+          </div>
+          <p id="createMsg" class="status err" role="alert"></p>
+          <div class="g-nav">
+            <button id="createBack" type="button" class="secondary g-back" data-i18n="guide.back">Retour</button>
+            <button id="createGo" class="primary pix-go g-next" type="submit" data-i18n="guide.next">Suivant</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Le carnet de photographes, s'il n'est pas ouvert : désactivé (Activer le carnet), pas créé (Créer le carnet) ou
+           verrouillé (sa phrase). Placé sous « Rédaction », ou dans « Récupérer… » à l'accueil. -->
+      <div id="gGate" class="g-gate" hidden>
+        <p id="gGateText" class="g-gate-text"></p>
+        <form id="gUnlock" novalidate hidden>
+          <label for="gUnlockPass" class="lbl" data-i18n="admin.lock.pass">Phrase secrète de votre carnet</label>
+          <div class="adm-row">
+            <input id="gUnlockPass" type="password" autocomplete="current-password" spellcheck="false">
+            <button id="gUnlockGo" class="secondary" type="submit" data-i18n="admin.lock.go">Déverrouiller</button>
+          </div>
+        </form>
+        <div class="adm-acts"><button id="gCarnetGo" type="button" class="secondary" hidden></button></div>
+        <p id="gGateMsg" class="status err" role="alert"></p>
+      </div>
+
+      <!-- Contenu : les parties qui partiront (la liste de la rubrique Configuration, prêtée ici), les fiches de mon carnet
+           à partager, et l'aperçu de ce que l'équipe verra dans ses Options -->
+      <div id="gContent" class="g-screen" data-step="content" hidden>
+        <h2 class="g-title" tabindex="-1" data-i18n="guide.content.title">Ce que l'équipe reçoit</h2>
+        <p class="g-lead" data-i18n="guide.content.lead">Cochez ce que vous partagez. Modifiable à chaque publication.</p>
+        <div class="g-split">
+          <div class="g-col">
+            <div id="gParts" class="g-parts-slot"></div>
+            <div id="gBookOffer" class="g-offer" hidden>
+              <p id="gBookAsk" class="g-offer-ask"></p>
+              <div class="adm-acts">
+                <button id="gBookGo" type="button" class="secondary" data-i18n="guide.content.bookGo">Importer mon carnet</button>
+                <button id="gBookLater" type="button" class="link inline" data-i18n="guide.content.bookLater">Plus tard</button>
+              </div>
+            </div>
+            <p id="gBookMsg" class="status" role="status"></p>
+          </div>
+          <figure class="g-mini">
+            <figcaption data-i18n="guide.mini.cap">Chez votre équipe, dans les Options</figcaption>
+            <div id="gMini" class="g-mini-win" role="img" data-i18n-aria="guide.mini.aria" aria-label="Aperçu des Options d'un ou une iconographe"></div>
+          </figure>
         </div>
-        <label for="nrLabel" class="lbl" data-i18n="admin.create.label">Votre nom</label>
-        <input id="nrLabel" maxlength="80" autocomplete="off" data-i18n-placeholder="admin.create.labelPh">
-        <p id="createMsg" class="status err" role="alert"></p>
-        <button id="createGo" class="primary pix-go adm-go" type="submit"></button>
-        <p class="adm-restore"><button id="createBack" type="button" class="link inline" data-i18n="admin.choice.back">← Retour</button></p>
+        <div class="g-nav">
+          <button id="gContentBack" type="button" class="secondary g-back" data-i18n="guide.back">Retour</button>
+          <button id="gContentGo" type="button" class="primary pix-go g-next" data-i18n="guide.next">Suivant</button>
+        </div>
+      </div>
+
+      <!-- Fichier : où le poser, puis Publier (la fenêtre d'enregistrement s'ouvre dans le clic) -->
+      <form id="gFile" class="g-screen" data-step="file" novalidate hidden>
+        <h2 class="g-title" tabindex="-1" data-i18n="guide.file.title">Le fichier de la rédaction</h2>
+        <p id="gFileLead" class="g-lead"></p>
+        <label for="gPlace" class="lbl" data-i18n="admin.place.label">Emplacement pour l'équipe</label>
+        <input id="gPlace" maxlength="200" autocomplete="off" spellcheck="false" data-i18n-placeholder="admin.place.ph" aria-describedby="gPlaceHelp">
+        <p id="gPlaceHelp" class="help small" data-i18n="admin.place.help"></p>
+        <p id="gPubMsg" class="status" role="status"></p>
+        <p id="gElsewhereLine" hidden><button id="gElsewhere" type="button" class="link inline" data-i18n="admin.pub.elsewhere">Publier à un autre emplacement…</button></p>
+        <div class="g-nav">
+          <button id="gFileBack" type="button" class="secondary g-back" data-i18n="guide.back">Retour</button>
+          <button id="gPublish" class="primary pix-go g-next" type="submit" data-i18n="admin.pub.go">Publier</button>
+        </div>
       </form>
-      <!-- Une rédaction d'avant (nouvel ordinateur, carnet effacé) : un seul lien ouvre les deux chemins -->
-      <p class="adm-restore"><span data-i18n="admin.recover.ask">Vous aviez déjà une rédaction ?</span> <button id="recoverBtn" type="button" class="link inline" aria-expanded="false" aria-controls="recoverBox" data-i18n="admin.recover.open">Récupérer…</button></p>
-      <div id="recoverBox" class="adm-recover" hidden>
-        <p class="adm-restore"><button id="restoreBtn" type="button" class="link inline" data-i18n="admin.restore.open">Restaurer une clé…</button> <span class="help small" data-i18n="admin.restore.help"></span></p>
-        <form id="restoreBox" class="adm-sub pix-box" novalidate hidden>
-          <p id="restoreTitle" class="adm-sub-title"></p>
-          <label for="restorePass" class="lbl" data-i18n="admin.backup.pass">Phrase de la sauvegarde</label>
-          <input id="restorePass" type="password" autocomplete="current-password" spellcheck="false">
-          <div class="adm-acts">
-            <button id="restoreGo" class="secondary" type="submit" data-i18n="admin.restore.go">Restaurer</button>
-            <button id="restoreCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
-          </div>
-        </form>
-        <p id="restoreMsg" class="status err" role="alert"></p>
-        <!-- Seul admin, clé perdue sans sauvegarde : nouvelle clé, configuration et fiches reprises du fichier publié
-             avec le code d'invitation -->
-        <p class="adm-restore"><button id="restartBtn" type="button" class="link inline" data-i18n="admin.restart.open">Repartir du fichier publié…</button> <span class="help small" data-i18n="admin.restart.short"></span></p>
-        <form id="restartBox" class="adm-sub pix-box" novalidate hidden>
-          <p id="restartInfo" class="adm-sub-title"></p>
-          <p class="help small" data-i18n="admin.restart.help"></p>
-          <label for="restartCode" class="lbl" data-i18n="admin.invite.title">Code d'invitation</label>
-          <input id="restartCode" autocomplete="off" spellcheck="false" data-i18n-placeholder="admin.invite.ph">
-          <label for="restartLabel" class="lbl" data-i18n="admin.create.label">Votre nom</label>
-          <input id="restartLabel" maxlength="80" autocomplete="off" data-i18n-placeholder="admin.create.labelPh">
-          <div class="adm-acts">
-            <button id="restartGo" class="secondary" type="submit" data-i18n="admin.restart.go">Repartir de ce fichier</button>
-            <button id="restartCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
-          </div>
-        </form>
-        <p id="restartMsg" class="status" role="status"></p>
+
+      <!-- Équipe : c'est publié ; le message à copier, puis la sauvegarde de la clé, dernière étape conseillée -->
+      <div id="gTeam" class="g-screen" data-step="team" hidden>
+        <h2 class="g-title" tabindex="-1" data-i18n="guide.team.title">C'est publié. Votre équipe peut se relier.</h2>
+        <p id="gTeamFile" class="adm-state adm-state-todo" data-i18n="admin.done.downloaded" hidden></p>
+        <figure class="g-msg">
+          <figcaption data-i18n="guide.team.msg">Message pour l'équipe</figcaption>
+          <p id="gTeamText" class="adm-done-text"></p>
+        </figure>
+        <div class="adm-acts"><button id="gCopy" type="button" class="primary pix-go" data-i18n="admin.done.copy">Copier le message</button></div>
+        <p id="gCopyMsg" class="status" role="status"></p>
+        <div class="g-last">
+          <p class="g-last-title" data-i18n="guide.team.backup">Dernière étape conseillée : sauvegarder la clé</p>
+          <p class="help small" data-i18n="guide.team.backupWhy"></p>
+          <p id="gBackupState" class="adm-state" hidden></p>
+          <div class="adm-acts"><button id="gBackup" type="button" class="secondary" data-i18n="admin.key.backup">Sauvegarder la clé…</button></div>
+          <div id="gBackupSlot"></div>
+        </div>
+        <div class="g-nav">
+          <span></span>
+          <button id="gFinish" type="button" class="secondary g-next" data-i18n="guide.team.finish">Terminer</button>
+        </div>
       </div>
+
+      <!-- Adjoint : son code d'admin à envoyer, en grand -->
+      <div id="gCode" class="g-screen" data-step="code" hidden>
+        <h2 class="g-title" tabindex="-1" data-i18n="guide.code.title">Envoyez ce code à votre chef ou cheffe photo</h2>
+        <code id="gCodeText" class="adm-code g-code"></code>
+        <div class="adm-acts"><button id="gCodeCopy" type="button" class="primary pix-go g-big" data-i18n="admin.admins.copy">Copier</button></div>
+        <p id="gCodeMsg" class="status" role="status"></p>
+        <p class="help small" data-i18n="guide.code.help"></p>
+        <div class="g-nav">
+          <button id="gCodeBack" type="button" class="secondary g-back" data-i18n="guide.back">Retour</button>
+          <button id="gCodeGo" type="button" class="secondary g-next" data-i18n="guide.next">Suivant</button>
+        </div>
+      </div>
+
+      <!-- Adjoint : ce qui se passe ensuite, puis la récupération du fichier publié -->
+      <div id="gWait" class="g-screen" data-step="wait" hidden>
+        <h2 class="g-title" tabindex="-1" data-i18n="guide.wait.title">Ensuite</h2>
+        <ol class="g-next-list">
+          <li data-i18n="guide.wait.one">Votre chef ou cheffe photo ajoute votre code, puis publie.</li>
+          <li data-i18n="guide.wait.two">Vous récupérez alors la dernière version.</li>
+        </ol>
+        <div class="adm-acts"><button id="gTake" type="button" class="primary pix-go" data-i18n="admin.take.open">Récupérer la dernière version…</button></div>
+        <p id="gWaitMsg" class="status" role="status"></p>
+        <div class="g-nav">
+          <button id="gWaitBack" type="button" class="secondary g-back" data-i18n="guide.back">Retour</button>
+          <span></span>
+        </div>
+      </div>
+
+      <!-- Clé créée : on peut toujours quitter le guide pour la page en rubriques (les Premiers pas y prennent le relais) -->
+      <p id="gQuitLine" class="g-quit" hidden><button id="guideQuit" type="button" class="link inline" data-i18n="guide.quit">Quitter le guide</button></p>
     </section>
 
     <!-- Clé présente : quatre rubriques sous le bandeau (#rubs), une seule affichée à la fois (hash d'URL) -->

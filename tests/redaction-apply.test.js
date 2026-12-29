@@ -89,6 +89,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   const first = { ag: await partDetail(p, 'agencies'), set: await partDetail(p, 'settings'), carnet: await partDetail(p, 'carnet') };
   check('première liaison : dialogue, agences « + 4 » cochées, Réglages décochés, pas de ligne Carnet',
     first.ag.on && first.ag.text === '+ 4' && !first.set.on && first.carnet === null, JSON.stringify(first));
+  check('dialogue : titre « Nouveautés de votre rédaction »', (await p.textContent('#redactionApplyTitle')) === 'Nouveautés de votre rédaction');
   await p.click('#redactionApplyOk');
   let trust = await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 1);
   let base = await store('redactionBase');
