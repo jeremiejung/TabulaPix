@@ -171,3 +171,20 @@ Une fois relié, l'encart garde la ligne d'état, Vérifier maintenant et Délie
 - Système visuel de DESIGN.md (filets, coins pixel, boîtes carrées à escalier, rouge en simple touche), textes sobres et épicènes, FR et EN, clavier partout, thèmes clair et sombre.
 - Ne pas toucher au popup en dehors de l'encart de la rédaction.
 - Le tableau garde son fonctionnement actuel (lieux multiples, ajout rapide, Échap, suggestions obligatoires).
+
+## Parcours guidé (Jérémie, 29 décembre)
+
+Pour ne pas rebuter un chef ou une cheffe photo, la première mise en route devient un parcours guidé, chaleureux et sobre, avec un vocabulaire juste.
+
+- **Quand :** la première fois (aucune rédaction sur cet ordinateur, ou une clé créée par le guide et jamais publiée). Il remplace l'ancien premier départ et, pour une rédaction mise en route par lui, les Premiers pas. Ensuite, la page en quatre rubriques reste la vue de tous les jours.
+- **Forme :** un écran à la fois, dans la boîte carrée à escalier. Au-dessus, l'avancement : « Rédaction · Contenu · Fichier · Équipe » (adjoint : « Votre nom · Votre code · Ensuite »). En bas, Retour et l'action de l'écran. Entrée fait avancer. L'écran est gardé : fermer la page et revenir y ramène.
+- **Écrans :**
+  1. **Accueil** : « Partagez vos agences et vos fiches avec votre équipe. », un petit dessin au trait (coins en pixels, un pixel rouge), deux choix : « Ma rédaction commence » / « Je rejoins une rédaction ». « Vous aviez déjà une rédaction ? Récupérer… » reste.
+  2. **Rédaction** : nom de la rédaction et « Votre nom (vu par les autres admins) ». Carnet désactivé, pas créé ou verrouillé : l'écran le dit d'abord et propose « Activer le carnet » (les Options dans TabulaPix), « Créer le carnet » ou la phrase du carnet. « Suivant » crée la clé.
+  3. **Contenu** : les parties avec leurs comptes, « Importer mon carnet » ou « Plus tard » (notes comprises), et l'aperçu des Options d'un ou une iconographe reliée, qui suit les cases.
+  4. **Fichier** : « Choisissez un dossier que toute l'équipe peut ouvrir. », « Emplacement pour l'équipe », « Publier ». La fenêtre d'enregistrement s'ouvre dans le clic ; toutes les règles de publication restent.
+  5. **Équipe** : « C'est publié. Votre équipe peut se relier. », le message, « Copier le message », puis « Sauvegarder la clé », dernière étape conseillée, et « Terminer ».
+- **Adjoint :** son nom, puis « Envoyez ce code à votre chef ou cheffe photo » avec « Copier », puis « Ensuite » (un admin ajoute le code et publie ; puis « Récupérer la dernière version… »).
+- **Sortie :** une fois la clé créée, « Quitter le guide » mène à la page en rubriques, où les Premiers pas prennent le relais.
+- **Côté iconographe :** « Relié à « … » ✓ » dans l'encart des Options ; le dialogue d'application s'intitule « Nouveautés de votre rédaction ».
+- **Stockage :** `redactionGuide` (avant la clé : chemin et écran) et `redactionAdmin.guide` (écran, puis `{ done: true }`). Rien de secret.
