@@ -93,9 +93,9 @@ const T = { timeout: 15000 };
   await p.waitForFunction(() => /La rédaction a mis à jour cette fiche/.test([...document.querySelectorAll('#people li[data-id]')].find((l) => /Roussel/.test(l.textContent))?.textContent || ''), null, T);
   await rous.getByRole('button', { name: /^Comparer/ }).click();
   await p.waitForSelector('#redCompareDialog[open]', T);
-  check('comparaison : « Reprendre » retire la fiche d’ici, même liée (phrase visible)', await p.isVisible('#rcTakeNote')
-    && (await p.textContent('#rcTakeNote')) === '« Reprendre celle de la rédaction » retire votre fiche de ce carnet, même une fiche que vous aviez avant de la lier.', await p.textContent('#rcTakeNote'));
-  await p.click('#rcClose');
+  check('comparaison d’une fiche liée : « Prendre celle de la rédaction » supprime la fiche d’ici, notes comprises (dit)', await p.isVisible('#rcLinkedNote')
+    && (await p.textContent('#rcLinkedNote')) === 'Prendre celle de la rédaction supprime votre fiche et ses notes.' && await p.isVisible('#rcKeepNote'), await p.textContent('#redCompareDialog'));
+  await p.keyboard.press('Escape');
   await p.waitForSelector('#redCompareDialog', { state: 'hidden', ...T });
 
   // Partage d'une fiche liée : sans origin (code en clair, code chiffré) ; la sauvegarde complète le garde.

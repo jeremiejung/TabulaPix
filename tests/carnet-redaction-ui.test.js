@@ -64,7 +64,7 @@ const T = { timeout: 15000 };
   // déverrouillage. « Plus tard » : l'attente reste, pas redemandée avant le prochain déverrouillage.
   await unlock();
   await p.waitForSelector('#redCodeDialog[open]', T);
-  check('sans clé : « Collez le code d’invitation de votre rédaction pour recevoir ses fiches. »', (await p.textContent('#rkText')) === "Collez le code d'invitation de votre rédaction pour recevoir ses fiches."
+  check('sans clé : « Recevoir les fiches de la rédaction », « Collez le code d’invitation reçu de votre rédaction. »', (await p.textContent('#rkText')) === "Collez le code d'invitation reçu de votre rédaction." && (await p.textContent('#rkTitle')) === 'Recevoir les fiches de la rédaction'
     && (await p.evaluate(() => document.activeElement.id)) === 'rkCode' && !/empreinte|clé|phrase/i.test(await p.textContent('#redCodeDialog')), await p.textContent('#redCodeDialog'));
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/9-carnet-code.png` });
   await p.click('#rkLater');
@@ -79,7 +79,7 @@ const T = { timeout: 15000 };
   await p.fill('#rkCode', CODE.slice(0, -5));
   await p.click('#rkGo');
   await p.waitForFunction(() => document.getElementById('rkMsg').textContent !== '', null, T);
-  check('code abîmé : message de format, rien d’appliqué', (await p.textContent('#rkMsg')) === "Ce code est incomplet ou mal copié. Copiez-le de nouveau, en entier, depuis le message de votre rédaction."
+  check('code abîmé : message de format, rien d’appliqué', (await p.textContent('#rkMsg')) === "Code incomplet. Recopiez-le en entier depuis le message."
     && !(await ev(() => Carnet.list())).some((x) => x.redaction), await p.textContent('#rkMsg'));
   await p.fill('#rkCode', OTHER);
   await p.click('#rkGo');
@@ -110,7 +110,8 @@ const T = { timeout: 15000 };
   await p.waitForSelector('#redLinksDialog', { state: 'hidden', ...T });
   check('ce n’est pas la même personne : deux lignes (Moreau, Vasseur)', (await rowOf('Moreau').count()) === 1 && (await rowOf('Vasseur').count()) === 1);
   check('ce n’est pas la même personne : plus reproposé', (await ev(() => Carnet.redactionMatches())).length === 0);
-  check('lier : une seule ligne Roussel, « votre version », Bérangier masquée', (await rowOf('Roussel').count()) === 1 && (await rowOf('Bérangier').count()) === 0 && /votre version/.test(await rowOf('Roussel').textContent()));
+  check('lier : une seule ligne Roussel, « liée à la rédaction » (pas « votre version »), Bérangier masquée', (await rowOf('Roussel').count()) === 1 && (await rowOf('Bérangier').count()) === 0
+    && (await rowOf('Roussel').locator('.red-mine').textContent()) === 'liée à la rédaction');
 
   // Marqueur : sur une fiche de la rédaction, pas sur une fiche personnelle.
   check('marqueur : la fiche de la rédaction a le badge « Rédaction »', (await rowOf('Quillevere').locator('.red-mark').count()) === 1 && /Rédaction/.test(await rowOf('Quillevere').locator('.red-mark').textContent()));
@@ -155,13 +156,20 @@ const T = { timeout: 15000 };
 
   // Retour à la version de la rédaction : la copie propose « Revenir… », la fiche liée « Utiliser… ».
   const r = rowOf('Roussel');
-  check('copie : « Revenir à la version de la rédaction »', (await q.locator('.red-revert button').textContent()) === 'Revenir à la version de la rédaction');
-  check('fiche liée : « Utiliser la fiche de la rédaction »', (await r.locator('.red-revert button').textContent()) === 'Utiliser la fiche de la rédaction');
+  check('un seul verbe : copie et fiche liée proposent « Prendre la fiche de la rédaction »', (await q.locator('.red-revert button').textContent()) === 'Prendre la fiche de la rédaction'
+    && (await r.locator('.red-revert button').textContent()) === 'Prendre la fiche de la rédaction');
   check('fiche de la rédaction et fiche personnelle : rien à reprendre', (await rowOf('Vasseur').locator('.red-revert').count()) === 0 && (await rowOf('Laurentin').locator('.red-revert').count()) === 0);
   await r.locator('.red-revert button').click();
   await p.waitForSelector('#redRevertDialog[open]', T);
-  check('fiche liée : la confirmation parle des notes, « Annuler » a le focus', (await p.textContent('#rvText')) === 'Votre fiche et ses notes seront supprimées ; la fiche de la rédaction la remplace.'
+  check('fiche liée : « Prendre la fiche de la rédaction ? », la confirmation parle des notes, « Annuler » a le focus', (await p.textContent('#rvText')) === 'Votre fiche et ses notes seront supprimées.'
+    && (await p.textContent('#rvTitle')) === 'Prendre la fiche de la rédaction ?' && (await p.textContent('#rvGo')) === 'Prendre la fiche'
     && (await p.evaluate(() => document.activeElement.id)) === 'rvCancel', await p.textContent('#redRevertDialog'));
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/6-carnet-prendre.png` });
+  await p.click('#rvCancel');
+  await p.waitForSelector('#redRevertDialog', { state: 'hidden', ...T });
+  await q.locator('.red-revert button').click();
+  await p.waitForSelector('#redRevertDialog[open]', T);
+  check('copie : même verbe, « Vos modifications seront remplacées. »', (await p.textContent('#rvText')) === 'Vos modifications seront remplacées.' && (await p.textContent('#rvTitle')) === 'Prendre la fiche de la rédaction ?');
   await p.click('#rvCancel');
   await p.waitForSelector('#redRevertDialog', { state: 'hidden', ...T });
   check('annulé : la fiche liée reste', (await r.count()) === 1 && (await ev(() => Carnet.list())).some((x) => x.lastName === 'Roussel'));
@@ -179,8 +187,14 @@ const T = { timeout: 15000 };
   if (SHOTS) { await q.locator('.who').click(); await p.waitForTimeout(600); await p.screenshot({ path: `${SHOTS}/10-revenir.png` }); }
   await q.getByRole('button', { name: /^Comparer/ }).click();
   await p.waitForSelector('#redCompareDialog[open]', T);
-  check('Comparer : la comparaison s’ouvre', /Notice du 12 mars/.test(await p.textContent('#redCompareDialog')));
-  await p.click('#rcClose');
+  const cmpText = await p.textContent('#redCompareDialog');
+  check('Comparer : la comparaison s’ouvre ; « Garder la mienne » / « Prendre celle de la rédaction », sans Annuler, une ligne sous le tableau', /Notice du 12 mars/.test(cmpText)
+    && JSON.stringify(await p.$$eval('#redCompareDialog .acts button', (bs) => bs.map((b) => b.textContent))) === JSON.stringify(['Garder la mienne', 'Prendre celle de la rédaction'])
+    && (await p.textContent('#rcKeepNote')) === 'Garder la mienne masque cette mise à jour.', cmpText);
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/7-comparaison.png` });
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('#redCompareDialog', { state: 'hidden', ...T });
+  check('Échap ferme la comparaison sans rien choisir', (await ev(() => Carnet.redactionUpdates())).length === 1);
   // La rédaction change la fiche dans un autre onglet pendant la comparaison : elle se ferme, la révision n'est pas vue.
   const other = await ctx.newPage(); other.on('pageerror', (e) => errs.push(e.message));
   await other.goto(`chrome-extension://${id}/carnet.html`);
@@ -212,7 +226,7 @@ const T = { timeout: 15000 };
   // Revenir puis confirmer : la fiche de la rédaction est affichée, la copie a disparu.
   await q.locator('.red-revert button').click();
   await p.waitForSelector('#redRevertDialog[open]', T);
-  check('copie : la confirmation', (await p.textContent('#rvText')) === 'Votre version sera remplacée par celle de la rédaction.', await p.textContent('#rvText'));
+  check('copie : la confirmation', (await p.textContent('#rvText')) === 'Vos modifications seront remplacées.', await p.textContent('#rvText'));
   await p.click('#rvGo');
   await p.waitForSelector('#redRevertDialog', { state: 'hidden', ...T });
   const after = (await ev(() => Carnet.list())).filter((x) => x.lastName === 'Quillevere');
@@ -272,7 +286,7 @@ const T = { timeout: 15000 };
   // Clé retirée avec les fiches : une nouvelle version arrivée carnet ouvert demande le code ; « Plus tard », elle attend.
   await setPending({ ...v3, version: 28 });
   await p.waitForSelector('#redCodeDialog[open]', T);
-  check('fiches retirées puis nouvelle version : la fenêtre du code s’ouvre', (await p.textContent('#rkText')) === "Collez le code d'invitation de votre rédaction pour recevoir ses fiches.");
+  check('fiches retirées puis nouvelle version : la fenêtre du code s’ouvre', (await p.textContent('#rkText')) === "Collez le code d'invitation reçu de votre rédaction." && (await p.textContent('#rkTitle')) === 'Recevoir les fiches de la rédaction');
   await p.click('#rkLater');
   await p.waitForSelector('#redCodeDialog', { state: 'hidden', ...T });
   check('sans clé : l’attente reste, rien n’est appliqué', (await local()).redactionPendingCarnet?.version === 28 && !(await ev(() => Carnet.list())).some((x) => x.redaction));

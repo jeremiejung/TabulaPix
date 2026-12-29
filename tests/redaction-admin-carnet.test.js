@@ -77,7 +77,7 @@ const VCF = [
     await p.fill('#nrLabel', label);
     await p.click('#createGo');
     await p.waitForSelector('#adminView:not([hidden])', { timeout: 30000 });
-    await p.waitForFunction(() => document.getElementById(document.getElementById('edJoin').hidden ? 'pubMsg' : 'joinMsg').textContent !== '', null, { timeout: 30000 });
+    await p.waitForFunction(() => (document.getElementById('edJoin').hidden ? document.activeElement.id === 'publishBtn' : document.getElementById('joinMsg').textContent !== ''), null, { timeout: 30000 });
   };
   // Page ouverte : « Verrouiller » visible dans le bandeau.
   const unlocked = (p) => p.evaluate(() => !document.body.classList.contains('locked'));
@@ -110,7 +110,11 @@ const VCF = [
     await go(p, 'publication');
     await p.evaluate((t) => { __inPlace = t; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; }, inPlace);
     await p.click('#publishBtn');
-    if (inPlace === null) { await p.waitForSelector('#pubManual:not([hidden])'); await p.click('#pubSkipInPlace'); }
+    // Aucun fichier en place : rédaction créée ici, droit au résumé ; sinon la question « Premier fichier ».
+    if (inPlace === null) {
+      await p.waitForSelector('#pubManual:not([hidden]), #pubConfirm:not([hidden])');
+      if (await visible(p, '#pubManual')) await p.click('#pubSkipInPlace');
+    }
     await p.waitForSelector('#pubConfirm:not([hidden])');
     const asked = Boolean(await p.$('#publishBox input[type=password]:visible'));
     const summary = await p.textContent('#pubSummary');
@@ -173,6 +177,7 @@ const VCF = [
 
   // Copier depuis le carnet personnel : déjà ouvert avec la page, le choix des fiches tout de suite.
   await a.evaluate(() => { document.getElementById('collectMsg').textContent = ''; });
+  await a.click('#importBtn');
   await a.click('#mineBtn');
   await a.waitForSelector('#mineBox:not([hidden])', { timeout: 30000 });
   const mineNames = await a.$$eval('#mineList label', (ls) => ls.map((l) => l.textContent.trim()));
@@ -304,7 +309,7 @@ const VCF = [
   await openKeys(a);
   await a.click('#inviteChange');
   await a.waitForSelector('#inviteChangeBox:not([hidden])');
-  check('changer le code d’invitation : confirmation d’abord, rien ne change avant', (await a.textContent('#inviteChangeText')).includes('chaque poste devra le coller')
+  check('changer le code d’invitation : confirmation d’abord, rien ne change avant', (await a.textContent('#inviteChangeText')).includes('toute l\'équipe devra coller le nouveau code')
     && (await keyIdOf(a)) === kid1 && !(await A.store('redactionAdmin')).inviteChanged);
   // Sauvegarde notée : le code changé la fait revenir (« Clé non sauvegardée »), la sauvegarde n'a pas la nouvelle clé.
   await A.sw.evaluate(() => chrome.storage.local.get('redactionAdmin').then((d) => chrome.storage.local.set({ redactionAdmin: { ...d.redactionAdmin, backupAt: Date.now() } })));
@@ -316,8 +321,8 @@ const VCF = [
   const dec1 = await decode(a, invite1);
   check('changer le code d’invitation : nouveau code (même rédaction, même empreinte, autre clé de lecture), message',
     dec1 && dec1.fp === made.fp && dec1.newsroom.id === adminA.newsroom.id && dec1.readKey !== secA.readKey && (await msgOf(a, '#inviteMsg')).startsWith('✓') && kid2 !== kid1, invite1);
-  check('changer le code : « Valable après la prochaine publication. Publiez, puis envoyez le nouveau code. »', await visible(a, '#invitePending')
-    && (await a.textContent('#invitePending')) === 'Valable après la prochaine publication. Publiez, puis envoyez le nouveau code.');
+  check('changer le code : « Nouveau code valable après la prochaine publication. »', await visible(a, '#invitePending')
+    && (await a.textContent('#invitePending')) === 'Nouveau code valable après la prochaine publication.');
   check('changer le code : la sauvegarde de la clé est à refaire (backupAt effacé, « Clé non sauvegardée »)', !('backupAt' in st2)
     && await a.evaluate(() => !document.getElementById('keyUnsaved').hidden));
   await go(a, 'publication');
@@ -355,6 +360,7 @@ const VCF = [
   check('sauvegarde v2 téléchargée chez A', backup.v === 2 && backup.pub === adminA.myPub && Boolean(backup.sealed));
   let r = await openAdmin(R);
   await r.evaluate((t) => { __pickText = t; }, JSON.stringify(backup));
+  await r.click('#recoverBtn');
   await r.click('#restoreBtn');
   await r.waitForSelector('#restoreBox:not([hidden])');
   check('restaurer : boîte carrée à escalier', await r.evaluate(() => document.getElementById('restoreBox').classList.contains('pix-box')));
@@ -364,11 +370,12 @@ const VCF = [
   check('reprendre : clé restaurée (libellé provisoire)', (await R.store('redactionAdmin')).lastPublished === 0);
   await r.evaluate((t) => { __pickText = t; }, v3.text);
   await openKeys(r);
+  await r.evaluate(() => { document.getElementById('verifyBox').open = true; });
   await r.click('#takeBtn');
   await r.waitForSelector('#takeBox:not([hidden])');
   const takeInfo = await r.textContent('#takeInfo');
   const takeConfig = await r.textContent('#takeConfig');
-  check('reprendre : empreinte de la clé qui signe affichée, à vérifier', takeInfo.includes(made.fp) && takeInfo.includes('Vérifiez qu'), takeInfo);
+  check('récupérer (première fois) : l’empreinte de la clé qui signe affichée, à comparer', takeInfo.includes('Empreinte de la clé : ' + made.fp), takeInfo);
   check('reprendre : fichier lu, version, signataire et configuration affichés pour information', takeInfo.includes('version 3') && takeInfo.includes('Chef photo')
     && takeConfig.includes('Agences'), takeInfo + ' | ' + takeConfig);
   // Première reprise (rien de publié ni repris ici) : le code d'invitation est exigé, il confirme d'où vient le fichier.
@@ -399,27 +406,31 @@ const VCF = [
   const adminB = await B.store('redactionAdmin');
   const codeB = (await b.textContent('#joinCode')).trim();
   check('« Je rejoins… » : clé sans nom de rédaction, en attente (joining)', adminB.joining === true && adminB.newsroom.name === '' && adminB.keys.length === 1);
-  check('« Je rejoins… » : mon code d’admin en évidence, la consigne, « Reprendre » en action principale, pas de Publier…', await visible(b, '#joinCode')
+  check('« Je rejoins… » : en attente (dit), mon code d’admin à envoyer, « Récupérer la dernière version… » en secondaire, pas de Publier…', await visible(b, '#joinCode')
     && codeB === `tabulapix-admin:${adminB.myPub}:Adjoint` && (await b.textContent('#myCode')).trim() === codeB && !(await visible(b, '#publishBtn'))
-    && await visible(b, '#joinTake') && await b.evaluate(() => document.getElementById('joinTake').classList.contains('pix-go'))
-    && (await b.textContent('#edJoin')).includes('Envoyez ce code à un admin de votre rédaction') && !(await visible(b, '#configSec')) && !(await visible(b, '#bookSec'))
+    && await visible(b, '#joinTake') && await b.evaluate(() => document.getElementById('joinTake').classList.contains('secondary') && !document.querySelector('#pubSec .pix-go:not([hidden])')?.checkVisibility())
+    && (await b.textContent('#joinWait')) === 'En attente : un admin doit ajouter votre code, puis publier.' && !(await visible(b, '#configSec')) && !(await visible(b, '#bookSec'))
     && !(await b.evaluate(() => document.getElementById('inviteBlock').checkVisibility({ visibilityProperty: true }) && !document.getElementById('inviteBlock').hidden)), codeB);
   check('« Je rejoins… » : aucune clé de lecture inventée (elle viendra de la reprise)', (await secretsOf(b)).readKey === undefined);
   await openKeys(b);
-  check('« Je rejoins… » : Clé et équipe dit que le code d’invitation viendra de la reprise, pas de code ni « Changer »', await visible(b, '#inviteWait')
-    && (await b.textContent('#inviteWait')).includes('reprise du fichier publié') && !(await visible(b, '#inviteCode')) && !(await visible(b, '#inviteChange'))
+  check('« Je rejoins… » : Clé et équipe dit que le code d’invitation viendra de la récupération, pas de code ni « Changer »', await visible(b, '#inviteWait')
+    && (await b.textContent('#inviteWait')) === 'Arrive quand vous récupérez le fichier publié.' && !(await visible(b, '#inviteCode')) && !(await visible(b, '#inviteChange'))
     && (await b.textContent('#inviteCode')) === '');
+  check('adjoint en attente : pas de « Ajouter un admin… », pas de point sur Clé et équipe (clé pas encore sauvegardée)', !(await visible(b, '#addAdminOpen'))
+    && !(await visible(b, '#rubs a[data-rub="cle"] .rub-dot')) && !(await visible(b, '#rubs a[data-rub="publication"] .rub-dot')));
   await go(b, 'publication');
   await openKeys(r);
+  await r.click('#addAdminOpen');
   await r.fill('#addAdminCode', 'tabulapix-admin:pas-une-cle:X');
   await r.click('#addAdminGo');
   check('ajouter un admin : code illisible → message', (await msgOf(r, '#adminMsg')) === "Ce code n'est pas un code d'admin TabulaPix.");
   await r.evaluate(() => { document.getElementById('adminMsg').textContent = ''; });
   await r.fill('#addAdminCode', codeB);
   await r.click('#addAdminGo');
-  check('ajouter un admin : ajouté, endossé à la publication suivante', (await msgOf(r, '#adminMsg')).startsWith('✓') && (await r.textContent('#adminList')).includes('Adjoint'), await r.textContent('#adminList'));
+  check('ajouter un admin : « ✓ Ajout de Adjoint. Publiez pour qu’il compte. », le champ refermé', (await msgOf(r, '#adminMsg')) === "✓ Ajout de Adjoint. Publiez pour qu'il compte."
+    && (await r.textContent('#adminList')).includes('Adjoint') && (await r.textContent('#adminList')).includes('ajout compté à la prochaine publication') && !(await visible(r, '#addAdminCode')), await r.textContent('#adminList'));
   const fpB = await b.textContent('#keyFp');
-  check('ajouter un admin : empreinte de la clé ajoutée affichée', (await r.textContent('#adminList')).includes(fpB));
+  check('ajouter un admin : pas d’empreinte dans la liste (seulement dans « Vérification »)', !(await r.textContent('#adminList')).includes(fpB) && !/empreinte/i.test(await r.textContent('#adminList')));
   const v5 = await publish(R, r, v4.text);
   const p5 = payloadOf(v5.text);
   const entB = p5.keys.find((k) => k.pub === adminB.myPub);
@@ -429,7 +440,7 @@ const VCF = [
   await b.evaluate((t) => { __pickText = t; }, v5.text);
   await b.click('#joinTake');
   await b.waitForSelector('#takeBox:not([hidden])');
-  check('adjoint : le code d’invitation est demandé pour le carnet du fichier', await visible(b, '#takeCode') && (await b.textContent('#takeCodeHelp')).includes('code d\'invitation'));
+  check('adjoint : le code d’invitation est demandé pour le carnet du fichier', await visible(b, '#takeCode') && (await b.textContent('#takeCodeHelp')) === "Le code envoyé à l'équipe. Il confirme que le fichier vient de votre rédaction.");
   await b.fill('#takeCode', 'TabulaPix-redaction:1:abime');
   await b.click('#takeGo');
   check('adjoint : code illisible → message, rien ne change', (await msgOf(b, '#takeMsg')) === "Ce texte n'est pas un code d'invitation TabulaPix." && (await B.store('redactionAdmin')).lastPublished === 0);
@@ -486,7 +497,7 @@ const VCF = [
     document.getElementById('firstSteps').hidden = true;
     return out;
   });
-  check('premiers pas sans code connu : « Inviter l’équipe » en attente, sans bouton vers un code caché', stepWait.wait === 'en attente de la reprise du fichier publié' && !stepWait.button, JSON.stringify(stepWait));
+  check('premiers pas sans code connu : « Inviter l’équipe » en attente, sans bouton vers un code caché', stepWait.wait === 'après la publication' && !stepWait.button, JSON.stringify(stepWait));
   // Sauvegarde notée avant : elle n'a pas la clé de lecture, elle sera à refaire.
   await D.sw.evaluate(() => chrome.storage.local.get('redactionAdmin').then((x) => chrome.storage.local.set({ redactionAdmin: { ...x.redactionAdmin, backupAt: Date.now() } })));
   // Fichier forgé : la vraie clé de A, plus D « endossé » par une clé C de l'attaquant, signé par C. Refusé à la
@@ -554,16 +565,17 @@ const VCF = [
   // --- reprise : un retrait pas encore publié sur ce poste n'est pas perdu ---
   // R (clé de A) retire B sans publier, puis reprend la version 6 publiée par B : le retrait reste et part ensuite.
   const askB = await revoke(r, adminB.myPub);
-  check('retirer un admin : confirmation qui nomme la personne et son empreinte', askB.includes('Adjoint') && askB.includes(fpB), askB);
+  check('retirer un admin : confirmation qui nomme la personne, sans empreinte', askB === "Retirer Adjoint ? Cette personne ne pourra plus publier après votre prochaine publication. Annulable d'ici là.", askB);
   await waitStorage(R.sw, 'redactionAdmin', (v) => v.keys.find((k) => k.pub === adminB.myPub).revokedAt > 0);
   await r.waitForSelector(`#adminList li[data-pub="${adminB.myPub}"] .adm-unrevoke`);
-  check('retrait pas encore publié : « Annuler le retrait »', (await r.textContent(`#adminList li[data-pub="${adminB.myPub}"]`)).includes('retirée à la prochaine publication'));
+  check('retrait pas encore publié : « Annuler le retrait »', (await r.textContent(`#adminList li[data-pub="${adminB.myPub}"]`)).includes('retrait à la prochaine publication'));
   await r.click(`#adminList li[data-pub="${adminB.myPub}"] .adm-unrevoke`);
   const back = await waitStorage(R.sw, 'redactionAdmin', (v) => !v.keys.find((k) => k.pub === adminB.myPub).revokedAt);
   check('annuler le retrait : la clé redevient active', !('revoking' in back.keys.find((k) => k.pub === adminB.myPub)) && Boolean(await r.$(`#adminList li[data-pub="${adminB.myPub}"] .adm-revoke`)));
   await revoke(r, adminB.myPub);
   await waitStorage(R.sw, 'redactionAdmin', (v) => v.keys.find((k) => k.pub === adminB.myPub).revokedAt > 0);
   await r.evaluate((t) => { __pickText = t; document.getElementById('takeMsg').textContent = ''; }, v6.text);
+  await r.evaluate(() => { document.getElementById('verifyBox').open = true; });
   await r.click('#takeBtn');
   await r.waitForSelector('#takeBox:not([hidden])');
   check('reprise d’une version de B : pas de code demandé (même clé de lecture)', !(await visible(r, '#takeCode')));
@@ -741,7 +753,7 @@ const VCF = [
   await a.reload();
   await a.waitForFunction(() => document.body.dataset.ready === '1');
   await a.waitForSelector('#createView:not([hidden])');
-  check('repartir : clé absente du carnet, la page propose de repartir du fichier publié', await visible(a, '#orphanNote') && await visible(a, '#restartBtn'));
+  check('repartir : clé absente du carnet, la page propose de repartir du fichier publié (chemins ouverts d’office)', await visible(a, '#orphanNote') && await visible(a, '#restartBtn'));
   await a.evaluate((t) => { __pickText = t; }, v8b.text);
   await a.click('#restartBtn');
   await a.waitForSelector('#restartBox:not([hidden])');
@@ -777,7 +789,7 @@ const VCF = [
     && again.lastPublished === 8 && again.keys.length === 1 && again.keys[0].pub === again.myPub && again.keys[0].label === 'Chef photo' && secAgain.pub === again.myPub, JSON.stringify(again));
   check('repartir : fiches publiées reprises (rid, rev, revAt), nouvelle clé de lecture', strip(bookAgain) === strip(opened8.people) && secAgain.readKey !== dec1.readKey
     && (await keyIdOf(a)) !== p8b.carnet.keyId, strip(bookAgain));
-  check('repartir : message (publier, puis envoyer le nouveau code)', (await msgOf(a, '#pubMsg')).includes('nouveau code d\'invitation'), await a.textContent('#pubMsg'));
+  check('repartir : message (publier, puis envoyer le nouveau code)', (await msgOf(a, '#pubMsg')).includes('coller le nouveau code'), await a.textContent('#pubMsg'));
   await openKeys(a);
   const invite2 = await inviteOf(a);
   const dec2 = await decode(a, invite2);

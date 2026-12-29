@@ -110,7 +110,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await patchTrust({ revoked: [pub] });
   await w5.click('#redactionApplyOk');
   const m5 = await msg(w5);
-  check('clé qui signe révoquée entre-temps : refusée (clé inconnue), rien d’appliqué', m5.startsWith('Ce fichier ne vient pas de la rédaction de ce code. Rien n\'a été appliqué.') && (await store('redactionTrust')).lastVersion === 4, m5);
+  check('clé qui signe révoquée entre-temps : refusée (clé inconnue), rien d’appliqué', m5 === 'Ce fichier ne correspond pas à votre code. Rien n\'a été appliqué.' && (await store('redactionTrust')).lastVersion === 4, m5);
   await patchTrust({ revoked: [] });
   await w5.close();
 
@@ -137,10 +137,10 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 6);
   const mOff = await msg(p);
   check('carnet désactivé : « Version 6 appliquée » et proposition d’activer le carnet', mOff === '✓ Version 6 appliquée.' && await p.isVisible('#redactionCarnetOffer')
-    && (await p.textContent('#redactionCarnetOffer')).includes('une fois celui-ci activé') && (await p.textContent('#redactionCarnetOn')).trim() === 'Activer le carnet pour recevoir les fiches de la rédaction', mOff);
+    && (await p.textContent('#redactionCarnetOffer')).includes('Les fiches de la rédaction attendent votre carnet.') && (await p.textContent('#redactionCarnetOn')).trim() === 'Activer le carnet', mOff);
   await p.click('#redactionCarnetOn');
   await waitStorage(sw, 'carnetEnabled', (v) => v === true);
-  check('« Activer le carnet pour recevoir les fiches de la rédaction » : la case du carnet est cochée, la proposition part', await p.isChecked('#carnetOn') && !(await p.isVisible('#redactionCarnetOffer')));
+  check('« Activer le carnet » : la case du carnet est cochée, la proposition part', await p.isChecked('#carnetOn') && !(await p.isVisible('#redactionCarnetOffer')));
   await p.close();
 
   // --- Partie Carnet appliquée, carnet activé (verrouillé) : elle attend le déverrouillage ---
@@ -150,7 +150,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 7);
   const mOn = await msg(p);
   check('carnet activé : la partie Carnet attend le déverrouillage (dit), pas de proposition',
-    mOn === '✓ Version 7 appliquée. Le carnet de la rédaction sera ajouté à votre carnet de photographes à son prochain déverrouillage (tout de suite s\'il est ouvert).'
+    mOn === '✓ Version 7 appliquée. Les fiches arrivent à la prochaine ouverture du carnet.'
     && !(await p.isVisible('#redactionCarnetOffer')) && (await store('redactionPendingCarnet')).version === 7, mOn);
   await p.close();
 
@@ -162,8 +162,8 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await sw.evaluate(() => chrome.storage.local.set({ redactionAdmin: { newsroom: { id: 'nr-exemple', name: 'Exemple' }, keys: [], myPub: 'x', privSealed: {}, lastPublished: 0 } }));
   await p.click('#factoryBtn'); await p.waitForSelector('#factoryConfirm:not([hidden])');
   const withAdmin = await p.textContent('#factoryConfirm');
-  check('configuration d’usine : poste d’admin → « Votre clé de rédaction sera aussi effacée. » et « Sauvegarder la clé d’abord »',
-    withAdmin.includes('Votre clé de rédaction sera aussi effacée.') && withAdmin.includes("Sauvegarder la clé d'abord") && !noAdmin.includes('clé de rédaction'), withAdmin);
+  check('configuration d’usine : ordinateur d’admin → « Votre clé de rédaction sera aussi effacée : sans sauvegarde… » et « Sauvegarder la clé d’abord »',
+    withAdmin.includes('Votre clé de rédaction sera aussi effacée : sans sauvegarde, vous ne pourrez plus publier.') && withAdmin.includes("Sauvegarder la clé d'abord") && !noAdmin.includes('clé de rédaction'), withAdmin);
   await p.click('#factoryCancel');
   await p.close();
 

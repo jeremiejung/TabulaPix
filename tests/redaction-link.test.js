@@ -101,7 +101,7 @@ const DOUBLE = () => {
   // --- Code abîmé : message de format, rien d'écrit ---
   let f = await forge(p, { version: 4 });
   await paste(p, f.code.slice(0, -6));
-  check('code abîmé : message de format', (await p.textContent('#redactionCodeState')) === "Ce code est incomplet ou mal copié. Copiez-le de nouveau, en entier, depuis le message de votre rédaction."
+  check('code abîmé : message de format', (await p.textContent('#redactionCodeState')) === "Code incomplet. Recopiez-le en entier depuis le message."
     && (await store('redactionTrust')) === undefined && (await session()) === undefined, await p.textContent('#redactionCodeState'));
 
   // --- Code d'une autre rédaction que le fichier ; code d'une autre clé : refus, rien n'est enregistré ---

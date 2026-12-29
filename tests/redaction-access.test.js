@@ -6,8 +6,8 @@ const [EXT] = process.argv.slice(2);
 
 const ENV = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAAAAAAAAAAAAAAAAAAAAA==' }, cipher: { name: 'AES-GCM', iv: 'AAAAAAAAAAAAAAAA' }, data: 'AAAAAAAAAAAAAAAAAAAAAA==' };
 const ADMIN = { newsroom: { id: 'nr-exemple', name: 'Exemple' }, keys: [], myPub: 'x', lastPublished: 1, lastPublishedAt: 1, bookChanges: { added: 2, changed: 1, removed: 0 } };
-const KEY = 'Votre clé de rédaction sera aussi effacée';
-const THREE = 'Votre clé de rédaction sera aussi effacée, ainsi que 3 fiches de la rédaction pas encore publiées.';
+const KEY = 'Votre clé de rédaction sera aussi effacée : sans sauvegarde, vous ne pourrez plus publier.';
+const THREE = KEY + ' 3 fiches de la rédaction pas encore publiées seront perdues.';
 
 (async () => {
   const { ctx, sw, id } = await launch(EXT);
@@ -76,10 +76,14 @@ const THREE = 'Votre clé de rédaction sera aussi effacée, ainsi que 3 fiches 
   }
   await setAdmin({ ...ADMIN, bookChanges: { added: 0, changed: 0, removed: 0 } });
   const none = await erase();
-  check('sans changement en attente : la première moitié seule', warned(none, KEY + '.'), JSON.stringify(none));
+  check('sans changement en attente : la première phrase seule', warned(none, KEY), JSON.stringify(none));
   await setAdmin({ ...ADMIN, bookChanges: { added: 1, changed: 0, removed: 0 } });
   const one = await erase();
-  check('une seule fiche : au singulier', one.text === KEY + ', ainsi qu\'une fiche de la rédaction pas encore publiée.', one.text);
+  check('une seule fiche : au singulier', one.text === KEY + ' Une fiche de la rédaction pas encore publiée sera perdue.', one.text);
+  // Clé sauvegardée : l'avertissement le dit, avec la date (redactionAdmin.backupAt).
+  await setAdmin({ ...ADMIN, bookChanges: { added: 0, changed: 0, removed: 0 }, backupAt: Date.parse('2026-12-20T10:00:00Z') });
+  const saved = await erase();
+  check('clé sauvegardée : « Elle a été sauvegardée le 20 décembre. »', saved.text === 'Votre clé de rédaction sera aussi effacée. Elle a été sauvegardée le 20 décembre.', saved.text);
 
   // --- « Sauvegarder la clé d'abord » : redaction.html#cle, l'onglet déjà ouvert repris ---
   const pages = () => ctx.pages().filter((x) => x.url().includes('/redaction.html'));

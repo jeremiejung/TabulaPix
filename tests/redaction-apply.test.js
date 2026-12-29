@@ -158,9 +158,9 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   p = await open({ text: f2 });
   st = await checked(p);
   await p.waitForSelector('#redactionBanner:not([hidden])');
-  check('bandeau : « Configuration de la rédaction : version 2 du 28 décembre », Voir et Plus tard',
+  check('bandeau : « Configuration de la rédaction : version 2 du 28 décembre », « Voir les changements » et « Plus tard »',
     st.status === 'new' && (await p.textContent('#redactionBannerText')) === 'Configuration de la rédaction : version 2 du 28 décembre'
-    && (await p.textContent('#redactionBannerSee')).trim() === 'Voir' && (await p.textContent('#redactionBannerLater')).trim() === 'Plus tard', await p.textContent('#redactionBanner'));
+    && (await p.textContent('#redactionBannerSee')).trim() === 'Voir les changements' && (await p.textContent('#redactionBannerLater')).trim() === 'Plus tard', await p.textContent('#redactionBanner'));
   check('bandeau : lastSeenVersion écrit, rien d’appliqué', (await store('redactionTrust')).lastSeenVersion === 2 && (await store('redactionTrust')).lastVersion === 1);
   await p.click('#redactionBannerLater');
   check('« Plus tard » masque le bandeau', !(await visible(p, '#redactionBanner')));
@@ -211,7 +211,9 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await p.click('#redactionBannerSee');
   await p.waitForSelector('#redactionApply:not([hidden])');
   const c3 = { fo: await partDetail(p, 'folders'), ag: await partDetail(p, 'agencies') };
-  check('partie décochée revient : la v3 propose encore le nouveau dossier ', c3.fo.text === '1 nouveau' && c3.ag.text === 'aucun changement', JSON.stringify(c3));
+  check('partie décochée revient : la v3 propose encore le nouveau dossier ', c3.fo.text === '1 nouveau', JSON.stringify(c3));
+  check('partie sans changement : pas de case, une ligne « Sans changement : Agences. »', c3.ag === null && await visible(p, '#redactionApplySame')
+    && /^Sans changement : Agences(, [A-Z][a-zé]+)*\.$/.test(await p.textContent('#redactionApplySame')), await p.textContent('#redactionApplySame'));
   check('agence dans un dossier absent ici, renommée ici : aucun conflit à la v3', await p.evaluate(() => document.getElementById('redactionApplyConflicts').hidden && !document.querySelectorAll('#redactionApplyConflictList input').length));
   await p.check('#redactionApplyParts input[value="settings"]');
   await p.click('#redactionApplyOk');
@@ -360,7 +362,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await p.waitForSelector('#redactionApply:not([hidden])');
   const sk = await session();
   check('sans carnet : relié, clé de lecture en session (keyId de l’enveloppe), proposition d’activer le carnet aussitôt', sk && sk.newsroomId === 'nr-exemple' && sk.keyId === book.keyId
-    && await visible(p, '#redactionCarnetOffer') && (await p.textContent('#redactionCarnetOn')).trim() === 'Activer le carnet pour recevoir les fiches de la rédaction', JSON.stringify(sk));
+    && await visible(p, '#redactionCarnetOffer') && (await p.textContent('#redactionCarnetOn')).trim() === 'Activer le carnet', JSON.stringify(sk));
   await p.click('#redactionApplyOk');
   await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 8);
   check('sans carnet : la configuration s’applique, la partie Carnet attend avec la clé en session, la proposition reste',
