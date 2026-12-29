@@ -87,6 +87,14 @@ const NAMES = ['Quillevere', 'Vasseur', 'Bérangier'];
   const cc = await apply(changed);
   check('code changé : keyId différent donne code-changed', cc.ok === false && cc.reason === 'code-changed', JSON.stringify(cc));
   check('code changé : rien ne change', JSON.stringify((await local()).carnet) === envMid && (await reds()) === 'R1,R3');
+  // Entrée de session d'une autre clé (code collé entre-temps dans les Options) : une application avec une autre clé ne
+  // la retire pas ; avec cette clé-là, si.
+  await sessionKey('key2');
+  const keep = await apply(await pending(4, ['R1', 'R3']), 'key');
+  check('application : une entrée de session d’une autre clé reste', keep.ok === true && (await sessionEntry())?.keyId === (await ev(() => redactionReadKeyId(window.__nr.key2))), JSON.stringify(keep));
+  const sameKey = await apply(await pending(5, ['R1', 'R3'], {}, 'key2'), 'key2');
+  check('application avec la clé de l’entrée de session : l’entrée part', sameKey.ok === true && (await sessionEntry()) === undefined, JSON.stringify(sameKey));
+  await apply(await pending(6, ['R1', 'R3']), 'key'); // la clé du code revient pour la suite
   const otherRoom = await ev(async () => ({ newsroomId: 'nr-autre', version: 1, envelope: await window.__nr.seal([window.__nr.R1]) }));
   check('autre rédaction, aucune clé pour elle : need-code', (await apply(otherRoom)).reason === 'need-code');
 

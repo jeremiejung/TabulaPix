@@ -706,7 +706,7 @@ const Carnet = (() => {
     // Attente d'une autre rédaction que celle de redactionTrust : other-newsroom, l'attente est retirée.
     // Succès : tout l'ensemble « Rédaction » est remplacé (les fiches personnelles ne changent pas, sauf une version
     // personnelle dont la fiche d'origine a disparu, qui perd son lien), la clé est gardée dans meta.redaction
-    // ({ newsroomId, keyId, keyRaw, dismissed }), l'entrée de session et l'attente sont effacées ; links : les doublons
+    // ({ newsroomId, keyId, keyRaw, dismissed }), l'entrée de session (si c'est la même clé) et l'attente sont effacées ; links : les doublons
     // à proposer au lien (redactionMatches).
     async applyRedaction(pending, readKey) {
       if (pending === undefined || pending === null) pending = (await chrome.storage.local.get(REDACTION_PENDING_KEY))[REDACTION_PENDING_KEY];
@@ -763,9 +763,13 @@ const Carnet = (() => {
         if (e && e.message === "locked") return { ok: false, reason: "locked" };
         throw e;
       }
-      // La clé est désormais dans le carnet : l'entrée de session part. L'attente appliquée est effacée (pas une version
+      // La clé est désormais dans le carnet : l'entrée de session part, seulement si c'est cette clé (un code collé
+      // entre-temps dans les Options, pour une autre clé, reste). L'attente appliquée est effacée (pas une version
       // arrivée entre-temps).
-      await chrome.storage.session.remove(REDACTION_SESSION_KEY).catch(() => {});
+      try {
+        const st = (await chrome.storage.session.get(REDACTION_SESSION_KEY))[REDACTION_SESSION_KEY];
+        if (st && typeof st === "object" && st.keyId === keyId) await chrome.storage.session.remove(REDACTION_SESSION_KEY);
+      } catch { /* mémoire de session indisponible : rien à retirer */ }
       const cur = (await chrome.storage.local.get(REDACTION_PENDING_KEY))[REDACTION_PENDING_KEY];
       if (cur && cur.newsroomId === newsroomId && cur.version === pending.version) await chrome.storage.local.remove(REDACTION_PENDING_KEY);
       return { ok: true, ...counts, links: sess !== null ? api.redactionMatches() : [] };

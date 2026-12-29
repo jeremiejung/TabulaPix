@@ -24,19 +24,20 @@ const T = { timeout: 15000 };
   };
   const proposals = () => p.$$eval('#rlList > li', (ls) => ls.map((l) => l.querySelector('.red-pair').textContent));
 
-  // Enveloppes v3 scellées avec la clé de lecture du code d'invitation ; la clé est posée en session comme après un
-  // code collé sans carnet ouvert (la fenêtre qui demande le code arrive à la tâche 5).
+  // Enveloppes v3 scellées avec la clé de lecture du code d'invitation (CODE), collé dans la fenêtre du carnet à la
+  // première application.
   const v1 = await ev(async () => {
     const R1 = { id: 'R1', rev: 1, firstName: 'Ana', lastName: 'Quillevere', email: 'ana.q@example.org' };
     const R2 = { id: 'R2', rev: 1, firstName: 'Bruno', lastName: 'Vasseur', phone: '+33639980011' };
     const R3 = { id: 'R3', rev: 1, firstName: 'Chloé', lastName: 'Bérangier', email: 'chloe.berangier@example.org', notes: 'Sport' };
     const key = redactionNewReadKey();
     const seal = (people) => redactionSealBook({ people }, key);
-    await chrome.storage.session.set({ redactionReadKey: { newsroomId: 'nr-test', keyId: await redactionReadKeyId(key), keyRaw: toB64url(key) } });
+    window.__code = redactionInviteEncode({ newsroom: { id: 'nr-test', name: 'Service photo — Exemple' }, fp: 'ABCD-EFGH-JKMN-PQRS', readKey: key });
     window.__v2 = { newsroomId: 'nr-test', version: 2, envelope: await seal([R1, R2, { ...R3, rev: 2, notes: 'Sport, montagne' }]) };
     return { newsroomId: 'nr-test', version: 1, envelope: await seal([R1, R2, R3]) };
   });
   const v2 = await ev(() => window.__v2);
+  const CODE = await ev(() => window.__code);
   await ev(async (pass) => {
     await Carnet.create(pass);
     await Carnet.save({ firstName: 'Claire', lastName: 'Roussel', email: 'chloe.berangier@example.org' });
@@ -45,7 +46,10 @@ const T = { timeout: 15000 };
   }, PASS);
   await setPending(v1);
   await p.reload();
-  await unlock(); // clé en session : appliquée au déverrouillage, sans rien demander
+  await unlock(); // aucune clé : la fenêtre du code s'ouvre, le code collé applique la version
+  await p.waitForSelector('#redCodeDialog[open]', T);
+  await p.fill('#rkCode', CODE);
+  await p.click('#rkGo');
   await p.waitForSelector('#redLinksDialog[open]', T);
   check('première application : deux doublons proposés', (await proposals()).length === 2, JSON.stringify(await proposals()));
 
@@ -115,7 +119,7 @@ const T = { timeout: 15000 };
     && JSON.stringify((await ev(() => Carnet.list())).map((x) => [x.id, x.rev || 0])) === before, JSON.stringify(other));
   await setPending({ ...v2, version: 3 });
   await waitStorage(sw, 'redactionPendingCarnet', (v) => v === undefined, T);
-  check('attente d’une autre rédaction (carnet ouvert) : retirée sans fenêtre ni changement', !(await p.isVisible('#redPassDialog'))
+  check('attente d’une autre rédaction (carnet ouvert) : retirée sans fenêtre ni changement', !(await p.isVisible('#redCodeDialog'))
     && JSON.stringify((await ev(() => Carnet.list())).map((x) => [x.id, x.rev || 0])) === before && (await local()).redactionPendingCarnet === undefined);
 
   check('aucune erreur de page', errs.length === 0, errs.join(' | '));

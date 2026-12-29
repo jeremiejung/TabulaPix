@@ -1807,8 +1807,8 @@ function wire() {
 /* ---------- Carnet de la rédaction ---------- */
 
 // Fiches de la rédaction (lecture seule) et versions personnelles : carnet-store.js. Ici, la partie Carnet en attente
-// (appliquée au déverrouillage, ou dès qu'elle arrive carnet ouvert), la phrase de lecture, les doublons proposés au
-// lien, la comparaison d'une fiche mise à jour et le retrait de l'ensemble. Rien ne se fait si l'option est décochée.
+// (appliquée au déverrouillage, ou dès qu'elle arrive carnet ouvert), le code d'invitation demandé quand aucune clé de
+// lecture ne convient, les doublons proposés au lien, la comparaison d'une fiche mise à jour et le retrait de l'ensemble. Rien ne se fait si l'option est décochée.
 const RED_ON_KEY = "redactionEnabled", RED_PENDING_KEY = "redactionPendingCarnet";
 const RED_FIELDS = ["firstName", "lastName", "email", "phone", "places", "website", "links", "notes"];
 let redBusy = false; // une application à la fois
@@ -1833,7 +1833,7 @@ async function redactionPending() {
       return;
     }
     if (r.ok) return redactionApplied(r);
-    if (r.reason === "need-pass" && isOpen && !document.querySelector("dialog[open]")) openRedPass(pending.version);
+    if ((r.reason === "need-code" || r.reason === "code-changed") && isOpen && !document.querySelector("dialog[open]")) openRedCode(pending, r.reason);
   } finally { redBusy = false; }
 }
 
@@ -1856,34 +1856,41 @@ function redactionApplied(r) {
   if (r.links && r.links.length) openLinks(r.links);
 }
 
-// Phrase de lecture : première application, ou phrase changée par l'admin. « Plus tard » : l'attente reste.
-function openRedPass(version) {
-  $("rpForm").reset();
-  $("rpMsg").textContent = "";
-  $("redPassDialog").dataset.version = String(version);
-  $("redPassDialog").showModal();
-  $("rpPass").focus();
+// Code d'invitation : aucune clé de lecture ici (code collé sans carnet, puis Chrome fermé ; carnet activé plus tard),
+// ou code changé par l'admin. La clé du code est passée en octets à applyRedaction ; « Plus tard » : l'attente reste.
+function openRedCode(pending, reason) {
+  const dlg = $("redCodeDialog");
+  $("rkForm").reset();
+  $("rkMsg").textContent = "";
+  $("rkText").textContent = t(reason === "code-changed" ? "carnet.redaction.code.changed" : "carnet.redaction.code.need");
+  dlg.dataset.version = String(pending.version);
+  dlg.dataset.newsroom = pending.newsroomId;
+  dlg.showModal();
+  $("rkCode").focus();
 }
-async function onRedPass(e) {
+async function onRedCode(e) {
   e.preventDefault();
-  const dlg = $("redPassDialog"), pass = $("rpPass").value, msg = $("rpMsg");
-  if (!pass) { msg.textContent = t("carnet.redaction.pass.empty"); $("rpPass").focus(); return; }
+  const dlg = $("redCodeDialog"), text = $("rkCode").value.trim(), msg = $("rkMsg");
+  const bad = (key) => { msg.textContent = t(key); $("rkCode").select(); };
+  if (!text) { msg.textContent = t("carnet.redaction.code.empty"); $("rkCode").focus(); return; }
+  const code = redactionInviteDecode(text);
+  if (!code.ok) return bad("carnet.redaction.code.format");
+  if (code.invite.newsroom.id !== dlg.dataset.newsroom) return bad("carnet.redaction.code.bad"); // code d'une autre rédaction
   if (!Carnet.isUnlocked()) return onLocked();
-  const btn = $("rpGo");
-  btn.disabled = true; btn.textContent = t("carnet.redaction.pass.working"); msg.textContent = "";
+  const btn = $("rkGo");
+  btn.disabled = true; btn.textContent = t("carnet.redaction.code.working"); msg.textContent = "";
   busyDialog(dlg, true);
   let r;
-  try { r = await writeOp(Carnet.applyRedaction(undefined, pass)); } catch (err) {
+  try { r = await writeOp(Carnet.applyRedaction(undefined, code.invite.readKey)); } catch (err) {
     if (lockedByOther(err)) return;
     if (err && err.message === "bad-envelope") { dlg.close(); return; } // plus rien en attente (déjà appliquée ailleurs, ou illisible)
-    msg.textContent = errText(err, "save"); // autre échec (calcul de la clé, écriture) : dit, la fenêtre reste
+    msg.textContent = errText(err, "save"); // autre échec (écriture) : dit, la fenêtre reste
     return;
-  } finally { busyDialog(dlg, false); btn.disabled = false; btn.textContent = t("carnet.redaction.pass.go"); }
+  } finally { busyDialog(dlg, false); btn.disabled = false; btn.textContent = t("carnet.redaction.code.go"); }
   if (r.ok) { dlg.close(); return redactionApplied(r); }
   if (r.reason === "locked") return onLocked();
   if (r.reason === "other-newsroom") { dlg.close(); return; } // attente d'une autre rédaction : retirée, rien d'appliqué
-  msg.textContent = t("carnet.redaction.pass.bad");
-  $("rpPass").select();
+  bad("carnet.redaction.code.bad"); // code-changed : ce code n'ouvre pas ce carnet (ancien code, ou mal choisi)
 }
 
 // Texte d'un champ pour la comparaison (lieux et liens à la suite) ; vide : « (vide) » à l'affichage.
@@ -2060,16 +2067,16 @@ async function onRemoveRedaction() {
 function closeRedaction() {
   redLater = null;
   comparing = null;
-  for (const id of ["redPassDialog", "redLinksDialog", "redCompareDialog", "redRemoveDialog"]) if ($(id).open) $(id).close();
-  $("rpForm").reset();
+  for (const id of ["redCodeDialog", "redLinksDialog", "redCompareDialog", "redRemoveDialog"]) if ($(id).open) $(id).close();
+  $("rkForm").reset();
   $("rlList").textContent = "";
   $("rcBody").textContent = "";
 }
 
 function wireRedaction() {
-  $("rpForm").addEventListener("submit", onRedPass);
-  $("rpCancel").addEventListener("click", () => { redLater = Number($("redPassDialog").dataset.version); $("redPassDialog").close(); });
-  $("redPassDialog").addEventListener("cancel", () => { redLater = Number($("redPassDialog").dataset.version); });
+  $("rkForm").addEventListener("submit", onRedCode);
+  $("rkLater").addEventListener("click", () => { redLater = Number($("redCodeDialog").dataset.version); $("redCodeDialog").close(); });
+  $("redCodeDialog").addEventListener("cancel", () => { redLater = Number($("redCodeDialog").dataset.version); });
   $("rlClose").addEventListener("click", () => $("redLinksDialog").close());
   $("rcKeep").addEventListener("click", () => compareChoice(false));
   $("rcTake").addEventListener("click", () => compareChoice(true));

@@ -1,9 +1,13 @@
-// Fichier de rédaction, côté iconographe : case des Options (décochée par défaut), Relier… ou Importer…, empreinte à
-// confirmer, confiance retenue (redactionTrust), refus d'un fichier modifié, Délier et décocher. Le fichier passe par
-// la doublure de redaction-file.js (installée par addInitScript) ; les fichiers sont signés dans la page avec
-// redaction-format.js. redactionOpenApply (dialogue d'application, tâche suivante) est remplacé par un espion.
+// Fichier de rédaction, côté iconographe : case des Options (décochée par défaut), puis le code d'invitation d'abord
+// (étape 1, « ✓ nom ») et le fichier ensuite (étape 2, Choisir le fichier… ou Importer le fichier…), sans confirmation
+// à l'œil : la confiance de départ est l'empreinte du code (pinFp), puis les clés du fichier une fois vérifié. Code
+// abîmé, code d'une autre rédaction ou d'une autre clé que le fichier, fichier d'abord puis code, clé de lecture en
+// session seulement, Délier et décocher. Le fichier passe par la doublure de redaction-file.js (installée par
+// addInitScript) ; les fichiers sont signés dans la page avec redaction-format.js. redactionOpenApply (dialogue
+// d'application) est remplacé par un espion. Captures (LINK_SHOTS=<dossier>) : l'encart aux étapes 1 et 2.
 const { launch, check, waitStorage } = require('./helpers');
 const [EXT] = process.argv.slice(2);
+const SHOTS = process.env.LINK_SHOTS || '';
 
 // Doublure : chaque appel est noté ; le texte rendu par read() et pickText() est window.__fileText.
 const DOUBLE = () => {
@@ -30,7 +34,7 @@ const DOUBLE = () => {
 };
 
 (async () => {
-  const { ctx, sw, id } = await launch(EXT);
+  const { ctx, sw, id } = await launch(EXT, SHOTS ? { deviceScaleFactor: 2 } : {});
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done' })));
   const errs = [], logged = [];
   const open = async () => {
@@ -46,15 +50,26 @@ const DOUBLE = () => {
   };
   const store = (k) => sw.evaluate((key) => chrome.storage.local.get(key).then((d) => d[key]), k);
   const visible = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); return Boolean(e && e.checkVisibility()); }, sel);
-  // Fichier signé : rend { text, pub, fp }. tamper : un octet de payload changé après signature.
-  const forge = (p, { version = 3, tamper = false } = {}) => p.evaluate(async ([version, tamper]) => {
+  const session = () => sw.evaluate(() => chrome.storage.session.get('redactionReadKey').then((d) => d.redactionReadKey));
+  // Fichier signé : rend { text, pub, fp, code } ; code : le code d'invitation de cette clé et de cette rédaction.
+  // tamper : un octet de payload changé après signature.
+  const forge = (p, { version = 3, tamper = false, newsroom = 'nr-exemple' } = {}) => p.evaluate(async ([version, tamper, newsroom]) => {
     const { pub, priv } = await redactionGenerateKey();
-    const payload = { newsroom: { id: 'nr-exemple', name: 'Service photo — Exemple' }, version, publishedAt: '2026-12-28T10:00:00Z',
+    const nr = { id: newsroom, name: 'Service photo — Exemple' };
+    const payload = { newsroom: nr, version, publishedAt: '2026-12-28T10:00:00Z',
       keys: [{ pub, label: 'Chef photo' }], config: { format: 'tabulapix-config', formatVersion: 1, contains: [] } };
     const file = await redactionSign(payload, priv, pub);
     if (tamper) file.payload = file.payload.replace('Exemple', 'Exemplf');
-    return { text: JSON.stringify(file), pub, fp: await redactionFingerprint(pub) };
-  }, [version, tamper]);
+    const fp = await redactionFingerprint(pub);
+    return { text: JSON.stringify(file), pub, fp, code: redactionInviteEncode({ newsroom: nr, fp, readKey: redactionNewReadKey() }) };
+  }, [version, tamper, newsroom]);
+  const paste = (p, code) => p.fill('#redactionCode', code);
+  // Capture de l'encart : de la case à la fin de l'encart, avec une marge.
+  const shot = async (p, name) => {
+    const a = await p.locator('label:has(#redactionOn)').boundingBox(), b = await p.locator('#redactionBox').boundingBox();
+    const top = Math.max(0, a.y - 12), bottom = b.y + b.height + 12;
+    await p.screenshot({ path: `${SHOTS}/${name}`, fullPage: true, clip: { x: 0, y: top + (await p.evaluate(() => scrollY)), width: 284, height: bottom - top } });
+  };
 
   // --- Désactivée par défaut ---
   let p = await open();
@@ -75,35 +90,60 @@ const DOUBLE = () => {
   // --- Cocher : l'encart et Relier… ---
   await p.check('#redactionOn');
   await waitStorage(sw, 'redactionEnabled', (v) => v === true);
-  check('cocher : encart affiché avec « Relier… »', await visible(p, '#redactionBox') && (await p.textContent('#redactionLink')).trim() === 'Relier…' && !(await visible(p, '#redactionCheck')) && !(await visible(p, '#redactionUnlink')));
+  const steps = await p.evaluate(() => ({ code: document.querySelector('label[for="redactionCode"]').textContent.trim(), file: document.getElementById('redactionFileTitle').textContent.trim(),
+    pick: document.getElementById('redactionPick').textContent.trim(), first: document.querySelector('#redactionSteps > li:first-child').contains(document.getElementById('redactionCode')) }));
+  check('cocher : encart à l’étape 1 « Code d’invitation », puis « Fichier de la rédaction » et « Choisir le fichier… »', await visible(p, '#redactionSteps')
+    && steps.code === "Code d'invitation" && steps.file === 'Fichier de la rédaction' && steps.pick === 'Choisir le fichier…' && steps.first
+    && !(await visible(p, '#redactionLink')) && !(await visible(p, '#redactionCheck')) && !(await visible(p, '#redactionUnlink')), JSON.stringify(steps));
+  check('cocher : aucun mot de cryptographie dans l’encart', !/empreinte|clé|signature/i.test(await p.evaluate(() => document.getElementById('redactionBox').innerText)), await p.evaluate(() => document.getElementById('redactionBox').innerText));
+  if (SHOTS) await shot(p, '7-relier-code.png');
 
-  // --- Annuler ---
-  let f = await forge(p);
-  await p.evaluate((t) => { __fileText = t; }, f.text);
-  await p.click('#redactionLink');
-  await p.waitForSelector('#redactionConfirm:not([hidden])');
-  await p.click('#redactionConfirmCancel');
-  await p.waitForTimeout(300);
-  check('annuler : rien d’écrit, pas de dialogue d’application', (await store('redactionTrust')) === undefined && (await p.evaluate(() => __applied.length)) === 0
-    && !(await visible(p, '#redactionConfirm')) && await visible(p, '#redactionLink'));
+  // --- Code abîmé : message de format, rien d'écrit ---
+  let f = await forge(p, { version: 4 });
+  await paste(p, f.code.slice(0, -6));
+  check('code abîmé : message de format', (await p.textContent('#redactionCodeState')) === "Ce code est incomplet ou mal copié. Copiez-le de nouveau, en entier, depuis le message de votre rédaction."
+    && (await store('redactionTrust')) === undefined && (await session()) === undefined, await p.textContent('#redactionCodeState'));
 
-  // --- Relier ---
-  f = await forge(p, { version: 4 });
+  // --- Code d'une autre rédaction que le fichier ; code d'une autre clé : refus, rien n'est enregistré ---
+  const other = await forge(p, { newsroom: 'nr-autre' });
+  await paste(p, other.code);
+  await p.waitForFunction(() => document.getElementById('redactionCodeState').textContent === '✓ Service photo — Exemple');
   await p.evaluate((t) => { __fileText = t; __calls.length = 0; }, f.text);
-  await p.click('#redactionLink');
-  await p.waitForSelector('#redactionConfirm:not([hidden])');
-  const conf = await p.evaluate(() => ({ fp: document.getElementById('redactionFp').textContent, text: document.getElementById('redactionConfirmText').textContent,
-    ok: document.getElementById('redactionConfirmOk').textContent.trim(), cancel: document.getElementById('redactionConfirmCancel').textContent.trim(), calls: __calls.map((c) => c[0]) }));
-  check('relier : empreinte affichée = redactionFingerprint(pub), nom de la rédaction, « C’est la bonne » / « Annuler »',
-    conf.fp === f.fp && conf.text === `Rédaction : Service photo — Exemple. Empreinte de la clé : ${f.fp}. Vérifiez qu'elle correspond à celle donnée par votre admin.`
-    && conf.ok === "C'est la bonne" && conf.cancel === 'Annuler' && conf.calls.includes('pick'), JSON.stringify(conf));
-  check('relier : rien d’écrit avant la confirmation', (await store('redactionTrust')) === undefined);
-  await p.click('#redactionConfirmOk');
+  await p.click('#redactionPick');
+  await p.waitForFunction(() => document.getElementById('redactionMsg').textContent !== '');
+  check('code d’une autre rédaction : « Ce code ne correspond pas à ce fichier », rien n’est enregistré', (await p.textContent('#redactionMsg')) === "Ce code ne correspond pas à ce fichier. Rien n'a été enregistré."
+    && (await store('redactionTrust')) === undefined && (await session()) === undefined && (await p.evaluate(() => __applied.length)) === 0, await p.textContent('#redactionMsg'));
+  const otherKey = await forge(p); // même rédaction (nr-exemple), autre clé
+  await paste(p, otherKey.code);
+  await p.evaluate(() => { document.getElementById('redactionMsg').textContent = ''; });
+  await p.click('#redactionPick');
+  await p.waitForFunction(() => document.getElementById('redactionMsg').textContent !== '');
+  check('code d’une autre clé de la même rédaction : même refus, rien n’est enregistré', (await p.textContent('#redactionMsg')) === "Ce code ne correspond pas à ce fichier. Rien n'a été enregistré."
+    && (await store('redactionTrust')) === undefined && (await session()) === undefined, await p.textContent('#redactionMsg'));
+
+  // Annuler : le fichier refusé et le code sont oubliés.
+  check('refus : Annuler proposé', await visible(p, '#redactionStepsCancel'));
+  await p.click('#redactionStepsCancel');
+  await p.waitForFunction(() => document.getElementById('redactionCode').value === '' && document.getElementById('redactionStepsCancel').hidden);
+
+  // --- Relier : le bon code, puis le fichier ---
+  await paste(p, f.code);
+  await p.waitForFunction(() => document.getElementById('redactionCodeState').textContent === '✓ Service photo — Exemple');
+  check('code reconnu : « ✓ Service photo — Exemple »', (await p.getAttribute('#redactionCodeState', 'class')).includes('ok'));
+  if (SHOTS) await shot(p, '8-relier-fichier.png');
+  await p.evaluate(() => { __calls.length = 0; document.getElementById('redactionMsg').textContent = ''; });
+  await p.click('#redactionPick');
   let trust = await waitStorage(sw, 'redactionTrust', (v) => v !== undefined);
-  check('« C’est la bonne » : redactionTrust (newsroomId, name, keys, revoked, mode linked), rien d’appliqué',
+  check('relier : sélecteur ouvert (pick), puis redactionTrust (newsroomId, name, keys = la clé du code, revoked, mode linked), rien d’appliqué',
     trust.newsroomId === 'nr-exemple' && trust.name === 'Service photo — Exemple' && JSON.stringify(trust.keys) === JSON.stringify([f.pub]) && Array.isArray(trust.revoked)
-    && trust.mode === 'linked' && trust.lastVersion === 0 && trust.lastSeenVersion === 4 && trust.lastCheck > 0 && (await store('redactionBase')) === undefined, JSON.stringify(trust));
-  check('« C’est la bonne » : redactionOpenApply appelé (première fois)', JSON.stringify(await p.evaluate(() => __applied)) === JSON.stringify([{ version: 4, first: true }]), JSON.stringify(await p.evaluate(() => __applied)));
+    && trust.mode === 'linked' && trust.lastVersion === 0 && trust.lastSeenVersion === 4 && trust.lastCheck > 0 && !('pinFp' in trust) && (await store('redactionBase')) === undefined
+    && (await p.evaluate(() => __calls.map((c) => c[0]).includes('pick'))), JSON.stringify(trust));
+  const sess = await session();
+  const keyId = await p.evaluate((c) => redactionReadKeyId(redactionInviteDecode(c).invite.readKey), f.code);
+  const keyRaw = await p.evaluate((c) => toB64url(redactionInviteDecode(c).invite.readKey), f.code);
+  check('relier : clé de lecture du code en session { newsroomId, keyId, keyRaw }', sess && sess.newsroomId === 'nr-exemple' && sess.keyId === keyId && sess.keyRaw === keyRaw, JSON.stringify(sess));
+  check('relier : la clé de lecture n’est nulle part dans chrome.storage.local', !JSON.stringify(await sw.evaluate(() => chrome.storage.local.get(null))).includes(keyRaw));
+  check('relier : redactionOpenApply appelé (première fois)', JSON.stringify(await p.evaluate(() => __applied)) === JSON.stringify([{ version: 4, first: true }]), JSON.stringify(await p.evaluate(() => __applied)));
   await p.waitForSelector('#redactionCheck:not([hidden])');
   const linked = await p.evaluate(() => ({ state: document.getElementById('redactionState').textContent, link: document.getElementById('redactionLink').checkVisibility(),
     check: document.getElementById('redactionCheck').textContent.trim(), unlink: document.getElementById('redactionUnlink').textContent.trim() }));
@@ -164,17 +204,46 @@ const DOUBLE = () => {
   delete before.redactionTrust;
   check('délier : redactionTrust supprimé, forget("read"), agences et réglages inchangés',
     JSON.stringify(after) === JSON.stringify(before) && (await p.evaluate(() => __calls.some((c) => c[0] === 'forget' && c[1] === 'read'))), JSON.stringify({ before, after }));
-  await p.waitForSelector('#redactionLink:not([hidden])');
-  check('délier : « Relier… » revient, plus de ligne d’état', !(await visible(p, '#redactionState')) && !(await visible(p, '#redactionUnlink')));
+  check('délier : la clé de lecture en session part aussi', (await session()) === undefined);
+  await p.waitForSelector('#redactionSteps:not([hidden])');
+  check('délier : les étapes reviennent (code vide), plus de ligne d’état', !(await visible(p, '#redactionState')) && !(await visible(p, '#redactionUnlink')) && (await p.inputValue('#redactionCode')) === '');
 
-  // --- Refus : un octet modifié ---
-  f = await forge(p, { tamper: true });
-  await p.evaluate((t) => { __fileText = t; __redactionFileDouble.read = async () => ({ ok: true, text: __fileText, name: 'r', modified: 1 }); }, f.text);
-  await p.click('#redactionLink');
+  // --- Refus : un octet modifié (code présent) ---
+  const tampered = await forge(p, { tamper: true });
+  await paste(p, tampered.code);
+  await p.evaluate((t) => { __fileText = t; __redactionFileDouble.read = async () => ({ ok: true, text: __fileText, name: 'r', modified: 1 }); }, tampered.text);
+  await p.click('#redactionPick');
   await p.waitForFunction(() => document.getElementById('redactionMsg').textContent !== '');
-  const refused = await p.evaluate(() => ({ msg: document.getElementById('redactionMsg').textContent, expected: t('opt.redaction.refused.signature'), confirm: !document.getElementById('redactionConfirm').hidden }));
-  check('refus : fichier modifié d’un octet → texte opt.redaction.refused.signature, pas de confirmation', refused.msg === refused.expected && !refused.confirm && refused.expected !== 'opt.redaction.refused.signature', JSON.stringify(refused));
-  check('refus : redactionTrust absent', (await store('redactionTrust')) === undefined);
+  const refused = await p.evaluate(() => ({ msg: document.getElementById('redactionMsg').textContent, expected: t('opt.redaction.refused.signature') }));
+  check('refus : fichier modifié d’un octet → texte opt.redaction.refused.signature', refused.msg === refused.expected && refused.expected !== 'opt.redaction.refused.signature', JSON.stringify(refused));
+  check('refus : redactionTrust absent, rien en session', (await store('redactionTrust')) === undefined && (await session()) === undefined);
+
+  // --- Fichier d'abord, puis le code : le fichier attend, le code relie dans la foulée ---
+  f = await forge(p, { version: 8 });
+  await p.fill('#redactionCode', '');
+  await p.dispatchEvent('#redactionCode', 'input');
+  await p.evaluate((t) => { __fileText = t; document.getElementById('redactionMsg').textContent = ''; }, f.text);
+  await p.click('#redactionPick');
+  await p.waitForFunction(() => document.getElementById('redactionFileState').textContent !== '');
+  check('fichier d’abord : « Fichier reçu. Collez maintenant le code d’invitation. », rien d’écrit, Annuler proposé',
+    (await p.textContent('#redactionFileState')) === "✓ Fichier reçu. Collez maintenant le code d'invitation." && (await store('redactionTrust')) === undefined
+    && await visible(p, '#redactionStepsCancel') && (await p.evaluate(() => document.activeElement.id)) === 'redactionCode', await p.textContent('#redactionFileState'));
+  await paste(p, f.code);
+  trust = await waitStorage(sw, 'redactionTrust', (v) => v !== undefined);
+  check('fichier d’abord, puis le code : relié (clé du code), clé en session', JSON.stringify(trust.keys) === JSON.stringify([f.pub]) && trust.lastSeenVersion === 8 && (await session())?.newsroomId === 'nr-exemple', JSON.stringify(trust));
+  await p.click('#redactionUnlink');
+  await waitStorage(sw, 'redactionTrust', (v) => v === undefined);
+
+  // --- Fichier d'abord puis Annuler : rien n'est retenu ---
+  await p.evaluate(() => { __calls.length = 0; });
+  await p.click('#redactionPick');
+  await p.waitForFunction(() => document.getElementById('redactionFileState').textContent !== '');
+  await p.click('#redactionStepsCancel');
+  await p.waitForFunction(() => document.getElementById('redactionFileState').textContent === '');
+  await paste(p, f.code);
+  await p.waitForTimeout(300);
+  check('fichier d’abord puis Annuler : descripteur oublié, le code seul ne relie rien', (await store('redactionTrust')) === undefined
+    && (await p.evaluate(() => __calls.some((c) => c[0] === 'forget' && c[1] === 'read'))) && !(await visible(p, '#redactionStepsCancel')));
   await p.close();
 
   // --- Sans API : Importer la configuration de la rédaction…, mode manual ---
@@ -185,16 +254,15 @@ const DOUBLE = () => {
   await p.addInitScript(() => { globalThis.__redactionFileDouble.api = false; });
   await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li');
   await p.click('#settings'); await p.waitForSelector('#settingsView:not([hidden])');
-  await p.waitForSelector('#redactionLink:not([hidden])');
-  check('sans API : le bouton s’appelle « Importer la configuration de la rédaction… »', (await p.textContent('#redactionLink')).trim() === 'Importer la configuration de la rédaction…', await p.textContent('#redactionLink'));
+  await p.waitForSelector('#redactionSteps:not([hidden])');
+  check('sans API : étape 2 « Importer le fichier… »', (await p.textContent('#redactionPick')).trim() === 'Importer le fichier…', await p.textContent('#redactionPick'));
   f = await forge(p, { version: 7 });
+  await paste(p, f.code);
   await p.evaluate((t) => { __fileText = t; __calls.length = 0; }, f.text);
-  await p.click('#redactionLink');
-  await p.waitForSelector('#redactionConfirm:not([hidden])');
-  check('sans API : pickText, même confirmation', (await p.textContent('#redactionFp')) === f.fp && (await p.evaluate(() => __calls.some((c) => c[0] === 'pickText') && !__calls.some((c) => c[0] === 'pick'))));
-  await p.click('#redactionConfirmOk');
+  await p.click('#redactionPick');
   trust = await waitStorage(sw, 'redactionTrust', (v) => v !== undefined);
-  check('sans API : mode manual', trust.mode === 'manual' && trust.newsroomId === 'nr-exemple' && trust.lastSeenVersion === 7, JSON.stringify(trust));
+  check('sans API : code puis Importer le fichier… (pickText, pas de sélecteur), mode manual', trust.mode === 'manual' && trust.newsroomId === 'nr-exemple' && trust.lastSeenVersion === 7
+    && JSON.stringify(trust.keys) === JSON.stringify([f.pub]) && (await p.evaluate(() => __calls.some((c) => c[0] === 'pickText') && !__calls.some((c) => c[0] === 'pick'))), JSON.stringify(trust));
   await p.waitForSelector('#redactionUnlink:not([hidden])');
   check('sans API, relié : « Importer… » reste, avec le rappel d’importer à nouveau', await visible(p, '#redactionLink') && await visible(p, '#redactionManualNote') && !(await visible(p, '#redactionCheck')));
 

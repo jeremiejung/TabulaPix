@@ -266,16 +266,16 @@
     </form>
   </dialog>
 
-  <!-- Carnet de la rédaction : phrase de lecture (première application, ou phrase changée par l'admin) -->
-  <dialog id="redPassDialog" class="pix-box" aria-labelledby="rpTitle">
-    <form id="rpForm" method="dialog" novalidate>
-      <h2 id="rpTitle" data-i18n="carnet.redaction.pass">Phrase de lecture de la rédaction</h2>
-      <p class="help small" data-i18n="carnet.redaction.pass.help">Elle vous a été transmise par votre rédaction. Elle n'est demandée qu'une fois.</p>
-      <label for="rpPass" class="lbl" data-i18n="carnet.redaction.pass.label">Phrase de lecture</label><input id="rpPass" type="password" autocomplete="off" spellcheck="false">
-      <p id="rpMsg" class="status err" role="alert"></p>
+  <!-- Carnet de la rédaction : code d'invitation (pas de clé de lecture ici, ou code changé par l'admin) -->
+  <dialog id="redCodeDialog" class="pix-box" aria-labelledby="rkTitle" aria-describedby="rkText">
+    <form id="rkForm" method="dialog" novalidate>
+      <h2 id="rkTitle" data-i18n="carnet.redaction.code">Code d'invitation de la rédaction</h2>
+      <p id="rkText" class="help small"></p>
+      <label for="rkCode" class="lbl" data-i18n="carnet.redaction.code.label">Code d'invitation</label><input id="rkCode" type="text" autocomplete="off" spellcheck="false" placeholder="TabulaPix-redaction:1:…">
+      <p id="rkMsg" class="status err" role="alert"></p>
       <div class="acts">
-        <button id="rpGo" type="submit" class="primary pix-go" data-i18n="carnet.redaction.pass.go">Appliquer</button>
-        <button id="rpCancel" type="button" class="secondary" data-i18n="carnet.redaction.later">Plus tard</button>
+        <button id="rkGo" type="submit" class="primary pix-go" data-i18n="carnet.redaction.code.go">Appliquer</button>
+        <button id="rkLater" type="button" class="secondary" data-i18n="carnet.redaction.later">Plus tard</button>
       </div>
     </form>
   </dialog>

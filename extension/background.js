@@ -182,9 +182,9 @@ function clearCarnetSession(changes) {
   const gone = CARNET_KEY in changes && !changes[CARNET_KEY].newValue;
   const tabOnly = CARNET_LOCK_KEY in changes && carnetLockMinutes(changes[CARNET_LOCK_KEY].newValue) === 0;
   if (off || gone || tabOnly) chrome.storage.session.remove("carnetSessionKey").catch(() => {});
-  // Code ou enveloppe en attente d'aperçu, code d'agences passé par le carnet : plus rien à reprendre quand le carnet
-  // est désactivé ou effacé.
-  if (off || gone) chrome.storage.session.remove([CARNET_PENDING_KEY, CARNET_PENDING_ENV_KEY, AGENCY_PENDING_KEY]).catch(() => {});
+  // Code ou enveloppe en attente d'aperçu, code d'agences passé par le carnet, clé de lecture de la rédaction collée
+  // sans carnet (redactionReadKey, popup-redaction.js) : plus rien à reprendre quand le carnet est désactivé ou effacé.
+  if (off || gone) chrome.storage.session.remove([CARNET_PENDING_KEY, CARNET_PENDING_ENV_KEY, AGENCY_PENDING_KEY, "redactionReadKey"]).catch(() => {});
 }
 // Une seule écoute du stockage local : langue des messages, mode de l'icône (fenêtre ou colonne), menu du carnet,
 // clé de session du carnet.

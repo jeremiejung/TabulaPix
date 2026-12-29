@@ -50,6 +50,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   const forge = await ctx.newPage();
   await forge.goto(`chrome-extension://${id}/popup.html`); await forge.waitForSelector('#list li');
   await forge.evaluate(async () => { globalThis.__key = await redactionGenerateKey(); });
+  const CODE = await forge.evaluate(async () => redactionInviteEncode({ newsroom: { id: 'nr-exemple', name: 'Service photo — Exemple' }, fp: await redactionFingerprint(__key.pub), readKey: redactionNewReadKey() }));
   const pub = await forge.evaluate(() => __key.pub);
   const sign = (version, config, extra = {}) => forge.evaluate(async ([version, config, extra]) => {
     const payload = { newsroom: { id: 'nr-exemple', name: 'Service photo — Exemple' }, version, publishedAt: '2026-12-28T10:00:00Z', keys: [{ pub: __key.pub, label: 'Chef photo' }], config, ...extra };
@@ -67,9 +68,8 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
 
   // Liaison et version 1 appliquée.
   let p = await open({ text: f[1] });
-  await p.click('#redactionLink');
-  await p.waitForSelector('#redactionConfirm:not([hidden])');
-  await p.click('#redactionConfirmOk');
+  await p.fill('#redactionCode', CODE);
+  await p.click('#redactionPick');
   await p.waitForSelector('#redactionApply:not([hidden])');
   await p.click('#redactionApplyOk');
   await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 1);
@@ -137,10 +137,10 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 6);
   const mOff = await msg(p);
   check('carnet désactivé : « Version 6 appliquée » et proposition d’activer le carnet', mOff === '✓ Version 6 appliquée.' && await p.isVisible('#redactionCarnetOffer')
-    && (await p.textContent('#redactionCarnetOffer')).includes('une fois celui-ci activé') && (await p.textContent('#redactionCarnetOn')).trim() === 'Activer le carnet de photographes', mOff);
+    && (await p.textContent('#redactionCarnetOffer')).includes('une fois celui-ci activé') && (await p.textContent('#redactionCarnetOn')).trim() === 'Activer le carnet pour recevoir les fiches de la rédaction', mOff);
   await p.click('#redactionCarnetOn');
   await waitStorage(sw, 'carnetEnabled', (v) => v === true);
-  check('« Activer le carnet de photographes » : la case du carnet est cochée, la proposition part', await p.isChecked('#carnetOn') && !(await p.isVisible('#redactionCarnetOffer')));
+  check('« Activer le carnet pour recevoir les fiches de la rédaction » : la case du carnet est cochée, la proposition part', await p.isChecked('#carnetOn') && !(await p.isVisible('#redactionCarnetOffer')));
   await p.close();
 
   // --- Partie Carnet appliquée, carnet activé (verrouillé) : elle attend le déverrouillage ---

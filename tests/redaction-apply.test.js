@@ -1,7 +1,8 @@
 // Fichier de rédaction, côté iconographe : lecture automatique (une par 24 h, seulement avec l'autorisation déjà
 // donnée), ligne d'état, bandeau de nouvelle version et dialogue d'application (comptes par partie, Réglages décochés,
 // conflits, partie décochée proposée de nouveau, carnet en attente). Aussi : import de configuration qui reconnaît un
-// fichier de rédaction, configuration d'usine qui oublie les descripteurs, écriture tout ou rien.
+// fichier de rédaction (l'encart s'ouvre à l'étape du code), liaison sans carnet activé (clé en session, proposition
+// d'activer le carnet), configuration d'usine qui oublie les descripteurs et la clé en session, écriture tout ou rien.
 // Le fichier passe par la doublure de redaction-file.js (installée par addInitScript, avec le texte et l'état voulus).
 const { launch, check, waitStorage } = require('./helpers');
 const [EXT] = process.argv.slice(2);
@@ -66,7 +67,10 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   // Clé de la rédaction et fichiers signés (dans une page de l'extension, avec redaction-format.js).
   const forgePage = await ctx.newPage();
   await forgePage.goto(`chrome-extension://${id}/popup.html`); await forgePage.waitForSelector('#list li');
-  await forgePage.evaluate(async () => { globalThis.__key = await redactionGenerateKey(); });
+  await forgePage.evaluate(async () => { globalThis.__key = await redactionGenerateKey(); globalThis.__readKey = redactionNewReadKey(); });
+  // Code d'invitation de cette rédaction (empreinte de la clé qui signe, clé de lecture du carnet).
+  const CODE = await forgePage.evaluate(async () => redactionInviteEncode({ newsroom: { id: 'nr-exemple', name: 'Service photo — Exemple' }, fp: await redactionFingerprint(__key.pub), readKey: __readKey }));
+  const session = () => sw.evaluate(() => chrome.storage.session.get('redactionReadKey').then((d) => d.redactionReadKey));
   const sign = (version, config, extra = {}) => forgePage.evaluate(async ([version, config, extra]) => {
     const { pub, priv } = __key;
     const payload = { newsroom: { id: 'nr-exemple', name: 'Service photo — Exemple' }, version, publishedAt: '2026-12-28T10:00:00Z', keys: [{ pub, label: 'Chef photo' }], config, ...extra };
@@ -79,9 +83,8 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   // --- Première liaison : le même dialogue, tout compté comme nouveau, Réglages décochés ---
   await sw.evaluate(() => chrome.storage.local.set({ redactionEnabled: true }));
   let p = await open({ text: f1 }, { settings: true });
-  await p.click('#redactionLink');
-  await p.waitForSelector('#redactionConfirm:not([hidden])');
-  await p.click('#redactionConfirmOk');
+  await p.fill('#redactionCode', CODE);
+  await p.click('#redactionPick');
   await p.waitForSelector('#redactionApply:not([hidden])');
   const first = { ag: await partDetail(p, 'agencies'), set: await partDetail(p, 'settings'), carnet: await partDetail(p, 'carnet') };
   check('première liaison : dialogue, agences « + 4 » cochées, Réglages décochés, pas de ligne Carnet',
@@ -317,15 +320,16 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   check('poste relié, case décochée : version 7 appliquée', true);
   await p.close();
 
-  // --- Import de configuration ordinaire d'un fichier de rédaction : chemin de la rédaction ---
+  // --- Import de configuration ordinaire d'un fichier de rédaction : l'encart s'ouvre à l'étape du code ---
   await sw.evaluate(() => chrome.storage.local.remove(['redactionTrust', 'redactionEnabled']));
   p = await open({}, { settings: true });
   await p.setInputFiles('#importFile', { name: 'redaction.tabulapix', mimeType: 'application/json', buffer: Buffer.from(f1) });
-  await p.waitForSelector('#redactionConfirm:not([hidden])');
-  check('import ordinaire d’un fichier de rédaction : confirmation de l’empreinte, case pas encore enregistrée, pas de boîte d’import',
+  await p.waitForFunction(() => document.getElementById('redactionFileState').textContent !== '');
+  check('import ordinaire d’un fichier de rédaction : encart à l’étape du code (champ actif), fichier reçu, case pas encore enregistrée, pas de boîte d’import',
     (await store('redactionEnabled')) === undefined && await p.isChecked('#redactionOn') && await p.evaluate(() => document.getElementById('importConfirm').hidden)
-    && (await p.textContent('#backupMsg')) === '', await p.textContent('#backupMsg'));
-  await p.click('#redactionConfirmCancel');
+    && (await p.evaluate(() => document.activeElement.id)) === 'redactionCode' && await visible(p, '#redactionSteps')
+    && (await p.textContent('#backupMsg')) === '' && (await store('redactionTrust')) === undefined, await p.textContent('#backupMsg'));
+  await p.click('#redactionStepsCancel');
   await p.waitForFunction(() => document.getElementById('redactionBox').hidden);
   check('import ordinaire, Annuler : la case reste décochée, rien d’enregistré', (await store('redactionEnabled')) === undefined && !(await p.isChecked('#redactionOn'))
     && (await store('redactionTrust')) === undefined);
@@ -336,26 +340,60 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   check('import ordinaire refusé : raison sous l’import, case décochée, rien d’enregistré', (await p.textContent('#backupMsg')) === "Ce fichier a été modifié après sa signature. Rien n'a été appliqué."
     && (await store('redactionEnabled')) === undefined && await p.evaluate(() => document.getElementById('redactionBox').hidden), await p.textContent('#backupMsg'));
   await p.setInputFiles('#importFile', { name: 'redaction.tabulapix', mimeType: 'application/json', buffer: Buffer.from(f1) });
-  await p.waitForSelector('#redactionConfirm:not([hidden])');
-  // Erreur dans le dialogue d'application après « C'est la bonne » : console et message, pas d'erreur non gérée.
+  await p.waitForFunction(() => document.getElementById('redactionFileState').textContent !== '');
+  // Erreur dans le dialogue d'application une fois relié : console et message, pas d'erreur non gérée.
   await p.evaluate(() => { globalThis.buildConfigExport = async () => { throw new Error('panne du calcul'); }; });
-  await p.click('#redactionConfirmOk');
+  await p.fill('#redactionCode', CODE);
   await p.waitForFunction(() => document.getElementById('redactionMsg').textContent !== '');
-  check('« C’est la bonne » puis erreur du dialogue : message générique et console',
+  check('import ordinaire, code collé, puis erreur du dialogue : message générique et console',
     (await p.textContent('#redactionMsg')) === "Une erreur s'est produite ; rien n'a été appliqué." && logged.some((l) => l.includes('panne du calcul')), await p.textContent('#redactionMsg'));
-  check('import ordinaire, « C’est la bonne » : la case est cochée à ce moment', (await store('redactionEnabled')) === true && await p.isChecked('#redactionOn'));
+  check('import ordinaire, code collé : relié, la case est cochée à ce moment', (await store('redactionEnabled')) === true && await p.isChecked('#redactionOn') && (await store('redactionTrust'))?.newsroomId === 'nr-exemple');
   await p.close();
+
+  // --- Sans carnet activé : la configuration s'applique, la clé est en session, activer le carnet est proposé ---
+  await sw.evaluate(() => chrome.storage.local.remove(['redactionTrust', 'redactionBase']).then(() => chrome.storage.session.remove('redactionReadKey')));
+  const book = await forgePage.evaluate(() => redactionSealBook({ people: [{ id: 'R1', rev: 1, firstName: 'Ana', lastName: 'Quillevere', email: 'ana.q@example.org' }] }, __readKey));
+  const f8 = await sign(8, V6, { carnet: book });
+  p = await open({ text: f8 }, { settings: true });
+  await p.fill('#redactionCode', CODE);
+  await p.click('#redactionPick');
+  await p.waitForSelector('#redactionApply:not([hidden])');
+  const sk = await session();
+  check('sans carnet : relié, clé de lecture en session (keyId de l’enveloppe), proposition d’activer le carnet aussitôt', sk && sk.newsroomId === 'nr-exemple' && sk.keyId === book.keyId
+    && await visible(p, '#redactionCarnetOffer') && (await p.textContent('#redactionCarnetOn')).trim() === 'Activer le carnet pour recevoir les fiches de la rédaction', JSON.stringify(sk));
+  await p.click('#redactionApplyOk');
+  await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 8);
+  check('sans carnet : la configuration s’applique, la partie Carnet attend avec la clé en session, la proposition reste',
+    (await store('redactionPendingCarnet'))?.version === 8 && (await session())?.keyId === book.keyId && await visible(p, '#redactionCarnetOffer')
+    && (await p.textContent('#redactionMsg')) === '✓ Version 8 appliquée.', await p.textContent('#redactionMsg'));
+  await p.close();
+  // Carnet activé : la clé en session reste (elle attend le premier déverrouillage) ; désactivé, ou effacé : elle part.
+  const sk0 = await session();
+  await sw.evaluate(() => chrome.storage.local.set({ carnetEnabled: true }));
+  await new Promise((r) => setTimeout(r, 300));
+  check('carnet activé : la clé de lecture en session reste', (await session())?.keyId === sk0.keyId);
+  await sw.evaluate(() => chrome.storage.local.set({ carnetEnabled: false }));
+  await waitStorage(sw, 'redactionReadKey', (v) => v === undefined, { area: 'session' });
+  check('carnet désactivé : la clé de lecture en session part', true);
+  await sw.evaluate(async (v) => { await chrome.storage.session.set({ redactionReadKey: v }); await chrome.storage.local.set({ carnetEnabled: true, carnet: { v: 2 } }); await chrome.storage.local.remove('carnet'); }, sk0);
+  await waitStorage(sw, 'redactionReadKey', (v) => v === undefined, { area: 'session' });
+  check('carnet effacé : la clé de lecture en session part', true);
+  await sw.evaluate(() => chrome.storage.local.remove('carnetEnabled'));
+  await new Promise((r) => setTimeout(r, 300));
+  await sw.evaluate((v) => chrome.storage.session.set({ redactionReadKey: v }), sk0); // pour la configuration d'usine
 
   // --- Configuration d'usine : clés de la rédaction et descripteurs oubliés ---
   await sw.evaluate(() => chrome.storage.local.set({ redactionEnabled: true, redactionBase: {}, redactionPendingCarnet: { newsroomId: 'nr-exemple' } }));
   p = await open({}, { settings: true });
   await p.evaluate(() => localStorage.removeItem('forgot'));
+  check('avant la configuration d’usine : une clé de lecture en session', (await session()) !== undefined);
   await p.click('#factoryBtn'); await p.waitForSelector('#factoryConfirm:not([hidden])');
   await Promise.all([p.waitForEvent('load').catch(() => {}), p.click('#factoryOk')]);
   await p.waitForTimeout(500);
   const forgot = await p.evaluate(() => localStorage.getItem('forgot') || '');
   const left = Object.keys(await all()).filter((k) => k.startsWith('redaction'));
-  check('configuration d’usine : forget("read") et forget("write"), plus aucune clé de la rédaction', forgot.includes('read;') && forgot.includes('write;') && !left.length, JSON.stringify({ forgot, left }));
+  check('configuration d’usine : forget("read") et forget("write"), plus aucune clé de la rédaction ni clé de lecture en session', forgot.includes('read;') && forgot.includes('write;') && !left.length
+    && (await session()) === undefined, JSON.stringify({ forgot, left }));
   await p.close();
 
   console.log('erreurs', JSON.stringify(errs));

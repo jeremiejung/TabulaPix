@@ -306,18 +306,26 @@
     <div id="redactionBox" class="redaction-box" data-redaction hidden>
       <p id="redactionState" class="help" data-redaction hidden></p>
       <p id="redactionManualNote" class="help" data-redaction data-i18n="opt.redaction.manualNote" hidden>Importez à nouveau le fichier quand votre rédaction annonce une nouvelle version.</p>
+      <!-- Pas encore relié : le code d'invitation d'abord, puis le fichier (popup-redaction.js) -->
+      <ol id="redactionSteps" class="redaction-steps" data-redaction hidden>
+        <li class="field">
+          <label for="redactionCode" data-i18n="opt.redaction.step.code">Code d'invitation</label>
+          <input id="redactionCode" autocomplete="off" spellcheck="false" placeholder="TabulaPix-redaction:1:…" aria-describedby="redactionCodeHelp redactionCodeState">
+          <p id="redactionCodeHelp" class="help" data-i18n="opt.redaction.step.codeHelp">Collez le code reçu de votre rédaction.</p>
+          <p id="redactionCodeState" class="status" role="status"></p>
+        </li>
+        <li class="field">
+          <span class="redaction-step-title" id="redactionFileTitle" data-i18n="opt.redaction.step.file">Fichier de la rédaction</span>
+          <p class="help" id="redactionFileHelp" data-i18n="opt.redaction.step.fileHelp">Le fichier nommé dans le message de votre rédaction.</p>
+          <button type="button" id="redactionPick" class="secondary" aria-describedby="redactionFileHelp redactionFileState">Choisir le fichier…</button>
+          <p id="redactionFileState" class="status" role="status"></p>
+        </li>
+      </ol>
       <div class="redaction-actions">
-        <button type="button" id="redactionLink" class="secondary" data-redaction>Relier…</button>
+        <button type="button" id="redactionLink" class="secondary" data-redaction hidden>Importer la configuration de la rédaction…</button>
         <button type="button" id="redactionCheck" class="secondary" data-redaction data-i18n="opt.redaction.check" hidden>Vérifier maintenant</button>
         <button type="button" id="redactionUnlink" class="secondary" data-redaction data-i18n="opt.redaction.unlink" hidden>Délier</button>
-      </div>
-      <div id="redactionConfirm" class="replace-box adding" role="alertdialog" aria-labelledby="redactionConfirmTitle" aria-describedby="redactionConfirmText" data-redaction hidden>
-        <p id="redactionConfirmTitle" class="replace-title"><span data-i18n="opt.redaction.confirm.title">Relier à la rédaction</span></p>
-        <p id="redactionConfirmText"></p>
-        <div class="replace-actions">
-          <button type="button" id="redactionConfirmOk" class="primary" data-i18n="opt.redaction.confirm.ok">C'est la bonne</button>
-          <button type="button" id="redactionConfirmCancel" class="secondary" data-i18n="backup.replace.cancel">Annuler</button>
-        </div>
+        <button type="button" id="redactionStepsCancel" class="secondary" data-redaction data-i18n="backup.replace.cancel" hidden>Annuler</button>
       </div>
       <!-- Dialogue d'application d'une version (popup-redaction.js) -->
       <div id="redactionApply" class="replace-box adding" role="dialog" aria-labelledby="redactionApplyTitle" data-redaction hidden>
@@ -333,7 +341,7 @@
         </div>
       </div>
       <p id="redactionMsg" class="status" role="status" data-redaction></p>
-      <p id="redactionCarnetOffer" class="help" data-redaction hidden><span data-i18n="redaction.apply.carnetOff">Le carnet de la rédaction attend : il sera ajouté au carnet de photographes une fois celui-ci activé.</span> <button type="button" id="redactionCarnetOn" class="link inline" data-i18n="redaction.apply.carnetOn">Activer le carnet de photographes</button></p>
+      <p id="redactionCarnetOffer" class="help" data-redaction hidden><span data-i18n="redaction.apply.carnetOff">Le carnet de la rédaction attend : il sera ajouté au carnet de photographes une fois celui-ci activé.</span> <button type="button" id="redactionCarnetOn" class="link inline" data-i18n="redaction.apply.carnetOn">Activer le carnet pour recevoir les fiches de la rédaction</button></p>
       <!-- Côté admin : la page Rédaction (redaction.html), dans un onglet -->
       <p class="redaction-admin"><button type="button" id="redactionAdminOpen" class="link inline" data-redaction data-i18n="opt.redaction.admin">Je publie la configuration de ma rédaction…</button></p>
     </div>

@@ -298,9 +298,9 @@ const AGS = [
   check('publier : message et ligne d’édition « Version 1 publiée le JJ/MM · rien à publier »', (await msgOf(p, '#pubMsg')) === '✓ Version 1 publiée.'
     && /^Version 1 publiée le \d\d\/\d\d · rien à publier$/.test(await p.textContent('#pubState')), await p.textContent('#pubState'));
   const doneText = await p.textContent('#pubDoneText');
-  check('après la publication : « À transmettre à l’équipe », avec le fichier, comment relier et le code d’invitation, à copier',
+  check('après la publication : « À transmettre à l’équipe », comment relier, le code d’invitation d’abord puis le fichier, à copier',
     await visible(p, '#pubDone') && (await p.textContent('#pubDone h3')) === "À transmettre à l'équipe" && doneText.includes(invite0) && doneText.includes('version 1')
-    && doneText.includes('Relier') && doneText.includes('Service photo — Exemple') && !doneText.includes(made.fp) && await visible(p, '#pubDoneCopy'), doneText);
+    && doneText.includes("collez d'abord ce code d'invitation") && doneText.indexOf(invite0) < doneText.indexOf('puis choisissez le fichier') && doneText.includes('Service photo — Exemple') && !doneText.includes(made.fp) && await visible(p, '#pubDoneCopy'), doneText);
   check('après la publication : la page reste ouverte', await unlocked(p));
 
   // --- Deuxième publication : write sur le fichier en place, résumé contre la version en place ---
@@ -561,11 +561,11 @@ const AGS = [
   await pop.addInitScript(DOUBLE);
   await pop.addInitScript((t) => { globalThis.__fileText = t; }, downloaded);
   await pop.goto(`chrome-extension://${id}/popup.html`); await pop.waitForSelector('#list li');
-  await pop.click('#settings'); await pop.waitForSelector('#redactionLink:not([hidden])');
-  await pop.click('#redactionLink');
-  await pop.waitForSelector('#redactionConfirm:not([hidden])');
-  check('bout en bout : l’iconographe voit la même empreinte', (await pop.textContent('#redactionFp')) === made.fp, await pop.textContent('#redactionFp'));
-  await pop.click('#redactionConfirmOk');
+  await pop.click('#settings'); await pop.waitForSelector('#redactionSteps:not([hidden])');
+  await pop.fill('#redactionCode', invite0);
+  await pop.click('#redactionPick');
+  const pinned = await waitStorage(sw, 'redactionTrust', (v) => v !== undefined);
+  check('bout en bout : le code de l’admin relie le fichier publié (clé de l’admin retenue)', JSON.stringify(pinned.keys) === JSON.stringify([admin.myPub]), JSON.stringify(pinned.keys));
   await pop.waitForSelector('#redactionApply:not([hidden])');
   await pop.click('#redactionApplyOk');
   await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 4);
