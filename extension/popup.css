@@ -87,7 +87,7 @@ input[type=search]:focus-visible { outline-offset: 0; }
 ul { list-style: none; margin: 0; padding: 0; }
 #list li.agency { position: relative; display: flex; align-items: center; gap: 4px; border-radius: var(--r-control); }
 /* × d'un onglet ouvert : dans le retrait, à gauche de la case (sans rien décaler) */
-.tab-close { position: absolute; left: -24px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--r-control); background: none; color: var(--muted); cursor: pointer; }
+.tab-close { position: absolute; left: -24px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r-control); background: none; color: var(--muted); cursor: pointer; } /* cible de 24 px */
 .tab-close svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .tab-close:hover { color: CanvasText; background: var(--line); }
 #list:not(.has-folders) .tab-close { position: static; transform: none; flex: none; margin-left: -4px; } /* liste sans dossiers : pas de retrait, le × précède la case */
@@ -227,7 +227,7 @@ html.organizing #list li.agency label:active { cursor: grabbing; }
 .group-head .tool:hover { color: CanvasText; background: var(--line); }
 .group-head .fhide[aria-pressed="true"] { color: var(--muted); }
 .group.is-hidden > .group-head .count { display: none; } /* « 0/0 » ne dirait rien */
-.new-folder input { flex: 1; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 8px; font-size: 13px; border: 1px dashed var(--line-35); border-radius: var(--r-control); background: none; color: inherit; }
+.new-folder input { flex: 1; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 8px; font-size: 13px; border: 1px dashed var(--line-edge); border-radius: var(--r-control); background: none; color: inherit; } /* bord à 3:1 */
 .new-folder input:focus { border-style: solid; }
 
 #go { width: 100%; margin-top: var(--space-2); padding: 8px; font-size: 13.5px; font-weight: 650; } /* gris, escalier, pixels rouges, survol et clic : .pix-go (pix.css) */
@@ -374,9 +374,8 @@ code { font-size: 12px; }
 
 /* Signature */
 .credit { container-type: inline-size; margin: 14px 0 0; font-size: 11px; text-align: center; color: var(--muted); }
-/* Signature : chaque ligne tient sur une ligne ; la taille (11 px au plus)
-   se réduit d'elle-même si la largeur manque, et les deux lignes la partagent. */
-.credit p { margin: 0; white-space: nowrap; font-size: min(11px, 4.1cqi); line-height: 15px; }
+/* Signature : 11 px, jamais moins ; à l'étroit, une ligne se coupe en deux, équilibrées. */
+.credit p { margin: 0; font-size: 11px; line-height: 15px; text-wrap: balance; }
 /* Lignes serrées (15 px), mais une zone cliquable de 24 px gardée (marges négatives). */
 .credit p + p { margin-top: 2px; }
 #carnetOpenLine { margin: 4px 0 8px; }
@@ -678,7 +677,7 @@ html.sel-editing #go { display: none; }
 .redaction-step-title { display: block; font-weight: 600; margin-bottom: 3px; }
 #redactionCode { font: 12px ui-monospace, monospace; }
 .redaction-admin { margin: 8px 0 0; } /* « Je publie… » ou « Administrer la rédaction » : la page Rédaction */
-.redaction-loss { margin: 6px 0 8px; } /* avertissement de perte de la clé de rédaction, et « Sauvegarder la clé d'abord » */
+.redaction-loss { margin: 6px 0 8px; } /* avertissement de perte de la clé de rédaction, et « Sauvegarder mes droits d'admin d'abord » */
 .redaction-loss button { width: 100%; }
 .redaction-note { margin: 4px 0 0; font-size: 12px; color: var(--muted); } /* bandeau et ligne d'état de la rédaction, sous la recherche */
 .status-slot > .redaction-note:first-child, .status-slot > #msg:empty + .redaction-note { margin-top: 0; }

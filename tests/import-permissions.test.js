@@ -25,7 +25,7 @@ const [EXT, OUT] = process.argv.slice(2);
     bouton: document.getElementById('goCount').textContent,
     msg: document.getElementById('msg').textContent,
   }));
-  console.log('import :', JSON.stringify(r));
+  console.log('import :', JSON.stringify(r));
   await p.screenshot({ path: `${OUT}/import-perm.png`, clip: { x: 0, y: 0, width: 400, height: 560 } });
   // Compteur : position au repos et au survol
   const head = '#list li.group[data-folder="tp-actu"] > .group-head';
@@ -34,10 +34,10 @@ const [EXT, OUT] = process.argv.slice(2);
   await p.hover(head); await p.waitForTimeout(150);
   const xHover = await p.evaluate((h) => [Math.round(document.querySelector(h + ' .count').getBoundingClientRect().right), getComputedStyle(document.querySelector(h + ' .row-share')).display], head);
   const gripLeft = await p.evaluate((h) => Math.round(document.querySelector(h + ' .grip').getBoundingClientRect().left), head);
-  console.log('compteur : droite au repos', xRest, '| au survol', JSON.stringify(xHover), '| poignée à', gripLeft);
+  console.log('compteur : droite au repos', xRest, '| au survol', JSON.stringify(xHover), '| poignée à', gripLeft);
   // Clavier : depuis la case du dossier, Tab atteint l'avion
   await p.mouse.move(398, 890); await p.focus(head + ' .folder-box'); await p.keyboard.press('Tab'); await p.waitForTimeout(100);
-  console.log('Tab depuis la case du dossier :', await p.evaluate(() => document.activeElement.getAttribute('aria-label') || document.activeElement.className));
+  console.log('Tab depuis la case du dossier :', await p.evaluate(() => document.activeElement.getAttribute('aria-label') || document.activeElement.className));
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
 })();

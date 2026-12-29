@@ -11,9 +11,9 @@ const [EXT] = process.argv.slice(2);
   await pop.waitForSelector('#list li');
   await pop.click('#settings'); await pop.waitForSelector('#settingsView:not([hidden])');
   const help = await pop.textContent('#redactionOnHelp');
-  check('case décochée : « Recevoir ou publier les agences, dossiers et fiches de votre rédaction. » seul', help === 'Recevoir ou partager les agences, dossiers et fiches de votre rédaction.' && await pop.isVisible('#redactionOnHelp'), help);
+  check('case décochée : « Recevoir ou publier les agences, dossiers et fiches de votre rédaction. » seul', help === 'Recevoir ou partager les agences, dossiers et fiches de votre rédaction.' && await pop.isVisible('#redactionOnHelp'), help);
   const en = await pop.evaluate(() => I18N.en['opt.redaction.help']);
-  check('anglais : « Receive or publish your newsroom\'s agencies, folders and entries. »', en === "Receive or share your newsroom's agencies, folders and entries.", en);
+  check('anglais : « Receive or publish your newsroom\'s agencies, folders and entries. »', en === "Receive or share your newsroom's agencies, folders and entries.", en);
 
   // Rien de relié : décocher ne dit rien.
   const toggle = async (on) => {
@@ -24,15 +24,15 @@ const [EXT] = process.argv.slice(2);
   };
   await toggle(true);
   let r = await toggle(false);
-  check('sans rédaction reliée, case décochée : aucun message (ni « Masqué… » ni « Enregistré »)', r.keep === '' && !/Enregistré/.test(r.line), JSON.stringify(r));
+  check('sans rédaction reliée, case décochée : aucun message (ni « Masqué… » ni « Enregistré »)', r.keep === '' && !/Enregistré/.test(r.line), JSON.stringify(r));
 
   // Rédaction reliée : décocher le dit.
   await sw.evaluate(() => chrome.storage.local.set({ redactionTrust: { newsroomId: 'nr-exemple', name: 'Service photo — Exemple', keys: [], revoked: [],
     lastVersion: 1, appliedAt: 1, lastCheck: Date.now(), lastSeenVersion: 1, publishedAt: '2026-12-28T10:00:00Z', mode: 'linked' } }));
   r = await toggle(true);
-  check('rédaction reliée, case cochée : aucun message', r.keep === '', JSON.stringify(r));
+  check('rédaction reliée, case cochée : aucun message', r.keep === '', JSON.stringify(r));
   r = await toggle(false);
-  check('rédaction reliée, case décochée : « ✓ Masqué, la liaison est gardée. »', r.keep === '✓ Masqué, la liaison est gardée.', JSON.stringify(r));
+  check('rédaction reliée, case décochée : « ✓ Masqué, la liaison est gardée. »', r.keep === '✓ Masqué, la liaison est gardée.', JSON.stringify(r));
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
 })().catch((e) => { console.log(e); process.exit(1); });

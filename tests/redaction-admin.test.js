@@ -91,11 +91,11 @@ const AGS = [
   await pop.addInitScript(DOUBLE);
   await pop.goto(`chrome-extension://${id}/popup.html`); await pop.waitForSelector('#list li');
   await pop.click('#settings'); await pop.waitForSelector('#settingsView:not([hidden])');
-  check('options, case décochée : pas de bouton admin', !(await visible(pop, '#redactionAdminOpen')));
+  check('options, case décochée : pas de bouton admin', !(await visible(pop, '#redactionAdminOpen')));
   await pop.check('#redactionOn');
   await waitStorage(sw, 'redactionEnabled', (v) => v === true);
   await pop.waitForSelector('#redactionAdminOpen');
-  check('options, case cochée : « Je publie la configuration de ma rédaction… »', await visible(pop, '#redactionAdminOpen')
+  check('options, case cochée : « Je publie la configuration de ma rédaction… »', await visible(pop, '#redactionAdminOpen')
     && (await pop.textContent('#redactionAdminOpen')).trim() === 'Je partage la configuration de ma rédaction…', await pop.textContent('#redactionAdminOpen'));
   const [tab] = await Promise.all([ctx.waitForEvent('page'), pop.click('#redactionAdminOpen')]);
   await tab.waitForLoadState();
@@ -106,18 +106,18 @@ const AGS = [
   // --- Case décochée : la page ne propose rien ---
   await sw.evaluate(() => chrome.storage.local.set({ redactionEnabled: false }));
   let p = await openAdmin();
-  check('case décochée : page désactivée, ni guide ni publication', await visible(p, '#offView') && !(await visible(p, '#guide')) && !(await visible(p, '#adminView')));
+  check('case décochée : page désactivée, ni guide ni publication', await visible(p, '#offView') && !(await visible(p, '#guide')) && !(await visible(p, '#adminView')));
   await p.close();
   await sw.evaluate(() => chrome.storage.local.set({ redactionEnabled: true }));
 
   // --- Première fois, carnet de photographes désactivé : le guide s'ouvre ; son écran Rédaction le dit et mène aux Options ---
   p = await openAdmin();
-  check('première fois, carnet désactivé : l’accueil du guide (une phrase, deux choix), sans avancement ni rubriques', await visible(p, '#gWelcome')
+  check('première fois, carnet désactivé : l’accueil du guide (une phrase, deux choix), sans avancement ni rubriques', await visible(p, '#gWelcome')
     && (await p.textContent('#gWelcomeTitle')) === 'Partagez vos agences et vos fiches avec votre équipe.' && !(await visible(p, '#gProg'))
     && !(await visible(p, '#rubs')) && !(await visible(p, '#carnetOffView')) && !(await visible(p, '#lockView')) && !(await unlocked(p)));
   await p.click('#choiceNew');
   await p.waitForSelector('#gName:not([hidden])');
-  check('carnet désactivé : l’écran Rédaction le dit d’abord, sans les champs', await visible(p, '#gGate') && !(await visible(p, '#nrName')) && !(await visible(p, '#createGo'))
+  check('carnet désactivé : l’écran Rédaction le dit d’abord, sans les champs', await visible(p, '#gGate') && !(await visible(p, '#nrName')) && !(await visible(p, '#createGo'))
     && (await p.textContent('#gGateText')) === "Pour partager, TabulaPix range une clé secrète dans votre carnet de photographes. Activez-le d'abord.");
   // « Ouvrir les Options » : dans TabulaPix même (popup ou colonne), à « Photographes », jamais un onglet pleine page.
   // La vue ouverte n'est pas une page Playwright : lue par chrome.extension.getViews depuis la page Rédaction.
@@ -141,52 +141,52 @@ const AGS = [
   }, type);
   const closeViews = (pg) => pg.evaluate(() => chrome.extension.getViews().filter((w) => w !== window && w.location.pathname.endsWith('/popup.html')).forEach((w) => w.close()));
   const tabsBefore = ctx.pages().length;
-  check('carnet désactivé : bouton « Activer le carnet »', (await p.textContent('#gCarnetGo')) === 'Activer le carnet');
+  check('carnet désactivé : bouton « Activer le carnet »', (await p.textContent('#gCarnetGo')) === 'Activer le carnet');
   await p.click('#gCarnetGo');
   let v = await viewOf(p, 'POPUP');
-  check('« Activer le carnet » (mode fenêtre) : la popup s’ouvre sur les Options, à « Photographes », sans onglet', v.photographes && !v.pending && ctx.pages().length === tabsBefore, JSON.stringify(v));
+  check('« Activer le carnet » (mode fenêtre) : la popup s’ouvre sur les Options, à « Photographes », sans onglet', v.photographes && !v.pending && ctx.pages().length === tabsBefore, JSON.stringify(v));
   await closeViews(p);
   // Mode colonne retenu : la colonne s'ouvre sur les Options.
   await sw.evaluate(() => chrome.storage.local.set({ preferredMode: 'panel' }));
   await p.click('#gCarnetGo');
   v = await viewOf(p, 'SIDE_PANEL');
-  check('« Activer le carnet » (mode colonne) : la colonne s’ouvre sur les Options, à « Photographes »', v.photographes && !v.pending && ctx.pages().length === tabsBefore, JSON.stringify(v));
+  check('« Activer le carnet » (mode colonne) : la colonne s’ouvre sur les Options, à « Photographes »', v.photographes && !v.pending && ctx.pages().length === tabsBefore, JSON.stringify(v));
   // Colonne déjà ouverte, revenue à la liste : elle bascule sur les Options.
   await p.evaluate(() => chrome.extension.getViews().find((w) => w !== window && w.location.pathname.endsWith('/popup.html')).showMain());
   await p.click('#gCarnetGo');
   v = await viewOf(p, 'SIDE_PANEL');
-  check('colonne déjà ouverte : elle bascule sur les Options, à « Photographes »', v.photographes && !v.pending && ctx.pages().length === tabsBefore, JSON.stringify(v));
+  check('colonne déjà ouverte : elle bascule sur les Options, à « Photographes »', v.photographes && !v.pending && ctx.pages().length === tabsBefore, JSON.stringify(v));
   await closeViews(p);
   await sw.evaluate(() => chrome.storage.local.remove('preferredMode'));
   // Ni popup ni colonne possibles : repli sur la fenêtre dans un onglet, à #settings.
   await p.evaluate(() => { chrome.action.openPopup = () => Promise.reject(new Error('refusé')); chrome.sidePanel.open = () => Promise.reject(new Error('refusé')); });
   const [opts] = await Promise.all([ctx.waitForEvent('page'), p.click('#gCarnetGo')]);
   await opts.waitForSelector('#settingsView:not([hidden])');
-  check('repli : popup refusée, les Options dans un onglet, demande en session retirée', opts.url().endsWith('popup.html#settings')
+  check('repli : popup refusée, les Options dans un onglet, demande en session retirée', opts.url().endsWith('popup.html#settings')
     && !(await sw.evaluate(() => chrome.storage.session.get('settingsPending'))).settingsPending, opts.url());
   await opts.close();
   // Activé mais pas encore créé : le carnet, à créer d'abord.
   await sw.evaluate(() => chrome.storage.local.set({ carnetEnabled: true }));
   await p.waitForFunction(() => document.getElementById('gCarnetGo').textContent === 'Créer le carnet');
-  check('carnet activé, pas encore créé : « Créer le carnet »', await visible(p, '#gGate') && (await p.textContent('#gGateText')).includes('Créez-le'));
+  check('carnet activé, pas encore créé : « Créer le carnet »', await visible(p, '#gGate') && (await p.textContent('#gGateText')).includes('Créez-le'));
   // Créé dans un autre onglet (avec une fiche personnelle) : la page s'ouvre avec sa clé de session.
   let cp = await carnetPage();
   await cp.evaluate(async (pass) => { await Carnet.create(pass); await Carnet.save({ firstName: 'Iris', lastName: 'Secretperso', email: 'iris.s@example.org' }); }, PERSO);
   await p.waitForSelector('#gNameFields:not([hidden])', { timeout: 15000 });
-  check('carnet créé dans un autre onglet : l’écran Rédaction montre ses champs, « Verrouiller » visible', await visible(p, '#nrName') && await visible(p, '#createGo') && await unlocked(p));
+  check('carnet créé dans un autre onglet : l’écran Rédaction montre ses champs, « Verrouiller » visible', await visible(p, '#nrName') && await visible(p, '#createGo') && await unlocked(p));
   // Verrouillé dans l'autre onglet : l'écran Rédaction demande la phrase du carnet, à sa place.
   await cp.evaluate(() => Carnet.lock());
   await p.waitForSelector('#gUnlock:not([hidden])', { timeout: 15000 });
-  check('carnet verrouillé ailleurs : l’écran Rédaction demande la phrase du carnet, sans les champs', (await p.textContent('#gGateText')) === 'Pour partager, TabulaPix range une clé secrète dans votre carnet de photographes. Déverrouillez-le.'
+  check('carnet verrouillé ailleurs : l’écran Rédaction demande la phrase du carnet, sans les champs', (await p.textContent('#gGateText')) === 'Pour partager, TabulaPix range une clé secrète dans votre carnet de photographes. Déverrouillez-le.'
     && await visible(p, '#gUnlockPass') && !(await visible(p, '#nrName')) && !(await visible(p, '#lockView')) && !(await visible(p, '#adminView')) && !(await unlocked(p)));
   await cp.close();
   await p.fill('#gUnlockPass', 'pas la bonne phrase du tout');
   await p.click('#gUnlockGo');
-  check('déverrouiller : phrase fausse → message', (await msgOf(p, '#gGateMsg')) === 'Phrase incorrecte.' && await visible(p, '#gUnlock'));
+  check('déverrouiller : phrase fausse → message', (await msgOf(p, '#gGateMsg')) === 'Phrase secrète incorrecte.' && await visible(p, '#gUnlock'));
   await p.fill('#gUnlockPass', PERSO);
   await p.click('#gUnlockGo');
   await p.waitForSelector('#gNameFields:not([hidden])', { timeout: 30000 });
-  check('déverrouiller : la phrase du carnet ouvre l’écran, elle ne reste pas dans le champ, le focus va au nom de la rédaction', (await p.inputValue('#gUnlockPass')) === '' && await unlocked(p)
+  check('déverrouiller : la phrase du carnet ouvre l’écran, elle ne reste pas dans le champ, le focus va au nom de la rédaction', (await p.inputValue('#gUnlockPass')) === '' && await unlocked(p)
     && await p.evaluate(() => document.activeElement.id === 'nrName'));
   await p.close();
 
@@ -195,105 +195,105 @@ const AGS = [
   // Page rouverte : le guide reprend où il en était (écran Rédaction), carnet à déverrouiller à sa place.
   if (await visible(p, '#gUnlock')) { await p.fill('#gUnlockPass', PERSO); await p.click('#gUnlockGo'); }
   await p.waitForSelector('#gNameFields:not([hidden])', { timeout: 30000 });
-  check('page rouverte : le guide reprend à l’écran Rédaction (avancement « Rédaction » en cours)', await visible(p, '#nrName')
+  check('page rouverte : le guide reprend à l’écran Rédaction (avancement « Rédaction » en cours)', await visible(p, '#nrName')
     && await p.evaluate(() => document.querySelector('#gProg [aria-current="step"]').textContent === 'Rédaction'));
   await p.click('#createBack');
-  check('sans clé : l’accueil du guide, d’abord le choix (nouvelle rédaction ou rédaction qui publie déjà)', await visible(p, '#guide') && !(await visible(p, '#adminView'))
+  check('sans clé : l’accueil du guide, d’abord le choix (nouvelle rédaction ou rédaction qui publie déjà)', await visible(p, '#guide') && !(await visible(p, '#adminView'))
     && await visible(p, '#choiceNew') && await visible(p, '#choiceJoin') && !(await visible(p, '#nrName'))
     && (await p.textContent('#choiceJoin')).includes('Je deviens admin moi aussi') && (await p.textContent('#choiceNew')).includes('Premier partage'));
   await p.click('#choiceJoin');
-  check('choix « Je deviens admin moi aussi » : pas de nom de rédaction, « Devenir admin », Suivant', !(await visible(p, '#nrName')) && await visible(p, '#nrLabel')
+  check('choix « Je deviens admin moi aussi » : pas de nom de rédaction, « Devenir admin », Suivant', !(await visible(p, '#nrName')) && await visible(p, '#nrLabel')
     && (await p.textContent('#createGo')) === 'Suivant' && (await p.textContent('#createFormTitle')) === 'Devenir admin'
     && JSON.stringify(await p.$$eval('#gProg li', (ls) => ls.map((l) => l.firstChild.textContent))) === '["Votre nom","Votre code","Ensuite"]');
   await p.click('#createBack');
   await p.click('#choiceNew');
-  check('choix « Première publication » : nom de la rédaction demandé, aucune phrase à choisir, quatre étapes', await visible(p, '#nrName') && (await p.textContent('#createGo')) === 'Suivant'
+  check('choix « Première publication » : nom de la rédaction demandé, aucune phrase à choisir, quatre étapes', await visible(p, '#nrName') && (await p.textContent('#createGo')) === 'Suivant'
     && !(await p.$('#createForm input[type=password]'))
     && JSON.stringify(await p.$$eval('#gProg li', (ls) => ls.map((l) => l.firstChild.textContent))) === '["Rédaction","Contenu","Fichier","Équipe"]');
   await p.fill('#nrLabel', 'Camille Martin');
   await p.click('#createGo');
-  check('créer : nom manquant → message, rien d’écrit', (await msgOf(p, '#createMsg')) === 'Le nom de la rédaction est obligatoire.' && (await store('redactionAdmin')) === undefined);
+  check('créer : nom manquant → message, rien d’écrit', (await msgOf(p, '#createMsg')) === 'Le nom de la rédaction est obligatoire.' && (await store('redactionAdmin')) === undefined);
   await p.fill('#nrName', 'Service photo — Exemple');
   await p.click('#createGo');
   const admin = await waitStorage(sw, 'redactionAdmin', (v) => v !== undefined, { timeout: 20000 });
   await p.waitForSelector('#gContent:not([hidden])', { timeout: 30000 });
-  check('créer : le guide passe à Contenu (gardé dans redactionAdmin.guide), le guide d’avant la clé est retiré', admin.guide && admin.guide.step === 'content'
+  check('créer : le guide passe à Contenu (gardé dans redactionAdmin.guide), le guide d’avant la clé est retiré', admin.guide && admin.guide.step === 'content'
     && (await store('redactionGuide')) === undefined);
   // Quitter le guide : la page en rubriques, avec les Premiers pas (le guide n'est plus là pour les remplacer).
   await p.click('#guideQuit');
   await p.waitForSelector('#adminView:not([hidden])');
   await p.waitForFunction(() => document.activeElement && document.activeElement.id === 'publishBtn', null, { timeout: 30000 });
-  check('quitter le guide : redactionAdmin.guide retiré', !('guide' in (await store('redactionAdmin'))));
+  check('quitter le guide : redactionAdmin.guide retiré', !('guide' in (await store('redactionAdmin'))));
   const sec0 = await secrets(p);
   const made = await p.evaluate(async ([admin, sec]) => ({ fp: await redactionFingerprint(admin.myPub), shown: document.getElementById('keyFp').textContent,
     keyId: await redactionReadKeyId(fromB64url(sec.readKey)), note: document.getElementById('keyNote').textContent, warn: document.getElementById('backupWarn').textContent }), [admin, sec0]);
-  check('créer : redactionAdmin sans rien de secret (id aléatoire, nom, clé {pub, label, addedAt}, myPub, lastPublished 0, pas de code changé)',
+  check('créer : redactionAdmin sans rien de secret (id aléatoire, nom, clé {pub, label, addedAt}, myPub, lastPublished 0, pas de code changé)',
     /^[0-9a-f-]{36}$/.test(admin.newsroom.id) && admin.newsroom.name === 'Service photo — Exemple' && admin.keys.length === 1
     && admin.keys[0].pub === admin.myPub && admin.keys[0].label === 'Camille Martin' && admin.keys[0].addedAt > 0 && admin.lastPublished === 0
     && !('inviteKeyId' in admin) && !('inviteChanged' in admin) && typeof made.keyId === 'string' && !('privSealed' in admin) && !('carnetSealed' in admin) && !('readSalt' in admin), JSON.stringify(admin));
-  check('créer : clé privée, clé de lecture et carnet de la rédaction dans le carnet personnel (meta.admin)', sec0 && sec0.pub === admin.myPub && typeof sec0.priv === 'string'
+  check('créer : clé privée, clé de lecture et carnet de la rédaction dans le carnet personnel (meta.admin)', sec0 && sec0.pub === admin.myPub && typeof sec0.priv === 'string'
     && sec0.priv.length > 40 && /^[A-Za-z0-9_-]{43}$/.test(sec0.readKey) && Array.isArray(sec0.book.people) && !sec0.book.people.length, JSON.stringify(Object.keys(sec0 || {})));
   const everything = JSON.stringify(await sw.evaluate(() => Promise.all([chrome.storage.local.get(null), chrome.storage.session.get(null)])));
-  check('créer : ni la clé privée ni la clé de lecture en clair dans le stockage', !everything.includes(sec0.priv) && !everything.includes(sec0.readKey) && !everything.includes(sec0.priv.slice(20, 60)));
-  check('créer : empreinte affichée conforme, pour qui veut vérifier', made.shown === made.fp && /^[A-HJKMNP-Z2-9]{4}(-[A-HJKMNP-Z2-9]{4}){3}$/.test(made.fp)
+  check('créer : ni la clé privée ni la clé de lecture en clair dans le stockage', !everything.includes(sec0.priv) && !everything.includes(sec0.readKey) && !everything.includes(sec0.priv.slice(20, 60)));
+  check('créer : empreinte affichée conforme, pour qui veut vérifier', made.shown === made.fp && /^[A-HJKMNP-Z2-9]{4}(-[A-HJKMNP-Z2-9]{4}){3}$/.test(made.fp)
     && made.note.startsWith('Pour vérifier de vive voix'), JSON.stringify(made));
-  check('créer : Publication ouverte, avec les premiers pas, Publier… en focus, sans message de confirmation', await visible(p, '#firstSteps') && await visible(p, '#publishBtn')
+  check('créer : Publication ouverte, avec les premiers pas, Publier… en focus, sans message de confirmation', await visible(p, '#firstSteps') && await visible(p, '#publishBtn')
     && (await p.textContent('#pubMsg')) === '' && !(await visible(p, '#keySec')) && admin.fresh === true);
-  await go(p, 'cle');
-  check('créer : sauvegarde de la clé proposée, avec ce que la phrase protège', await visible(p, '#backupKey') && made.warn.includes("Sans la phrase choisie, le fichier ne s'ouvre pas."), made.warn);
-  check('créer : l’empreinte n’est que dans le volet « Vérification », fermé', !(await visible(p, '#keyFp')) && await p.evaluate(() => document.getElementById('keyFp').closest('details#verifyBox') !== null)
-    && await p.evaluate(() => document.querySelectorAll('#keySec code').length === 3)); // code d'invitation, mon code d'admin, empreinte
+  await go(p, 'equipe');
+  check('créer : sauvegarde des droits d’admin proposée, avec à quoi elle sert (et à quoi pas)', await visible(p, '#backupKey') && (await p.textContent('#backupKey')) === "Sauvegarder mes droits d'admin…" && made.warn === "Pour pouvoir encore partager après un changement d'ordinateur ou la perte de votre carnet. Ne sert pas à lire.", made.warn);
+  check('créer : l’empreinte n’est que dans le volet « Vérification », fermé', !(await visible(p, '#keyFp')) && await p.evaluate(() => document.getElementById('keyFp').closest('details#verifyBox') !== null)
+    && await p.evaluate(() => document.querySelectorAll('#keySec code').length === 2) && !(await p.$('#deputyBox'))); // code d'invitation, empreinte ; plus de « Ajouter un autre admin : votre code »
   // Code d'invitation : la rédaction, l'empreinte de la clé, la clé de lecture.
   const invite0 = (await p.textContent('#inviteCode')).trim();
   const inv = await p.evaluate((code) => { const r = redactionInviteDecode(code); return r.ok ? { ...r.invite, readKey: toB64url(r.invite.readKey) } : r; }, invite0);
-  check('code d’invitation : affiché dans « Clé et équipe », décodable (rédaction, empreinte de la clé, clé de lecture)', invite0.startsWith('TabulaPix-redaction:1:')
+  check('code d’invitation : affiché dans « Clé et équipe », décodable (rédaction, empreinte de la clé, clé de lecture)', invite0.startsWith('TabulaPix-redaction:1:')
     && inv.newsroom && inv.newsroom.id === admin.newsroom.id && inv.newsroom.name === admin.newsroom.name && inv.fp === made.fp && inv.readKey === sec0.readKey, JSON.stringify(inv));
-  check('créer : « Clé non sauvegardée » dans Clé et équipe, avec un point sur la rubrique',
-    await visible(p, '#keyUnsaved') && (await p.textContent('#keyUnsaved')).includes('Clé non sauvegardée') && await visible(p, '#rubs a[data-rub="cle"] .rub-dot'));
-  await go(p, 'publication');
-  check('ligne d’édition en haut : « Pas encore publiée » et Publier…, avant la configuration', (await p.textContent('#pubState')) === 'Pas encore partagée' && await visible(p, '#publishBtn')
+  check('créer : « Droits d’admin non sauvegardés » dans Admins et équipe, avec un point sur la rubrique',
+    await visible(p, '#keyUnsaved') && (await p.textContent('#keyUnsaved')).includes("Droits d'admin non sauvegardés") && await visible(p, '#rubs a[data-rub="equipe"] .rub-dot'));
+  await go(p, 'partage');
+  check('ligne d’édition en haut : « Pas encore publiée » et Publier…, avant la configuration', (await p.textContent('#pubState')) === 'Pas encore partagée' && await visible(p, '#publishBtn')
     && await p.evaluate(() => Boolean(document.getElementById('edition').compareDocumentPosition(document.getElementById('configSec')) & Node.DOCUMENT_POSITION_FOLLOWING)));
-  check('créer : page ouverte (Verrouiller visible), la phrase du carnet jamais dans le stockage',
+  check('créer : page ouverte (Verrouiller visible), la phrase du carnet jamais dans le stockage',
     await unlocked(p) && !JSON.stringify(await sw.evaluate(() => chrome.storage.local.get(null))).includes(PERSO));
 
   // Sauvegarde de la clé : une phrase propre au fichier, puis un téléchargement, jamais le fichier publié.
-  await go(p, 'cle');
+  await go(p, 'equipe');
   await p.click('#backupKey');
   await p.waitForSelector('#backupBox:not([hidden])');
-  check('sauvegarde : la phrase de la sauvegarde est demandée (deux fois), boîte carrée à escalier', await visible(p, '#bkPass1') && await visible(p, '#bkPass2')
+  check('sauvegarde : la phrase de la sauvegarde est demandée (deux fois), boîte carrée à escalier', await visible(p, '#bkPass1') && await visible(p, '#bkPass2')
     && await p.evaluate(() => document.getElementById('backupBox').classList.contains('pix-box')));
   await p.fill('#bkPass1', 'trop court'); await p.fill('#bkPass2', 'trop court');
   await p.click('#backupGo');
-  check('sauvegarde : phrase trop courte → message, rien de téléchargé', (await msgOf(p, '#keyMsg')) === 'La phrase de la sauvegarde doit compter au moins 12 caractères.');
+  check('sauvegarde : phrase trop courte → message, rien de téléchargé', (await msgOf(p, '#keyMsg')) === 'La phrase secrète doit compter au moins 12 caractères.');
   await p.fill('#bkPass1', BK); await p.fill('#bkPass2', BK + 'x');
   await p.click('#backupGo');
-  check('sauvegarde : phrases différentes → message', (await msgOf(p, '#keyMsg')) === 'Les deux phrases ne sont pas identiques.');
+  check('sauvegarde : phrases différentes → message', (await msgOf(p, '#keyMsg')) === 'Les deux phrases ne sont pas identiques.');
   await p.fill('#bkPass2', BK);
   const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), p.click('#backupGo')]);
   const backup = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
   const inBackup = await p.evaluate(([env, pass]) => openCarnet(env, pass), [backup.sealed, BK]);
-  check('sauvegarde v2 : { kind, v: 2, newsroom, pub, sealed }, sealed = { priv, readKey } sous la phrase du fichier, sans passer par saveAs',
+  check('sauvegarde v2 : { kind, v: 2, newsroom, pub, sealed }, sealed = { priv, readKey } sous la phrase du fichier, sans passer par saveAs',
     dl.suggestedFilename() === 'tabulapix-cle-redaction.json' && backup.kind === 'tabulapix-redaction-key' && backup.v === 2 && backup.pub === admin.myPub
     && JSON.stringify(backup.newsroom) === JSON.stringify(admin.newsroom) && backup.sealed.kdf.name === 'Argon2id' && !('privSealed' in backup)
     && inBackup.priv === sec0.priv && inBackup.readKey === sec0.readKey && !JSON.stringify(backup).includes(sec0.priv) && !JSON.stringify(backup).includes(sec0.readKey)
     && !(await p.evaluate(() => __calls.some((c) => c[0] === 'saveAs'))), JSON.stringify(backup));
   await waitStorage(sw, 'redactionAdmin', (v) => v.backupAt > 0);
   await p.waitForFunction(() => document.getElementById('keyUnsaved').hidden);
-  check('sauvegarde : notée (backupAt), le rappel « Clé non sauvegardée » disparaît', true);
+  check('sauvegarde : notée (backupAt), le rappel « Clé non sauvegardée » disparaît', true);
 
   // Parties : comptes affichés.
   const counts = await p.evaluate(async () => {
     const c = await buildConfigExport([...EXPORT_PARTS]);
     return [...document.querySelectorAll('#partList input')].map((b) => [b.value, b.checked, b.value === 'settings' || c[b.value].length > 0]);
   });
-  check('configuration : les parties qui ont quelque chose, cochées ; une partie vide (0 sélection) sans case, nommée dans « Rien à partager »',
+  check('configuration : les parties qui ont quelque chose, cochées ; une partie vide (0 sélection) sans case, nommée dans « Rien à partager »',
     counts.length === 3 && counts.every(([, on, full]) => on && full) && counts.some(([v, on]) => v === 'agencies' && on) && !counts.some(([v]) => v === 'selections')
-    && (await p.textContent('#partList .adm-parts-none')) === 'Rien à partager : sélections', JSON.stringify(counts));
+    && (await p.textContent('#partList .adm-parts-none')) === 'Rien à partager : sélections', JSON.stringify(counts));
 
   // --- Verrouiller : toute la page (le carnet personnel), puis la boîte ---
   await p.click('#lockNow');
   await p.waitForSelector('#lockView:not([hidden])');
-  check('verrouiller : le carnet se verrouille, toute la page laisse place à la boîte (code d’invitation effacé de la page)', !(await unlocked(p))
+  check('verrouiller : le carnet se verrouille, toute la page laisse place à la boîte (code d’invitation effacé de la page)', !(await unlocked(p))
     && !(await visible(p, '#adminView')) && !(await p.evaluate(() => Carnet.isUnlocked())) && (await p.textContent('#inviteCode')) === ''
     && !(await sw.evaluate(() => chrome.storage.session.get('carnetSessionKey').then((d) => d.carnetSessionKey))));
   // Arrivée par « Sauvegarder la clé d'abord » (redaction.html#cle) sur la boîte : elle dit pourquoi déverrouiller.
@@ -301,29 +301,29 @@ const AGS = [
   await p.reload();
   await p.waitForFunction(() => document.body.dataset.ready === '1');
   await p.waitForSelector('#lockView:not([hidden])');
-  check('#cle sur la boîte : « Déverrouillez votre carnet pour sauvegarder la clé de la rédaction. »', await visible(p, '#lockForKey')
-    && (await p.textContent('#lockForKey')) === 'Déverrouillez votre carnet pour sauvegarder la clé de la rédaction.', await p.textContent('#lockForKey'));
+  check('ancienne adresse #cle sur la boîte : « Déverrouillez votre carnet pour sauvegarder vos droits d’admin. »', await visible(p, '#lockForKey')
+    && (await p.textContent('#lockForKey')) === "Déverrouillez votre carnet pour sauvegarder vos droits d'admin.", await p.textContent('#lockForKey'));
   await unlockAdmin(p);
   await p.waitForSelector('#keySec:not([hidden])');
-  check('#cle : déverrouillé, la rubrique Clé et équipe s’ouvre', await visible(p, '#backupKey') && !(await visible(p, '#lockForKey')));
+  check('#cle : déverrouillé, la rubrique Clé et équipe s’ouvre', await visible(p, '#backupKey') && !(await visible(p, '#lockForKey')));
   await p.waitForSelector('#adminView:not([hidden])');
-  check('déverrouiller : la page revient, avec le même code d’invitation', await unlocked(p) && (await p.textContent('#inviteCode')).trim() === invite0);
-  await go(p, 'publication');
+  check('déverrouiller : la page revient, avec le même code d’invitation', await unlocked(p) && (await p.textContent('#inviteCode')).trim() === invite0);
+  await go(p, 'partage');
 
   // --- Rédaction tout juste créée ici : pas de question sur un fichier existant, droit au résumé ---
   await p.click('#publishBtn');
   await p.waitForSelector('#pubConfirm:not([hidden])');
-  check('première publication d’une rédaction créée ici : droit au résumé, pas de « Premier fichier », aucun sélecteur ouvert avant Publier',
+  check('première publication d’une rédaction créée ici : droit au résumé, pas de « Premier fichier », aucun sélecteur ouvert avant Publier',
     !(await visible(p, '#pubManual')) && await visible(p, '#publishGo') && !(await p.evaluate(() => __calls.some((c) => c[0] === 'pickSave' || c[0] === 'pickWrite'))));
-  check('première publication : « Enregistrez le fichier dans un dossier partagé que toute l’équipe peut ouvrir. » avant la fenêtre d’enregistrement',
+  check('première publication : « Enregistrez le fichier dans un dossier partagé que toute l’équipe peut ouvrir. » avant la fenêtre d’enregistrement',
     await visible(p, '#pubShared') && (await p.textContent('#pubShared')) === "Enregistrez le fichier dans un dossier partagé que toute l'équipe peut ouvrir.");
   const summary = await p.textContent('#pubSummary');
-  check('publier… : résumé avant d’écrire (ce que l’équipe recevra, agences comptées ; parties vides absentes, pas de « aucun changement »)', summary.includes('Agences') && /\d+ agences? ajoutées? ou modifiées?/.test(summary)
+  check('publier… : résumé avant d’écrire (ce que l’équipe recevra, agences comptées ; parties vides absentes, pas de « aucun changement »)', summary.includes('Agences') && /\d+ agences? ajoutées? ou modifiées?/.test(summary)
     && (await p.textContent('#pubSummaryTitle')) === "Ce que l'équipe recevra" && !summary.includes('aucun changement') && !summary.includes('Sélections'), summary);
-  check('publier… : une seule action principale visible (Publier, dans la boîte), aucune phrase demandée',
+  check('publier… : une seule action principale visible (Publier, dans la boîte), aucune phrase demandée',
     !(await visible(p, '#publishBtn')) && await visible(p, '#publishGo') && !(await p.$('#publishBox input[type=password]'))
     && await p.evaluate(() => [...document.querySelectorAll('.pix-go')].filter((b) => b.checkVisibility()).length === 1));
-  check('publier… : boîte carrée à escalier (pix-box)', await p.evaluate(() => document.getElementById('publishBox').classList.contains('pix-box') && getComputedStyle(document.getElementById('publishBox')).borderRadius === '0px'));
+  check('publier… : boîte carrée à escalier (pix-box)', await p.evaluate(() => document.getElementById('publishBox').classList.contains('pix-box') && getComputedStyle(document.getElementById('publishBox')).borderRadius === '0px'));
   // --- Carnet verrouillé en cours de route (autre onglet), résumé ouvert : la boîte, rien d'écrit à moitié ---
   const adminBefore = JSON.stringify(await store('redactionAdmin')), carnetBefore = JSON.stringify(await store('carnet'));
   await p.evaluate(() => { __calls.length = 0; });
@@ -331,7 +331,7 @@ const AGS = [
   await cp.waitForFunction(() => Carnet.isUnlocked(), null, { timeout: 15000 }); // rouvert par la clé de session
   await cp.evaluate(() => Carnet.lock());
   await p.waitForSelector('#lockView:not([hidden])', { timeout: 15000 });
-  check('verrouillé en cours de route : la page passe en boîte, la publication en cours se ferme, rien d’écrit',
+  check('verrouillé en cours de route : la page passe en boîte, la publication en cours se ferme, rien d’écrit',
     !(await visible(p, '#publishBox')) && !(await visible(p, '#adminView')) && !(await p.evaluate(() => Carnet.isUnlocked())) && !(await order(p)).length
     && JSON.stringify(await store('redactionAdmin')) === adminBefore && JSON.stringify(await store('carnet')) === carnetBefore);
   await cp.close();
@@ -349,7 +349,7 @@ const AGS = [
   let seq = await order(p);
   const published = w.length === 1 && w[0][0] === 'write' ? w[0][1] : null;
   const pickedName = await p.evaluate(() => (__calls.find((c) => c[0] === 'pickSave') || [])[1]);
-  check('première publication : pickSave dans le clic, emplacement relu, puis write', JSON.stringify(seq.slice(0, 3)) === JSON.stringify(['pickSave', 'readWritten', 'write']), JSON.stringify(seq));
+  check('première publication : pickSave dans le clic, emplacement relu, puis write', JSON.stringify(seq.slice(0, 3)) === JSON.stringify(['pickSave', 'readWritten', 'write']), JSON.stringify(seq));
   const relu = await p.evaluate(async ([text, admin]) => {
     const file = JSON.parse(text);
     const res = await redactionVerify(file, { newsroomId: admin.newsroom.id, keys: [admin.myPub], lastVersion: 0 });
@@ -358,44 +358,45 @@ const AGS = [
       same: res.ok && JSON.stringify(res.payload.config.agencies) === JSON.stringify(mine.agencies), n: res.ok && res.payload.config.agencies.length,
       hasCarnet: res.ok && 'carnet' in res.payload, contains: res.ok && res.payload.config.contains };
   }, [published, admin]);
-  check('publier : première fois par l’emplacement choisi, fichier vérifié (version 1, agences = celles de l’admin)',
+  check('publier : première fois par l’emplacement choisi, fichier vérifié (version 1, agences = celles de l’admin)',
     published && relu.ok && relu.version === 1 && relu.same && relu.n > 2 && JSON.stringify(relu.keys) === JSON.stringify(admin.keys)
     && pickedName.endsWith('.tabulapix'), JSON.stringify({ w: w.map((c) => [c[0], c[2]]), relu }));
-  check('jamais la dernière recherche ni le carnet : ni lastQuery, ni carnet personnel, pas de payload.carnet',
+  check('jamais la dernière recherche ni le carnet : ni lastQuery, ni carnet personnel, pas de payload.carnet',
     !published.includes('requête-très-secrète') && !published.includes('Secretperso') && relu.hasCarnet === false
     && !relu.contains.includes('carnet'), JSON.stringify(relu.contains));
   await p.waitForFunction(() => document.getElementById('pubState').textContent.includes('rien de nouveau à partager'));
-  check('publier : message et ligne d’édition « Version 1 publiée le JJ/MM · rien de nouveau à partager »', (await msgOf(p, '#pubMsg')) === '✓ Version 1 partagée.'
-    && /^Version 1 · partagée le \d\d\/\d\d · rien de nouveau à partager$/.test(await p.textContent('#pubState')), await p.textContent('#pubState'));
+  check('publier : message et ligne d’édition « Version 1 publiée le JJ/MM · rien de nouveau à partager »', (await msgOf(p, '#pubMsg')) === '✓ Version 1 partagée.'
+    && /^Version 1 · partagée le \d{1,2} [a-zéû]+\.? · rien de nouveau à partager$/.test(await p.textContent('#pubState')), await p.textContent('#pubState'));
   const doneText = await p.textContent('#pubDoneText');
-  check('après la publication : « À transmettre à l’équipe », en lignes numérotées (Options, code d’invitation, puis le fichier), à copier',
+  check('après la publication : « À transmettre à l’équipe », en lignes numérotées (Options, code d’invitation, puis le fichier), à copier',
     await visible(p, '#pubDone') && (await p.textContent('#pubDone h3')) === "À transmettre à l'équipe" && doneText === [
-      'TabulaPix — Configuration de la rédaction « Service photo — Exemple » (version 1)',
-      '1. Ouvrez TabulaPix › Options › cochez « Configuration de la rédaction ».', "2. Collez ce code d'invitation :", invite0,
-      '3. Choisissez le fichier r, sur le dossier partagé de la rédaction.'].join('\n') && !doneText.includes(made.fp) && await visible(p, '#pubDoneCopy')
+      'TabulaPix — Configuration de la rédaction « Service photo — Exemple »',
+      '1. Ouvrez TabulaPix › Options › cochez « Configuration de la rédaction ».', "2. Collez ce code d'invitation :", invite0,
+      '3. Choisissez le fichier r, dans le dossier partagé de la rédaction.'].join('\n') && !doneText.includes(made.fp) && await visible(p, '#pubDoneCopy')
     && !(await visible(p, '#pubDoneFile')), doneText);
-  check('après la première publication : l’emplacement pour l’équipe est demandé une fois', await visible(p, '#placeAsk') && (await p.getAttribute('#placeAskIn', 'placeholder')) === 'Lecteur P: › Photo › TabulaPix');
-  check('après la publication : plus de rédaction « fraîche » (la question du fichier existant revient si l’emplacement se perd)', !('fresh' in (await store('redactionAdmin'))));
-  check('après la publication : la page reste ouverte', await unlocked(p));
+  check('après la première publication : l’emplacement pour l’équipe est demandé une fois', await visible(p, '#placeAsk') && (await p.getAttribute('#placeAskIn', 'placeholder')) === 'Ex. Partage réseau › Photo › TabulaPix'
+    && (await p.textContent('#placeAskHelp')) === 'Chrome ne donne pas le chemin du dossier : écrivez-le une fois, il est retenu.');
+  check('après la publication : plus de rédaction « fraîche » (la question du fichier existant revient si l’emplacement se perd)', !('fresh' in (await store('redactionAdmin'))));
+  check('après la publication : la page reste ouverte', await unlocked(p));
 
   // --- Deuxième publication : write sur le fichier en place, résumé contre la version en place ---
   await sw.evaluate(() => chrome.storage.local.get('customAgencies').then((d) => chrome.storage.local.set({ customAgencies: [...d.customAgencies, { id: 'custom-cccc', name: 'Photothèque C', url: 'https://photos-c.example.org/s?q={q}' }] })));
   await p.waitForFunction(() => document.getElementById('pubState').textContent.includes('1 changement à partager'));
-  check('ligne d’édition : la configuration changée dans la fenêtre compte « 1 changement à partager »', (await p.textContent('#pubState')).endsWith('· 1 changement à partager'), await p.textContent('#pubState'));
+  check('ligne d’édition : la configuration changée dans la fenêtre compte « 1 changement à partager »', (await p.textContent('#pubState')).endsWith('· 1 changement à partager'), await p.textContent('#pubState'));
   await p.evaluate((t) => { __inPlace = t; __calls.length = 0; }, published);
   await p.click('#publishBtn');
   await p.waitForSelector('#publishBox:not([hidden])');
   const summary2 = { title: await p.textContent('#pubSummaryTitle'), text: await p.textContent('#pubSummary') };
-  check('deuxième publication : résumé depuis la version 1 (+ 1 agence), parties inchangées absentes', summary2.title.includes('version 1') && summary2.text.includes('+ 1')
+  check('deuxième publication : résumé depuis la version 1 (+ 1 agence), parties inchangées absentes', summary2.title.includes('version 1') && summary2.text.includes('+ 1')
     && !summary2.text.includes('Réglages') && !summary2.text.includes('aucun changement'), JSON.stringify(summary2));
   await p.click('#publishGo');
   await waitStorage(sw, 'redactionAdmin', (v) => v.lastPublished === 2, { timeout: 20000 });
   w = await writes(p);
   const v2 = w.length === 1 && w[0][0] === 'write' ? JSON.parse(JSON.parse(w[0][1]).payload) : null;
-  check('deuxième publication : write (avec autorisation), version 2', v2 && v2.version === 2 && JSON.stringify(w[0][2]) === '{"ask":true}'
+  check('deuxième publication : write (avec autorisation), version 2', v2 && v2.version === 2 && JSON.stringify(w[0][2]) === '{"ask":true}'
     && v2.config.agencies.some((a) => a.id === 'custom-cccc'), JSON.stringify(w.map((c) => c[0])));
   seq = (await order(p)).filter((n) => n !== 'readWritten');
-  check('deuxième publication : autorisation d’écrire demandée dans le clic ; pas de pickSave',
+  check('deuxième publication : autorisation d’écrire demandée dans le clic ; pas de pickSave',
     JSON.stringify(seq) === JSON.stringify(['askWrite', 'write']), JSON.stringify(await order(p)));
   const published2 = w[0][1];
 
@@ -405,8 +406,8 @@ const AGS = [
   await p.waitForSelector('#publishBox:not([hidden])');
   await p.click('#publishGo');
   const failMsg = await msgOf(p, '#pubMsg');
-  check('échec d’écriture : message « n’a pas pu être écrit », lastPublished inchangé',
-    failMsg === "Le fichier de la rédaction n'a pas pu être écrit (lecteur absent ou fichier introuvable). Rien n'a été partagé." && (await store('redactionAdmin')).lastPublished === 2, failMsg);
+  check('échec d’écriture : message « n’a pas pu être écrit », lastPublished inchangé',
+    failMsg === "Le fichier de la rédaction n'a pas pu être écrit (dossier partagé absent ou fichier introuvable). Rien n'a été partagé." && (await store('redactionAdmin')).lastPublished === 2, failMsg);
   await p.evaluate(() => { __writeRes = { ok: true }; });
   // saveAs annulé ou en échec (première écriture) : même prudence.
   await p.evaluate(() => { __inPlace = null; __pickSaveRes = null; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; });
@@ -416,7 +417,7 @@ const AGS = [
   await p.click('#pubSkipInPlace');
   await p.click('#publishGo');
   const saveMsg = await msgOf(p, '#pubMsg');
-  check('emplacement annulé : message, lastPublished inchangé', saveMsg === "Le fichier n'a pas été enregistré (annulé ou impossible à écrire). Rien n'a été partagé."
+  check('emplacement annulé : message, lastPublished inchangé', saveMsg === "Le fichier n'a pas été enregistré (annulé ou impossible à écrire). Rien n'a été partagé."
     && (await store('redactionAdmin')).lastPublished === 2 && JSON.stringify(await order(p)) === '["readWritten","pickSave"]', saveMsg + ' ' + JSON.stringify(await order(p)));
   await p.evaluate(() => { __pickSaveRes = 'picked'; });
   await p.click('#publishCancel');
@@ -434,22 +435,22 @@ const AGS = [
   await p.evaluate((t) => { __inPlace = t; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; }, v5);
   await p.click('#publishBtn');
   const stop = await msgOf(p, '#pubMsg');
-  check('pas d’écrasement : arrêt avec le message, rien d’écrit',
-    stop === "Adjoint a partagé une version plus récente le 3 janvier. Récupérez-la d'abord." && !(await writes(p)).length
+  check('pas d’écrasement : arrêt avec le message, rien d’écrit',
+    stop === `Adjoint a partagé une version plus récente le 3 janv.${new Date().getFullYear() === 2027 ? '' : ' 2027'}. Reprenez-la d'abord.` && !(await writes(p)).length
     && !(await visible(p, '#publishBox')) && (await store('redactionAdmin')).lastPublished === 3, stop);
   // « Récupérer cette version » : la récupération s'ouvre sur le fichier lu, sans rien choisir.
-  check('pas d’écrasement : le message a l’action « Récupérer cette version »', await visible(p, '#pubTakeNewer') && (await p.textContent('#pubTakeNewer')).trim() === 'Récupérer cette version');
+  check('pas d’écrasement : le message a l’action « Reprendre cette version »', await visible(p, '#pubTakeNewer') && (await p.textContent('#pubTakeNewer')).trim() === 'Reprendre cette version');
   await p.waitForTimeout(16000);
-  check('erreur qui reste : le message d’arrêt est toujours là après 16 s (pas de repli)', (await p.textContent('#pubMsg')) === stop && await visible(p, '#pubMsg'));
+  check('erreur qui reste : le message d’arrêt est toujours là après 16 s (pas de repli)', (await p.textContent('#pubMsg')) === stop && await visible(p, '#pubMsg'));
   await p.evaluate(() => { __calls.length = 0; });
   await p.click('#pubTakeNewer');
   await p.waitForSelector('#takeBox:not([hidden])');
   const takeNewer = await p.evaluate(() => ({ info: document.getElementById('takeInfo').textContent, bold: [...document.querySelectorAll('#takeInfo strong')].map((b) => b.textContent),
     weight: getComputedStyle(document.getElementById('takeInfo')).fontWeight, picked: __calls.some((c) => c[0] === 'pickText') }));
-  check('récupérer cette version : version 5 d’Adjoint, sans sélecteur ; pas d’empreinte (ce n’est pas une première récupération)', takeNewer.info.includes('version 5') && takeNewer.info.includes('Adjoint') && !takeNewer.picked
+  check('récupérer cette version : version 5 d’Adjoint, sans sélecteur ; pas d’empreinte (ce n’est pas une première récupération)', takeNewer.info.includes('version 5') && takeNewer.info.includes('Adjoint') && !takeNewer.picked
     && !takeNewer.bold.length && !/empreinte/i.test(takeNewer.info) && (await p.textContent('#pubMsg')) === '', JSON.stringify(takeNewer));
-  check('récupérer : boîte carrée à escalier sous la ligne d’édition (Publication), une seule action principale', await p.evaluate(() => document.getElementById('takeBox').classList.contains('pix-box')
-    && [...document.querySelectorAll('.pix-go')].filter((b) => b.checkVisibility()).length === 1) && await visible(p, '#pubSec') && (await p.textContent('#takeGo')) === 'Récupérer');
+  check('récupérer : boîte carrée à escalier sous la ligne d’édition (Publication), une seule action principale', await p.evaluate(() => document.getElementById('takeBox').classList.contains('pix-box')
+    && [...document.querySelectorAll('.pix-go')].filter((b) => b.checkVisibility()).length === 1) && await visible(p, '#pubSec') && (await p.textContent('#takeGo')) === 'Reprendre');
   await p.click('#takeCancel');
   // Poste qui a déjà publié : la reprise vérifie avec ses clés connues ; un fichier de la rédaction signé par une clé
   // que personne d'ici n'a endossée est refusé (même s'il porte la clé de ce poste dans sa chaîne).
@@ -459,11 +460,11 @@ const AGS = [
     return JSON.stringify(await redactionSign(payload, other.priv, other.pub));
   }, admin);
   await p.evaluate((t) => { __pickText = t; document.getElementById('takeMsg').textContent = ''; }, stray);
-  await go(p, 'publication');
-  await p.click('#takeBtn'); // sous la ligne d'édition
-  check('récupérer (clés connues ici) : signé par une clé que cet ordinateur ne connaît pas → refusé', (await msgOf(p, '#takeMsg')) === "Ce fichier ne vient pas d'un admin connu de cet ordinateur. Rien n'a changé."
+  await go(p, 'partage');
+  await p.evaluate(() => pickTake()); // admin seul : le lien est masqué, la reprise reste vérifiée
+  check('récupérer (clés connues ici) : signé par une clé que cet ordinateur ne connaît pas → refusé', (await msgOf(p, '#takeMsg')) === "Ce fichier ne vient pas d'un admin connu de cet ordinateur. Rien n'a changé."
     && !(await visible(p, '#takeBox')) && (await store('redactionAdmin')).lastPublished === 3, await p.textContent('#takeMsg'));
-  await go(p, 'publication');
+  await go(p, 'partage');
   // Le fichier en place devient plus récent entre le résumé et la confirmation : même arrêt.
   await p.evaluate((t) => { __inPlace = t; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; }, published2);
   await p.click('#publishBtn');
@@ -471,7 +472,7 @@ const AGS = [
   await p.evaluate((t) => { __inPlace = t; }, v5);
   await p.click('#publishGo');
   const stop2 = await msgOf(p, '#pubMsg');
-  check('pas d’écrasement, version arrivée pendant la confirmation : arrêt, rien d’écrit', stop2.startsWith('Adjoint a partagé une version plus récente') && !(await writes(p)).length, stop2);
+  check('pas d’écrasement, version arrivée pendant la confirmation : arrêt, rien d’écrit', stop2.startsWith('Adjoint a partagé une version plus récente') && !(await writes(p)).length, stop2);
 
   // Emplacement inconnu (nouveau poste : lastPublished 0), fichier publié choisi qui porte la version 5 : arrêt.
   await patchAdmin({ lastPublished: 0 });
@@ -480,7 +481,7 @@ const AGS = [
   await p.waitForSelector('#pubManual:not([hidden])');
   await p.click('#pubPickInPlace');
   const stop4 = await msgOf(p, '#pubMsg');
-  check('emplacement inconnu, fichier publié choisi en version 5 (lastPublished 0) : arrêt, rien d’écrit ni vidé, descripteur oublié',
+  check('emplacement inconnu, fichier publié choisi en version 5 (lastPublished 0) : arrêt, rien d’écrit ni vidé, descripteur oublié',
     stop4.startsWith('Adjoint a partagé une version plus récente') && !(await writes(p)).length && !(await visible(p, '#publishBox'))
     && JSON.stringify(await order(p)) === JSON.stringify(['readWritten', 'pickWrite', 'readWritten', 'forget']), stop4 + ' ' + JSON.stringify(await order(p)));
   // Fichier choisi en version 2 (déjà publiée depuis ce poste, descripteur perdu) : résumé depuis la version 2, écriture
@@ -496,7 +497,7 @@ const AGS = [
   await p.click('#publishGo');
   await waitStorage(sw, 'redactionAdmin', (v) => v.lastPublished === 3, { timeout: 20000 });
   w = await writes(p);
-  check('emplacement inconnu, fichier choisi en version 2 : résumé depuis la version 2, askWrite dans le clic, version 3 écrite sur ce fichier, sans pickSave',
+  check('emplacement inconnu, fichier choisi en version 2 : résumé depuis la version 2, askWrite dans le clic, version 3 écrite sur ce fichier, sans pickSave',
     titleV2.includes('version 2') && JSON.stringify(await order(p)) === JSON.stringify(['askWrite', 'readWritten', 'write'])
     && JSON.parse(JSON.parse(w[0][1]).payload).version === 3, titleV2 + ' ' + JSON.stringify(await order(p)));
   // Fichier choisi illisible : refusé, descripteur oublié, l'étape reste.
@@ -505,7 +506,7 @@ const AGS = [
   await p.waitForSelector('#pubManual:not([hidden])');
   await p.click('#pubPickInPlace');
   const badPick = await msgOf(p, '#pubMsg');
-  check('emplacement inconnu, fichier choisi illisible : refusé, descripteur oublié, rien d’écrit', badPick.startsWith("Ce fichier n'est pas un fichier de rédaction")
+  check('emplacement inconnu, fichier choisi illisible : refusé, descripteur oublié, rien d’écrit', badPick.startsWith("Ce fichier n'est pas un fichier de rédaction")
     && await visible(p, '#pubManual') && (await order(p)).includes('forget') && !(await writes(p)).length, badPick);
   // « Première publication » : sélecteur d'enregistrement (emplacement vidé), version 1.
   await patchAdmin({ lastPublished: 0 });
@@ -517,7 +518,7 @@ const AGS = [
   await p.click('#publishGo');
   await waitStorage(sw, 'redactionAdmin', (v) => v.lastPublished === 1, { timeout: 20000 });
   w = await writes(p);
-  check('« Première publication » : pickSave dans le clic, puis version 1 écrite', JSON.stringify((await order(p)).filter((n) => n !== 'readWritten')) === JSON.stringify(['pickSave', 'write'])
+  check('« Première publication » : pickSave dans le clic, puis version 1 écrite', JSON.stringify((await order(p)).filter((n) => n !== 'readWritten')) === JSON.stringify(['pickSave', 'write'])
     && JSON.parse(JSON.parse(w[0][1]).payload).version === 1, JSON.stringify(await order(p)));
   await p.evaluate(() => { __inPlace = null; });
 
@@ -529,8 +530,8 @@ const AGS = [
   await p.evaluate(() => { __inPlace = null; __askRes = { ok: false, reason: 'none' }; __calls.length = 0; });
   await p.click('#publishGo');
   const lost = await msgOf(p, '#pubMsg');
-  check('descripteur perdu avant la confirmation : pas de pickSave, retour au choix, rien d’écrit',
-    lost === "Cet ordinateur ne retrouve plus le fichier de la rédaction. Choisissez le fichier existant, ou « Premier fichier ». Rien n'a été partagé."
+  check('descripteur perdu avant la confirmation : pas de pickSave, retour au choix, rien d’écrit',
+    lost === "Cet ordinateur ne retrouve plus le fichier de la rédaction. Choisissez le fichier existant, ou « Premier fichier ». Rien n'a été partagé."
     && await visible(p, '#pubManual') && !(await writes(p)).length
     && JSON.stringify(await order(p)) === JSON.stringify(['askWrite', 'readWritten']) && (await store('redactionAdmin')).lastPublished === 3, lost + ' ' + JSON.stringify(await order(p)));
   await p.evaluate(() => { __askRes = { ok: true }; });
@@ -541,7 +542,7 @@ const AGS = [
   await p.evaluate((t) => { __inPlace = t; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; }, published2.slice(0, 60));
   await p.click('#publishBtn');
   const bad = await msgOf(p, '#pubMsg');
-  check('fichier en place tronqué : refusé avec un message clair, rien d’écrit',
+  check('fichier en place tronqué : refusé avec un message clair, rien d’écrit',
     bad === "Le fichier en place est illisible (peut-être en cours d'enregistrement par un autre ordinateur). Rien n'a été partagé."
     && !(await writes(p)).length && !(await visible(p, '#publishBox')), bad);
   // Tronqué entre le résumé et la confirmation : même refus.
@@ -551,7 +552,7 @@ const AGS = [
   await p.evaluate((t) => { __inPlace = t; }, published2.slice(0, 60));
   await p.click('#publishGo');
   const bad2 = await msgOf(p, '#pubMsg');
-  check('fichier en place tronqué pendant la confirmation : refusé, rien d’écrit', bad2.startsWith("Le fichier en place est illisible") && !(await writes(p)).length, bad2);
+  check('fichier en place tronqué pendant la confirmation : refusé, rien d’écrit', bad2.startsWith("Le fichier en place est illisible") && !(await writes(p)).length, bad2);
   await p.close();
 
   // --- Sans API (Brave) : fichier en place choisi à la main ou étape passée, puis téléchargement ---
@@ -573,12 +574,12 @@ const AGS = [
   // Fichier choisi plus récent (version 5, lastPublished 3) : arrêt.
   await p.click('#publishBtn');
   await p.waitForSelector('#pubManual:not([hidden])');
-  check('sans API : étape « Choisir le fichier publié actuellement… » / « Première publication », sans Publier',
+  check('sans API : étape « Choisir le fichier publié actuellement… » / « Première publication », sans Publier',
     (await p.textContent('#pubPickInPlace')).trim() === 'Choisir le fichier existant…' && (await p.textContent('#pubSkipInPlace')).trim() === 'Premier fichier'
     && !(await visible(p, '#publishGo')));
   await pickInPlace(v5);
   const stop3 = await msgOf(p, '#pubMsg');
-  check('sans API, fichier choisi plus récent : arrêt avec le message', stop3.startsWith('Adjoint a partagé une version plus récente') && !(await visible(p, '#publishBox')), stop3);
+  check('sans API, fichier choisi plus récent : arrêt avec le message', stop3.startsWith('Adjoint a partagé une version plus récente') && !(await visible(p, '#publishBox')), stop3);
   // Fichier choisi en version 2 : résumé depuis la version 2, téléchargement en version 4.
   await p.evaluate(() => { document.getElementById('pubMsg').textContent = ''; });
   await p.click('#publishBtn');
@@ -586,12 +587,12 @@ const AGS = [
   await pickInPlace(published2);
   await p.waitForSelector('#pubConfirm:not([hidden])');
   const titleB = await p.textContent('#pubSummaryTitle');
-  check('sans API, nouvelle visite : aucune phrase demandée pour publier', await unlocked(p) && !(await p.$('#publishBox input[type=password]')));
+  check('sans API, nouvelle visite : aucune phrase demandée pour publier', await unlocked(p) && !(await p.$('#publishBox input[type=password]')));
   const [dl2] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click('#publishGo')]);
   const downloaded = fs.readFileSync(await dl2.path(), 'utf8');
   const relu2 = await verifyDl(downloaded, 3);
   await waitStorage(sw, 'redactionAdmin', (v) => v.lastPublished === 4, { timeout: 20000 });
-  check('sans API, fichier choisi (version 2) : résumé depuis la version 2, fichier téléchargé (.tabulapix), vérifié, version 4',
+  check('sans API, fichier choisi (version 2) : résumé depuis la version 2, fichier téléchargé (.tabulapix), vérifié, version 4',
     titleB.includes('version 2') && relu2.ok && relu2.version === 4 && dl2.suggestedFilename().endsWith('.tabulapix'), JSON.stringify({ titleB, relu2 }));
   // Étape passée : tout est nouveau, version 5.
   await p.click('#publishBtn');
@@ -602,11 +603,12 @@ const AGS = [
   const [dl3] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click('#publishGo')]);
   const relu3 = await verifyDl(fs.readFileSync(await dl3.path(), 'utf8'), 4);
   await waitStorage(sw, 'redactionAdmin', (v) => v.lastPublished === 5, { timeout: 20000 });
-  check('sans API, étape passée : tout est nouveau, téléchargé en version 5', titleC === "Ce que l'équipe recevra" && relu3.ok && relu3.version === 5, JSON.stringify({ titleC, relu3 }));
-  // La version est notée avant la fin de la tenue de compte : le message suit une fois la publication finie.
-  await p.waitForFunction(() => /\(version 5\)/.test(document.getElementById('pubDoneText').textContent), null, { timeout: 20000 });
-  check('sans API : le fichier téléchargé se dit à l’admin seul (à déposer), jamais dans le message pour l’équipe', await visible(p, '#pubDoneFile')
-    && (await p.textContent('#pubDoneFile')) === "Fichier téléchargé : déposez-le dans le dossier partagé de l'équipe." && !(await p.textContent('#pubDoneText')).includes('téléchargé')
+  check('sans API, étape passée : tout est nouveau, téléchargé en version 5', titleC === "Ce que l'équipe recevra" && relu3.ok && relu3.version === 5, JSON.stringify({ titleC, relu3 }));
+  // La version est notée avant la fin de la tenue de compte : le message suit une fois la publication finie (il ne porte
+  // plus de numéro de version : il reste juste au partage suivant).
+  await p.waitForFunction(() => !document.getElementById('pubDone').hidden && document.getElementById('pubState').textContent.startsWith('Version 5'), null, { timeout: 20000 });
+  check('sans API : le fichier téléchargé se dit à l’admin seul (à déposer), jamais dans le message pour l’équipe', await visible(p, '#pubDoneFile')
+    && (await p.textContent('#pubDoneFile')) === "Fichier téléchargé : déposez-le dans le dossier partagé de l'équipe." && !(await p.textContent('#pubDoneText')).includes('téléchargé')
     && (await p.textContent('#pubDoneText')).includes('3. Choisissez le fichier tabulapix-redaction.tabulapix,'), await p.textContent('#pubDoneText'));
   await p.close();
 
@@ -617,39 +619,39 @@ const AGS = [
   await p.reload();
   await p.waitForFunction(() => document.body.dataset.ready === '1');
   await p.waitForSelector('#guide:not([hidden])');
-  check('clé absente du carnet : la page le dit, les deux chemins ouverts d’office (restaurer, repartir du fichier publié)', await visible(p, '#orphanNote')
-    && (await p.textContent('#orphanNote')).includes('« Service photo — Exemple » n\'est plus dans votre carnet') && await visible(p, '#restoreBtn') && await visible(p, '#restartBtn'));
+  check('clé absente du carnet : la page le dit, les deux chemins ouverts d’office (restaurer, repartir du fichier publié)', await visible(p, '#orphanNote')
+    && (await p.textContent('#orphanNote')).includes('Vos droits d\'admin de « Service photo — Exemple » ne sont plus dans votre carnet') && await visible(p, '#restoreBtn') && await visible(p, '#restartBtn'));
   await sw.evaluate(() => chrome.storage.local.remove('redactionAdmin'));
   await p.reload();
   await p.waitForFunction(() => document.body.dataset.ready === '1');
   await p.waitForSelector('#guide:not([hidden])');
-  check('sans rédaction gardée : un seul lien « Vous aviez déjà une rédaction ? Récupérer… », pas de note', !(await visible(p, '#restoreBtn')) && !(await visible(p, '#orphanNote'))
+  check('sans rédaction gardée : un seul lien « Vous aviez déjà une rédaction ? Récupérer… », pas de note', !(await visible(p, '#restoreBtn')) && !(await visible(p, '#orphanNote'))
     && (await p.textContent('#recoverBtn')) === 'Récupérer…' && (await p.getAttribute('#recoverBtn', 'aria-expanded')) === 'false');
   await p.click('#recoverBtn');
-  check('« Récupérer… » ouvre les deux chemins : restaurer une clé (avec sa sauvegarde), repartir du fichier publié (sans)', await visible(p, '#restoreBtn') && await visible(p, '#restartBtn')
+  check('« Récupérer… » ouvre les deux chemins : restaurer une clé (avec sa sauvegarde), repartir du fichier publié (sans)', await visible(p, '#restoreBtn') && await visible(p, '#restartBtn')
     && (await p.getAttribute('#recoverBtn', 'aria-expanded')) === 'true');
   await p.evaluate((t) => { __pickText = t; }, JSON.stringify({ kind: 'tabulapix-redaction-key', newsroom: admin.newsroom, pub: admin.myPub, privSealed: backup.sealed }));
   await p.click('#restoreBtn');
-  check('restaurer : une sauvegarde de l’ancienne forme (privSealed) est refusée', (await msgOf(p, '#restoreMsg')) === "Ce fichier n'est pas une sauvegarde de clé de rédaction TabulaPix." && !(await visible(p, '#restoreBox')));
+  check('restaurer : une sauvegarde de l’ancienne forme (privSealed) est refusée', (await msgOf(p, '#restoreMsg')) === "Ce fichier n'est pas une sauvegarde de droits d'admin TabulaPix." && !(await visible(p, '#restoreBox')));
   await p.evaluate((t) => { __pickText = t; document.getElementById('restoreMsg').textContent = ''; }, JSON.stringify(backup));
   await p.click('#restoreBtn');
   await p.waitForSelector('#restoreBox:not([hidden])');
   await p.fill('#restorePass', 'mauvaise phrase de passe');
   await p.click('#restoreGo');
-  check('restaurer : mauvaise phrase → message, rien d’écrit', (await msgOf(p, '#restoreMsg')) === 'Phrase de la sauvegarde incorrecte.' && (await store('redactionAdmin')) === undefined
+  check('restaurer : mauvaise phrase → message, rien d’écrit', (await msgOf(p, '#restoreMsg')) === 'Phrase secrète de la sauvegarde incorrecte.' && (await store('redactionAdmin')) === undefined
     && (await secrets(p)) === null);
   await p.fill('#restorePass', BK);
   await p.click('#restoreGo');
   const restored = await waitStorage(sw, 'redactionAdmin', (v) => v !== undefined, { timeout: 20000 });
   await p.waitForSelector('#adminView:not([hidden])');
   const secR = await secrets(p);
-  check('restaurer : même rédaction, même clé, empreinte affichée, clé privée et clé de lecture dans le carnet', restored.myPub === admin.myPub
+  check('restaurer : même rédaction, même clé, empreinte affichée, clé privée et clé de lecture dans le carnet', restored.myPub === admin.myPub
     && JSON.stringify(restored.newsroom) === JSON.stringify(admin.newsroom) && restored.keys[0].pub === admin.myPub && (await p.textContent('#keyFp')) === made.fp
     && secR.priv === sec0.priv && secR.readKey === sec0.readKey && !('inviteKeyId' in restored), JSON.stringify(restored));
-  check('restaurer : même code d’invitation', (await p.textContent('#inviteCode')).trim() === invite0);
-  check('restaurer : la suite est dite (récupérer la dernière version)', (await msgOf(p, '#pubMsg')) === '✓ Clé restaurée. Récupérez maintenant la dernière version.');
-  check('restaurer : la sauvegarde existe (backupAt, pas de point ni de « Clé non sauvegardée »), Publication ouverte', restored.backupAt > 0
-    && !(await p.evaluate(() => document.getElementById('keyUnsaved').hidden === false)) && !(await visible(p, '#rubs a[data-rub="cle"] .rub-dot')) && await visible(p, '#pubSec'));
+  check('restaurer : même code d’invitation', (await p.textContent('#inviteCode')).trim() === invite0);
+  check('récupérer mes droits d’admin : la suite est dite (reprendre la dernière version)', (await msgOf(p, '#pubMsg')) === '✓ Droits d\'admin récupérés. Reprenez maintenant la dernière version.' && (await p.textContent('#restoreBtn')) === "Récupérer mes droits d'admin…");
+  check('restaurer : la sauvegarde existe (backupAt, pas de point ni de « Clé non sauvegardée »), Publication ouverte', restored.backupAt > 0
+    && !(await p.evaluate(() => document.getElementById('keyUnsaved').hidden === false)) && !(await visible(p, '#rubs a[data-rub="equipe"] .rub-dot')) && await visible(p, '#pubSec'));
   await p.close();
   await sw.evaluate((a) => chrome.storage.local.set({ redactionAdmin: a }), saved);
 
@@ -665,13 +667,13 @@ const AGS = [
   await pop.fill('#redactionCode', invite0);
   await pop.click('#redactionPick');
   const pinned = await waitStorage(sw, 'redactionTrust', (v) => v !== undefined);
-  check('bout en bout : le code de l’admin relie le fichier publié (clé de l’admin retenue)', JSON.stringify(pinned.keys) === JSON.stringify([admin.myPub]), JSON.stringify(pinned.keys));
+  check('bout en bout : le code de l’admin relie le fichier publié (clé de l’admin retenue)', JSON.stringify(pinned.keys) === JSON.stringify([admin.myPub]), JSON.stringify(pinned.keys));
   await pop.waitForSelector('#redactionApply:not([hidden])');
   await pop.click('#redactionApplyOk');
   await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 4);
   const theirs = await pop.evaluate(() => buildConfigExport([...EXPORT_PARTS]).then((c) => c.agencies));
   const key = (list) => JSON.stringify(list.map((a) => [a.id, a.builtin, a.name, a.url || '']).sort());
-  check('bout en bout : agences du poste identiques à celles de l’admin', key(theirs) === key(adminAgencies), JSON.stringify({ theirs: key(theirs), adminAgencies: key(adminAgencies) }));
+  check('bout en bout : agences du poste identiques à celles de l’admin', key(theirs) === key(adminAgencies), JSON.stringify({ theirs: key(theirs), adminAgencies: key(adminAgencies) }));
   await pop.close();
 
   console.log('erreurs', JSON.stringify(errs));

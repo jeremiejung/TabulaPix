@@ -27,27 +27,27 @@ const [EXT] = process.argv.slice(2);
   for (const scheme of ['light', 'dark']) {
     await p.emulateMedia({ colorScheme: scheme });
     const e = await edge();
-    check(`verrou (${scheme}) : escalier du coin de la couleur du bord`, e.edge === e.border, JSON.stringify(e));
+    check(`verrou (${scheme}) : escalier du coin de la couleur du bord`, e.edge === e.border, JSON.stringify(e));
   }
   await p.emulateMedia({ colorScheme: 'light' });
   // Création : une phrase trop courte, l'erreur dite une fois (pas d'indication grise qui la répète).
   await p.waitForSelector('#lockView:not([hidden])');
   await p.fill('#pass1', 'court'); await p.fill('#pass2', 'court'); await p.click('#lockGo');
   const once = await p.evaluate(() => ({ msg: document.getElementById('lockMsg').textContent, hint: document.getElementById('strength').textContent }));
-  check('création : l’erreur une seule fois', /au moins 12 caractères/.test(once.msg) && once.hint === '', JSON.stringify(once));
+  check('création : l’erreur une seule fois', /au moins 12 caractères/.test(once.msg) && once.hint === '', JSON.stringify(once));
   await p.fill('#pass1', 'phrase de test assez longue'); await p.fill('#pass2', 'phrase de test assez longue'); await p.click('#lockGo');
   await p.waitForSelector('body:not(.locked)');
   const empty = await p.evaluate(() => ({ title: document.getElementById('empty').getAttribute('aria-label'), btns: [...document.querySelectorAll('#empty button')].map((b) => b.textContent) }));
-  check('carnet vide : le guide « Importer des contacts » avec son seul « Importer des contacts… »', empty.title === 'Importer des contacts' && empty.btns.join('|') === 'Importer des contacts…', JSON.stringify(empty));
+  check('carnet vide : le guide « Importer des contacts » avec son seul « Importer des contacts… »', empty.title === 'Importer des contacts' && empty.btns.join('|') === 'Importer des contacts…', JSON.stringify(empty));
   await p.click('#addBtn'); await p.waitForSelector('#personForm:not([hidden])');
-  check('« + Ajouter une fiche » de l’en-tête ouvre une fiche neuve', await p.evaluate(() => editing && !editing.id));
+  check('« + Ajouter une fiche » de l’en-tête ouvre une fiche neuve', await p.evaluate(() => editing && !editing.id));
   await p.click('#pfCancel');
 
   // Une fiche à trois lieux éloignés : la carte du formulaire les cadre tous.
   const pid = await p.evaluate(async () => { const s = await Carnet.save({ lastName: 'Loin', email: 'loin@example.org', phone: '+33 6 12 34 56 78', places: [{ city: 'Brest', country: 'FR', lat: 48.39, lon: -4.49 }, { city: 'Riga', country: 'LV', lat: 56.95, lon: 24.1 }, { city: 'Nice', country: 'FR', lat: 43.7, lon: 7.27 }] }); people = Carnet.list(); render(); return s.id; });
   await p.click(`#people li[data-id="${pid}"] .edit`); await p.waitForSelector('#personForm:not([hidden])');
   const fit = await p.evaluate(() => { const b = map.getBounds(); return [[48.39, -4.49], [56.95, 24.1], [43.7, 7.27]].every(([a, o]) => b.contains([a, o])); });
-  check('formulaire : la carte cadre tous les lieux de la fiche', fit);
+  check('formulaire : la carte cadre tous les lieux de la fiche', fit);
   await p.click('#pfCancel');
   // Cibles : 24 px au moins, à l'œil inchangé.
   await p.evaluate(() => setOrigin({ lat: 48.85, lon: 2.35, label: 'Paris (France)' }));
@@ -58,7 +58,7 @@ const [EXT] = process.argv.slice(2);
     const top = document.elementFromPoint(cx, r.top + r.height / 2 - 12 + 0.5), bot = document.elementFromPoint(cx, r.top + r.height / 2 + 12 - 0.5);
     return { sel, h: Math.round(r.height), ok: el.contains(top) && el.contains(bot), top: top && top.className, bot: bot && bot.className };
   }));
-  check('« Retirer », e-mail et téléphone : cible de 24 px', hit.every((x) => x.ok), JSON.stringify(hit));
+  check('« Retirer », e-mail et téléphone : cible de 24 px', hit.every((x) => x.ok), JSON.stringify(hit));
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
 })();

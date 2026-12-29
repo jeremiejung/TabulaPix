@@ -79,9 +79,9 @@ const DOUBLE = () => {
     calls: __calls.length, checked: document.getElementById('redactionOn').checked,
     label: document.querySelector('label:has(#redactionOn)').textContent.trim(),
   }));
-  check('désactivée par défaut : case décochée, aucun encart, aucun appel au fichier en 2 s',
+  check('désactivée par défaut : case décochée, aucun encart, aucun appel au fichier en 2 s',
     !off.checked && !off.shown.length && off.calls === 0 && off.label.startsWith('Configuration de la rédaction') && (await store('redactionEnabled')) === undefined, JSON.stringify(off));
-  check('case dans « Sauvegarde et partage », avant « Sites d’agences »', await p.evaluate(() => {
+  check('case dans « Sauvegarde et partage », avant « Sites d’agences »', await p.evaluate(() => {
     const box = document.getElementById('redactionOn'), h = [...document.querySelectorAll('#settingsView h2')];
     const backup = h.find((x) => x.id === 'backupTitle'), next = h[h.indexOf(backup) + 1];
     return Boolean(backup.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING) && Boolean(box.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -92,16 +92,16 @@ const DOUBLE = () => {
   await waitStorage(sw, 'redactionEnabled', (v) => v === true);
   const steps = await p.evaluate(() => ({ code: document.querySelector('label[for="redactionCode"]').textContent.trim(), file: document.getElementById('redactionFileTitle').textContent.trim(),
     pick: document.getElementById('redactionPick').textContent.trim(), first: document.querySelector('#redactionSteps > li:first-child').contains(document.getElementById('redactionCode')) }));
-  check('cocher : encart à l’étape 1 « Code d’invitation », puis « Fichier de la rédaction » et « Choisir le fichier… »', await visible(p, '#redactionSteps')
+  check('cocher : encart à l’étape 1 « Code d’invitation », puis « Fichier de la rédaction » et « Choisir le fichier… »', await visible(p, '#redactionSteps')
     && steps.code === "Code d'invitation" && steps.file === 'Fichier de la rédaction' && steps.pick === 'Choisir le fichier…' && steps.first
     && !(await visible(p, '#redactionLink')) && !(await visible(p, '#redactionCheck')) && !(await visible(p, '#redactionUnlink')), JSON.stringify(steps));
-  check('cocher : aucun mot de cryptographie dans l’encart', !/empreinte|clé|signature/i.test(await p.evaluate(() => document.getElementById('redactionBox').innerText)), await p.evaluate(() => document.getElementById('redactionBox').innerText));
+  check('cocher : aucun mot de cryptographie dans l’encart', !/empreinte|clé|signature/i.test(await p.evaluate(() => document.getElementById('redactionBox').innerText)), await p.evaluate(() => document.getElementById('redactionBox').innerText));
   if (SHOTS) await shot(p, '7-relier-code.png');
 
   // --- Code abîmé : message de format, rien d'écrit ---
   let f = await forge(p, { version: 4 });
   await paste(p, f.code.slice(0, -6));
-  check('code abîmé : message de format', (await p.textContent('#redactionCodeState')) === "Code incomplet. Recopiez-le en entier depuis le message."
+  check('code abîmé : message de format', (await p.textContent('#redactionCodeState')) === "Code incomplet. Recopiez-le en entier depuis le message."
     && (await store('redactionTrust')) === undefined && (await session()) === undefined, await p.textContent('#redactionCodeState'));
 
   // --- Code d'une autre rédaction que le fichier ; code d'une autre clé : refus, rien n'est enregistré ---
@@ -111,61 +111,61 @@ const DOUBLE = () => {
   await p.evaluate((t) => { __fileText = t; __calls.length = 0; }, f.text);
   await p.click('#redactionPick');
   await p.waitForFunction(() => document.getElementById('redactionMsg').textContent !== '');
-  check('code d’une autre rédaction : « Ce code ne correspond pas à ce fichier », rien n’est enregistré', (await p.textContent('#redactionMsg')) === "Ce code ne correspond pas à ce fichier. Rien n'a été enregistré."
+  check('code d’une autre rédaction : « Ce code ne correspond pas à ce fichier », rien n’est enregistré', (await p.textContent('#redactionMsg')) === "Ce code ne correspond pas à ce fichier. Rien n'a changé."
     && (await store('redactionTrust')) === undefined && (await session()) === undefined && (await p.evaluate(() => __applied.length)) === 0, await p.textContent('#redactionMsg'));
   const otherKey = await forge(p); // même rédaction (nr-exemple), autre clé
   await paste(p, otherKey.code);
   await p.evaluate(() => { document.getElementById('redactionMsg').textContent = ''; });
   await p.click('#redactionPick');
   await p.waitForFunction(() => document.getElementById('redactionMsg').textContent !== '');
-  check('code d’une autre clé de la même rédaction : même refus, rien n’est enregistré', (await p.textContent('#redactionMsg')) === "Ce code ne correspond pas à ce fichier. Rien n'a été enregistré."
+  check('code d’une autre clé de la même rédaction : même refus, rien n’est enregistré', (await p.textContent('#redactionMsg')) === "Ce code ne correspond pas à ce fichier. Rien n'a changé."
     && (await store('redactionTrust')) === undefined && (await session()) === undefined, await p.textContent('#redactionMsg'));
 
   // Annuler : le fichier refusé et le code sont oubliés.
-  check('refus : Annuler proposé', await visible(p, '#redactionStepsCancel'));
+  check('refus : Annuler proposé', await visible(p, '#redactionStepsCancel'));
   await p.click('#redactionStepsCancel');
   await p.waitForFunction(() => document.getElementById('redactionCode').value === '' && document.getElementById('redactionStepsCancel').hidden);
 
   // --- Relier : le bon code, puis le fichier ---
   await paste(p, f.code);
   await p.waitForFunction(() => document.getElementById('redactionCodeState').textContent === '✓ Service photo — Exemple');
-  check('code reconnu : « ✓ Service photo — Exemple »', (await p.getAttribute('#redactionCodeState', 'class')).includes('ok'));
+  check('code reconnu : « ✓ Service photo — Exemple »', (await p.getAttribute('#redactionCodeState', 'class')).includes('ok'));
   if (SHOTS) await shot(p, '8-relier-fichier.png');
   await p.evaluate(() => { __calls.length = 0; document.getElementById('redactionMsg').textContent = ''; });
   await p.click('#redactionPick');
   let trust = await waitStorage(sw, 'redactionTrust', (v) => v !== undefined);
-  check('relier : sélecteur ouvert (pick), puis redactionTrust (newsroomId, name, keys = la clé du code, revoked, mode linked), rien d’appliqué',
+  check('relier : sélecteur ouvert (pick), puis redactionTrust (newsroomId, name, keys = la clé du code, revoked, mode linked), rien d’appliqué',
     trust.newsroomId === 'nr-exemple' && trust.name === 'Service photo — Exemple' && JSON.stringify(trust.keys) === JSON.stringify([f.pub]) && Array.isArray(trust.revoked)
     && trust.mode === 'linked' && trust.lastVersion === 0 && trust.lastSeenVersion === 4 && trust.lastCheck > 0 && !('pinFp' in trust) && (await store('redactionBase')) === undefined
     && (await p.evaluate(() => __calls.map((c) => c[0]).includes('pick'))), JSON.stringify(trust));
   const sess = await session();
   const keyId = await p.evaluate((c) => redactionReadKeyId(redactionInviteDecode(c).invite.readKey), f.code);
   const keyRaw = await p.evaluate((c) => toB64url(redactionInviteDecode(c).invite.readKey), f.code);
-  check('relier : clé de lecture du code en session { newsroomId, keyId, keyRaw }', sess && sess.newsroomId === 'nr-exemple' && sess.keyId === keyId && sess.keyRaw === keyRaw, JSON.stringify(sess));
-  check('relier : la clé de lecture n’est nulle part dans chrome.storage.local', !JSON.stringify(await sw.evaluate(() => chrome.storage.local.get(null))).includes(keyRaw));
-  check('relier : redactionOpenApply appelé (première fois)', JSON.stringify(await p.evaluate(() => __applied)) === JSON.stringify([{ version: 4, first: true }]), JSON.stringify(await p.evaluate(() => __applied)));
+  check('relier : clé de lecture du code en session { newsroomId, keyId, keyRaw }', sess && sess.newsroomId === 'nr-exemple' && sess.keyId === keyId && sess.keyRaw === keyRaw, JSON.stringify(sess));
+  check('relier : la clé de lecture n’est nulle part dans chrome.storage.local', !JSON.stringify(await sw.evaluate(() => chrome.storage.local.get(null))).includes(keyRaw));
+  check('relier : redactionOpenApply appelé (première fois)', JSON.stringify(await p.evaluate(() => __applied)) === JSON.stringify([{ version: 4, first: true }]), JSON.stringify(await p.evaluate(() => __applied)));
   await p.waitForSelector('#redactionCheck:not([hidden])');
   const linked = await p.evaluate(() => ({ state: document.getElementById('redactionState').innerText, link: document.getElementById('redactionLink').checkVisibility(),
     check: document.getElementById('redactionCheck').textContent.trim(), unlink: document.getElementById('redactionUnlink').textContent.trim() }));
-  check('relié : « Relié à « … » ✓ », puis la version sur sa ligne, « Vérifier maintenant », « Délier », plus de « Relier… »',
-    linked.state === 'Relié à « Service photo — Exemple » ✓\nversion 4 du 28/12 · vérifiée à l\'instant' && !linked.link && linked.check === 'Vérifier maintenant' && linked.unlink === 'Délier', JSON.stringify(linked));
+  check('relié : « ✓ Relié à « … » », puis la version sur sa ligne, « Vérifier maintenant », « Délier », plus de « Relier… »',
+    linked.state === `✓ Relié à « Service photo — Exemple »\nversion 4 du 28 déc.${new Date().getFullYear() === 2026 ? '' : ' 2026'} · vérifiée à l'instant` && !linked.link && linked.check === 'Vérifier maintenant' && linked.unlink === 'Délier', JSON.stringify(linked));
 
   // Vérifier maintenant : rien encore appliqué → le dialogue revient ; version appliquée → à jour ; fichier introuvable.
   await p.evaluate(() => { __calls.length = 0; });
   await p.click('#redactionCheck');
   await p.waitForFunction(() => __applied.length === 2);
-  check('vérifier maintenant : lit le fichier (avec autorisation) ; version pas encore appliquée → dialogue d’application',
+  check('vérifier maintenant : lit le fichier (avec autorisation) ; version pas encore appliquée → dialogue d’application',
     (await p.evaluate(() => JSON.stringify(__calls.find((c) => c[0] === 'read')))) === '["read",{"ask":true}]'
     && JSON.stringify(await p.evaluate(() => __applied[1])) === JSON.stringify({ version: 4, first: true }), JSON.stringify(await p.evaluate(() => [__calls, __applied])));
   await sw.evaluate(() => chrome.storage.local.get('redactionTrust').then((d) => chrome.storage.local.set({ redactionTrust: { ...d.redactionTrust, lastVersion: 4, appliedAt: Date.now() } })));
   await p.click('#redactionCheck');
   await p.waitForFunction(() => document.getElementById('redactionMsg').textContent !== '');
-  check('vérifier maintenant : version déjà appliquée → à jour, pas de dialogue', (await p.textContent('#redactionMsg')) === '✓ À jour : version 4.'
+  check('vérifier maintenant : version déjà appliquée → à jour, pas de dialogue', (await p.textContent('#redactionMsg')) === '✓ À jour : version 4.'
     && (await p.evaluate(() => __applied.length)) === 2, await p.textContent('#redactionMsg'));
   await p.evaluate(() => { __redactionFileDouble.read = async () => ({ ok: false, reason: 'missing' }); document.getElementById('redactionMsg').textContent = ''; });
   await p.click('#redactionCheck');
   await p.waitForFunction(() => document.getElementById('redactionMsg').textContent !== '');
-  check('vérifier maintenant, lecteur absent : message calme', (await p.textContent('#redactionMsg')) === 'Lecteur de la rédaction introuvable (pas sur le réseau du bureau ?). Votre configuration actuelle reste en place.', await p.textContent('#redactionMsg'));
+  check('vérifier maintenant, lecteur absent : message calme', (await p.textContent('#redactionMsg')) === 'Dossier partagé introuvable (pas sur le réseau du bureau ?). Votre configuration actuelle reste en place.', await p.textContent('#redactionMsg'));
 
   // Exception pendant le traitement (ici le dialogue d'application) : message générique et console, pas refused.format.
   await p.evaluate(() => {
@@ -179,8 +179,8 @@ const DOUBLE = () => {
   await p.click('#redactionCheck');
   await p.waitForFunction(() => document.getElementById('redactionMsg').textContent !== '');
   const thrown = await p.evaluate(() => ({ msg: document.getElementById('redactionMsg').textContent, generic: t('opt.redaction.error'), format: t('opt.redaction.refused.format') }));
-  check('exception du dialogue : message générique (pas refused.format), erreur notée dans la console',
-    thrown.msg === thrown.generic && thrown.msg !== thrown.format && thrown.generic === "Une erreur s'est produite ; rien n'a été appliqué."
+  check('exception du dialogue : message générique (pas refused.format), erreur notée dans la console',
+    thrown.msg === thrown.generic && thrown.msg !== thrown.format && thrown.generic === "Une erreur s'est produite ; rien n'a été appliqué."
     && logged.some((l) => l.includes('panne du dialogue')), JSON.stringify({ thrown, logged }));
   await p.evaluate(() => { globalThis.redactionOpenApply = (payload, opts) => { __applied.push({ version: payload.version, first: opts && opts.first }); }; });
 
@@ -188,11 +188,11 @@ const DOUBLE = () => {
   await p.uncheck('#redactionOn');
   await waitStorage(sw, 'redactionEnabled', (v) => v === false);
   await p.waitForTimeout(200);
-  check('décocher : encart masqué, redactionTrust gardé', !(await visible(p, '#redactionBox')) && (await store('redactionTrust')) !== undefined
+  check('décocher : encart masqué, redactionTrust gardé', !(await visible(p, '#redactionBox')) && (await store('redactionTrust')) !== undefined
     && !(await p.evaluate(() => [...document.querySelectorAll('[data-redaction]')].some((e) => e.checkVisibility()))));
   await p.check('#redactionOn');
   await p.waitForSelector('#redactionCheck:not([hidden])');
-  check('recocher : de nouveau relié (version 5 vue)', (await p.textContent('#redactionState')).startsWith('Relié à « Service photo — Exemple » ✓version 5'));
+  check('recocher : de nouveau relié (version 5 vue)', (await p.textContent('#redactionState')).startsWith('✓ Relié à « Service photo — Exemple »version 5'));
 
   // --- Délier : confiance et descripteur oubliés, agences et réglages intacts ---
   await sw.evaluate(() => chrome.storage.local.set({ customAgencies: [{ id: 'custom-abcd', name: 'Photothèque', url: 'https://photos.example.org/s?q={q}' }], undoDelay: 10 }));
@@ -202,11 +202,11 @@ const DOUBLE = () => {
   await waitStorage(sw, 'redactionTrust', (v) => v === undefined);
   const after = await sw.evaluate(() => chrome.storage.local.get(null));
   delete before.redactionTrust;
-  check('délier : redactionTrust supprimé, forget("read"), agences et réglages inchangés',
+  check('délier : redactionTrust supprimé, forget("read"), agences et réglages inchangés',
     JSON.stringify(after) === JSON.stringify(before) && (await p.evaluate(() => __calls.some((c) => c[0] === 'forget' && c[1] === 'read'))), JSON.stringify({ before, after }));
-  check('délier : la clé de lecture en session part aussi', (await session()) === undefined);
+  check('délier : la clé de lecture en session part aussi', (await session()) === undefined);
   await p.waitForSelector('#redactionSteps:not([hidden])');
-  check('délier : les étapes reviennent (code vide), plus de ligne d’état', !(await visible(p, '#redactionState')) && !(await visible(p, '#redactionUnlink')) && (await p.inputValue('#redactionCode')) === '');
+  check('délier : les étapes reviennent (code vide), plus de ligne d’état', !(await visible(p, '#redactionState')) && !(await visible(p, '#redactionUnlink')) && (await p.inputValue('#redactionCode')) === '');
 
   // --- Refus : un octet modifié (code présent) ---
   const tampered = await forge(p, { tamper: true });
@@ -215,8 +215,8 @@ const DOUBLE = () => {
   await p.click('#redactionPick');
   await p.waitForFunction(() => document.getElementById('redactionMsg').textContent !== '');
   const refused = await p.evaluate(() => ({ msg: document.getElementById('redactionMsg').textContent, expected: t('opt.redaction.refused.signature') }));
-  check('refus : fichier modifié d’un octet → texte opt.redaction.refused.signature', refused.msg === refused.expected && refused.expected !== 'opt.redaction.refused.signature', JSON.stringify(refused));
-  check('refus : redactionTrust absent, rien en session', (await store('redactionTrust')) === undefined && (await session()) === undefined);
+  check('refus : fichier modifié d’un octet → texte opt.redaction.refused.signature', refused.msg === refused.expected && refused.expected !== 'opt.redaction.refused.signature', JSON.stringify(refused));
+  check('refus : redactionTrust absent, rien en session', (await store('redactionTrust')) === undefined && (await session()) === undefined);
 
   // --- Fichier d'abord, puis le code : le fichier attend, le code relie dans la foulée ---
   f = await forge(p, { version: 8 });
@@ -225,12 +225,12 @@ const DOUBLE = () => {
   await p.evaluate((t) => { __fileText = t; document.getElementById('redactionMsg').textContent = ''; }, f.text);
   await p.click('#redactionPick');
   await p.waitForFunction(() => document.getElementById('redactionFileState').textContent !== '');
-  check('fichier d’abord : « Fichier reçu. Collez maintenant le code d’invitation. », rien d’écrit, Annuler proposé',
+  check('fichier d’abord : « Fichier reçu. Collez maintenant le code d’invitation. », rien d’écrit, Annuler proposé',
     (await p.textContent('#redactionFileState')) === "✓ Fichier reçu. Collez maintenant le code d'invitation." && (await store('redactionTrust')) === undefined
     && await visible(p, '#redactionStepsCancel') && (await p.evaluate(() => document.activeElement.id)) === 'redactionCode', await p.textContent('#redactionFileState'));
   await paste(p, f.code);
   trust = await waitStorage(sw, 'redactionTrust', (v) => v !== undefined);
-  check('fichier d’abord, puis le code : relié (clé du code), clé en session', JSON.stringify(trust.keys) === JSON.stringify([f.pub]) && trust.lastSeenVersion === 8 && (await session())?.newsroomId === 'nr-exemple', JSON.stringify(trust));
+  check('fichier d’abord, puis le code : relié (clé du code), clé en session', JSON.stringify(trust.keys) === JSON.stringify([f.pub]) && trust.lastSeenVersion === 8 && (await session())?.newsroomId === 'nr-exemple', JSON.stringify(trust));
   await p.click('#redactionUnlink');
   await waitStorage(sw, 'redactionTrust', (v) => v === undefined);
 
@@ -242,7 +242,7 @@ const DOUBLE = () => {
   await p.waitForFunction(() => document.getElementById('redactionFileState').textContent === '');
   await paste(p, f.code);
   await p.waitForTimeout(300);
-  check('fichier d’abord puis Annuler : descripteur oublié, le code seul ne relie rien', (await store('redactionTrust')) === undefined
+  check('fichier d’abord puis Annuler : descripteur oublié, le code seul ne relie rien', (await store('redactionTrust')) === undefined
     && (await p.evaluate(() => __calls.some((c) => c[0] === 'forget' && c[1] === 'read'))) && !(await visible(p, '#redactionStepsCancel')));
   await p.close();
 
@@ -255,16 +255,16 @@ const DOUBLE = () => {
   await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li');
   await p.click('#settings'); await p.waitForSelector('#settingsView:not([hidden])');
   await p.waitForSelector('#redactionSteps:not([hidden])');
-  check('sans API : étape 2 « Importer le fichier… »', (await p.textContent('#redactionPick')).trim() === 'Importer le fichier…', await p.textContent('#redactionPick'));
+  check('sans API : étape 2 « Importer le fichier… »', (await p.textContent('#redactionPick')).trim() === 'Importer le fichier…', await p.textContent('#redactionPick'));
   f = await forge(p, { version: 7 });
   await paste(p, f.code);
   await p.evaluate((t) => { __fileText = t; __calls.length = 0; }, f.text);
   await p.click('#redactionPick');
   trust = await waitStorage(sw, 'redactionTrust', (v) => v !== undefined);
-  check('sans API : code puis Importer le fichier… (pickText, pas de sélecteur), mode manual', trust.mode === 'manual' && trust.newsroomId === 'nr-exemple' && trust.lastSeenVersion === 7
+  check('sans API : code puis Importer le fichier… (pickText, pas de sélecteur), mode manual', trust.mode === 'manual' && trust.newsroomId === 'nr-exemple' && trust.lastSeenVersion === 7
     && JSON.stringify(trust.keys) === JSON.stringify([f.pub]) && (await p.evaluate(() => __calls.some((c) => c[0] === 'pickText') && !__calls.some((c) => c[0] === 'pick'))), JSON.stringify(trust));
   await p.waitForSelector('#redactionUnlink:not([hidden])');
-  check('sans API, relié : « Importer… » reste, avec le rappel d’importer à nouveau', await visible(p, '#redactionLink') && await visible(p, '#redactionManualNote') && !(await visible(p, '#redactionCheck')));
+  check('sans API, relié : « Importer… » reste, avec le rappel d’importer à nouveau', await visible(p, '#redactionLink') && await visible(p, '#redactionManualNote') && !(await visible(p, '#redactionCheck')));
 
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();

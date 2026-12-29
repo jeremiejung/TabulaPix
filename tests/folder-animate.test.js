@@ -23,12 +23,12 @@ const [EXT] = process.argv.slice(2);
     for (let i = 0; i < 2; i++) {
       const closed = await p.evaluate(() => document.querySelector('#list li.group:not(.root)').classList.contains('collapsed'));
       const s = await sample(p);
-      check(`${label} : ${closed ? 'ouverture' : 'fermeture'} progressive, liste non redessinée`, s.same && between(s) >= 3 && s.seen[0] !== s.seen[s.seen.length - 1], JSON.stringify(s));
+      check(`${label} : ${closed ? 'ouverture' : 'fermeture'} progressive, liste non redessinée`, s.same && between(s) >= 3 && s.seen[0] !== s.seen[s.seen.length - 1], JSON.stringify(s));
       await p.waitForTimeout(200);
     }
     await p.emulateMedia({ reducedMotion: 'reduce' });
     const s = await sample(p);
-    check(`${label} : animation réduite, aucune hauteur intermédiaire`, between(s) === 0, JSON.stringify(s));
+    check(`${label} : animation réduite, aucune hauteur intermédiaire`, between(s) === 0, JSON.stringify(s));
     await p.close();
   }
   console.log('erreurs', JSON.stringify(errs));

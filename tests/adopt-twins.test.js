@@ -24,16 +24,16 @@ const [EXT] = process.argv.slice(2);
   check('A. agences ajoutées rattachées, la sienne gardée', st.customAgencies.map((c) => c.id).join() === MINE.id, JSON.stringify(st.customAgencies.map((c) => c.id)));
   check('A. pas mises de côté', !['qwant-images', 'netflix', 'greenpeace'].some((x) => st.removedAgencies.includes(x)), JSON.stringify(st.removedAgencies));
   const qw = all.find((a) => a.id === 'qwant-images'), nf = all.find((a) => a.id === 'netflix'), gp = all.find((a) => a.id === 'greenpeace');
-  check('A. Qwant : ses réglages (nom, adresse), modifiée', qw && qw.name === QW.name && qw.url === QW.url && qw.modified, JSON.stringify(qw));
-  check('A. Netflix identique : agence fournie telle quelle', nf && !nf.modified && !st.agencyOverrides.netflix, JSON.stringify(st.agencyOverrides.netflix));
-  check('A. Greenpeace : son repérage gardé', gp && gp.modified && gp.fill.submit === GP.fill.submit, JSON.stringify(gp && gp.fill));
+  check('A. Qwant : ses réglages (nom, adresse), modifiée', qw && qw.name === QW.name && qw.url === QW.url && qw.modified, JSON.stringify(qw));
+  check('A. Netflix identique : agence fournie telle quelle', nf && !nf.modified && !st.agencyOverrides.netflix, JSON.stringify(st.agencyOverrides.netflix));
+  check('A. Greenpeace : son repérage gardé', gp && gp.modified && gp.fill.submit === GP.fill.submit, JSON.stringify(gp && gp.fill));
   check('A. cases, ordre, dossier, masquage, sélection suivent', st.checkedAgencies.includes('qwant-images') && st.checkedAgencies.includes('greenpeace') && !st.checkedAgencies.includes(QW.id)
     && st.agencyOrder.slice(0, 4).join() === 'afp,netflix,qwant-images,greenpeace' && st.agencyFolderOf.netflix === 'f-presse' && st.agencyFolderOf['qwant-images'] === 'f-mot'
     && st.hiddenAgencies.includes('netflix') && st.selections[0].agencies.join() === 'afp,qwant-images,netflix', JSON.stringify({ c: st.checkedAgencies, o: st.agencyOrder.slice(0, 6), f: st.agencyFolderOf, h: st.hiddenAgencies, s: st.selections }));
   check('A. pas de pastille Nouveau ni Mise à jour sur les siennes', !st.newAgencies.qwant && !st.newAgencies['qwant-images'] && !st.newAgencies.netflix && st.newAgencies['bing-images'] > 0
     && await p.evaluate(([qw, s]) => pendingUpdate(qw, s) === null, [qw, st.overrideSeen]) && st.overrideSeen['qwant-images'], JSON.stringify(st.newAgencies));
   check('A. bouton Rétablir l’original (agence fournie modifiée)', await p.evaluate(() => ORIGINAL_BY_ID.has('qwant-images')));
-  check('A. Bing (pas de version à lui) : livrée, rangée dans le dossier livré', all.some((a) => a.id === 'bing-images'));
+  check('A. Bing (pas de version à lui) : livrée, rangée dans le dossier livré', all.some((a) => a.id === 'bing-images'));
 
   // B. Utilisateur déjà en 3.11.4 : agences fournies mises de côté à cause des siennes.
   ({ st, all } = await run({ ...base, seenAgencies: await p.evaluate(() => AGENCIES.map((a) => a.id)), seenFolders: await p.evaluate(() => FOLDERS.map((f) => f.id)),
@@ -49,7 +49,7 @@ const [EXT] = process.argv.slice(2);
   await run({ ...base, seenAgencies: seen, customAgencies: [QW] });
   await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li');
   const restored = await p.evaluate(async () => { const a = (await loadAgencies()).all.find((x) => x.id === 'qwant-images'); showEditor(a); await new Promise((r) => setTimeout(r, 300)); const vis = !document.getElementById('resetAgency').hidden; document.getElementById('resetAgency').click(); await new Promise((r) => setTimeout(r, 600)); const b = (await loadAgencies()).all.find((x) => x.id === 'qwant-images'); return { vis, name: b.name, url: b.url, modified: !!b.modified }; });
-  check('C. Rétablir l’original : nom et adresse livrés', restored.vis && restored.name === 'Qwant Images (FR)' && !restored.modified, JSON.stringify(restored));
+  check('C. Rétablir l’original : nom et adresse livrés', restored.vis && restored.name === 'Qwant Images (FR)' && !restored.modified, JSON.stringify(restored));
   check('pas d’erreur', !errs.length, JSON.stringify(errs));
   await ctx.close();
 })();

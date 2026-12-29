@@ -158,19 +158,19 @@ chrome.runtime.onStartup.addListener(installRefererRule);
 chrome.permissions.onAdded.addListener((p) => { if ((p.origins || []).includes(CARNET_TILES_ORIGIN)) installRefererRule(); });
 
 // Menu du clic droit sur l'icône de TabulaPix : « Carnet de photographes » quand le carnet est activé, « Administrer la
-// rédaction » sur un poste d'admin (option activée et clé créée). Et un raccourci clavier facultatif (« open-carnet »,
+// rédaction » dès que la configuration de la rédaction est activée (admin, iconographe reliée ou pas encore : la page
+// Rédaction propose de partager ou de devenir admin). Et un raccourci clavier facultatif (« open-carnet »,
 // sans touche proposée), sans effet quand le carnet est désactivé. Chacun ouvre son onglet ou le ramène devant.
 const CARNET_MENU_ID = "open-carnet", REDACTION_MENU_ID = "open-redaction-admin";
 let actionMenuQueue = Promise.resolve();
 const carnetEnabled = async () => (await chrome.storage.local.get(CARNET_ON_KEY))[CARNET_ON_KEY] === true;
-async function redactionAdminHere() {
-  const d = await chrome.storage.local.get([REDACTION_ENABLED_KEY, REDACTION_ADMIN_KEY]);
-  return d[REDACTION_ENABLED_KEY] === true && Boolean(d[REDACTION_ADMIN_KEY]);
+async function redactionEnabledHere() {
+  return (await chrome.storage.local.get(REDACTION_ENABLED_KEY))[REDACTION_ENABLED_KEY] === true;
 }
 function syncActionMenu() {
   if (!chrome.contextMenus) return Promise.resolve();
   actionMenuQueue = actionMenuQueue.then(async () => {
-    const entries = [[CARNET_MENU_ID, "carnet.menu", await carnetEnabled()], [REDACTION_MENU_ID, "redaction.menu", await redactionAdminHere()]];
+    const entries = [[CARNET_MENU_ID, "carnet.menu", await carnetEnabled()], [REDACTION_MENU_ID, "redaction.menu", await redactionEnabledHere()]];
     await loadLang();
     await chrome.contextMenus.removeAll(); // les seuls éléments de menu de TabulaPix
     for (const [id, key, on] of entries) {
@@ -198,9 +198,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   if (LANG_KEY in changes) loadLang();
   if (MODE_KEY in changes) syncActionWithPanel();
-  // redactionAdmin est réécrit souvent (page Rédaction) : le menu ne suit que son apparition et sa disparition.
-  const adminCame = redactionAdminCame(changes);
-  if (CARNET_ON_KEY in changes || LANG_KEY in changes || REDACTION_ENABLED_KEY in changes || adminCame) syncActionMenu();
+  if (CARNET_ON_KEY in changes || LANG_KEY in changes || REDACTION_ENABLED_KEY in changes) syncActionMenu();
   clearCarnetSession(changes);
 });
 // Fermer le dernier onglet du carnet le verrouille : la clé de session part. La page Rédaction compte comme un onglet
@@ -215,7 +213,7 @@ chrome.tabs.onRemoved.addListener(async (closedId) => {
 });
 if (chrome.contextMenus) chrome.contextMenus.onClicked.addListener((info) => {
   if (info.menuItemId === CARNET_MENU_ID) carnetEnabled().then((on) => (on ? openCarnetTab() : syncActionMenu())).catch(() => {});
-  if (info.menuItemId === REDACTION_MENU_ID) redactionAdminHere().then((on) => (on ? openExtensionTab("redaction.html") : syncActionMenu())).catch(() => {});
+  if (info.menuItemId === REDACTION_MENU_ID) redactionEnabledHere().then((on) => (on ? openExtensionTab("redaction.html") : syncActionMenu())).catch(() => {});
 });
 chrome.commands.onCommand.addListener((command) => {
   if (command === CARNET_MENU_ID) carnetEnabled().then((on) => { if (on) return openCarnetTab(); }).catch(() => {});

@@ -56,7 +56,7 @@ const DOUBLE = () => {
     const text = supported ? null : await RedactionFile.pickText();
     return { supported, text, calls: __calls.map((c) => c[0]) };
   });
-  check('sans API : supported() faux, repli sur pickText', no.supported === false && no.text === 'texte importé' && no.calls.includes('pickText'), JSON.stringify(no));
+  check('sans API : supported() faux, repli sur pickText', no.supported === false && no.text === 'texte importé' && no.calls.includes('pickText'), JSON.stringify(no));
 
   // --- Vrai module ---
   const p = await open();
@@ -87,8 +87,8 @@ const DOUBLE = () => {
   });
   check('choisir puis lire, descripteur gardé après rechargement', picked && picked.name === 'redac.tabulapix' && kept.state === 'granted'
     && kept.read.ok && kept.read.text === 'contenu lu' && kept.read.name === 'redac.tabulapix' && kept.read.modified > 0, JSON.stringify([picked, kept]));
-  check('fichier disparu : missing', kept.gone.ok === false && kept.gone.reason === 'missing', JSON.stringify(kept.gone));
-  check('oubli : none', kept.after === 'none', kept.after);
+  check('fichier disparu : missing', kept.gone.ok === false && kept.gone.reason === 'missing', JSON.stringify(kept.gone));
+  check('oubli : none', kept.after === 'none', kept.after);
 
   // Publication : enregistrer sous, réécrire, relire.
   const pub = await p.evaluate(async () => {
@@ -124,7 +124,7 @@ const DOUBLE = () => {
     out.askNone = await RedactionFile.askWrite();
     return out;
   });
-  check('pickSave : emplacement gardé sans rien écrire, puis write ; annulé : null ; sans API : download ; askWrite',
+  check('pickSave : emplacement gardé sans rien écrire, puis write ; annulé : null ; sans API : download ; askWrite',
     early.picked === 'picked' && early.suggested === 'redac.tabulapix' && early.before.ok && early.before.text === '' && early.ask.ok
     && early.write.ok && early.after.text === 'signé' && early.cancel === null && early.noApi === 'download' && early.askNone.reason === 'none', JSON.stringify(early));
 
@@ -143,7 +143,7 @@ const DOUBLE = () => {
     await RedactionFile.forget('write');
     return out;
   });
-  check('pickWrite : fichier existant gardé comme fichier publié, intact, puis réécrit ; annulé : null ; clé « read » non touchée',
+  check('pickWrite : fichier existant gardé comme fichier publié, intact, puis réécrit ; annulé : null ; clé « read » non touchée',
     opened.picked && opened.picked.name === 'existant.tabulapix' && opened.read.text === 'version 5' && opened.readKey === 'none'
     && opened.write.ok && opened.after === 'version 6' && opened.cancel === null, JSON.stringify(opened));
 
@@ -174,29 +174,29 @@ const DOUBLE = () => {
     out.notAllowed = await RedactionFile.read({ ask: false });
     return out;
   });
-  check('askWrite : demande en écriture', perm.askWrite.ok && perm.askWriteMode === 'readwrite', JSON.stringify(perm));
-  check('sans ask : denied et aucune demande', perm.state === 'prompt' && perm.quiet.reason === 'denied' && perm.quietWrite.reason === 'denied' && perm.quietAsked === 0, JSON.stringify(perm));
-  check('avec ask : demande en lecture puis en écriture', perm.read.ok && perm.write.ok && JSON.stringify(perm.asked.slice(0, 2)) === '["read","readwrite"]', JSON.stringify(perm));
-  check('refus et exceptions DOM : denied', [perm.refused, perm.noGesture, perm.notAllowed].every((x) => x.ok === false && x.reason === 'denied'), JSON.stringify(perm));
+  check('askWrite : demande en écriture', perm.askWrite.ok && perm.askWriteMode === 'readwrite', JSON.stringify(perm));
+  check('sans ask : denied et aucune demande', perm.state === 'prompt' && perm.quiet.reason === 'denied' && perm.quietWrite.reason === 'denied' && perm.quietAsked === 0, JSON.stringify(perm));
+  check('avec ask : demande en lecture puis en écriture', perm.read.ok && perm.write.ok && JSON.stringify(perm.asked.slice(0, 2)) === '["read","readwrite"]', JSON.stringify(perm));
+  check('refus et exceptions DOM : denied', [perm.refused, perm.noGesture, perm.notAllowed].every((x) => x.ok === false && x.reason === 'denied'), JSON.stringify(perm));
 
   // Annulation des sélecteurs.
   const cancel = await p.evaluate(async () => {
     window.showOpenFilePicker = window.showSaveFilePicker = async () => { throw new DOMException('annulé', 'AbortError'); };
     return { pick: await RedactionFile.pick(), saved: await RedactionFile.saveAs('a', 'a') };
   });
-  check('annulation : null et false', cancel.pick === null && cancel.saved === false, JSON.stringify(cancel));
+  check('annulation : null et false', cancel.pick === null && cancel.saved === false, JSON.stringify(cancel));
 
   // Repli <input type="file">.
   const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.evaluate(() => { window.__text = RedactionFile.pickText(); })]);
   await chooser.setFiles({ name: 'r.tabulapix', mimeType: 'application/json', buffer: Buffer.from('importé à la main') });
   const text = await p.evaluate(() => window.__text);
-  check('pickText : texte du fichier choisi', text === 'importé à la main', text);
+  check('pickText : texte du fichier choisi', text === 'importé à la main', text);
   const none = await p.evaluate(() => {
     const click = HTMLInputElement.prototype.click;
     HTMLInputElement.prototype.click = function () { this.dispatchEvent(new Event('cancel')); };
     return RedactionFile.pickText().finally(() => { HTMLInputElement.prototype.click = click; });
   });
-  check('pickText annulé : null', none === null, none);
+  check('pickText annulé : null', none === null, none);
 
   // Sans showSaveFilePicker : téléchargement.
   const [dl, saved] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => {
@@ -204,7 +204,7 @@ const DOUBLE = () => {
     return RedactionFile.saveAs('à déposer', 'redac.tabulapix');
   })]);
   const body = require('fs').readFileSync(await dl.path(), 'utf8');
-  check('saveAs sans API : téléchargement', saved === true && dl.suggestedFilename() === 'redac.tabulapix' && body === 'à déposer', dl.suggestedFilename() + ' ' + body);
+  check('saveAs sans API : téléchargement', saved === true && dl.suggestedFilename() === 'redac.tabulapix' && body === 'à déposer', dl.suggestedFilename() + ' ' + body);
 
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();

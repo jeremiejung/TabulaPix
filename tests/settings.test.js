@@ -7,10 +7,10 @@ const [EXT, OUT] = process.argv.slice(2);
     const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message)); await p.setViewportSize({ width: 400, height: 1400 });
     await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li');
     await p.evaluate(() => document.documentElement.classList.add('panel'));
-    console.log(l, 'bouton :', JSON.stringify(await p.evaluate(() => [document.querySelector('#organize .lbl').textContent, document.getElementById('organize').title])));
+    console.log(l, 'bouton :', JSON.stringify(await p.evaluate(() => [document.querySelector('#organize .lbl').textContent, document.getElementById('organize').title])));
     await p.click('#settings'); await p.waitForTimeout(400);
-    console.log(l, 'options :', JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('#settingsView h2')].filter((h) => h.offsetParent).map((h) => h.textContent))));
-    console.log(l, 'champ Pixpalace :', await p.evaluate(() => !!document.querySelector('#fields input')));
+    console.log(l, 'options :', JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('#settingsView h2')].filter((h) => h.offsetParent).map((h) => h.textContent))));
+    console.log(l, 'champ Pixpalace :', await p.evaluate(() => !!document.querySelector('#fields input')));
     if (l === 'fr') await p.screenshot({ path: `${OUT}/options-order.png`, fullPage: true });
     await p.close();
   }

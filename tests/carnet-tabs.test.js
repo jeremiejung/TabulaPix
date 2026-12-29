@@ -68,7 +68,7 @@ const CHANGED = /modifié dans un autre onglet/;
   await B.fill('#where', '');
   await addUI(A, 'Alice');
   await waitRows(B, 'Alice,Initiale');
-  check('relecture : B reste ouvert et montre la fiche d’Alice', await open(B) && (await rows(B)) === 'Alice,Initiale', await rows(B));
+  check('relecture : B reste ouvert et montre la fiche d’Alice', await open(B) && (await rows(B)) === 'Alice,Initiale', await rows(B));
   await B.click('#selBtn');
   await B.locator('#people li[data-id]', { hasText: 'Initiale' }).locator('.pick').check();
   // Écriture des secrets d'admin (page Rédaction) : aucune fiche ne change, la sélection reste.
@@ -76,12 +76,12 @@ const CHANGED = /modifié dans un autre onglet/;
   await A.evaluate(() => Carnet.adminSet({ priv: 'x'.repeat(64), readKey: toB64url(redactionNewReadKey()), book: { people: [] } }));
   await B.waitForFunction((d) => chrome.storage.local.get('carnet').then((x) => x.carnet.data !== d), before, T);
   await B.waitForTimeout(400);
-  check('secrets d’admin écrits ailleurs : B reste ouvert, sélection gardée', await open(B) && (await B.locator('#people .pick:checked').count()) === 1);
-  check('relecture : B a les secrets relus', (await B.evaluate(() => Carnet.adminGet())) !== null);
+  check('secrets d’admin écrits ailleurs : B reste ouvert, sélection gardée', await open(B) && (await B.locator('#people .pick:checked').count()) === 1);
+  check('relecture : B a les secrets relus', (await B.evaluate(() => Carnet.adminGet())) !== null);
   // B écrit sur la version relue : rien n'est perdu.
   await B.evaluate(() => Carnet.save({ lastName: 'Bernard' }));
   await waitRows(A, 'Alice,Bernard,Initiale');
-  check('(a) B écrit après relecture : les trois fiches, A reste ouvert', await open(A) && (await storedNames(B)) === 'Alice,Bernard,Initiale', await storedNames(B));
+  check('(a) B écrit après relecture : les trois fiches, A reste ouvert', await open(A) && (await storedNames(B)) === 'Alice,Bernard,Initiale', await storedNames(B));
 
   // Brouillon d'une nouvelle fiche : gardé. Fiche en modification changée ailleurs : formulaire fermé, dit.
   await B.click('#addBtn');
@@ -89,15 +89,15 @@ const CHANGED = /modifié dans un autre onglet/;
   await A.evaluate(() => Carnet.save({ lastName: 'Amandine' }));
   await B.waitForFunction(() => Carnet.list().some((x) => x.lastName === 'Amandine'), null, T).catch(() => {});
   await B.waitForTimeout(300);
-  check('brouillon : gardé à la relecture', await open(B) && (await B.isVisible('#personForm')) && (await B.inputValue('#pfLast')) === 'Brouillon');
+  check('brouillon : gardé à la relecture', await open(B) && (await B.isVisible('#personForm')) && (await B.inputValue('#pfLast')) === 'Brouillon');
   await B.click('#pfCancel');
   await B.locator('#people li[data-id]', { hasText: 'Initiale' }).locator('.edit').click();
   await B.fill('#pfNotes', 'mes notes');
   await A.evaluate(() => Carnet.save({ ...Carnet.list().find((x) => x.lastName === 'Initiale'), notes: 'notes de A' }));
   await B.waitForSelector('#personForm', { state: 'hidden', ...T }).catch(() => {});
-  check('fiche modifiée ailleurs : formulaire fermé, sans verrou, et dit', await open(B) && !(await B.isVisible('#personForm'))
+  check('fiche modifiée ailleurs : formulaire fermé, sans verrou, et dit', await open(B) && !(await B.isVisible('#personForm'))
     && /modifiée dans un autre onglet/.test(await B.textContent('#bookMsg')), await B.textContent('#bookMsg'));
-  check('fiche modifiée ailleurs : les notes de A restent', (await A.evaluate(() => Carnet.list().find((x) => x.lastName === 'Initiale').notes)) === 'notes de A');
+  check('fiche modifiée ailleurs : les notes de A restent', (await A.evaluate(() => Carnet.list().find((x) => x.lastName === 'Initiale').notes)) === 'notes de A');
 
   // Aperçu puis confirmation d'un « Remplacer » ouverts dans B, A ajoute une fiche : aperçu recalculé, la fiche annoncée.
   const file = await B.evaluate((fp) => Carnet.exportSealed(fp), PASS2);
@@ -109,10 +109,10 @@ const CHANGED = /modifié dans un autre onglet/;
   await B.waitForSelector('#imConfirm:not([hidden])', T);
   await A.evaluate(() => Carnet.save({ lastName: 'Nouvelle' }));
   await B.waitForSelector('#imPreview:not([hidden]) #imSummary li', T).catch(() => {});
-  check('import : retour à l’aperçu, et dit', await B.isVisible('#imPreview') && !(await B.isVisible('#imConfirm'))
+  check('import : retour à l’aperçu, et dit', await B.isVisible('#imPreview') && !(await B.isVisible('#imConfirm'))
     && /nouvel aperçu/.test(await B.textContent('#imMsg')), await B.textContent('#importDialog'));
   await B.click('#imReplace');
-  check('import : « Remplacer » annonce la fiche ajoutée ailleurs', /Nouvelle/.test(await B.textContent('#imConfirmText')), await B.textContent('#imConfirmText'));
+  check('import : « Remplacer » annonce la fiche ajoutée ailleurs', /Nouvelle/.test(await B.textContent('#imConfirmText')), await B.textContent('#imConfirmText'));
   await B.click('#imBack'); await B.click('#imCancel');
   await B.evaluate(() => Carnet.remove(Carnet.list().find((x) => x.lastName === 'Nouvelle').id));
   await A.waitForFunction(() => !Carnet.list().some((x) => x.lastName === 'Nouvelle'), null, T);
@@ -121,7 +121,7 @@ const CHANGED = /modifié dans un autre onglet/;
   await B.evaluate(() => Carnet.setLockMinutes(0));
   await A.evaluate(() => Carnet.save({ lastName: 'Zelie' }));
   await B.waitForFunction(() => Carnet.isUnlocked() && Carnet.list().some((x) => x.lastName === 'Zelie'), null, T).catch(() => {});
-  check('délai « onglet » : relu, sans verrou', await open(B));
+  check('délai « onglet » : relu, sans verrou', await open(B));
   await B.evaluate(() => Carnet.setLockMinutes(60));
 
   // Verrouillé ailleurs (la clé de session retirée), puis une écriture : l'écran du verrou.
@@ -129,7 +129,7 @@ const CHANGED = /modifié dans un autre onglet/;
   const envNow = await B.evaluate(() => chrome.storage.local.get('carnet').then((d) => d.carnet));
   await sw.evaluate((env) => chrome.storage.local.set({ carnet: { ...env, data: env.data + ' ' } }), envNow);
   await B.waitForSelector('#lockView:not([hidden])', T).catch(() => {});
-  check('verrouillé ailleurs : B se verrouille, « modifié dans un autre onglet »', await B.isVisible('#lockView') && CHANGED.test(await B.textContent('#lockMsg')), await B.textContent('#lockMsg'));
+  check('verrouillé ailleurs : B se verrouille, « modifié dans un autre onglet »', await B.isVisible('#lockView') && CHANGED.test(await B.textContent('#lockMsg')), await B.textContent('#lockMsg'));
   await sw.evaluate((env) => chrome.storage.local.set({ carnet: env }), envNow);
   await unlockUI(B);
   await unlockUI(A).catch(() => {});
@@ -144,11 +144,11 @@ const CHANGED = /modifié dans un autre onglet/;
   await B.waitForSelector('#lockView:not([hidden])', T).catch(() => {});
   await release(B);
   await B.waitForTimeout(500);
-  check('formulaire : B dit « modifié dans un autre onglet »', CHANGED.test(await B.textContent('#lockMsg')), await B.textContent('#lockMsg'));
-  check('formulaire : le brouillon n’a pas été écrit, Alain est là', (await storedNames(B)) === 'Alain,Alice,Amandine,Bernard,Initiale,Zelie', await storedNames(B));
+  check('formulaire : B dit « modifié dans un autre onglet »', CHANGED.test(await B.textContent('#lockMsg')), await B.textContent('#lockMsg'));
+  check('formulaire : le brouillon n’a pas été écrit, Alain est là', (await storedNames(B)) === 'Alain,Alice,Amandine,Bernard,Initiale,Zelie', await storedNames(B));
   await unlockUI(B);
   await A.waitForTimeout(200);
-  check('B qui n’a rien écrit : A reste ouvert', await A.isVisible('#bookView'));
+  check('B qui n’a rien écrit : A reste ouvert', await A.isVisible('#bookView'));
 
   // --- (b) A change la phrase : B ne peut pas re-sceller avec l'ancienne ---
   await gate(B);
@@ -171,7 +171,7 @@ const CHANGED = /modifié dans un autre onglet/;
   const bCp = B.evaluate(([o, n]) => Carnet.changePassphrase(o, n).then(() => 'ok', (e) => e.message), [PASS2, 'troisième phrase longue']);
   await A.evaluate(() => Carnet.save({ lastName: 'Agathe' }));
   await release(B);
-  check('(b) changePassphrase sur une version périmée : stale', (await bCp) === 'stale', await bCp);
+  check('(b) changePassphrase sur une version périmée : stale', (await bCp) === 'stale', await bCp);
   check('(b) Agathe est là, toujours avec la nouvelle phrase', (await storedNames(B, PASS2)) === 'Agathe,Alain,Alice,Amandine,Bernard,Initiale,Zelie', await storedNames(B, PASS2));
   await unlockUI(B, PASS2);
   const bob = (await B.evaluate(() => Carnet.list())).find((x) => x.lastName === 'Bernard');
@@ -179,8 +179,8 @@ const CHANGED = /modifié dans un autre onglet/;
   const bRm = B.evaluate((id) => Carnet.remove(id).then(() => 'ok', (e) => e.message), bob.id);
   await A.evaluate(() => Carnet.save({ lastName: 'Albert' }));
   await release(B);
-  check('remove sur une version périmée : stale', (await bRm) === 'stale', await bRm);
-  check('remove périmé : Bernard est toujours là', /Bernard/.test(await storedNames(B, PASS2)), await storedNames(B, PASS2));
+  check('remove sur une version périmée : stale', (await bRm) === 'stale', await bRm);
+  check('remove périmé : Bernard est toujours là', /Bernard/.test(await storedNames(B, PASS2)), await storedNames(B, PASS2));
 
   // --- (c) effacement depuis les Options pendant un enregistrement : rien ne revient ---
   check('(c) A est ouvert avant l’effacement', await A.evaluate(() => Carnet.isUnlocked()));
@@ -200,7 +200,7 @@ const CHANGED = /modifié dans un autre onglet/;
   await sw.evaluate(() => chrome.storage.local.remove('carnet'));
   const aSlowRes = await aSlow;
   await A.waitForTimeout(2000);
-  check('(c) sans barrière : effacement pendant le chiffrement, rien ne revient', (await A.evaluate(() => Carnet.exists())) === false, aSlowRes);
+  check('(c) sans barrière : effacement pendant le chiffrement, rien ne revient', (await A.evaluate(() => Carnet.exists())) === false, aSlowRes);
 
   // --- Verrou pendant un enregistrement qui aboutit : pas de « n'a pas été enregistrée » ---
   await sw.evaluate(() => chrome.storage.session.remove('carnetSessionKey')); // sans la clé de session : le verrou
@@ -216,15 +216,15 @@ const CHANGED = /modifié dans un autre onglet/;
   await A.evaluate(() => Carnet.lock()); // inactivité
   await A.waitForSelector('#lockView:not([hidden])', T);
   const during = await A.textContent('#lockMsg');
-  check('verrou pendant l’écriture : pas « n’a pas été enregistrée »', !/pas été enregistr|rien n'a été enregistré/.test(during), during);
+  check('verrou pendant l’écriture : pas « n’a pas été enregistrée »', !/pas été enregistr|rien n'a été enregistré/.test(during), during);
   await release(A);
   await A.waitForTimeout(800);
   const afterMsg = await A.textContent('#lockMsg');
-  check('verrou pendant l’écriture : la fiche est bien enregistrée', /Tardive/.test(await storedNames(A)), await storedNames(A));
-  check('verrou pendant l’écriture : le message ne dit pas le contraire', !/pas été enregistr|rien n'a été enregistré/.test(afterMsg) && afterMsg.length > 0, afterMsg);
+  check('verrou pendant l’écriture : la fiche est bien enregistrée', /Tardive/.test(await storedNames(A)), await storedNames(A));
+  check('verrou pendant l’écriture : le message ne dit pas le contraire', !/pas été enregistr|rien n'a été enregistré/.test(afterMsg) && afterMsg.length > 0, afterMsg);
 
   // --- titre de l'onglet ---
-  check('titre de l’onglet : Photographes', (await A.title()) === 'Photographes', await A.title());
+  check('titre de l’onglet : Photographes', (await A.title()) === 'Photographes', await A.title());
 
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();

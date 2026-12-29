@@ -683,7 +683,7 @@ function row(p) {
       tab.append(tabIcon(id), label);
       tab.title = t("carnet.tab." + id);
     }
-    if (!panels[id]) { tab.setAttribute("aria-disabled", "true"); tab.title = id === "places" ? t("carnet.tab.none") : `${t("carnet.tab." + id)} : ${t("carnet.tab.none").toLowerCase()}`; }
+    if (!panels[id]) { tab.setAttribute("aria-disabled", "true"); tab.title = id === "places" ? t("carnet.tab.none") : `${t("carnet.tab." + id)}${punct(":")}${t("carnet.tab.none").toLowerCase()}`; }
     tabEls[id] = tab;
     tabs.append(tab);
     const panel = document.createElement("div");
@@ -763,7 +763,7 @@ function row(p) {
   }
   if (go.children.length) top.append(go);
   const title = document.createElement("h3");
-  title.className = "card-name"; title.textContent = [main && placeName(main) ? `${n}, ${placeName(main)}` : n, alsoText].filter(Boolean).join(" ; ");
+  title.className = "card-name"; title.textContent = [main && placeName(main) ? `${n}, ${placeName(main)}` : n, alsoText].filter(Boolean).join(punct(";"));
   // La rangée d'onglets sert à lire (le nom et ses trois onglets) ; les actions sont en boutons discrets
   // (pix-quiet) : l'itinéraire à côté de la distance ; sous le lieu, le partage d'un clic, son chevron, puis « Modifier »,
   // seule entrée vers le formulaire.
@@ -841,7 +841,7 @@ function row(p) {
     if (update) {
       const up = document.createElement("p");
       up.className = "red-update";
-      const date = update.revAt ? shortDate(update.revAt) : "";
+      const date = update.revAt ? formatDay(update.revAt) : "";
       up.append((date ? t("carnet.redaction.updatedOn", { date }) : t("carnet.redaction.updated")) + " · ",
         link(t("carnet.redaction.see"), t("carnet.redaction.see.aria", { name: n }), openCompare));
       wrap.append(up);
@@ -895,7 +895,6 @@ const rowSig = (p) => JSON.stringify(p) + "|" + [origin ? [origin.lat, origin.lo
 // Versions personnelles qu'une fiche de la rédaction plus récente attend : personalId → { rid, rev, revAt? } (relu à
 // chaque rendu ; revAt : date de publication de cette révision).
 let redUpdates = new Map();
-const shortDate = (ms) => formatDay(ms);
 function render(pinsLater = false) {
   if (!isOpen) return;
   redUpdates = new Map(Carnet.isUnlocked() ? Carnet.redactionUpdates().map((u) => [u.personalId, { ...u, revAt: Carnet.redactionEntry(u.rid).revAt }]) : []);
@@ -1920,7 +1919,7 @@ async function onRedCode(e) {
 // Texte d'un champ pour la comparaison (lieux et liens à la suite) ; vide : « (vide) » à l'affichage.
 function fieldText(p, f) {
   if (!p) return "";
-  if (f === "places") return placesOf(p).map((pl) => [placeName(pl), pl.whole ? "" : pl.country].filter(Boolean).join(", ")).filter(Boolean).join(" ; ");
+  if (f === "places") return placesOf(p).map((pl) => [placeName(pl), pl.whole ? "" : pl.country].filter(Boolean).join(", ")).filter(Boolean).join(punct(";"));
   if (f === "links") return Array.isArray(p.links) ? p.links.join(" ") : "";
   return typeof p[f] === "string" ? p[f].trim() : "";
 }

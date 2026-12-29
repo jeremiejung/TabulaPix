@@ -41,9 +41,9 @@
       <div id="statusSlot" class="status-slot">
         <p id="msg" role="status"></p>
         <p id="carnetCodeNote" class="carnet-code-note" hidden><span id="carnetCodeText"></span> <button type="button" id="carnetCodeOpen" class="link inline" data-i18n="carnet.code.open">Ouvrir le carnet</button></p>
-        <p id="tgOffer" class="tg-offer" hidden><span data-i18n="tg.offer">Regrouper les onglets par dossier ?</span> <span class="tg-actions"><button type="button" id="tgYes" class="link inline" data-i18n="tg.yes">Activer</button> · <button type="button" id="tgNo" class="link inline" data-i18n="tg.no">Non merci</button></span></p>
+        <p id="tgOffer" class="tg-offer" hidden><span data-i18n="tg.offer">Regrouper les onglets par dossier ?</span> <span class="tg-actions"><button type="button" id="tgYes" class="link inline" data-i18n="tg.yes">Activer</button> · <button type="button" id="tgNo" class="link inline" data-i18n="tg.no">Non merci</button></span></p>
         <!-- Configuration de la rédaction : nouvelle version (bandeau), ligne d'état calme -->
-        <p id="redactionBanner" class="redaction-note" hidden><span id="redactionBannerText"></span> <span class="tg-actions"><button type="button" id="redactionBannerSee" class="link inline" data-i18n="redaction.banner.see">Voir</button> · <button type="button" id="redactionBannerLater" class="link inline" data-i18n="redaction.banner.later">Plus tard</button></span></p>
+        <p id="redactionBanner" class="redaction-note" hidden><span id="redactionBannerText"></span> <span class="tg-actions"><button type="button" id="redactionBannerSee" class="link inline" data-i18n="redaction.banner.see">Voir les changements</button> · <button type="button" id="redactionBannerLater" class="link inline" data-i18n="redaction.banner.later">Plus tard</button></span></p>
         <p id="redactionLine" class="redaction-note" hidden><span id="redactionLineText"></span><button type="button" id="redactionLinePrompt" class="link inline" data-i18n="redaction.line.prompt" hidden>Autoriser la lecture du fichier de la rédaction</button></p>
       </div>
     </div>
@@ -55,10 +55,10 @@
     <details class="organize-help">
       <summary data-i18n="main.organize.short">Aide</summary>
       <p data-i18n="main.organize.help">Glissez une agence par son nom ou sa poignée : entre deux agences pour la déplacer, sur le titre d'un dossier pour l'y ranger.</p>
-      <p id="organizeHelpSel" data-i18n="main.organize.help.sel" hidden>Sélections : cliquez sur une ligne pour l'ouvrir et cochez ses agences dans la liste.</p>
+      <p id="organizeHelpSel" data-i18n="main.organize.help.sel" hidden>Sélections : cliquez sur une ligne pour l'ouvrir et cochez ses agences dans la liste ; ouverte, cliquez sur son nom pour la renommer.</p>
       <p data-i18n="main.organize.help.end">Échap pour terminer.</p>
     </details>
-    <p id="organizeKbd" class="sr-only" data-i18n="main.organize.kbd">Alt + ↑ / ↓ pour déplacer.</p>
+    <p id="organizeKbd" class="sr-only" data-i18n="main.organize.kbd">↑ / ↓ pour passer d'une case à l'autre, ← / → pour replier ou déplier un dossier, Alt + ↑ / ↓ pour déplacer.</p>
     <p id="live" class="sr-only" aria-live="polite"></p>
     <section id="selBlock" class="sel-block" aria-labelledby="selBlockTitle" hidden>
       <h2 id="selBlockTitle" class="group-label" data-i18n="sel.block">Sélections</h2>
@@ -87,7 +87,7 @@
     <p id="step1Summary" class="step-summary" hidden><span id="step1Text"></span> <button type="button" id="step1Edit" class="link inline" data-i18n="ed.step1.edit">Modifier</button></p>
     <div id="step1">
       <p class="help" data-i18n="ed.step1.help">Faites une recherche sur le site de l'agence, puis collez ici l'adresse de la page de résultats et les mots-clés que vous avez tapés.</p>
-      <p class="help" id="shareHint" data-i18n="ed.shareHint">Code de partage reçu ? Collez-le dans « Page de résultats », même si elle est déjà remplie.</p>
+      <p class="help" id="shareHint" data-i18n="ed.shareHint">Code de partage reçu ? Collez-le dans « Page de résultats », même si elle est déjà remplie.</p>
       <div class="field">
         <label for="detUrl" data-i18n="ed.detUrl">Page de résultats</label>
         <input id="detUrl" autocomplete="off" spellcheck="false" placeholder="https://… (ou un code de partage)" data-i18n-placeholder="ed.detUrl.placeholder">
@@ -122,7 +122,7 @@
 
       <!-- Si les mots-clés ne passent pas par l'adresse : remplir le champ du site -->
       <div class="fillbox" id="fillBox" hidden>
-        <p class="help" data-i18n="ed.fill.help">TabulaPix ouvrira cette page, tapera les mots-clés dans le champ de recherche du site et cliquera sur son bouton. Montrez-lui où ils se trouvent :</p>
+        <p class="help" data-i18n="ed.fill.help">TabulaPix ouvrira cette page, tapera les mots-clés dans le champ de recherche du site et cliquera sur son bouton. Montrez-lui où ils se trouvent :</p>
         <ul class="checks">
           <li id="chkField"><span class="mark" aria-hidden="true"></span> Champ de recherche</li>
           <li id="chkButton"><span class="mark" aria-hidden="true"></span> Bouton de recherche</li>
@@ -232,7 +232,7 @@
 
     <h2 id="backupTitle" data-i18n="backup.title">Sauvegarde et partage</h2>
     <div class="bar">
-      <button type="button" id="exportBtn" data-i18n="backup.export" aria-expanded="false" aria-controls="exportBox">Exporter</button>
+      <button type="button" id="exportBtn" data-i18n="backup.export" aria-expanded="false" aria-controls="exportBox">Exporter…</button>
       <button type="button" id="importBtn" data-i18n="backup.import">Importer…</button>
     </div>
     <!-- Export : ce qu'on met dans le fichier -->
@@ -240,7 +240,7 @@
       <p id="exportTitle" class="replace-title"><span data-i18n="backup.export.title">Exporter dans un fichier</span></p>
       <fieldset class="import-parts export-parts">
         <legend class="sr-only" data-i18n="backup.export.parts">À exporter</legend>
-        <label class="import-part"><input type="checkbox" value="settings" checked> <span><strong data-i18n="backup.part.settings">Options</strong></span></label>
+        <label class="import-part"><input type="checkbox" value="settings" checked> <span><strong data-i18n="backup.part.settings">Réglages</strong></span></label>
         <label class="import-part"><input type="checkbox" value="agencies" checked> <span><strong data-i18n="backup.part.agencies">Agences</strong></span></label>
         <label class="import-part"><input type="checkbox" value="folders" checked> <span><strong data-i18n="backup.part.folders">Dossiers</strong></span></label>
         <label class="import-part"><input type="checkbox" value="selections" checked> <span><strong data-i18n="backup.part.selections">Sélections</strong></span></label>
@@ -307,7 +307,7 @@
     <p id="redactionOnHelp" class="help" data-i18n="opt.redaction.help">Recevoir ou partager les agences, dossiers et fiches de votre rédaction.</p>
     <div id="redactionBox" class="redaction-box" data-redaction hidden>
       <p id="redactionState" class="help" data-redaction hidden></p>
-      <p id="redactionManualNote" class="help" data-redaction data-i18n="opt.redaction.manualNote" hidden>Importez à nouveau le fichier quand votre rédaction annonce une nouvelle version.</p>
+      <p id="redactionManualNote" class="help" data-redaction data-i18n="opt.redaction.manualNote" hidden>Réimportez le fichier à chaque nouvelle version annoncée.</p>
       <!-- Pas encore relié : le code d'invitation d'abord, puis le fichier (popup-redaction.js) -->
       <ol id="redactionSteps" class="redaction-steps" data-redaction hidden>
         <li class="field">
@@ -318,7 +318,7 @@
         </li>
         <li class="field">
           <span class="redaction-step-title" id="redactionFileTitle" data-i18n="opt.redaction.step.file">Fichier de la rédaction</span>
-          <p class="help" id="redactionFileHelp" data-i18n="opt.redaction.step.fileHelp">Le fichier nommé dans le message de votre rédaction.</p>
+          <p class="help" id="redactionFileHelp" data-i18n="opt.redaction.step.fileHelp">Le fichier indiqué dans le message (souvent dans le dossier partagé).</p>
           <button type="button" id="redactionPick" class="secondary" aria-describedby="redactionFileHelp redactionFileState">Choisir le fichier…</button>
           <p id="redactionFileState" class="status" role="status"></p>
         </li>
@@ -334,7 +334,7 @@
         <p id="redactionApplyTitle" class="replace-title"></p>
         <div id="redactionApplyParts" class="import-parts"></div>
         <div id="redactionApplyConflicts" class="import-parts" hidden>
-          <p class="help" data-i18n="redaction.apply.conflicts">Vous et la rédaction avez modifié les mêmes éléments. Cochez ceux où vous prenez la version de la rédaction&nbsp;; sinon la vôtre reste.</p>
+          <p class="help" data-i18n="redaction.apply.conflicts">Vous et la rédaction avez modifié les mêmes éléments. Cochez ceux où vous prenez la version de la rédaction ; sinon la vôtre reste.</p>
           <div id="redactionApplyConflictList"></div>
         </div>
         <div class="replace-actions">
@@ -343,7 +343,7 @@
         </div>
       </div>
       <p id="redactionMsg" class="status" role="status" data-redaction></p>
-      <p id="redactionCarnetOffer" class="help" data-redaction hidden><span data-i18n="redaction.apply.carnetOff">Le carnet de la rédaction attend : il sera ajouté au carnet de photographes une fois celui-ci activé.</span> <button type="button" id="redactionCarnetOn" class="link inline" data-i18n="redaction.apply.carnetOn">Activer le carnet pour recevoir les fiches de la rédaction</button></p>
+      <p id="redactionCarnetOffer" class="help" data-redaction hidden><span data-i18n="redaction.apply.carnetOff">Les fiches de la rédaction attendent votre carnet.</span> <button type="button" id="redactionCarnetOn" class="link inline" data-i18n="redaction.apply.carnetOn">Activer le carnet</button></p>
       <!-- Côté admin : la page Rédaction (redaction.html), dans un onglet -->
       <p class="redaction-admin"><button type="button" id="redactionAdminOpen" class="link inline" data-redaction data-i18n="opt.redaction.admin">Je partage la configuration de ma rédaction…</button></p>
     </div>

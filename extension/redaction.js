@@ -16,7 +16,7 @@
      sinon), lastPublishedAt, inviteChanged? (code d'invitation changé, pas encore publié : un changement à publier),
      joining? (clé créée par « Je deviens admin moi aussi » : rien à publier avant une reprise), backupAt?
      (sauvegarde de la clé téléchargée, ou clé restaurée : sinon « Clé non sauvegardée » reste affiché, avec un point
-     sur la rubrique Clé et équipe ; effacé quand la clé de lecture change, la sauvegarde ne l'a pas), firstSteps?
+     sur la rubrique Admins et équipe ; effacé quand la clé de lecture change, la sauvegarde ne l'a pas), firstSteps?
      ({ config?, invite?, done? } : rubrique Configuration ouverte une fois, code d'invitation copié une fois, premiers
      pas tous faits : la liste ne revient plus), publishedConfig? (parties de la configuration de la dernière version
      publiée ou reprise, pour compter les changements à publier), bookChanges?
@@ -30,10 +30,10 @@
      la provenance). À chaque publication, une fiche dont la rev a changé depuis la précédente reçoit revAt = publishedAt.
    La première fois, le parcours guidé (« Parcours guidé », plus bas) remplace la page : Accueil, puis Rédaction ·
      Contenu · Fichier · Équipe (nouvel admin : Votre nom · Votre code · Ensuite), un écran à la fois, repris au même écran.
-   Rubriques sous le bandeau, une seule affichée (hash #publication, #carnet, #configuration, #cle ; flèches gauche et
+   Rubriques sous le bandeau, une seule affichée (hash #partage, #carnet, #agences, #equipe ; les anciens #publication, #configuration, #cle y mènent ; flèches gauche et
      droite) : Publication (ligne d'édition, « À transmettre à l'équipe », premiers pas), Carnet de la rédaction,
-     Configuration, Clé et équipe (code d'invitation, admins, sauvegarde, reprise, empreinte). Les mots de
-     cryptographie ne paraissent que dans Clé et équipe. Un nouvel admin n'a que Publication et Clé et équipe.
+     Agences et réglages, Admins et équipe (code d'invitation, admins, sauvegarde, reprise, empreinte). Les mots de
+     cryptographie ne paraissent que dans Admins et équipe. Un nouvel admin n'a que Partage et Admins et équipe.
    Code d'invitation : redactionInviteEncode({ newsroom, fp: empreinte de la clé la plus haute non retirée de la chaîne
      au-dessus de la mienne (inviteAnchor), readKey }), affiché dans « Clé et
      équipe » ; « Changer le code d'invitation » tire une nouvelle clé de lecture, utilisée à la publication suivante
@@ -99,7 +99,6 @@ async function secretsOf(admin) {
 }
 // Une erreur reste jusqu'à la prochaine action (holdError, shared.js) ; le reste se replie comme ailleurs.
 const adminSay = (el, text, kind) => (kind === "err" ? holdError(el, text) : showStatus(el, text, kind));
-const adminLongDate = (v) => formatDay(v, { long: true });
 // Erreur qui vient du carnet verrouillé (ou changé, effacé) pendant le travail : rien n'a été écrit par lui.
 const lockedError = (e) => Boolean(e) && ["locked", "stale", "erased"].includes(e.message);
 
@@ -154,9 +153,9 @@ async function render() {
   $("adminView").hidden = mode !== "admin";
   $("rubs").hidden = mode !== "admin";
   renderLock();
-  // Arrivée par « Sauvegarder la clé d'abord » (#cle) sans page ouverte : pourquoi déverrouiller, ou activer le carnet.
-  $("lockForKey").hidden = !(mode === "locked" && location.hash === "#cle");
-  $("carnetOffForKey").hidden = !(mode === "carnetOff" && location.hash === "#cle");
+  // Arrivée par « Sauvegarder mes droits d'admin d'abord » (#equipe, ou l'ancien #cle) sans page ouverte : pourquoi déverrouiller, ou activer le carnet.
+  $("lockForKey").hidden = !(mode === "locked" && rubOf(location.hash.slice(1)) === "equipe");
+  $("carnetOffForKey").hidden = !(mode === "carnetOff" && rubOf(location.hash.slice(1)) === "equipe");
   if (!open) { closePublish(); closeTake(); closeBook(); closeBackup(); closeInviteChange(); $("inviteCode").textContent = ""; }
   if (mode !== "create") { closeRestart(); }
   if (mode !== "guide") guideReturn(mode === "create" ? [$("gGate")] : []); // le carnet à ouvrir reste à sa place
@@ -180,7 +179,7 @@ async function render() {
   // Clé de lecture pas encore apprise (nouvel admin) : ni code d'invitation ni carnet de la rédaction, une phrase dit pourquoi.
   readKnown = Boolean(sec.readKey);
   rubLink("carnet").hidden = joining || !readKnown;
-  rubLink("configuration").hidden = joining;
+  rubLink("agences").hidden = joining;
   $("inviteWait").hidden = readKnown;
   $("inviteHave").hidden = !readKnown;
   $("partBookWait").hidden = readKnown;
@@ -199,7 +198,6 @@ async function render() {
   if (mode === "guide") renderGuide(admin);
 }
 
-const shortDate = (v) => formatDay(v);
 // Partie changée depuis la dernière version publiée : le même calcul que le résumé (redactionCountText).
 const partChanged = (part, base, next) => redactionCountText(part, base === undefined ? null : base, next) !== t("redaction.apply.none");
 // Fiches du carnet de la rédaction changées depuis la dernière version publiée (ou reprise) : carnet ouvert, le
@@ -241,9 +239,11 @@ function pendingCount(admin) {
 // sauvegarde de la clé.
 function renderEdition(admin) {
   if (!admin) return;
+  takeLineQuiet = soleAdminPublished(admin);
+  if ($("takeBox").hidden) $("takeLine").hidden = takeLineQuiet;
   let text = t("admin.ed.never"), upToDate = false;
   if (Number(admin.lastPublished) > 0) {
-    text = t("admin.ed.published", { n: admin.lastPublished, date: shortDate(admin.lastPublishedAt) });
+    text = t("admin.ed.published", { n: admin.lastPublished, date: formatDay(admin.lastPublishedAt) });
     const k = pendingCount(admin);
     if (k !== null) text += " · " + (k ? tn("admin.ed.pending", k, { n: k }) : t("admin.ed.upToDate"));
     upToDate = k === 0;
@@ -259,28 +259,32 @@ function renderEdition(admin) {
   $("publishBtn").classList.toggle("primary", !upToDate);
   $("publishBtn").classList.toggle("pix-go", !upToDate);
   $("publishBtn").classList.toggle("secondary", upToDate);
-  // Sauvegarde de la clé, dans Clé et équipe : son état.
+  // Sauvegarde de la clé, dans Admins et équipe : son état.
   $("keyUnsaved").hidden = Boolean(admin.backupAt);
   $("keySaved").hidden = !admin.backupAt;
-  if (admin.backupAt) $("keySaved").textContent = t("admin.backup.savedAt", { date: adminLongDate(admin.backupAt) });
+  if (admin.backupAt) $("keySaved").textContent = t("admin.backup.savedAt", { date: formatDay(admin.backupAt) });
   $("invitePending").hidden = !admin.inviteChanged;
   // Points des rubriques : des changements à publier (ou rien de publié encore) ; la clé pas sauvegardée.
   const joining = Boolean(admin.joining);
   const pend = Number(admin.lastPublished) > 0 ? pendingCount(admin) : null;
-  rubDot("publication", !joining && (!(Number(admin.lastPublished) > 0) || pend > 0));
-  rubDot("cle", !admin.backupAt && !joining); // nouvel admin : pas de point avant la récupération
+  rubDot("partage", !joining && (!(Number(admin.lastPublished) > 0) || pend > 0));
+  rubDot("equipe", !admin.backupAt && !joining); // nouvel admin : pas de point avant la récupération
   renderSteps(admin);
 }
 const refreshEdition = () => adminGet().then(renderEdition).catch(() => {});
 
 /* ---------- Rubriques ---------- */
-// Publication · Carnet de la rédaction · Configuration · Clé et équipe : une seule affichée ; l'URL la garde (#cle…),
+// Partage · Carnet de la rédaction · Agences et réglages · Admins et équipe : une seule affichée ; l'URL la garde (#equipe…),
 // un rechargement y revient. Rubrique inconnue ou absente (nouvel admin) : Publication.
-const RUBS = ["publication", "carnet", "configuration", "cle"];
+const RUBS = ["partage", "carnet", "agences", "equipe"];
+// Anciennes adresses (avant le renommage des rubriques) : elles mènent à la rubrique, l'URL est réécrite.
+const RUB_ALIASES = { publication: "partage", configuration: "agences", cle: "equipe" };
+const rubOf = (name) => RUB_ALIASES[name] || name;
 const rubLink = (name) => document.querySelector(`#rubs a[data-rub="${name}"]`);
 const rubLinks = () => [...document.querySelectorAll("#rubs a[data-rub]")].filter((a) => !a.hidden);
 function showRub(name) {
-  if (!RUBS.includes(name) || rubLink(name).hidden) name = "publication";
+  name = rubOf(name);
+  if (!RUBS.includes(name) || rubLink(name).hidden) name = "partage";
   for (const sec of document.querySelectorAll("#adminView > [data-rub]")) sec.hidden = sec.dataset.rub !== name;
   for (const a of document.querySelectorAll("#rubs a[data-rub]")) {
     if (a.dataset.rub === name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
@@ -313,7 +317,7 @@ const STEPS = [
   { id: "publish", done: published }, // son action est le bouton Publier… de la ligne d'édition, juste au-dessus
   { id: "invite", done: (a, fs) => Boolean(fs.invite), wait: (a) => !published(a) || !readKnown, go: () => copyTeamMessage($("pubMsg")),
     shown: () => !$("pubDone").hidden },
-  { id: "backup", done: (a) => Boolean(a.backupAt), go: () => { showRub("cle"); $("backupKey").click(); } },
+  { id: "backup", done: (a) => Boolean(a.backupAt), go: () => { showRub("equipe"); $("backupKey").click(); } },
 ];
 const stepsOf = (admin) => (admin.firstSteps && typeof admin.firstSteps === "object" ? admin.firstSteps : {});
 function renderSteps(admin) {
@@ -657,7 +661,7 @@ function syncGuideCopy() {
   $("backupGo").classList.toggle("secondary", !(backing && pageMode === "guide"));
 }
 function closeBackup() { $("backupBox").reset(); $("backupBox").hidden = true; syncGuideCopy(); }
-// Le bouton qui ouvre la sauvegarde : celui de Clé et équipe, ou celui du guide (écran Équipe).
+// Le bouton qui ouvre la sauvegarde : celui de Admins et équipe, ou celui du guide (écran Équipe).
 const backupOpener = () => (pageMode === "guide" ? $("gBackup") : $("backupKey"));
 function openBackup() { $("keyMsg").textContent = ""; $("backupBox").hidden = false; syncGuideCopy(); $("bkPass1").focus(); }
 $("backupKey").addEventListener("click", openBackup);
@@ -814,7 +818,7 @@ $("restartBox").addEventListener("submit", (e) => {
       lastPublished: p.version, lastPublishedAt: Date.parse(p.publishedAt) || Date.now(), publishedConfig: publishedParts(null, config, fileParts),
     });
     closeRestart();
-    showRub("publication");
+    showRub("partage");
     await render();
     adminSay($("pubMsg"), t("admin.restart.done", { n: p.version }), "ok");
     $("publishBtn").focus();
@@ -856,7 +860,7 @@ function inPlaceAllows(inPlace, admin, { elsewhere = true } = {}) {
     return false;
   }
   if (inPlace.version > (Number(admin.lastPublished) || 0)) {
-    holdError(msg, t("admin.pub.newer", { label: inPlace.label, date: adminLongDate(inPlace.publishedAt) }));
+    holdError(msg, t("admin.pub.newer", { label: inPlace.label, date: formatDay(inPlace.publishedAt) }));
     conflictText = inPlace.text || null;
     $("pubTakeNewerLine").hidden = !conflictText;
     return false;
@@ -1228,7 +1232,6 @@ const revokePending = (k, admin) => Boolean(k.revokedAt) && (k.revoking === true
 // Liste des admins de la chaîne : nom, état ; « Retirer » (avec confirmation)
 // sauf pour sa clé, « Annuler le retrait » tant que le retrait n'est pas publié.
 async function renderAdmins(admin) {
-  showAdminCode($("myCode"), admin);
   // Chaîne changée (retrait, reprise) : le code d'invitation suit sa clé d'ancrage.
   if (pageMode === "admin" && readKnown && !$("inviteHave").hidden) {
     try { const sec = await secretsOf(admin); if (sec && sec.readKey) $("inviteCode").textContent = await inviteOf(admin, sec); } catch (_) { /* carnet verrouillé : la page suit */ }
@@ -1243,7 +1246,7 @@ async function renderAdmins(admin) {
     state.className = "help small";
     const undoable = revokePending(k, admin);
     if (k.pub === admin.myPub) state.textContent = t("admin.admins.me");
-    else if (k.revokedAt) state.textContent = undoable ? t("admin.admins.revoking") : t("admin.admins.revoked", { date: adminLongDate(k.revokedAt) });
+    else if (k.revokedAt) state.textContent = undoable ? t("admin.admins.revoking") : t("admin.admins.revoked", { date: formatDay(k.revokedAt) });
     else if (k.pending) state.textContent = t("admin.admins.pending");
     li.append(name, " ", state);
     const action = (cls, text, aria, run) => {
@@ -1364,11 +1367,6 @@ async function unrevokeAdmin(pub) {
   const again = $("adminList").querySelector(`li[data-pub="${pub}"] .adm-revoke`);
   if (again) again.focus();
 }
-
-$("copyMyCode").addEventListener("click", async () => {
-  const ok = await copyText($("myCode").dataset.code || "", { timeout: 1000 });
-  adminSay($("myCodeMsg"), t(ok ? "admin.admins.copied" : "admin.admins.copyFail"), ok ? "ok" : "err");
-});
 
 // Publication : les clés en attente sont endossées (redactionEndorse) par la clé de ce poste, en gardant un retrait ;
 // une clé en attente déjà retirée ne part pas. Le marqueur local revoking ne part jamais.
@@ -1523,7 +1521,7 @@ async function addEntries(list, from, msgEl = $("collectMsg")) {
   }
   if (added) { renderBook(); persistBook(); renderParts().catch(() => {}); }
   const rest = [same && tn("admin.book.already", same, { n: same }), bad && tn("admin.book.noName", bad, { n: bad })].filter(Boolean);
-  const text = (added ? tn("admin.book.added", added, { n: added }) : t("admin.book.addedNone")) + (rest.length ? " (" + rest.join(", ") + ")" : "") + ".";
+  const text = (added ? "✓ " + tn("admin.book.added", added, { n: added }) : t("admin.book.addedNone")) + (rest.length ? " (" + rest.join(", ") + ")" : "") + ".";
   adminSay(msgEl, text, added ? "ok" : "info");
 }
 
@@ -1748,7 +1746,7 @@ function bookDups() {
 }
 const DUP_FIELDS = { firstName: "admin.book.col.firstName", lastName: "admin.book.col.lastName", email: "admin.book.col.email", phone: "admin.book.col.phone", places: "admin.book.places", website: "admin.book.website", links: "admin.book.links", notes: "admin.book.col.notes" };
 function fieldText(p, f) {
-  if (f === "places") return (Array.isArray(p.places) ? p.places : []).map(placeText).join(" ; ");
+  if (f === "places") return (Array.isArray(p.places) ? p.places : []).map(placeText).join(punct(";"));
   if (f === "links") return (Array.isArray(p.links) ? p.links : []).join(" ");
   return String(p[f] || "");
 }
@@ -2242,6 +2240,11 @@ async function publishCarnet(sec, publishedAt) {
 }
 
 /* ---------- Reprendre depuis le fichier publié ---------- */
+// « Reprendre la dernière version… » se tait pour l'admin seul qui a déjà partagé d'ici : personne d'autre ne peut avoir
+// partagé plus récent (une version plus récente trouvée en partageant propose de toute façon « Reprendre cette version »).
+let takeLineQuiet = false;
+// Un admin retiré mais pas encore partagé (annulable) peut encore partager ; un admin ajouté pas encore partagé, non.
+const soleAdminPublished = (admin) => published(admin) && admin.keys.filter((k) => !k.pending && (!k.revokedAt || revokePending(k, admin))).length <= 1;
 let takeFile = null; // { payload, data? } : fichier vérifié (data : son carnet, ouvert avec la clé de ce poste), en attente de la confirmation
 
 function closeTake() {
@@ -2250,7 +2253,7 @@ function closeTake() {
   $("takeBox").hidden = true;
   $("takeConfig").replaceChildren();
   $("joinTake").hidden = false;
-  $("takeLine").hidden = false;
+  $("takeLine").hidden = takeLineQuiet;
   if (!adminPending) $("publishBtn").hidden = false;
 }
 
@@ -2262,7 +2265,7 @@ async function startTake(text) {
   const msg = $("takeMsg");
   closeTake();
   closePublish();
-  showRub("publication"); // la récupération se fait sous la ligne d'édition
+  showRub("partage"); // la récupération se fait sous la ligne d'édition
   msg.textContent = "";
   const admin = await adminGet();
   if (!admin) return;
@@ -2288,7 +2291,7 @@ async function startTake(text) {
   takeFile = { payload: p, keys: res.keys, file: read.file, firstTake: !known };
   // Le nom, le libellé et la version viennent du fichier lui-même. Première récupération seulement : l'empreinte de la
   // clé qui signe, à comparer à celle d'un admin connu (la confiance vient aussi du code d'invitation exigé).
-  const line = t("admin.take.info", { name: p.newsroom.name, n: p.version, label: info.label, date: adminLongDate(p.publishedAt) });
+  const line = t("admin.take.info", { name: p.newsroom.name, n: p.version, label: info.label, date: formatDay(p.publishedAt) });
   if (takeFile.firstTake) {
     const fp = document.createElement("strong");
     fp.className = "adm-take-fp";
@@ -2328,7 +2331,7 @@ async function openWithMine(env, sec) {
   }
   return null;
 }
-$("takeBtn").addEventListener("click", () => { showRub("publication"); pickTake(); });
+$("takeBtn").addEventListener("click", () => { showRub("partage"); pickTake(); });
 const pickTake = () => adminRun($("takeMsg"), "admin.err.generic", async () => {
   $("takeMsg").textContent = "";
   const text = await RedactionFile.pickText();
@@ -2496,7 +2499,7 @@ $("takeBox").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.st
 // page en rubriques et ses Premiers pas prennent le relais. Une rédaction d'avant le guide n'a pas de guide.
 // Le carnet de photographes doit être ouvert pour créer la clé : désactivé, pas créé ou verrouillé, l'écran Rédaction
 // (ou « Récupérer… » à l'accueil) le dit d'abord (#gGate). La liste des parties (Configuration) et la sauvegarde de la
-// clé (Clé et équipe) sont prêtées au guide le temps de leur écran (guideBorrow), puis rendues.
+// clé (Admins et équipe) sont prêtées au guide le temps de leur écran (guideBorrow), puis rendues.
 const GUIDE_STEPS = { new: ["name", "content", "file", "team"], join: ["name", "code", "wait"] };
 const GUIDE_LABELS = { name: "guide.prog.name", content: "guide.prog.content", file: "guide.prog.file", team: "guide.prog.team",
   code: "guide.prog.code", wait: "guide.prog.wait" };
@@ -2628,7 +2631,7 @@ function renderGuide(admin) {
 // Sauvegarde de la clé (écran Équipe) : son état.
 function renderGuideBackup(admin) {
   $("gBackupState").hidden = !admin.backupAt;
-  if (admin.backupAt) $("gBackupState").textContent = t("admin.backup.savedAt", { date: adminLongDate(admin.backupAt) });
+  if (admin.backupAt) $("gBackupState").textContent = t("admin.backup.savedAt", { date: formatDay(admin.backupAt) });
 }
 
 // Passe à un écran (clé créée) : noté dans redactionAdmin.guide, puis affiché, le focus sur son premier champ.
@@ -2647,7 +2650,7 @@ async function guideEnd(quit) {
     if (quit) delete out.guide; else out.guide = { done: true };
     return out;
   });
-  history.replaceState(null, "", "#publication");
+  history.replaceState(null, "", "#partage");
   await render();
   return next;
 }
@@ -2686,6 +2689,7 @@ function renderBookOffer(admin) {
   $("gBookOffer").hidden = !show;
   if (!show) return;
   $("gBookAsk").textContent = tn("guide.content.book", mine, { n: mine });
+  $("gBookGo").textContent = tn("guide.content.bookGo", mine); // la réponse à la question : « Oui, les partager »
   $("gBookNotesWarn").hidden = !$("gBookNotes").checked;
 }
 $("gBookGo").addEventListener("click", () => adminRun($("gBookMsg"), "admin.err.generic", async () => {
@@ -2744,7 +2748,7 @@ async function guidePublish() {
   $("gElsewhereLine").hidden = true;
   await startPublish();
   if (adminPending && adminPending.inPlace) await confirmPublish();
-  else if (adminPending && adminPending.manual) { await guideEnd(true); showRub("publication"); focusLater($("pubPickInPlace")); return; }
+  else if (adminPending && adminPending.manual) { await guideEnd(true); showRub("partage"); focusLater($("pubPickInPlace")); return; }
   $("gElsewhereLine").hidden = $("pubElsewhereLine").hidden;
 }
 $("gFile").addEventListener("submit", (e) => { e.preventDefault(); adminRun($("gPubMsg"), "admin.pub.error", guidePublish); });
@@ -2753,7 +2757,7 @@ $("gElsewhere").addEventListener("click", () => adminRun($("gPubMsg"), "admin.pu
   await guidePublish();
 }));
 
-// Équipe : copier le message, sauvegarder la clé (la boîte de Clé et équipe, prêtée), Terminer.
+// Équipe : copier le message, sauvegarder la clé (la boîte de Admins et équipe, prêtée), Terminer.
 $("gCopy").addEventListener("click", () => copyTeamMessage($("gCopyMsg")));
 $("gBackup").addEventListener("click", openBackup);
 $("gFinish").addEventListener("click", () => adminRun($("gCopyMsg"), "admin.err.generic", async () => {

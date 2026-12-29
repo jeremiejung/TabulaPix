@@ -21,10 +21,10 @@ const [EXT] = process.argv.slice(2);
     const after = await p.evaluate(() => scrollY);
     const barTop = await p.evaluate(() => document.getElementById('selBar').getBoundingClientRect().top);
     const label = panel ? 'colonne' : 'fenêtre';
-    check(`${label} : le décompte est fini`, await p.evaluate(() => !countdownActive('bulk')));
-    check(`${label} : la liste n'est pas remontée`, before > 300 && Math.abs(after - before) < 2, `${before} → ${after}`);
-    check(`${label} : la ligne des sélections reste à l'écran`, barTop >= 0 && barTop < 200, String(barTop));
-    check(`${label} : aucune erreur`, !errs.length, JSON.stringify(errs));
+    check(`${label} : le décompte est fini`, await p.evaluate(() => !countdownActive('bulk')));
+    check(`${label} : la liste n'est pas remontée`, before > 300 && Math.abs(after - before) < 2, `${before} → ${after}`);
+    check(`${label} : la ligne des sélections reste à l'écran`, barTop >= 0 && barTop < 200, String(barTop));
+    check(`${label} : aucune erreur`, !errs.length, JSON.stringify(errs));
     await p.close();
   }
   await ctx.close();

@@ -24,7 +24,7 @@ const [EXT] = process.argv.slice(2);
     const back = new TextDecoder().decode(await gunzipBytes(fromB64url(toB64url(await gzipBytes(new TextEncoder().encode(text))))));
     return back === text;
   });
-  check('codes de partage : gzip + base64 URL, aller-retour', share);
+  check('codes de partage : gzip + base64 URL, aller-retour', share);
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
 })();

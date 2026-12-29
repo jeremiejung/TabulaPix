@@ -19,11 +19,11 @@ const [EXT, OUT] = process.argv.slice(2);
   // A. Première installation
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr' })));
   let p = await open();
-  console.log('A. installation :', JSON.stringify(await state(p)));
+  console.log('A. installation :', JSON.stringify(await state(p)));
   await p.screenshot({ path: `${OUT}/firstrun.png`, clip: { x: 0, y: 0, width: 300, height: 420 } });
   // B. Cocher Abacapress : pastille + bandeau, le bouton ne compte pas l'agence
   await p.check('.agency-box[value="abacapress"]'); await p.waitForTimeout(400);
-  console.log('B. cochée :', JSON.stringify(await state(p)), '| pastille :', await p.locator('li.agency[data-id="abacapress"] .perm-pill').count());
+  console.log('B. cochée :', JSON.stringify(await state(p)), '| pastille :', await p.locator('li.agency[data-id="abacapress"] .perm-pill').count());
   // C. Recherche : Abacapress n'est pas envoyée
   const jobs = await p.evaluate(async () => {
     let sent = null;
@@ -35,17 +35,17 @@ const [EXT, OUT] = process.argv.slice(2);
     await new Promise((r) => setTimeout(r, 600));
     return sent;
   });
-  console.log('C. onglets envoyés :', jobs && jobs.length, 'abacapress inclus :', jobs && jobs.includes('abacapress'));
+  console.log('C. onglets envoyés :', jobs && jobs.length, 'abacapress inclus :', jobs && jobs.includes('abacapress'));
   // D. Seule Abacapress cochée
   await p.click('[data-sel=none]'); await p.check('.agency-box[value="abacapress"]'); await p.waitForTimeout(400);
   await p.fill('#q', 'test'); await p.press('#q', 'Enter'); await p.waitForTimeout(300);
-  console.log('D. seule à autoriser :', await p.textContent('#msg'));
+  console.log('D. seule à autoriser :', await p.textContent('#msg'));
   await p.close();
   // E. Utilisateur existant qui n'a jamais touché à ses cases
   await sw.evaluate(async () => { await chrome.storage.local.clear(); await chrome.storage.local.set({ lang: 'fr', seenAgencies: AGENCIES.map((a) => a.id), shippedFoldersDone: false }); });
   p = await open();
-  console.log('E. existant :', JSON.stringify(await state(p)));
+  console.log('E. existant :', JSON.stringify(await state(p)));
   await p.close();
-  console.log('erreurs :', JSON.stringify(errs));
+  console.log('erreurs :', JSON.stringify(errs));
   await ctx.close();
 })();

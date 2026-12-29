@@ -86,7 +86,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await w1.click('#redactionApplyOk');
   const m1 = await msg(w1);
   let trust = await store('redactionTrust');
-  check('deux fenêtres, version plus ancienne : refusée, dialogue fermé, lastVersion reste 3, rien d’écrit',
+  check('deux fenêtres, version plus ancienne : refusée, dialogue fermé, lastVersion reste 3, rien d’écrit',
     m1 === "Ce fichier est plus ancien que la version déjà appliquée. Rien n'a été appliqué." && await w1.evaluate(() => document.getElementById('redactionApply').hidden)
     && trust.lastVersion === 3 && JSON.stringify(await store('customAgencies')) === JSON.stringify(before), JSON.stringify({ m1, last: trust.lastVersion }));
   await w1.close(); await w2.close();
@@ -101,7 +101,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   const base4 = JSON.stringify(await store('redactionBase'));
   await w3.click('#redactionApplyOk');
   const m3 = await msg(w3);
-  check('deux fenêtres, même version déjà appliquée ailleurs : refusée, base inchangée', /plus ancien/.test(m3) && (await store('redactionTrust')).lastVersion === 4 && JSON.stringify(await store('redactionBase')) === base4, m3);
+  check('deux fenêtres, même version déjà appliquée ailleurs : refusée, base inchangée', /plus ancien/.test(m3) && (await store('redactionTrust')).lastVersion === 4 && JSON.stringify(await store('redactionBase')) === base4, m3);
   await w3.close(); await w4.close();
 
   // Clé qui signe révoquée ailleurs pendant que le dialogue est ouvert : refusée.
@@ -110,7 +110,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await patchTrust({ revoked: [pub] });
   await w5.click('#redactionApplyOk');
   const m5 = await msg(w5);
-  check('clé qui signe révoquée entre-temps : refusée (clé inconnue), rien d’appliqué', m5 === 'Ce fichier ne correspond pas à votre code. Rien n\'a été appliqué.' && (await store('redactionTrust')).lastVersion === 4, m5);
+  check('clé qui signe révoquée entre-temps : refusée (clé inconnue), rien d’appliqué', m5 === 'Ce fichier ne correspond pas à votre code. Rien n\'a changé.' && (await store('redactionTrust')).lastVersion === 4, m5);
   await patchTrust({ revoked: [] });
   await w5.close();
 
@@ -125,7 +125,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await p.click('#redactionCheck');
   const m6 = await msg(p);
   trust = await store('redactionTrust');
-  check('fichier remis à une version plus ancienne que la vue : refusé, ni dialogue ni recul de la version vue',
+  check('fichier remis à une version plus ancienne que la vue : refusé, ni dialogue ni recul de la version vue',
     m6 === "Ce fichier est plus ancien que la dernière version vue. Rien n'a été appliqué." && await p.evaluate(() => document.getElementById('redactionApply').hidden)
     && trust.lastSeenVersion === 6 && trust.lastVersion === 4, JSON.stringify({ m6, seen: trust.lastSeenVersion }));
   await p.close();
@@ -136,11 +136,11 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await p.click('#redactionApplyOk');
   await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 6);
   const mOff = await msg(p);
-  check('carnet désactivé : « Version 6 appliquée » et proposition d’activer le carnet', mOff === '✓ Version 6 appliquée.' && await p.isVisible('#redactionCarnetOffer')
+  check('carnet désactivé : « Version 6 appliquée » et proposition d’activer le carnet', mOff === '✓ Version 6 appliquée.' && await p.isVisible('#redactionCarnetOffer')
     && (await p.textContent('#redactionCarnetOffer')).includes('Les fiches de la rédaction attendent votre carnet.') && (await p.textContent('#redactionCarnetOn')).trim() === 'Activer le carnet', mOff);
   await p.click('#redactionCarnetOn');
   await waitStorage(sw, 'carnetEnabled', (v) => v === true);
-  check('« Activer le carnet » : la case du carnet est cochée, la proposition part', await p.isChecked('#carnetOn') && !(await p.isVisible('#redactionCarnetOffer')));
+  check('« Activer le carnet » : la case du carnet est cochée, la proposition part', await p.isChecked('#carnetOn') && !(await p.isVisible('#redactionCarnetOffer')));
   await p.close();
 
   // --- Partie Carnet appliquée, carnet activé (verrouillé) : elle attend le déverrouillage ---
@@ -149,7 +149,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await p.click('#redactionApplyOk');
   await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 7);
   const mOn = await msg(p);
-  check('carnet activé : la partie Carnet attend le déverrouillage (dit), pas de proposition',
+  check('carnet activé : la partie Carnet attend le déverrouillage (dit), pas de proposition',
     mOn === '✓ Version 7 appliquée. Les fiches arrivent à la prochaine ouverture du carnet.'
     && !(await p.isVisible('#redactionCarnetOffer')) && (await store('redactionPendingCarnet')).version === 7, mOn);
   await p.close();
@@ -162,8 +162,8 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await sw.evaluate(() => chrome.storage.local.set({ redactionAdmin: { newsroom: { id: 'nr-exemple', name: 'Exemple' }, keys: [], myPub: 'x', privSealed: {}, lastPublished: 0 } }));
   await p.click('#factoryBtn'); await p.waitForSelector('#factoryConfirm:not([hidden])');
   const withAdmin = await p.textContent('#factoryConfirm');
-  check('configuration d’usine : ordinateur d’admin → « Votre clé de rédaction sera aussi effacée : sans sauvegarde… » et « Sauvegarder la clé d’abord »',
-    withAdmin.includes('Votre clé de rédaction sera aussi effacée : sans sauvegarde, vous ne pourrez plus partager la configuration.') && withAdmin.includes("Sauvegarder la clé d'abord") && !noAdmin.includes('clé de rédaction'), withAdmin);
+  check('configuration d’usine : ordinateur d’admin → « Vos droits d’admin seront aussi effacés : sans sauvegarde… » et « Sauvegarder mes droits d’admin d’abord »',
+    withAdmin.includes('Vos droits d\'admin seront aussi effacés : sans sauvegarde, vous ne pourrez plus partager la configuration.') && withAdmin.includes("Sauvegarder mes droits d'admin d'abord") && !noAdmin.includes('droits d\'admin'), withAdmin);
   await p.click('#factoryCancel');
   await p.close();
 

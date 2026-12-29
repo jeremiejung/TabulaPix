@@ -34,15 +34,15 @@ const LONG = 'Anne-Marie de La Tour-Montgomery';
   await p.hover(`${card(ids.b)} .card-main`);
   const hot = await pinBg(ids.b), other = await pinBg(ids.a);
   const shape = await p.evaluate((x) => { const s = getComputedStyle(document.querySelector(`#map .pin[data-id="${x}"]`), '::before'); return { r: s.borderRadius, w: s.width, h: s.height }; }, ids.b);
-  check('survol d’une fiche : ses deux marqueurs au rouge des pixels, carrés', hot.length === 2 && hot.every((c) => c === red) && shape.r === '0px' && shape.w === shape.h, JSON.stringify({ hot, red, shape }));
-  check('survol : les marqueurs des autres fiches gardent l’encre', other.every((c) => c !== red), JSON.stringify(other));
+  check('survol d’une fiche : ses deux marqueurs au rouge des pixels, carrés', hot.length === 2 && hot.every((c) => c === red) && shape.r === '0px' && shape.w === shape.h, JSON.stringify({ hot, red, shape }));
+  check('survol : les marqueurs des autres fiches gardent l’encre', other.every((c) => c !== red), JSON.stringify(other));
   const corner = await p.evaluate((s) => getComputedStyle(document.querySelector(s + ' .card-head')).backgroundImage, card(ids.b));
-  check('survol : les deux pixels rouges au coin de la fiche (escalier et rouges)', (corner.match(/gradient/g) || []).length >= 6 && corner.includes(red), corner.slice(0, 200));
+  check('survol : les deux pixels rouges au coin de la fiche (escalier et rouges)', (corner.match(/gradient/g) || []).length >= 6 && corner.includes(red), corner.slice(0, 200));
   await p.mouse.move(1390, 850); await p.waitForTimeout(100);
-  check('fin du survol : marqueurs revenus à l’encre, plus de pixels rouges', JSON.stringify(await pinBg(ids.b)) === JSON.stringify(before) && !(await p.evaluate((s) => getComputedStyle(document.querySelector(s + ' .card-head')).backgroundImage, card(ids.b))).includes(red));
+  check('fin du survol : marqueurs revenus à l’encre, plus de pixels rouges', JSON.stringify(await pinBg(ids.b)) === JSON.stringify(before) && !(await p.evaluate((s) => getComputedStyle(document.querySelector(s + ' .card-head')).backgroundImage, card(ids.b))).includes(red));
   // Sens inverse : survol d'un marqueur → la fiche s'allume.
   await p.hover(`#map .pin[data-id="${ids.a}"]`);
-  check('survol d’un marqueur : sa fiche prend les pixels rouges', (await p.evaluate((s) => getComputedStyle(document.querySelector(s + ' .card-head')).backgroundImage, card(ids.a))).includes(red));
+  check('survol d’un marqueur : sa fiche prend les pixels rouges', (await p.evaluate((s) => getComputedStyle(document.querySelector(s + ' .card-head')).backgroundImage, card(ids.a))).includes(red));
   await p.mouse.move(1390, 850);
 
   // Clic sur la fiche : la carte va à son lieu, sans formulaire.
@@ -50,39 +50,39 @@ const LONG = 'Anne-Marie de La Tour-Montgomery';
   await p.evaluate(() => map.setView([50, 14], 4, { animate: false }));
   await p.click(`${card(ids.a)} .card-main`); await p.waitForTimeout(700);
   let v = await view();
-  check('clic sur une fiche (un lieu) : vue de ville sur Nantes, pas de formulaire', Math.abs(v.lat - 47.22) < 0.05 && Math.abs(v.lon + 1.55) < 0.05 && v.z === 10 && !v.form && !v.editing, JSON.stringify(v));
-  check('clic : ses marqueurs restent rouges un instant (pulse)', await p.evaluate((x) => document.querySelector(`#map .pin[data-id="${x}"]`).classList.contains('pulse'), ids.a));
+  check('clic sur une fiche (un lieu) : vue de ville sur Nantes, pas de formulaire', Math.abs(v.lat - 47.22) < 0.05 && Math.abs(v.lon + 1.55) < 0.05 && v.z === 10 && !v.form && !v.editing, JSON.stringify(v));
+  check('clic : ses marqueurs restent rouges un instant (pulse)', await p.evaluate((x) => document.querySelector(`#map .pin[data-id="${x}"]`).classList.contains('pulse'), ids.a));
   await p.click(`${card(ids.b)} .card-main`); await p.waitForTimeout(700);
   v = await view();
   const inView = await p.evaluate(() => { const b = map.getBounds(); return b.contains([45.76, 4.83]) && b.contains([45.19, 5.72]); });
-  check('clic sur une fiche (deux lieux) : les deux dans le cadre, pas de formulaire', inView && v.z <= 10 && v.z >= 6 && !v.form, JSON.stringify(v));
+  check('clic sur une fiche (deux lieux) : les deux dans le cadre, pas de formulaire', inView && v.z <= 10 && v.z >= 6 && !v.form, JSON.stringify(v));
   await p.click(`${card(ids.c)} .card-main`); await p.waitForTimeout(700);
   v = await view();
-  check('clic sur une fiche (pays entier) : vue de pays sur le Mali', Math.abs(v.lat - 12.65) < 0.1 && v.z === 5 && !v.form, JSON.stringify(v));
+  check('clic sur une fiche (pays entier) : vue de pays sur le Mali', Math.abs(v.lat - 12.65) < 0.1 && v.z === 5 && !v.form, JSON.stringify(v));
   await p.focus(`${card(ids.a)} [role="tab"].who`); await p.keyboard.press('Enter'); await p.waitForTimeout(700);
   v = await view();
-  check('Entrée sur l’onglet du nom : même effet que le clic', Math.abs(v.lat - 47.22) < 0.05 && !v.form, JSON.stringify(v));
+  check('Entrée sur l’onglet du nom : même effet que le clic', Math.abs(v.lat - 47.22) < 0.05 && !v.form, JSON.stringify(v));
   await p.evaluate(() => map.setView([50, 14], 4, { animate: false }));
   await p.click(`${card(ids.a)} [role="tab"][id$="-t-contacts"]`); await p.waitForTimeout(300);
-  check('clic sur un autre onglet : la carte ne bouge pas', (await view()).z === 4);
+  check('clic sur un autre onglet : la carte ne bouge pas', (await view()).z === 4);
 
   // Changement d'onglet : la hauteur de la fiche s'anime (animateHeight, comme un dossier d'agences qui s'ouvre).
   await p.click(`${card(ids.a)} [role="tab"][id$="-t-notes"]`);
-  check('changement d’onglet : hauteur animée (pix-grow)', await p.evaluate((s) => document.querySelector(s).getAnimations().some((x) => x.id === 'pix-grow'), card(ids.a)));
+  check('changement d’onglet : hauteur animée (pix-grow)', await p.evaluate((s) => document.querySelector(s).getAnimations().some((x) => x.id === 'pix-grow'), card(ids.a)));
   await p.waitForTimeout(250);
   await p.emulateMedia({ reducedMotion: 'reduce' });
   await p.click(`${card(ids.a)} [role="tab"][id$="-t-contacts"]`);
-  check('animation réduite : pas d’animation de hauteur', await p.evaluate((s) => !document.querySelector(s).getAnimations().some((x) => x.id === 'pix-grow'), card(ids.a)));
+  check('animation réduite : pas d’animation de hauteur', await p.evaluate((s) => !document.querySelector(s).getAnimations().some((x) => x.id === 'pix-grow'), card(ids.a)));
   await p.emulateMedia({ reducedMotion: 'no-preference' });
   // « Réglages » indisponible pendant la modification d'une fiche.
   await p.click(`${card(ids.a)} .edit`); await p.waitForSelector('#personForm:not([hidden])', T);
-  check('fiche en modification : « Réglages » indisponible', await p.isDisabled('#setBtn'));
+  check('fiche en modification : « Réglages » indisponible', await p.isDisabled('#setBtn'));
   await p.click('#pfCancel'); await p.waitForSelector('#personForm', { state: 'hidden', ...T });
-  check('fiche refermée : « Réglages » de nouveau disponible', !(await p.isDisabled('#setBtn')));
+  check('fiche refermée : « Réglages » de nouveau disponible', !(await p.isDisabled('#setBtn')));
 
   // Onglets : icônes, nom accessible et infobulle ; nom long coupé d'une ellipse, en entier dans l'infobulle.
   const tabsInfo = await p.evaluate((s) => [...document.querySelectorAll(s + ' [role="tab"]:not(.who)')].map((t) => ({ txt: t.textContent, title: t.title, svg: !!t.querySelector('svg') })), card(ids.a));
-  check('Contacts, Réseaux, Notes : icône, mot en nom accessible et en infobulle', tabsInfo.map((x) => x.txt).join('|') === 'Contacts|Réseaux|Notes' && tabsInfo.every((x) => x.svg && x.title === x.txt), JSON.stringify(tabsInfo));
+  check('Contacts, Réseaux, Notes : icône, mot en nom accessible et en infobulle', tabsInfo.map((x) => x.txt).join('|') === 'Contacts|Réseaux|Notes' && tabsInfo.every((x) => x.svg && x.title === x.txt), JSON.stringify(tabsInfo));
   // Rangée d'onglets : le nom et ses trois onglets seulement ; « Modifier » et le partage dans la colonne d'actions du corps.
   const row = () => p.evaluate(([s, long]) => {
     const li = document.querySelector(s), head = li.querySelector('.card-head'), kids = [...head.querySelectorAll('[role="tab"]')];
@@ -93,18 +93,18 @@ const LONG = 'Anne-Marie de La Tour-Montgomery';
   }, [card(ids.a), LONG]);
   const wide = await row();
   check('liste plafonnée vers 380 px (1400 px de large)', wide.side <= 381 && wide.side >= 370, JSON.stringify(wide));
-  check('nom long à 380 px : une seule ligne, nom coupé, nom entier dans l’infobulle ; rangée sans boutons d’action, « Modifier » sur une ligne', wide.oneLine && wide.cut && wide.title && wide.headOnlyTabs && wide.editIn && wide.editOne && wide.labels === 'absolute', JSON.stringify(wide));
+  check('nom long à 380 px : une seule ligne, nom coupé, nom entier dans l’infobulle ; rangée sans boutons d’action, « Modifier » sur une ligne', wide.oneLine && wide.cut && wide.title && wide.headOnlyTabs && wide.editIn && wide.editOne && wide.labels === 'absolute', JSON.stringify(wide));
   await p.setViewportSize({ width: 1000, height: 800 }); await p.waitForTimeout(150);
   const narrow = await row();
-  check('nom long à 300 px : une seule ligne', narrow.side <= 301 && narrow.oneLine && narrow.editIn && narrow.editOne, JSON.stringify(narrow));
+  check('nom long à 300 px : une seule ligne', narrow.side <= 301 && narrow.oneLine && narrow.editIn && narrow.editOne, JSON.stringify(narrow));
   // Sous 860 px : la liste prend la largeur, les mots reviennent à côté des icônes (requête de conteneur).
   await p.setViewportSize({ width: 820, height: 900 }); await p.waitForTimeout(150);
   const full = await row();
-  check('sous 860 px, liste large : mots à côté des icônes, une ligne', full.labels === 'static' && full.oneLine, JSON.stringify(full));
+  check('sous 860 px, liste large : mots à côté des icônes, une ligne', full.labels === 'static' && full.oneLine, JSON.stringify(full));
   await p.evaluate(() => scrollTo(0, document.body.scrollHeight));
   await p.click(`${card(ids.c)} .card-main`); await p.waitForTimeout(800);
   const mapTop = await p.evaluate(() => { const r = document.getElementById('map').getBoundingClientRect(); return r.top >= -1 && r.top < innerHeight; });
-  check('sous 860 px : la carte revient dans la vue au clic sur une fiche', mapTop);
+  check('sous 860 px : la carte revient dans la vue au clic sur une fiche', mapTop);
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
 })();

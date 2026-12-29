@@ -16,7 +16,7 @@ const [EXT] = process.argv.slice(2);
     await p.focus('#q'); await p.evaluate(() => { document.getElementById('q').value = ''; });
     const ys = [];
     for (const ch of 'reuters') { await p.keyboard.type(ch); await p.waitForTimeout(40); ys.push(await p.evaluate(() => scrollY)); }
-    check(`${panel ? 'colonne' : 'popup'} : la liste reste en bas pendant la frappe`, y0 > 0 && ys.every((y) => y === y0), y0 + ' → ' + ys.join(' '));
+    check(`${panel ? 'colonne' : 'popup'} : la liste reste en bas pendant la frappe`, y0 > 0 && ys.every((y) => y === y0), y0 + ' → ' + ys.join(' '));
   }
   // Focus sur une case passée sous l'en-tête : elle est ramenée sous l'en-tête, pas derrière.
   const r = await p.evaluate(() => {
@@ -26,7 +26,7 @@ const [EXT] = process.argv.slice(2);
     b.focus();
     return { top: b.getBoundingClientRect().top, head: document.getElementById('masthead').getBoundingClientRect().bottom };
   });
-  check('case au focus : pas cachée sous l’en-tête', r.top >= r.head - 1, JSON.stringify(r));
+  check('case au focus : pas cachée sous l’en-tête', r.top >= r.head - 1, JSON.stringify(r));
   check('pas d’erreur', !errs.length, JSON.stringify(errs));
   await ctx.close();
 })();

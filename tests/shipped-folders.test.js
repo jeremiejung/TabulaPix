@@ -25,7 +25,7 @@ const [EXT] = process.argv.slice(2);
   check('dossier supprimé (People) pas recréé', !ids.includes('tp-people'));
   const presse = st.agencyFolders.find((f) => f.id === 'tp-presse');
   check('nom et couleur livrés', presse.name === 'Services presse' && presse.color === 'orange', JSON.stringify(presse));
-  check('agences rangées : Greenpeace en presse, Google en moteurs, Connected Archives dans Stock renommé',
+  check('agences rangées : Greenpeace en presse, Google en moteurs, Connected Archives dans Stock renommé',
     st.agencyFolderOf.greenpeace === 'tp-presse' && st.agencyFolderOf['google-images'] === 'tp-moteurs' && st.agencyFolderOf['connected-archives'] === 'tp-stock', JSON.stringify(st.agencyFolderOf));
   check('nouvelles agences non cochées, pastille Nouveau', !st.checkedAgencies.includes('greenpeace') && st.newAgencies && st.newAgencies.greenpeace > 0, JSON.stringify(st.checkedAgencies));
   check('dossiers livrés notés vus', Array.isArray(st.seenFolders) && st.seenFolders.includes('tp-moteurs'));
@@ -33,7 +33,7 @@ const [EXT] = process.argv.slice(2);
   // Il supprime « Moteurs de recherche » : pas recréé à l'ouverture suivante.
   await p.evaluate(async () => { const s = await chrome.storage.local.get('agencyFolders'); await chrome.storage.local.set({ agencyFolders: s.agencyFolders.filter((f) => f.id !== 'tp-moteurs') }); await applyNewAgencyDefaults(); });
   st = await p.evaluate(() => chrome.storage.local.get('agencyFolders'));
-  check('supprimé ensuite : pas recréé', !st.agencyFolders.some((f) => f.id === 'tp-moteurs'));
+  check('supprimé ensuite : pas recréé', !st.agencyFolders.some((f) => f.id === 'tp-moteurs'));
 
   // Il avait déjà son dossier « Service Presse » : les agences y vont, pas de doublon.
   st = await v3113({ agencyFolders: [{ id: 'f-mine', name: 'Service Presse', color: 'green' }] });
@@ -45,13 +45,13 @@ const [EXT] = process.argv.slice(2);
     { id: 'custom-abcd5678', name: 'Google Image', url: 'https://www.google.fr/search?q={q}&tbm=isch' }] });
   check('versions perso rattachées aux livrées (pas mises de côté, plus d’agence ajoutée)', !st.removedAgencies.includes('qwant-images') && !st.removedAgencies.includes('google-images') && !(st.customAgencies || []).length, JSON.stringify(st.removedAgencies));
   check('rattachées rangées dans Moteurs', st.agencyFolderOf['qwant-images'] === 'tp-moteurs' && st.agencyFolderOf['google-images'] === 'tp-moteurs', JSON.stringify(st.agencyFolderOf));
-  check('Bing (pas de version perso) : livrée', !st.removedAgencies.includes('bing-images'));
+  check('Bing (pas de version perso) : livrée', !st.removedAgencies.includes('bing-images'));
 
   // Première installation : tous les dossiers livrés, dans l'ordre.
   st = await p.evaluate(async () => { await chrome.storage.local.clear(); await chrome.storage.local.set({ lang: 'fr' }); await applyNewAgencyDefaults(); return chrome.storage.local.get(null); });
-  check('installation : 8 dossiers livrés', st.agencyFolders.map((f) => f.id).join() === FOLDERS_IDS(), st.agencyFolders.map((f) => f.id).join());
-  check('installation : dossiers sans agence cochée repliés, les autres ouverts', st.agencyFolders.filter((f) => f.collapsed).map((f) => f.id).join() === 'tp-stock,tp-people,tp-presse,tp-archives,tp-moteurs', JSON.stringify(st.agencyFolders.map((f) => [f.id, !!f.collapsed])));
-  check('installation : pas de pastille Nouveau', !st.newAgencies || !Object.keys(st.newAgencies).length);
+  check('installation : 8 dossiers livrés', st.agencyFolders.map((f) => f.id).join() === FOLDERS_IDS(), st.agencyFolders.map((f) => f.id).join());
+  check('installation : dossiers sans agence cochée repliés, les autres ouverts', st.agencyFolders.filter((f) => f.collapsed).map((f) => f.id).join() === 'tp-stock,tp-people,tp-presse,tp-archives,tp-moteurs', JSON.stringify(st.agencyFolders.map((f) => [f.id, !!f.collapsed])));
+  check('installation : pas de pastille Nouveau', !st.newAgencies || !Object.keys(st.newAgencies).length);
   check('pas d’erreur', !errs.length, JSON.stringify(errs));
   await ctx.close();
 })();

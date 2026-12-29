@@ -99,14 +99,14 @@ async function showRedactionLoss(box) {
   const text = document.createElement("p");
   // La clé : sauvegardée (et quand), ou rien pour publier encore ; puis les fiches pas encore publiées, s'il y en a.
   const saved = Number(admin.backupAt) > 0 ? new Date(admin.backupAt) : null;
-  const key = saved ? t("redaction.loss.keySaved", { date: saved.toLocaleDateString(LANG === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "long" }) }) : t("redaction.loss.key");
+  const key = saved ? t("redaction.loss.keySaved", { date: formatDay(saved) }) : t("redaction.loss.key");
   text.textContent = n ? key + " " + tn("redaction.loss.book", n, { n }) : key;
   const backup = document.createElement("button");
   backup.type = "button";
   backup.className = "secondary";
   backup.dataset.i18n = "redaction.loss.backup";
   backup.textContent = t("redaction.loss.backup");
-  backup.addEventListener("click", () => openExtensionTab("redaction.html#cle").catch((e) => console.error("Page Rédaction :", e)));
+  backup.addEventListener("click", () => openExtensionTab("redaction.html#equipe").catch((e) => console.error("Page Rédaction :", e)));
   box.replaceChildren(text, backup);
 }
 const OPTION_BY_ID = new Map(OPTIONS.map((o) => [o.id, o]));
@@ -682,12 +682,16 @@ const shortList = (names, max, tail) => names.slice(0, max).join(", ") + (names.
 // Noms cités dans un aperçu ou un bilan (fenêtre et carnet) : une seule règle, trois noms puis « et n autres ».
 const NAMES_SHOWN = 3;
 const nameList = (names) => shortList(names, NAMES_SHOWN, (rest) => " " + tn("names.more", rest, { n: rest }));
-// Nom daté d'un fichier exporté : « tabulapix-config-AAAA-MM-JJ.json », « tabulapix-carnet-… ».
-// Date d'un jour, dans la langue de l'interface : « 03/12 », ou long : « 3 décembre » ; "" si la valeur n'en est pas une.
-function formatDay(v, { long = false } = {}) {
+// Date d'un jour, la même partout (fenêtre, carnet, page Rédaction) : « 29 déc. », « Dec 29 » ; l'année s'ajoute quand
+// ce n'est pas l'année en cours : « 3 janv. 2026 », « Jan 3, 2026 ». "" si la valeur n'est pas une date.
+function formatDay(v, now = Date.now()) {
   const d = new Date(v);
-  return isNaN(d) ? "" : d.toLocaleDateString(LANG === "fr" ? "fr-FR" : "en-GB", long ? { day: "numeric", month: "long" } : { day: "2-digit", month: "2-digit" });
+  if (v == null || v === "" || isNaN(d)) return "";
+  const opts = { day: "numeric", month: "short" };
+  if (d.getFullYear() !== new Date(now).getFullYear()) opts.year = "numeric";
+  return d.toLocaleDateString(LANG === "fr" ? "fr-FR" : "en-US", opts);
 }
+// Nom daté d'un fichier exporté : « tabulapix-config-AAAA-MM-JJ.json », « tabulapix-carnet-… ».
 const datedName = (kind) => `tabulapix-${kind}-${new Date().toISOString().slice(0, 10)}.json`;
 // Téléchargement d'un texte (aucun envoi nulle part).
 function downloadFile(name, text, type) {

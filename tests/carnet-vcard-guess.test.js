@@ -27,23 +27,23 @@ const file = Buffer.from([
   await p.waitForSelector('#vcardDialog[open]', T);
   const g = await p.evaluate(() => ({ shown: !document.getElementById('vcGuess').hidden, title: document.getElementById('vcGuessT').textContent,
     lines: [...document.querySelectorAll('#vcGuessList li')].map((li) => ({ text: li.textContent, on: li.querySelector('input').checked })), all: document.getElementById('vcGuessAll').textContent }));
-  check('aperçu : « Lieux trouvés dans les notes ou la société : 4 »', g.shown && g.title === 'Lieux trouvés dans les notes ou la société : 4', JSON.stringify(g));
-  check('NOTE « basée à Lyon » → Lyon ; ORG « Studio Marseille » → Marseille ; TITLE « Photographe, Toulouse » → Toulouse ; « près d’Annecy » → Annecy, cochés',
+  check('aperçu : « Lieux trouvés dans les notes ou la société : 4 »', g.shown && g.title === 'Lieux trouvés dans les notes ou la société : 4', JSON.stringify(g));
+  check('NOTE « basée à Lyon » → Lyon ; ORG « Studio Marseille » → Marseille ; TITLE « Photographe, Toulouse » → Toulouse ; « près d’Annecy » → Annecy, cochés',
     JSON.stringify(g.lines) === JSON.stringify([{ text: 'Lina Bensaïd — Lyon (France)', on: true }, { text: 'Paul Durand — Marseille (France)', on: true }, { text: 'Ema Roux — Toulouse (France)', on: true }, { text: 'Léa Faure — Annecy (France)', on: true }]), JSON.stringify(g.lines));
-  check('adresse avec une ville (Bordeaux) : rien de proposé ; Orange, Mobile, « nice » en minuscule : rien ; noms de famille (Martin, Jackson) sans indice de lieu : rien', !g.lines.some((l) => /Anne Martin|Jo Petit|Max Blanc/.test(l.text)), JSON.stringify(g.lines));
+  check('adresse avec une ville (Bordeaux) : rien de proposé ; Orange, Mobile, « nice » en minuscule : rien ; noms de famille (Martin, Jackson) sans indice de lieu : rien', !g.lines.some((l) => /Anne Martin|Jo Petit|Max Blanc/.test(l.text)), JSON.stringify(g.lines));
 
   // « Tout décocher » : tout est décoché, le bouton devient « Tout cocher » ; puis on recoche tout et on décoche Toulouse.
   await p.click('#vcGuessAll');
   const off = await p.evaluate(() => ({ any: [...document.querySelectorAll('#vcGuessList input')].some((b) => b.checked), all: document.getElementById('vcGuessAll').textContent }));
-  check('« Tout décocher » : rien de coché, puis « Tout cocher »', g.all === 'Tout décocher' && !off.any && off.all === 'Tout cocher', JSON.stringify({ g: g.all, off }));
+  check('« Tout décocher » : rien de coché, puis « Tout cocher »', g.all === 'Tout décocher' && !off.any && off.all === 'Tout cocher', JSON.stringify({ g: g.all, off }));
   await p.click('#vcGuessAll');
   await p.locator('#vcGuessList li', { hasText: 'Toulouse' }).locator('input').uncheck();
   await p.click('#vcAdd');
   await p.waitForSelector('#vcardDialog', { state: 'hidden', ...T });
   const list = await p.evaluate(() => Carnet.list().map((x) => ({ n: x.lastName, city: x.city, cc: x.country, pt: typeof x.lat === 'number', places: (x.places || []).length })));
   const by = (n) => list.find((x) => x.n === n) || {};
-  check('Ajouter : Lyon et Marseille posés (avec leur point)', by('Bensaïd').city === 'Lyon' && by('Bensaïd').pt && by('Durand').city === 'Marseille' && by('Durand').cc === 'FR', JSON.stringify(list));
-  check('lieu décoché (Toulouse) : pas ajouté ; Bordeaux inchangé ; Jo sans ville', !by('Roux').city && by('Martin').city === 'Bordeaux' && !by('Petit').city && list.length === 7, JSON.stringify(list));
+  check('Ajouter : Lyon et Marseille posés (avec leur point)', by('Bensaïd').city === 'Lyon' && by('Bensaïd').pt && by('Durand').city === 'Marseille' && by('Durand').cc === 'FR', JSON.stringify(list));
+  check('lieu décoché (Toulouse) : pas ajouté ; Bordeaux inchangé ; Jo sans ville', !by('Roux').city && by('Martin').city === 'Bordeaux' && !by('Petit').city && list.length === 7, JSON.stringify(list));
 
   // EN
   await p.evaluate(() => chrome.storage.local.set({ lang: 'en' }));
@@ -52,7 +52,7 @@ const file = Buffer.from([
   await p.setInputFiles('#importFile', [{ name: 'en.vcf', mimeType: 'text/vcard', buffer: Buffer.from(card('N:Neu;Ny\nNOTE:Based in Lyon')) }]);
   await p.waitForSelector('#vcardDialog[open]', T);
   const en = await p.evaluate(() => [document.getElementById('vcGuessT').textContent, document.getElementById('vcGuessAll').textContent]);
-  check('EN : “Places found in the notes or company: 1”, “Untick all”', en[0] === 'Places found in the notes or company: 1' && en[1] === 'Untick all', JSON.stringify(en));
+  check('EN : “Places found in the notes or company: 1”, “Untick all”', en[0] === 'Places found in the notes or company: 1' && en[1] === 'Untick all', JSON.stringify(en));
 
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();

@@ -25,13 +25,13 @@ const T = { timeout: 15000 };
         return { page: de.scrollWidth <= de.clientWidth, mast: mast.scrollWidth <= mast.clientWidth && inside, oneLine: mast.getBoundingClientRect().height < 56, name: lock.textContent.trim() !== '' || !!lock.title, lbl: getComputedStyle(lock.querySelector('.btn-lbl')).display !== 'none' };
       });
       if (!r.page || !r.mast || !r.oneLine || !r.name) bad.push(w + ':' + JSON.stringify(r));
-      if (w === 360) check(`${lang} 360 px : « Verrouiller » en icône, avec son infobulle`, !r.lbl && !!(await p.getAttribute('#lockNow', 'title')));
-      if (w === 1200) check(`${lang} 1200 px : « Verrouiller » écrit en entier`, r.lbl);
+      if (w === 360) check(`${lang} 360 px : « Verrouiller » en icône, avec son infobulle`, !r.lbl && !!(await p.getAttribute('#lockNow', 'title')));
+      if (w === 1200) check(`${lang} 1200 px : « Verrouiller » écrit en entier`, r.lbl);
     }
-    check(`${lang} : aucun débordement de 300 à 1400 px (scrollWidth ≤ clientWidth), bandeau sur une ligne`, !bad.length, bad.slice(0, 6).join(' '));
+    check(`${lang} : aucun débordement de 300 à 1400 px (scrollWidth ≤ clientWidth), bandeau sur une ligne`, !bad.length, bad.slice(0, 6).join(' '));
   }
   const acc = await p.evaluate(() => { const b = document.getElementById('lockNow'); return b.title === 'Lock' && b.querySelector('svg').getAttribute('aria-hidden') === 'true'; });
-  check('EN : infobulle « Lock », icône cachée aux lecteurs d’écran', acc);
+  check('EN : infobulle « Lock », icône cachée aux lecteurs d’écran', acc);
   check('aucune erreur de page', errs.length === 0, errs.join(' | '));
   await ctx.close();
 })();

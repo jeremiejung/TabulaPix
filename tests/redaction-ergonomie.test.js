@@ -76,7 +76,7 @@ const PERSO = 'phrase du carnet personnel assez longue';
     await cp.waitForFunction(() => typeof Carnet !== 'undefined' && Carnet.isUnlocked(), null, { timeout: 15000 });
     await cp.waitForSelector('#where', { state: 'visible', timeout: 15000 });
     const carnet = await cp.evaluate(() => ({ where: edgeRatio('#where'), input: edgeRatio('#pfLast'), secondary: edgeRatio('#lockNow') }));
-    check(`mesures (${theme}) : carnet, champ de lieu, champ du formulaire et bouton secondaire à 3:1 au moins`, Object.values(carnet).every((r) => r >= 3), JSON.stringify(carnet));
+    check(`mesures (${theme}) : carnet, champ de lieu, champ du formulaire et bouton secondaire à 3:1 au moins`, Object.values(carnet).every((r) => r >= 3), JSON.stringify(carnet));
 
     // --- Page Rédaction : tableau du carnet de la rédaction ---
     await sw.evaluate(() => chrome.storage.local.set({ redactionEnabled: true }));
@@ -102,10 +102,10 @@ const PERSO = 'phrase du carnet personnel assez longue';
     await p.mouse.click(5, 5); // aucun champ en focus (bord au repos)
     const table = await p.evaluate(() => ({ cell: edgeRatio('#bookTable tr[data-rid] [data-f="email"]'), notes: edgeRatio('#bookTable tr[data-rid] [data-f="notes"]'),
       code: edgeRatio('#codeIn'), secondary: edgeRatio('#importBtn'), filter: edgeRatio('#bookFilter') }));
-    check(`mesures (${theme}) : cellules du tableau au repos, champs et boutons secondaires de la page Rédaction à 3:1 au moins`, Object.values(table).every((r) => r >= 3), JSON.stringify(table));
+    check(`mesures (${theme}) : cellules du tableau au repos, champs et boutons secondaires de la page Rédaction à 3:1 au moins`, Object.values(table).every((r) => r >= 3), JSON.stringify(table));
     const targets = await p.evaluate(() => ({ hit: boxOf('#bookTable tr[data-rid] .adm-hit'), all: boxOf('#bookTable thead .adm-hit'), sort: boxOf('#bookTable th button[data-sort="lastName"]'),
       cell: boxOf('#bookTable tr[data-rid] [data-f="firstName"]'), from: [...document.querySelectorAll('#bookTable td.adm-from')].every((td) => { const r = document.createRange(); r.selectNodeContents(td); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size === 1; }) }));
-    check(`mesures (${theme}) : cases du tableau (cible), en-têtes de tri et cellules d’au moins 24 px ; provenance sur une ligne`,
+    check(`mesures (${theme}) : cases du tableau (cible), en-têtes de tri et cellules d’au moins 24 px ; provenance sur une ligne`,
       targets.hit[0] >= 24 && targets.hit[1] >= 24 && targets.all[0] >= 24 && targets.all[1] >= 24 && targets.sort[1] >= 24 && targets.cell[1] >= 24 && targets.from, JSON.stringify(targets));
     await p.close();
 
@@ -120,20 +120,20 @@ const PERSO = 'phrase du carnet personnel assez longue';
     await pop.waitForSelector('#redactionOn');
     // Ordinateur d'admin (clé créée ci-dessus), pas relié : « Administrer la rédaction » seul, sans les étapes.
     await pop.waitForSelector('#redactionAdminOpen', { state: 'visible' });
-    check(`options (${theme}) : ordinateur d’admin pas relié, pas d’étapes « Code d’invitation » / « Fichier », « Administrer la rédaction » seul`,
+    check(`options (${theme}) : ordinateur d’admin pas relié, pas d’étapes « Code d’invitation » / « Fichier », « Administrer la rédaction » seul`,
       !(await visible(pop, '#redactionSteps')) && (await pop.textContent('#redactionAdminOpen')).trim() === 'Administrer la rédaction' && await visible(pop, '#redactionAdminOpen'));
     const popup = await pop.evaluate(() => ({ secondary: edgeRatio('#redactionAdminOpen'), search: edgeRatio('#q'), field: edgeRatio('.field select, .field input') }));
-    check(`mesures (${theme}) : Options, bouton secondaire, champ de recherche et champs à 3:1 au moins`, Object.values(popup).every((r) => r >= 3), JSON.stringify(popup));
+    check(`mesures (${theme}) : Options, bouton secondaire, champ de recherche et champs à 3:1 au moins`, Object.values(popup).every((r) => r >= 3), JSON.stringify(popup));
     if (dark) { console.log('erreurs', JSON.stringify(errs)); await ctx.close(); continue; }
 
     // Iconographe pas encore relié : les deux étapes ; une erreur reste.
     await sw.evaluate(() => chrome.storage.local.remove('redactionAdmin'));
     await pop.waitForSelector('#redactionSteps:not([hidden])');
-    check('options : la case ne dit pas « Enregistré »', !(await pop.$('#redactionSaved')) && !(await pop.textContent('.redaction-on')).includes('Enregistré'));
+    check('options : la case ne dit pas « Enregistré »', !(await pop.$('#redactionSaved')) && !(await pop.textContent('.redaction-on')).includes('Enregistré'));
     await pop.fill('#redactionCode', 'TabulaPix-redaction:1:abime');
     const bad = await pop.textContent('#redactionCodeState');
     await pop.waitForTimeout(16000);
-    check('erreur qui reste : « Code incomplet… » toujours là après 16 s, puis effacée par la saisie suivante', bad === 'Code incomplet. Recopiez-le en entier depuis le message.'
+    check('erreur qui reste : « Code incomplet… » toujours là après 16 s, puis effacée par la saisie suivante', bad === 'Code incomplet. Recopiez-le en entier depuis le message.'
       && (await pop.textContent('#redactionCodeState')) === bad && await visible(pop, '#redactionCodeState'), bad);
     // Code reconnu, puis fichier signé par une autre clé : refusé, le « ✓ nom » redevient neutre.
     const forged = await pop.evaluate(async () => {
@@ -144,29 +144,31 @@ const PERSO = 'phrase du carnet personnel assez longue';
       return { invite, file };
     });
     await pop.fill('#redactionCode', forged.invite);
-    check('code reconnu : « ✓ Service photo — Exemple »', (await pop.textContent('#redactionCodeState')) === '✓ Service photo — Exemple'
+    check('code reconnu : « ✓ Service photo — Exemple »', (await pop.textContent('#redactionCodeState')) === '✓ Service photo — Exemple'
       && await pop.evaluate(() => document.getElementById('redactionCodeState').classList.contains('ok')));
     await pop.evaluate((t) => { globalThis.__fileText = t; }, forged.file);
     await pop.click('#redactionPick');
     await pop.waitForFunction(() => document.getElementById('redactionMsg').textContent !== '');
     const after = await pop.evaluate(() => ({ msg: document.getElementById('redactionMsg').textContent, state: document.getElementById('redactionCodeState').textContent,
       cls: document.getElementById('redactionCodeState').className }));
-    check('fichier refusé avec ce code : message d’erreur, le code redevient neutre (sans ✓ ni vert)', after.msg === "Ce code ne correspond pas à ce fichier. Rien n'a été enregistré."
-      && after.state === 'Code de « Service photo — Exemple »' && after.cls === 'status', JSON.stringify(after));
+    check('fichier refusé avec ce code : message d’erreur, le code redevient neutre (sans ✓ ni vert)', after.msg === "Ce code ne correspond pas à ce fichier. Rien n'a changé."
+      && after.state === 'Code de « Service photo — Exemple »' && after.cls === 'status', JSON.stringify(after));
     await pop.waitForTimeout(16000);
-    check('erreur qui reste : le refus du fichier toujours là après 16 s', (await pop.textContent('#redactionMsg')) === after.msg);
+    check('erreur qui reste : le refus du fichier toujours là après 16 s', (await pop.textContent('#redactionMsg')) === after.msg);
     await pop.click('#redactionStepsCancel');
-    check('prochaine action (Annuler) : l’erreur s’efface', (await pop.textContent('#redactionMsg')) === '');
+    check('prochaine action (Annuler) : l’erreur s’efface', (await pop.textContent('#redactionMsg')) === '');
 
-    // Iconographe relié : pas de « Je publie… » ; bandeau « Voir les changements » · « Plus tard » de 24 px.
+    // Iconographe relié : « Je partage… » devient le lien discret « Devenir admin… » (sans délier) ; bandeau « Voir les
+    // changements » · « Plus tard » de 24 px.
     await sw.evaluate(() => chrome.storage.local.set({ redactionEnabled: true, redactionTrust: { newsroomId: 'nr-exemple', name: 'Service photo — Exemple', keys: [], revoked: [],
       lastVersion: 1, appliedAt: 1, lastCheck: Date.now(), lastSeenVersion: 2, publishedAt: '2026-12-28T10:00:00Z', mode: 'linked' } }));
-    await pop.waitForFunction(() => document.querySelector('.redaction-admin').hidden);
-    check('options : ordinateur relié (iconographe), « Je publie la configuration de ma rédaction… » masqué', !(await visible(pop, '#redactionAdminOpen')) && await visible(pop, '#redactionUnlink'));
+    await pop.waitForFunction(() => document.getElementById('redactionAdminOpen').textContent.trim() === 'Devenir admin…');
+    check('options : ordinateur relié (iconographe), lien discret « Devenir admin… », « Délier » à côté', await visible(pop, '#redactionAdminOpen')
+      && await pop.evaluate(() => document.getElementById('redactionAdminOpen').classList.contains('link')) && await visible(pop, '#redactionUnlink'));
     await pop.reload();
     await pop.waitForSelector('#redactionBanner:not([hidden])', { timeout: 10000 });
     const banner = await pop.evaluate(() => ({ see: boxOf('#redactionBannerSee'), later: boxOf('#redactionBannerLater'), text: document.getElementById('redactionBannerSee').textContent }));
-    check('bandeau : « Voir les changements » et « Plus tard » d’au moins 24 px de haut', banner.text === 'Voir les changements' && banner.see[1] >= 24 && banner.later[1] >= 24, JSON.stringify(banner));
+    check('bandeau : « Voir les changements » et « Plus tard » d’au moins 24 px de haut', banner.text === 'Voir les changements' && banner.see[1] >= 24 && banner.later[1] >= 24, JSON.stringify(banner));
     console.log('erreurs', JSON.stringify(errs));
     await ctx.close();
   }

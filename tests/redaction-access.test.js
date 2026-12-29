@@ -1,12 +1,13 @@
 // Poste d'admin : avertissement de perte avant d'effacer ou de remplacer le carnet personnel (Options, page du carnet,
-// configuration d'usine, import), « Sauvegarder la clé d'abord » vers redaction.html#cle, bouton « Administrer la
-// rédaction » des Options et entrée au clic droit sur l'icône.
+// configuration d'usine, import), « Sauvegarder mes droits d'admin d'abord » vers redaction.html#equipe, bouton
+// « Administrer la rédaction » des Options, « Devenir admin… » sur un ordinateur relié, et entrée au clic droit sur
+// l'icône dès que la configuration de la rédaction est activée.
 const { launch, check } = require('./helpers');
 const [EXT] = process.argv.slice(2);
 
 const ENV = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAAAAAAAAAAAAAAAAAAAAA==' }, cipher: { name: 'AES-GCM', iv: 'AAAAAAAAAAAAAAAA' }, data: 'AAAAAAAAAAAAAAAAAAAAAA==' };
 const ADMIN = { newsroom: { id: 'nr-exemple', name: 'Exemple' }, keys: [], myPub: 'x', lastPublished: 1, lastPublishedAt: 1, bookChanges: { added: 2, changed: 1, removed: 0 } };
-const KEY = 'Votre clé de rédaction sera aussi effacée : sans sauvegarde, vous ne pourrez plus partager la configuration.';
+const KEY = 'Vos droits d\'admin seront aussi effacés : sans sauvegarde, vous ne pourrez plus partager la configuration.';
 const THREE = KEY + ' 3 fiches de la rédaction pas encore partagées seront perdues.';
 
 (async () => {
@@ -33,7 +34,7 @@ const THREE = KEY + ' 3 fiches de la rédaction pas encore partagées seront per
         described: Boolean(el && el.id && by.includes(el.id)) };
     }, [box, dlg]);
   };
-  const warned = (l, text) => l.seen && l.text === text && l.button === "Sauvegarder la clé d'abord" && l.described;
+  const warned = (l, text) => l.seen && l.text === text && l.button === "Sauvegarder mes droits d'admin d'abord" && l.described;
 
   // --- Les quatre confirmations, sans puis avec redactionAdmin ---
   const pop = await open('popup.html');
@@ -59,67 +60,78 @@ const THREE = KEY + ' 3 fiches de la rédaction pas encore partagées seront per
   await car.waitForSelector('#lockErase:not([hidden])');
   const carnetErase = async () => { await car.click('#lockErase'); const l = await loss(car, '#eraseDialog'); await car.click('#eraseCancel'); return l; };
 
-  check('sans rédaction : Options, pas d’avertissement', !(await erase()).seen);
-  check('sans rédaction : configuration d’usine, pas d’avertissement', !(await factory()).seen);
+  check('sans rédaction : Options, pas d’avertissement', !(await erase()).seen);
+  check('sans rédaction : configuration d’usine, pas d’avertissement', !(await factory()).seen);
   const i0 = await importStep();
-  check('sans rédaction : import qui remplace, pas d’avertissement', i0.step && !i0.seen, JSON.stringify(i0));
-  check('sans rédaction : page du carnet, pas d’avertissement', !(await carnetErase()).seen);
-  check('sans rédaction : « Je publie… », en lien', (await pop.textContent('#redactionAdminOpen')).trim() === 'Je partage la configuration de ma rédaction…'
+  check('sans rédaction : import qui remplace, pas d’avertissement', i0.step && !i0.seen, JSON.stringify(i0));
+  check('sans rédaction : page du carnet, pas d’avertissement', !(await carnetErase()).seen);
+  check('sans rédaction : « Je publie… », en lien', (await pop.textContent('#redactionAdminOpen')).trim() === 'Je partage la configuration de ma rédaction…'
     && await pop.evaluate(() => document.getElementById('redactionAdminOpen').classList.contains('link')));
-  check('sans rédaction : au menu, le carnet seul', await until(() => menu('open-carnet'), true) && !(await menu('open-redaction-admin')));
+  check('sans rédaction, option cochée : au menu, le carnet et « Administrer la rédaction »', await until(() => menu('open-carnet'), true) && await until(() => menu('open-redaction-admin'), true));
+
+  // --- Ordinateur relié (iconographe), sans clé : « Devenir admin… », discret, sans délier ---
+  await sw.evaluate(() => chrome.storage.local.set({ redactionTrust: { newsroomId: 'nr-exemple', name: 'Exemple', keys: [], revoked: [], lastVersion: 1, lastSeenVersion: 1, publishedAt: Date.parse('2026-12-28T10:00:00Z'), mode: 'linked' } }));
+  await pop.waitForFunction(() => document.getElementById('redactionAdminOpen').textContent.trim() === 'Devenir admin…', null, { timeout: 5000 }).catch(() => {});
+  const become = await pop.evaluate(() => { const b = document.getElementById('redactionAdminOpen'); return { text: b.textContent.trim(), link: b.classList.contains('link'), shown: b.checkVisibility(), unlink: document.getElementById('redactionUnlink').checkVisibility() }; });
+  check('relié, sans clé : lien discret « Devenir admin… » visible, « Délier » reste à côté', become.text === 'Devenir admin…' && become.link && become.shown && become.unlink, JSON.stringify(become));
+  const [tabB] = await Promise.all([ctx.waitForEvent('page'), pop.click('#redactionAdminOpen')]);
+  check('« Devenir admin… » : ouvre la page Rédaction, sans délier', tabB.url().includes('/redaction.html') && Boolean(await sw.evaluate(() => chrome.storage.local.get('redactionTrust').then((d) => d.redactionTrust))), tabB.url());
+  await tabB.close();
+  check('relié, sans clé : « Administrer la rédaction » au menu de l’icône', await menu('open-redaction-admin'));
+  await sw.evaluate(() => chrome.storage.local.remove('redactionTrust'));
 
   await setAdmin(ADMIN);
   await pop.waitForTimeout(300);
   for (const [label, fn] of [['Options', erase], ['configuration d’usine', factory], ['import qui remplace', importStep], ['page du carnet', carnetErase]]) {
     const l = await fn();
-    check(`avec rédaction : ${label}, la ligne (3 fiches) et le bouton`, warned(l, THREE), JSON.stringify(l));
+    check(`avec rédaction : ${label}, la ligne (3 fiches) et le bouton`, warned(l, THREE), JSON.stringify(l));
   }
   await setAdmin({ ...ADMIN, bookChanges: { added: 0, changed: 0, removed: 0 } });
   const none = await erase();
-  check('sans changement en attente : la première phrase seule', warned(none, KEY), JSON.stringify(none));
+  check('sans changement en attente : la première phrase seule', warned(none, KEY), JSON.stringify(none));
   await setAdmin({ ...ADMIN, bookChanges: { added: 1, changed: 0, removed: 0 } });
   const one = await erase();
-  check('une seule fiche : au singulier', one.text === KEY + ' Une fiche de la rédaction pas encore partagée sera perdue.', one.text);
+  check('une seule fiche : au singulier', one.text === KEY + ' Une fiche de la rédaction pas encore partagée sera perdue.', one.text);
   // Clé sauvegardée : l'avertissement le dit, avec la date (redactionAdmin.backupAt).
   await setAdmin({ ...ADMIN, bookChanges: { added: 0, changed: 0, removed: 0 }, backupAt: Date.parse('2026-12-20T10:00:00Z') });
   const saved = await erase();
-  check('clé sauvegardée : « Elle a été sauvegardée le 20 décembre. »', saved.text === 'Votre clé de rédaction sera aussi effacée. Elle a été sauvegardée le 20 décembre.', saved.text);
+  check('droits d’admin sauvegardés : « Ils ont été sauvegardés le 20 déc. » (la forme de date commune)', saved.text === `Vos droits d'admin seront aussi effacés. Ils ont été sauvegardés le 20 déc.${(new Date().getFullYear() === 2026 ? '' : ' 2026')}.`, saved.text);
 
-  // --- « Sauvegarder la clé d'abord » : redaction.html#cle, l'onglet déjà ouvert repris ---
+  // --- « Sauvegarder mes droits d'admin d'abord » : redaction.html#equipe, l'onglet déjà ouvert repris ---
   const pages = () => ctx.pages().filter((x) => x.url().includes('/redaction.html'));
   await pop.click('#carnetErase'); await loss(pop, '#carnetEraseConfirm');
   const [tab] = await Promise.all([ctx.waitForEvent('page'), pop.click('#carnetEraseConfirm .redaction-loss button')]);
   await tab.waitForLoadState();
-  check('sauvegarder d’abord : ouvre redaction.html#cle, rien d’effacé', tab.url().endsWith('/redaction.html#cle')
+  check('sauvegarder d’abord : ouvre redaction.html#equipe, rien d’effacé', tab.url().endsWith('/redaction.html#equipe')
     && await sw.evaluate(async () => 'carnet' in await chrome.storage.local.get(null)), tab.url());
-  await tab.evaluate(() => { history.replaceState(null, '', '#publication'); window.__meme = true; });
+  await tab.evaluate(() => { history.replaceState(null, '', '#partage'); window.__meme = true; });
   await pop.click('#carnetEraseConfirm .redaction-loss button'); await pop.waitForTimeout(500);
-  check('sauvegarder d’abord : onglet repris sur #cle, sans rechargement', pages().length === 1 && tab.url().endsWith('#cle')
+  check('sauvegarder d’abord : onglet repris sur #equipe, sans rechargement', pages().length === 1 && tab.url().endsWith('#equipe')
     && await tab.evaluate(() => window.__meme === true), pages().map((x) => x.url()).join(' '));
 
   // --- Options : « Administrer la rédaction » ---
-  check('avec rédaction : bouton secondaire « Administrer la rédaction »', (await pop.textContent('#redactionAdminOpen')).trim() === 'Administrer la rédaction'
+  check('avec rédaction : bouton secondaire « Administrer la rédaction »', (await pop.textContent('#redactionAdminOpen')).trim() === 'Administrer la rédaction'
     && await pop.evaluate(() => document.getElementById('redactionAdminOpen').className === 'secondary'), await pop.textContent('#redactionAdminOpen'));
   await pop.click('#redactionAdminOpen'); await pop.waitForTimeout(500);
-  check('« Administrer la rédaction » : l’onglet Rédaction déjà ouvert est repris', pages().length === 1, String(pages().length));
+  check('« Administrer la rédaction » : l’onglet Rédaction déjà ouvert est repris', pages().length === 1, String(pages().length));
   await tab.close();
   const [tab2] = await Promise.all([ctx.waitForEvent('page'), pop.click('#redactionAdminOpen')]);
-  check('« Administrer la rédaction » : ouvre redaction.html', tab2.url().includes('/redaction.html'), tab2.url());
+  check('« Administrer la rédaction » : ouvre redaction.html', tab2.url().includes('/redaction.html'), tab2.url());
   await tab2.close();
 
   // --- Menu du clic droit sur l'icône ---
-  check('menu : les deux entrées', await until(() => menu('open-redaction-admin'), true) && await menu('open-carnet'));
+  check('menu : les deux entrées', await until(() => menu('open-redaction-admin'), true) && await menu('open-carnet'));
   const [tab3] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }), sw.evaluate(() => chrome.contextMenus.onClicked.dispatch({ menuItemId: 'open-redaction-admin' }, {}))]);
-  check('menu : « Administrer la rédaction » ouvre la page', tab3.url().includes('/redaction.html'), tab3.url());
+  check('menu : « Administrer la rédaction » ouvre la page', tab3.url().includes('/redaction.html'), tab3.url());
   await tab3.close();
   await sw.evaluate(() => chrome.storage.local.set({ carnetEnabled: false }));
-  check('menu : carnet désactivé, l’administration reste', await until(() => menu('open-carnet'), false) && await menu('open-redaction-admin'));
+  check('menu : carnet désactivé, l’administration reste', await until(() => menu('open-carnet'), false) && await menu('open-redaction-admin'));
   await sw.evaluate(() => chrome.storage.local.set({ redactionEnabled: false }));
-  check('menu : option décochée, plus d’entrée', await until(() => menu('open-redaction-admin'), false));
+  check('menu : option décochée, plus d’entrée', await until(() => menu('open-redaction-admin'), false));
   await sw.evaluate(() => chrome.storage.local.set({ redactionEnabled: true }));
-  check('menu : option recochée, l’entrée revient', await until(() => menu('open-redaction-admin'), true));
+  check('menu : option recochée, l’entrée revient', await until(() => menu('open-redaction-admin'), true));
   await setAdmin(null);
-  check('menu : plus de rédaction, plus d’entrée', await until(() => menu('open-redaction-admin'), false));
+  check('menu : plus de rédaction, option cochée : l’entrée reste (devenir admin, ou partager)', await until(() => menu('open-redaction-admin'), true));
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
 })();

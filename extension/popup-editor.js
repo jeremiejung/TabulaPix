@@ -71,7 +71,7 @@ function renderChecks() {
     li.classList.toggle("done", done);
     li.querySelector(".mark").replaceChildren(icon(done ? "check" : "dot")); // icônes dessinées, pas de ✓ / ○
     li.lastChild.textContent = " " + label;
-    li.setAttribute("aria-label", `${label} : ${t(done ? "ed.chk.done" : "ed.chk.todo")}`); // l'état sans la seule icône
+    li.setAttribute("aria-label", `${label}${punct(":")}${t(done ? "ed.chk.done" : "ed.chk.todo")}`); // l'état sans la seule icône
   };
   set(ed.chkField, Boolean(fill && fill.input), t("ed.chk.field"));
   set(ed.chkButton, Boolean(fill && fill.input), fill && fill.input && !fill.submit ? t("ed.chk.enter") : t("ed.chk.button"));

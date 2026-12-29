@@ -92,7 +92,7 @@ textarea { resize: vertical; }
 body.locked #bookView { visibility: hidden; }
 .lock { position: absolute; inset: 0; z-index: 1100; overflow: auto; background: var(--paper); padding: 40px 16px; }
 .lock-box { max-width: 420px; margin: 0 auto; padding: 22px 24px 20px; border: 1px solid var(--hair); --pix-edge-c: var(--hair); } /* marches du coin dans la couleur du bord, dans les deux thèmes */
-.lock-box h2 { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
+.lock-box h2 { font-size: 21px; font-weight: 800; letter-spacing: -.015em; } /* comme les boîtes de la page Rédaction (.adm-box h2) */
 #lockHelp, #offView .help { padding-bottom: 12px; border-bottom: 1px solid var(--hair); }
 .lock-erase { margin: 18px 0 0; font-size: 12px; } /* phrase oubliée : discret, sous le bouton */
 #lockGo { margin-top: 14px; width: 100%; min-height: 38px; }
@@ -411,5 +411,5 @@ dialog::backdrop { background: rgb(20 20 20 / .35); }
 /* Mot à taper avant d'effacer le carnet (« EFFACER ») */
 .erase-word { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 0; }
 .erase-word input { width: 100%; box-sizing: border-box; letter-spacing: .04em; }
-.redaction-loss { margin: 10px 0 0; } /* avertissement de perte de la clé de rédaction, et « Sauvegarder la clé d\'abord » */
+.redaction-loss { margin: 10px 0 0; } /* avertissement de perte de la clé de rédaction, et « Sauvegarder mes droits d\'admin d\'abord » */
 .redaction-loss p { margin: 0 0 6px; }

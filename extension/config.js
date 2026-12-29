@@ -560,7 +560,7 @@ const OPTIONS = [
     id: "siriusInArticle",
     type: "check",
     label: "Chercher dans l'article Sirius affiché",
-    help: "Dans son panneau d'images ; sinon dans un onglet à part.",
+    help: "Dans son panneau d'images\u00a0; sinon dans un onglet à part.",
     default: "on",
     pattern: "^(on|off)$"
   }

@@ -31,7 +31,7 @@ const T = { timeout: 15000 };
     const r = await Carnet.applyRedaction({ newsroomId: 'nr-test', version: 1, envelope }, key);
     return { ok: r.ok, list: Carnet.list().map((x) => x.lastName + (x.redaction ? ' (rédaction)' : '')).sort() };
   }, PASS);
-  check('préparation : une fiche personnelle et une fiche de la rédaction, carnet marqué redaction, aucune clé de session (fermeture de l’onglet)',
+  check('préparation : une fiche personnelle et une fiche de la rédaction, carnet marqué redaction, aucune clé de session (fermeture de l’onglet)',
     applied.ok && JSON.stringify(applied.list) === JSON.stringify(['Vasseur (rédaction)', 'Zylberstein']) && (await all()).carnet.redaction === true && (await sessionKey()) === undefined,
     JSON.stringify(applied));
 
@@ -45,22 +45,22 @@ const T = { timeout: 15000 };
   await p.waitForSelector('#exportBox:not([hidden])', T);
   await p.click('#exportOk');
   await p.waitForSelector('#exportDialog[open]', T);
-  check('garder la phrase, sans clé de session, fiches de la rédaction : la phrase actuelle du carnet est demandée (focus dedans)', await p.isChecked('#exMode-keep')
+  check('garder la phrase, sans clé de session, fiches de la rédaction : la phrase actuelle du carnet est demandée (focus dedans)', await p.isChecked('#exMode-keep')
     && await p.isVisible('#exCurrent') && !(await p.isVisible('#exPass')) && await p.evaluate(() => document.activeElement.id === 'exCurrent'));
   await p.click('#exGo');
-  check('phrase actuelle vide : dit, la fenêtre reste ouverte', /Saisissez la phrase secrète actuelle du carnet/.test(await p.textContent('#exMsg')) && await p.evaluate(() => document.getElementById('exportDialog').open));
+  check('phrase actuelle vide : dit, la fenêtre reste ouverte', /Saisissez la phrase secrète actuelle du carnet/.test(await p.textContent('#exMsg')) && await p.evaluate(() => document.getElementById('exportDialog').open));
   await p.fill('#exCurrent', 'pas la bonne phrase du tout');
   await p.click('#exGo');
   await p.waitForFunction(() => document.getElementById('exMsg').textContent !== '' && !/Saisissez/.test(document.getElementById('exMsg').textContent), null, T);
-  check('phrase fausse : « Phrase secrète incorrecte », jamais « carnet verrouillé » ; rien n’est téléchargé', /incorrecte/i.test(await p.textContent('#exMsg'))
+  check('phrase fausse : « Phrase secrète incorrecte », jamais « carnet verrouillé » ; rien n’est téléchargé', /incorrecte/i.test(await p.textContent('#exMsg'))
     && !/verrouill|Ouvrez d'abord/i.test(await p.textContent('#exMsg')) && await p.evaluate(() => document.getElementById('exportDialog').open), await p.textContent('#exMsg'));
   await p.fill('#exCurrent', PASS);
   const [dl] = await Promise.all([p.waitForEvent('download', T), p.click('#exGo')]);
   const file = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
   const o1 = await opens(file.carnet.envelope);
-  check('export : le carnet du fichier s’ouvre avec la phrase du carnet, sans la fiche de la rédaction ni métadonnées', JSON.stringify(o1.people) === '["Zylberstein"]' && o1.meta === false
+  check('export : le carnet du fichier s’ouvre avec la phrase du carnet, sans la fiche de la rédaction ni métadonnées', JSON.stringify(o1.people) === '["Zylberstein"]' && o1.meta === false
     && !JSON.stringify(file).includes(PASS) && !JSON.stringify(file).includes('Vasseur'), JSON.stringify(o1));
-  check('export : « Configuration exportée », le carnet enregistré inchangé (toujours avec la fiche de la rédaction)', /Configuration exportée/.test(await p.textContent('#backupMsg'))
+  check('export : « Configuration exportée », le carnet enregistré inchangé (toujours avec la fiche de la rédaction)', /Configuration exportée/.test(await p.textContent('#backupMsg'))
     && (await all()).carnet.redaction === true && (await sessionKey()) === undefined, await p.textContent('#backupMsg'));
 
   // --- « Exporter d'abord » (configuration d'usine) : la même fenêtre, puis le message sous la configuration d'usine ---
@@ -68,13 +68,13 @@ const T = { timeout: 15000 };
   await p.waitForSelector('#factoryExport:visible', T);
   await p.click('#factoryExport');
   await p.waitForSelector('#exportDialog[open]', T);
-  check('« Exporter d’abord » : la phrase actuelle du carnet est demandée (pas de « carnet verrouillé » sans fichier)', await p.isVisible('#exCurrent') && await p.isChecked('#exMode-keep'));
+  check('« Exporter d’abord » : la phrase actuelle du carnet est demandée (pas de « carnet verrouillé » sans fichier)', await p.isVisible('#exCurrent') && await p.isChecked('#exMode-keep'));
   await p.fill('#exCurrent', PASS);
   const [dl2] = await Promise.all([p.waitForEvent('download', T), p.click('#exGo')]);
   const file2 = JSON.parse(fs.readFileSync(await dl2.path(), 'utf8'));
   const o2 = await opens(file2.carnet.envelope);
   await p.waitForFunction(() => /Configuration exportée/.test(document.getElementById('factoryMsg').textContent), null, T);
-  check('« Exporter d’abord » : tout le fichier (agences comprises), carnet sans la fiche de la rédaction, message sous la configuration d’usine',
+  check('« Exporter d’abord » : tout le fichier (agences comprises), carnet sans la fiche de la rédaction, message sous la configuration d’usine',
     JSON.stringify(o2.people) === '["Zylberstein"]' && Array.isArray(file2.agencies) && file2.agencies.length > 0 && file2.contains.includes('carnet'), JSON.stringify(o2));
 
   console.log('erreurs', JSON.stringify(errs));

@@ -28,14 +28,14 @@ const code = src.slice(start, src.indexOf('\n}\n', start) + 2);
     }
   });
   await p.waitForTimeout(200);
-  check('clics simulés par la page : rien de choisi', (await p.evaluate(() => window.sent.length)) === 0, JSON.stringify(await p.evaluate(() => window.sent)));
+  check('clics simulés par la page : rien de choisi', (await p.evaluate(() => window.sent.length)) === 0, JSON.stringify(await p.evaluate(() => window.sent)));
   // Un clic simulé n'est pas bloqué non plus : la page garde son comportement.
   const passed = await p.evaluate(() => { let seen = false; const el = document.getElementById('comment'); el.addEventListener('click', () => { seen = true; }, { once: true }); el.click(); return seen; });
-  check('clic simulé : laissé à la page', passed);
+  check('clic simulé : laissé à la page', passed);
   // Vrais clics de l'utilisateur : le champ, puis le bouton.
   await p.click('#q'); await p.waitForTimeout(100);
   await p.click('#go'); await p.waitForTimeout(300);
   const sent = await p.evaluate(() => window.sent);
-  check('vrais clics : champ et bouton choisis', sent.length === 1 && sent[0].type === 'picked' && /q/.test(sent[0].input) && /go|submit/.test(sent[0].submit), JSON.stringify(sent));
+  check('vrais clics : champ et bouton choisis', sent.length === 1 && sent[0].type === 'picked' && /q/.test(sent[0].input) && /go|submit/.test(sent[0].submit), JSON.stringify(sent));
   await b.close();
 })();

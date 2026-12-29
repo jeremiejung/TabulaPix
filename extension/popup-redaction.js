@@ -60,22 +60,21 @@ function redactionWhen(ts) {
   if (min < 1) return t("opt.redaction.when.now");
   if (min < 60) return t("opt.redaction.when.min", { n: min });
   if (min < 24 * 60) return t("opt.redaction.when.hours", { n: Math.floor(min / 60) });
-  return t("opt.redaction.when.date", { date: redactionDate(ts) });
+  return t("opt.redaction.when.date", { date: formatDay(ts) });
 }
-const redactionDate = (v) => formatDay(v);
 
 const redactionUsesPicker = (trust) => (trust ? trust.mode === "linked" : RedactionFile.supported());
 
 async function renderRedaction() {
   const d = await chrome.storage.local.get([REDACTION_ON_KEY, REDACTION_TRUST_KEY, REDACTION_ADMIN_KEY]);
   const on = d[REDACTION_ON_KEY] === true || redactionTempOn, trust = d[REDACTION_TRUST_KEY] || null;
-  // Une clé créée ici : « Administrer la rédaction », en bouton ; avant, le lien du premier départ, sauf sur un
-  // ordinateur déjà relié (iconographe : le menu de l'icône garde l'entrée).
+  // La page Rédaction, par le même bouton : une clé créée ici, « Administrer la rédaction » (bouton) ; un ordinateur
+  // relié sans clé, le lien discret « Devenir admin… » (sans délier) ; sinon le lien du premier départ. Le menu de
+  // l'icône a aussi « Administrer la rédaction » dès que la case est cochée (background.js).
   const admin = document.getElementById("redactionAdminOpen");
-  admin.dataset.i18n = d[REDACTION_ADMIN_KEY] ? "opt.redaction.manage" : "opt.redaction.admin";
+  admin.dataset.i18n = d[REDACTION_ADMIN_KEY] ? "opt.redaction.manage" : trust ? "opt.redaction.becomeAdmin" : "opt.redaction.admin";
   admin.textContent = t(admin.dataset.i18n);
   admin.className = d[REDACTION_ADMIN_KEY] ? "secondary" : "link inline";
-  admin.closest(".redaction-admin").hidden = !d[REDACTION_ADMIN_KEY] && Boolean(trust);
   redactionOn.checked = on;
   document.getElementById("redactionOnHelp").hidden = on; // à quoi elle sert : tant qu'elle n'est pas cochée
   redactionBox.hidden = !on;
@@ -102,7 +101,7 @@ async function renderRedaction() {
     const head = document.createElement("strong");
     head.className = "redaction-linked";
     head.textContent = t("opt.redaction.linked", { name: trust.name });
-    const bits = [t("opt.redaction.state.version", { n: trust.lastSeenVersion, date: redactionDate(trust.publishedAt) })];
+    const bits = [t("opt.redaction.state.version", { n: trust.lastSeenVersion, date: formatDay(trust.publishedAt) })];
     if (trust.lastCheck) bits.push(t("opt.redaction.state.checked", { when: redactionWhen(trust.lastCheck) }));
     const meta = document.createElement("span");
     meta.className = "redaction-meta";
@@ -374,7 +373,7 @@ document.getElementById("redactionUnlink").addEventListener("click", () => redac
   redactionCode.focus();
 }));
 
-// « Je publie la configuration de ma rédaction… » ou « Administrer la rédaction » : la page Rédaction (redaction.html), son onglet s'il est ouvert.
+// « Je partage la configuration de ma rédaction… », « Devenir admin… » ou « Administrer la rédaction » : la page Rédaction (redaction.html), son onglet s'il est ouvert.
 document.getElementById("redactionAdminOpen").addEventListener("click", async () => {
   try { await openExtensionTab("redaction.html"); } catch (e) { console.error("Page Rédaction :", e); redactionSay(t("opt.redaction.error.open"), "err"); }
 });
@@ -658,9 +657,8 @@ async function redactionShowBanner() {
   const trust = d[REDACTION_TRUST_KEY];
   const show = d[REDACTION_ON_KEY] === true && Boolean(trust) && trust.mode === "linked" && !redactionBannerDismissed
     && !redactionApplying && (Number(trust.lastSeenVersion) > (Number(trust.lastVersion) || 0) || trust.carnetLost === true);
-  redactionBannerShow(show ? t("redaction.banner", { n: trust.lastSeenVersion, date: redactionLongDate(trust.publishedAt) }) : "");
+  redactionBannerShow(show ? t("redaction.banner", { n: trust.lastSeenVersion, date: formatDay(trust.publishedAt) }) : "");
 }
-const redactionLongDate = (v) => formatDay(v, { long: true });
 
 async function redactionAtOpen() {
   await langReady;

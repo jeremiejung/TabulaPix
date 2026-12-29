@@ -18,15 +18,15 @@ const page = (prefix) => `<!doctype html><body>
   const sel = async (prefix, q) => { await p.setContent(page(prefix)); return p.evaluate(([code, q]) => { eval(code + '; window.__s = selectorFor;'); return window.__s(document.querySelector(q)); }, [code, q]); };
   const find = async (prefix, s) => { await p.setContent(page(prefix)); return p.evaluate((s) => { const e = document.querySelector(s); return e ? e.outerHTML.slice(0, 40) : null; }, s); };
   const gp = await sel('a4', 'input[id$=MainAutoComp]');
-  check('Greenpeace : fin stable de l’identifiant', /\[(id|name)\$=":MainAutoComp"\]/.test(gp), gp);
+  check('Greenpeace : fin stable de l’identifiant', /\[(id|name)\$=":MainAutoComp"\]/.test(gp), gp);
   check('…retrouvé quand le début change (a9)', (await find('a9', gp)) !== null, gp);
   const btn = await sel('a4', 'a[aria-label]');
-  check('bouton : libellé, pas l’identifiant généré', btn.includes('aria-label') && !btn.includes('a4'), btn);
+  check('bouton : libellé, pas l’identifiant généré', btn.includes('aria-label') && !btn.includes('a4'), btn);
   check('champ nommé q dans un formulaire de recherche', /name="q"/.test(await sel('a4', '[name=q]')), await sel('a4', '[name=q]'));
   const mui = await sel('a4', '#mui-3');
   check('compteur et classe générée ignorés (mui-3, jss313)', !/mui-3|jss313/.test(mui), mui);
   const pre = await sel('a4', '#searchInput_8f3a2c19d7');
-  check('fin générée : début gardé', pre.includes('[id^="searchInput_"]'), pre);
+  check('fin générée : début gardé', pre.includes('[id^="searchInput_"]'), pre);
   const nm = await sel('a4', '[name=search_1]');
   check('name de paramètre avec chiffre gardé (search_1)', nm.includes('name="search_1"'), nm);
   await b.close();

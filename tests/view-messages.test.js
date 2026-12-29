@@ -12,17 +12,17 @@ const [EXT] = process.argv.slice(2);
   check('message affiché sous le bouton', (await p.evaluate(() => msg.textContent)).length > 0);
   await p.click('#settings'); await p.waitForSelector('#settingsView:not([hidden])');
   // Dans les options : un message temporaire, puis retour à la recherche et retour aux options.
-  await p.evaluate(() => flash('Configuration exportée : essai.json', backupMsg, 'ok'));
+  await p.evaluate(() => flash('Configuration exportée : essai.json', backupMsg, 'ok'));
   await p.click('#back'); await p.waitForSelector('#form:not([hidden])');
-  check('retour à la recherche : le message de la recherche ne revient pas', (await p.evaluate(() => msg.textContent)) === '');
+  check('retour à la recherche : le message de la recherche ne revient pas', (await p.evaluate(() => msg.textContent)) === '');
   await p.click('#settings'); await p.waitForSelector('#settingsView:not([hidden])');
-  check('retour aux options : le message des options ne revient pas', (await p.evaluate(() => backupMsg.textContent)) === '');
+  check('retour aux options : le message des options ne revient pas', (await p.evaluate(() => backupMsg.textContent)) === '');
   // Une erreur liée à un champ reste, elle (jusqu'à la correction).
   const fieldErr = await p.evaluate(() => { const el = document.querySelector('.field-err'); return el ? el.id : null; });
   if (fieldErr) {
     await p.evaluate((i) => { const el = document.getElementById(i); el.hidden = false; el.textContent = 'erreur de champ'; }, fieldErr);
     await p.click('#back'); await p.click('#settings'); await p.waitForSelector('#settingsView:not([hidden])');
-    check('erreur liée à un champ : gardée', (await p.evaluate((i) => document.getElementById(i).textContent, fieldErr)) === 'erreur de champ');
+    check('erreur liée à un champ : gardée', (await p.evaluate((i) => document.getElementById(i).textContent, fieldErr)) === 'erreur de champ');
   }
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();

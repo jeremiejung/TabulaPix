@@ -38,18 +38,18 @@ const T = { timeout: 15000 };
 
   // Carnet vide : « Ajouter » seul.
   let v = await preview();
-  check('carnet vide : « Ajouter » seul, ni « Remplacer » ni phrase d’aide, « Ajouter » sous le focus', v.add && !v.replace && !v.help && v.focus === 'imAdd' && !/Remplacer/.test(v.text), JSON.stringify(v));
+  check('carnet vide : « Ajouter » seul, ni « Remplacer » ni phrase d’aide, « Ajouter » sous le focus', v.add && !v.replace && !v.help && v.focus === 'imAdd' && !/Remplacer/.test(v.text), JSON.stringify(v));
   await p.evaluate(() => askReplace());
-  check('carnet vide : « Remplacer » ne s’ouvre pas même appelé', await p.isHidden('#imConfirm'));
+  check('carnet vide : « Remplacer » ne s’ouvre pas même appelé', await p.isHidden('#imConfirm'));
   await p.click('#imAdd');
   await p.waitForSelector('#importDialog', { state: 'hidden', ...T });
   const names = await ev(() => Carnet.list().map((x) => x.lastName).sort().join());
-  check('carnet vide : « Ajouter » importe les fiches', names === 'Exemple,Fictif', names);
+  check('carnet vide : « Ajouter » importe les fiches', names === 'Exemple,Fictif', names);
 
   // Une fiche personnelle : « Ajouter » et « Remplacer » reviennent, avec la phrase d'aide.
   await ev(() => Carnet.save({ firstName: 'Noa', lastName: 'Imaginaire' }));
   v = await preview();
-  check('carnet avec des fiches : « Ajouter » et « Remplacer », phrase d’aide', v.add && v.replace && /Remplacer/.test(v.help || ''), JSON.stringify(v));
+  check('carnet avec des fiches : « Ajouter » et « Remplacer », phrase d’aide', v.add && v.replace && /Remplacer/.test(v.help || ''), JSON.stringify(v));
   await p.click('#imCancel');
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();

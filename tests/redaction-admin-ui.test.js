@@ -80,7 +80,7 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
   await p.goto(`chrome-extension://${id}/redaction.html`);
   await p.waitForFunction(() => document.body.dataset.ready === '1');
   await p.waitForSelector('#guide:not([hidden])', { timeout: 15000 });
-  check('premier départ : pas de rubriques avant la clé', !(await visible(p, '#rubs')));
+  check('premier départ : pas de rubriques avant la clé', !(await visible(p, '#rubs')));
   await shot(p, '1-premier-depart');
   await p.click('#choiceNew');
   await p.fill('#nrName', 'Service photo — Exemple');
@@ -94,116 +94,125 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
 
   // --- Rubriques ---
   let st = await rubState(p);
-  check('rubriques : quatre liens sous le bandeau, Publication ouverte par défaut (aria-current, #publication), une seule section affichée',
-    JSON.stringify(st.links) === JSON.stringify(['Partage', 'Carnet de la rédaction', 'Configuration', 'Clé et équipe']) && JSON.stringify(st.current) === '["publication"]'
-    && JSON.stringify(st.shown) === '["publication"]' && st.hash === '#publication', JSON.stringify(st));
-  check('rubriques : juste sous le bandeau', await p.evaluate(() => document.querySelector('header.mast').nextElementSibling.id === 'rubs'));
+  check('rubriques : quatre liens sous le bandeau, Partage ouverte par défaut (aria-current, #partage), une seule section affichée',
+    JSON.stringify(st.links) === JSON.stringify(['Partage', 'Carnet de la rédaction', 'Agences et réglages', 'Admins et équipe']) && JSON.stringify(st.current) === '["partage"]'
+    && JSON.stringify(st.shown) === '["partage"]' && st.hash === '#partage', JSON.stringify(st));
+  check('rubriques : juste sous le bandeau', await p.evaluate(() => document.querySelector('header.mast').nextElementSibling.id === 'rubs'));
   check('rubrique ouverte soulignée d’un trait d’encre', await p.evaluate(() => {
     const cur = getComputedStyle(document.querySelector('#rubs a[aria-current]')), other = getComputedStyle(document.querySelector('#rubs a:not([aria-current])'));
     return parseFloat(cur.borderBottomWidth) >= 2 && cur.borderBottomColor === getComputedStyle(document.body).color && other.borderBottomColor !== cur.borderBottomColor;
   }));
   let d = await dots(p);
-  check('points : Publication (rien de publié encore) et Clé et équipe (clé non sauvegardée), pas les autres', d.publication && d.cle && !d.carnet && !d.configuration, JSON.stringify(d));
+  check('points : Publication (rien de publié encore) et Clé et équipe (clé non sauvegardée), pas les autres', d.partage && d.equipe && !d.carnet && !d.agences, JSON.stringify(d));
   let s = await steps(p);
-  check('premiers pas : quatre lignes (Créer la clé · Publier · Inviter l’équipe · Sauvegarder la clé), la clé cochée', s && s.length === 4 && JSON.stringify(s.map((x) => x[0])) === '["key","publish","invite","backup"]'
+  check('premiers pas : quatre lignes (Créer la clé · Publier · Inviter l’équipe · Sauvegarder la clé), la clé cochée', s && s.length === 4 && JSON.stringify(s.map((x) => x[0])) === '["key","publish","invite","backup"]'
     && s[0][1] && s.slice(1).every((x) => !x[1]) && (await p.textContent('#stepsTitle')) === 'Premiers pas'
-    && JSON.stringify(await p.$$eval('#stepList .adm-step-label', (ls) => ls.map((l) => l.textContent))) === JSON.stringify(['Créer la clé', 'Partager', "Inviter l'équipe", 'Sauvegarder la clé']), JSON.stringify(s));
-  check('premiers pas : « Publier » sans action (le bouton Publier… est juste au-dessus), « Inviter l’équipe » dit « après la publication », sans fausse ellipse',
+    && JSON.stringify(await p.$$eval('#stepList .adm-step-label', (ls) => ls.map((l) => l.textContent))) === JSON.stringify(['Créer la clé', 'Partager', "Inviter l'équipe", "Sauvegarder mes droits d'admin"]), JSON.stringify(s));
+  check('premiers pas : « Publier » sans action (le bouton Publier… est juste au-dessus), « Inviter l’équipe » dit « après la publication », sans fausse ellipse',
     s[1][2] === '' && s[3][2] === 'Sauvegarder…' && (await p.textContent('#stepList li[data-step="invite"] .adm-step-wait')) === 'après le partage'
     && !(await p.$('#stepList li[data-step="invite"] .adm-step-go')));
-  check('pas de message « Clé de la rédaction créée » : la liste dit où on en est', (await p.textContent('#pubMsg')) === '');
-  check('premiers pas : l’action principale de la page reste Publier… (une seule pix-go)', await p.evaluate(() => [...document.querySelectorAll('.pix-go')].filter((b) => b.checkVisibility()).length === 1));
+  check('pas de message « Clé de la rédaction créée » : la liste dit où on en est', (await p.textContent('#pubMsg')) === '');
+  check('premiers pas : l’action principale de la page reste Publier… (une seule pix-go)', await p.evaluate(() => [...document.querySelectorAll('.pix-go')].filter((b) => b.checkVisibility()).length === 1));
   const words0 = await sectionText(p, '#pubSec');
-  check('Publication : aucun mot de cryptographie (empreinte, signature, clé de lecture)', !CRYPTO.test(words0), words0);
+  check('Publication : aucun mot de cryptographie (empreinte, signature, clé de lecture)', !CRYPTO.test(words0), words0);
   await shot(p, '3-publication-premiers-pas');
 
   await go(p, 'carnet');
   st = await rubState(p);
-  check('clic sur « Carnet de la rédaction » : la rubrique s’ouvre seule, #carnet', JSON.stringify(st.shown) === '["carnet"]' && JSON.stringify(st.current) === '["carnet"]' && st.hash === '#carnet', JSON.stringify(st));
+  check('clic sur « Carnet de la rédaction » : la rubrique s’ouvre seule, #carnet', JSON.stringify(st.shown) === '["carnet"]' && JSON.stringify(st.current) === '["carnet"]' && st.hash === '#carnet', JSON.stringify(st));
   const words1 = await sectionText(p, '#bookSec');
-  check('Carnet : aucun mot de cryptographie', !CRYPTO.test(words1), words1);
+  check('Carnet : aucun mot de cryptographie', !CRYPTO.test(words1), words1);
   // Flèches : droite → Configuration (étape « Choisir ce qui part » cochée), gauche, Fin, Début.
   await p.focus('#rubs a[data-rub="carnet"]');
   await p.keyboard.press('ArrowRight');
   st = await rubState(p);
-  check('flèche droite : Configuration, le focus suit', JSON.stringify(st.shown) === '["configuration"]' && st.hash === '#configuration'
-    && await p.evaluate(() => document.activeElement.dataset.rub === 'configuration'), JSON.stringify(st));
+  check('flèche droite : Configuration, le focus suit', JSON.stringify(st.shown) === '["agences"]' && st.hash === '#agences'
+    && await p.evaluate(() => document.activeElement.dataset.rub === 'agences'), JSON.stringify(st));
   await p.keyboard.press('ArrowLeft');
-  check('flèche gauche : retour au Carnet', JSON.stringify((await rubState(p)).shown) === '["carnet"]');
+  check('flèche gauche : retour au Carnet', JSON.stringify((await rubState(p)).shown) === '["carnet"]');
   await p.keyboard.press('End');
-  check('Fin : Clé et équipe', JSON.stringify((await rubState(p)).shown) === '["cle"]');
+  check('Fin : Clé et équipe', JSON.stringify((await rubState(p)).shown) === '["equipe"]');
   await p.keyboard.press('ArrowRight');
-  check('flèche droite sur la dernière : retour à Publication', JSON.stringify((await rubState(p)).shown) === '["publication"]');
+  check('flèche droite sur la dernière : retour à Publication', JSON.stringify((await rubState(p)).shown) === '["partage"]');
   // Le hash garde la rubrique : rechargement sur #cle.
   await p.evaluate(() => { location.hash = '#cle'; });
   await p.reload();
   await p.waitForFunction(() => document.body.dataset.ready === '1');
   await p.waitForSelector('#adminView:not([hidden])', { timeout: 30000 });
   st = await rubState(p);
-  check('rechargement : la rubrique du hash revient (Clé et équipe)', JSON.stringify(st.shown) === '["cle"]' && JSON.stringify(st.current) === '["cle"]', JSON.stringify(st));
+  check('ancienne adresse #cle, rechargée : Admins et équipe, l’adresse devient #equipe', JSON.stringify(st.shown) === '["equipe"]' && JSON.stringify(st.current) === '["equipe"]' && st.hash === '#equipe', JSON.stringify(st));
+  for (const [old, now] of [['#publication', 'partage'], ['#configuration', 'agences']]) {
+    await p.evaluate((h) => { location.hash = h; }, old);
+    await p.waitForFunction((n) => location.hash === '#' + n, now, { timeout: 5000 }).catch(() => {});
+    st = await rubState(p);
+    check(`ancienne adresse ${old} : ${now}, l’adresse réécrite`, JSON.stringify(st.shown) === `["${now}"]` && st.hash === '#' + now, JSON.stringify(st));
+  }
+  await p.evaluate(() => { location.hash = '#equipe'; });
+  await p.waitForFunction(() => !document.getElementById('keySec').hidden);
   const keyText = await sectionText(p, '#keySec');
-  check('Clé et équipe, par besoin : code d’invitation, emplacement pour l’équipe, sauvegarde (« Clé non sauvegardée »), admins, puis deux volets fermés', ['Code d\'invitation', 'Emplacement pour l\'équipe', 'Sauvegarde de la clé', 'Clé non sauvegardée', 'Admins', 'Ajouter un admin…', 'Ajouter un autre admin : votre code', 'Vérification']
-    .map((w) => keyText.indexOf(w)).every((i, k, a) => i >= 0 && (k === 0 || i > a[k - 1])) && !/Empreinte|Mon code d'admin/.test(keyText)
+  check('Admins et équipe, par besoin : code d’invitation, dossier partagé, sauvegarde (« Droits d’admin non sauvegardés »), admins, puis un volet fermé, sans « Mon code d’admin »', ['Code d\'invitation', 'Où se trouve le dossier partagé (facultatif)', 'Sauvegarde des droits d\'admin', 'Droits d\'admin non sauvegardés', 'Admins', 'Ajouter un admin…', 'Vérification']
+    .reduce((at, w) => (at < 0 ? at : keyText.indexOf(w, at + 1)), 0) > 0 /* dans cet ordre, après le titre */ && !/Empreinte|Mon code d'admin/.test(keyText)
     && !(await visible(p, '#addAdminCode')) && (await p.textContent('#inviteChange')) === 'Changer…', keyText);
   await p.click('#verifyBox > summary');
   const verifyText = await sectionText(p, '#verifyBox');
-  check('volet « Vérification » : l’empreinte, une seule fois ; « Récupérer la dernière version… » n’y est plus (sous la ligne d’édition)', /Empreinte de la clé : [A-Z2-9-]{19}/.test(verifyText) && !verifyText.includes('Récupérer la dernière version…')
+  check('volet « Vérification » : l’empreinte, une seule fois ; « Reprendre la dernière version… » n’y est pas (sous la ligne d’édition)', /Empreinte de la clé : [A-Z2-9-]{19}/.test(verifyText) && !verifyText.includes('Reprendre la dernière version…')
     && (await sectionText(p, '#keySec')).split('Empreinte').length === 2 && await p.evaluate(() => document.getElementById('takeBtn').closest('#edition') !== null), verifyText);
   await p.click('#verifyBox > summary');
   await p.click('#addAdminOpen');
-  check('« Ajouter un admin… » : le champ s’ouvre, focus dedans ; Échap le referme', await visible(p, '#addAdminCode') && await p.evaluate(() => document.activeElement.id === 'addAdminCode'));
+  check('« Ajouter un admin… » : le champ s’ouvre, focus dedans ; Échap le referme', await visible(p, '#addAdminCode') && await p.evaluate(() => document.activeElement.id === 'addAdminCode'));
   await p.keyboard.press('Escape');
-  check('Échap : champ refermé, focus sur « Ajouter un admin… »', !(await visible(p, '#addAdminCode')) && await p.evaluate(() => document.activeElement.id === 'addAdminOpen'));
+  check('Échap : champ refermé, focus sur « Ajouter un admin… »', !(await visible(p, '#addAdminCode')) && await p.evaluate(() => document.activeElement.id === 'addAdminOpen'));
   await shot(p, '5-cle-et-equipe');
   await p.evaluate(() => { location.hash = '#nimporte'; });
-  check('hash inconnu : Publication', JSON.stringify((await rubState(p)).shown) === '["publication"]');
+  check('hash inconnu : Publication', JSON.stringify((await rubState(p)).shown) === '["partage"]');
 
   // --- Importer depuis mon carnet : Tout sélectionner, puis Importer tout mon carnet ---
   await go(p, 'carnet');
-  check('carnet vide : « Aucune fiche. Importez votre carnet ou ajoutez un photographe. », pas de « Supprimer la sélection »', await visible(p, '#bookNone')
-    && (await p.textContent('#bookNone')) === 'Aucune fiche. Importez votre carnet ou ajoutez un photographe.' && !(await visible(p, '#bookDelete')) && !(await visible(p, '#bookCount')));
-  check('Collecter sur une ligne : « Importer… » puis le champ du code', await p.evaluate(() => {
+  check('carnet vide : « Aucune fiche. Importez votre carnet ou ajoutez une fiche. », sous l’en-tête du tableau, pas de « Supprimer la sélection »', await visible(p, '#bookNone')
+    && (await p.textContent('#bookNone')) === 'Aucune fiche. Importez votre carnet ou ajoutez une fiche.' && await p.evaluate(() => document.getElementById('bookNone').getBoundingClientRect().top >= document.querySelector('#bookTable thead').getBoundingClientRect().bottom)
+    && await p.evaluate(() => { const w = document.getElementById('bookWrap').getBoundingClientRect(), c = document.querySelector('.adm-page').getBoundingClientRect(); return w.left >= c.left - 1 && w.right <= c.right + 1; }) && !(await visible(p, '#bookDelete')) && !(await visible(p, '#bookCount')));
+  check('Collecter sur une ligne : « Importer… » puis le champ du code', await p.evaluate(() => {
     const a = document.getElementById('importBtn').getBoundingClientRect(), b = document.getElementById('codeIn').getBoundingClientRect();
     return Math.abs(a.top + a.height / 2 - (b.top + b.height / 2)) < 4 && a.right < b.left;
   }) && (await p.getAttribute('#codeIn', 'placeholder')) === 'Coller un code de partage du carnet' && !(await visible(p, '#mineBtn')));
   await p.click('#importBtn');
-  check('« Importer… » : un menu de trois choix, le premier en focus', await visible(p, '#importMenu') && (await p.getAttribute('#importBtn', 'aria-expanded')) === 'true'
+  check('« Importer… » : un menu de trois choix, le premier en focus', await visible(p, '#importMenu') && (await p.getAttribute('#importBtn', 'aria-expanded')) === 'true'
     && JSON.stringify(await p.$$eval('#importMenu button', (bs) => bs.map((b) => b.textContent))) === JSON.stringify(['Fichiers .vcf ou export de carnet…', 'Depuis mon carnet…', 'Tout mon carnet'])
     && await p.evaluate(() => document.activeElement.id === 'fileBtn'));
   await p.keyboard.press('ArrowDown');
-  check('menu : flèche bas → « Depuis mon carnet… »', await p.evaluate(() => document.activeElement.id === 'mineBtn'));
+  check('menu : flèche bas → « Depuis mon carnet… »', await p.evaluate(() => document.activeElement.id === 'mineBtn'));
   await p.keyboard.press('Escape');
-  check('menu : Échap le ferme, focus sur « Importer… »', !(await visible(p, '#importMenu')) && await p.evaluate(() => document.activeElement.id === 'importBtn'));
+  check('menu : Échap le ferme, focus sur « Importer… »', !(await visible(p, '#importMenu')) && await p.evaluate(() => document.activeElement.id === 'importBtn'));
   await p.click('#importBtn');
   await p.click('#mineBtn');
   await p.waitForSelector('#mineBox:not([hidden])');
-  check('importer depuis mon carnet : liste à cases des 3 fiches personnelles, « Tout sélectionner », menu refermé', (await p.$$('#mineList input')).length === 3
-    && (await p.textContent('#mineBox label.adm-mine-all')).trim() === 'Tout sélectionner' && !(await visible(p, '#importMenu')));
+  check('importer depuis mon carnet : liste à cases des 3 fiches personnelles, « Tout cocher », menu refermé', (await p.$$('#mineList input')).length === 3
+    && (await p.textContent('#mineBox label.adm-mine-all')).trim() === 'Tout cocher' && !(await visible(p, '#importMenu')));
   await p.check('#mineSelAll');
-  check('Tout sélectionner : les 3 cochées', await p.$$eval('#mineList input', (bs) => bs.every((b) => b.checked)));
+  check('Tout sélectionner : les 3 cochées', await p.$$eval('#mineList input', (bs) => bs.every((b) => b.checked)));
   await p.uncheck('#mineList input >> nth=1');
-  check('une case décochée : « Tout sélectionner » à moitié', await p.evaluate(() => !document.getElementById('mineSelAll').checked && document.getElementById('mineSelAll').indeterminate));
+  check('une case décochée : « Tout sélectionner » à moitié', await p.evaluate(() => !document.getElementById('mineSelAll').checked && document.getElementById('mineSelAll').indeterminate));
   await p.check('#mineSelAll');
   await shot(p, '4-carnet-import-mon-carnet');
   await p.click('#mineCancel');
   await p.click('#importBtn');
   await p.click('#mineAllBtn');
   await p.waitForSelector('#mineBox:not([hidden])');
-  check('Tout mon carnet : la même liste, tout coché, « Inclure mes notes » décochée, focus sur « Importer la sélection »', await p.$$eval('#mineList input', (bs) => bs.length === 3 && bs.every((b) => b.checked))
+  check('Tout mon carnet : la même liste, tout coché, « Inclure mes notes » décochée, focus sur « Importer la sélection »', await p.$$eval('#mineList input', (bs) => bs.length === 3 && bs.every((b) => b.checked))
     && await p.isChecked('#mineSelAll') && !(await p.isChecked('#mineNotes')) && !(await visible(p, '#mineNotesWarn')) && await p.evaluate(() => document.activeElement.id === 'mineGo'));
   await p.check('#mineNotes');
-  check('« Inclure mes notes » cochée : la ligne « Vos notes partent aussi : toute l’équipe les lira. »', (await p.textContent('#mineNotesWarn')) === "Vos notes partent aussi : toute l'équipe les lira." && await visible(p, '#mineNotesWarn'));
+  check('« Inclure mes notes » cochée : la ligne « Vos notes partent aussi : toute l’équipe les lira. »', (await p.textContent('#mineNotesWarn')) === "Vos notes partent aussi : toute l'équipe les lira." && await visible(p, '#mineNotesWarn'));
   await p.uncheck('#mineNotes');
   await p.click('#mineGo');
-  check('Importer tout mon carnet : 3 fiches ajoutées', (await msgOf(p, '#collectMsg')) === '3 fiches ajoutées.', await p.textContent('#collectMsg'));
+  check('Importer tout mon carnet : 3 fiches ajoutées', (await msgOf(p, '#collectMsg')) === '✓ 3 fiches ajoutées.', await p.textContent('#collectMsg'));
   check('notes personnelles pas incluses par défaut', (await bookOf(p)).every((x) => !x.notes));
   let bk = await bookOf(p);
-  check('Importer tout mon carnet : 3 fiches personnelles donnent 3 fiches avec rid (provenance « Mon carnet »)', bk.length === 3 && new Set(bk.map((x) => x.id)).size === 3
+  check('Importer tout mon carnet : 3 fiches personnelles donnent 3 fiches avec rid (provenance « Mon carnet »)', bk.length === 3 && new Set(bk.map((x) => x.id)).size === 3
     && bk.every((x) => typeof x.id === 'string' && x.id.length >= 8 && x.rev === 1 && x.from === 'mine') && bk.some((x) => x.lastName === 'Garnier'), JSON.stringify(bk));
   await p.evaluate(() => { document.getElementById('collectMsg').textContent = ''; });
-  check('carnet avec des fiches : plus de ligne vide ; « Supprimer la sélection » n’apparaît qu’avec une fiche cochée', !(await visible(p, '#bookNone')) && !(await visible(p, '#bookDelete')));
+  check('carnet avec des fiches : plus de ligne vide ; « Supprimer la sélection » n’apparaît qu’avec une fiche cochée', !(await visible(p, '#bookNone')) && !(await visible(p, '#bookDelete')));
   await p.click('#bookTable tbody tr[data-rid] .adm-hit');
-  check('une case cochée (cible de 24 px autour) : « Supprimer la sélection » apparaît', await visible(p, '#bookDelete')
+  check('une case cochée (cible de 24 px autour) : « Supprimer la sélection » apparaît', await visible(p, '#bookDelete')
     && await p.$eval('#bookTable tbody tr[data-rid] .adm-hit', (h) => { const r = h.getBoundingClientRect(); return r.width >= 24 && r.height >= 24; }));
   await p.click('#bookTable tbody tr[data-rid] .adm-hit');
   await p.click('#importBtn');
@@ -211,65 +220,66 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
   await p.waitForSelector('#mineBox:not([hidden])');
   await p.check('#mineSelAll');
   await p.click('#mineGo');
-  check('Tout sélectionner puis Importer la sélection : les 3 déjà là, rien d’ajouté', (await msgOf(p, '#collectMsg')) === 'Aucune fiche ajoutée (3 déjà présentes).' && (await bookOf(p)).length === 3, await p.textContent('#collectMsg'));
-  check('Carnet avec des fiches : toujours aucun mot de cryptographie', !CRYPTO.test(await sectionText(p, '#bookSec')));
+  check('Tout sélectionner puis Importer la sélection : les 3 déjà là, rien d’ajouté', (await msgOf(p, '#collectMsg')) === 'Aucune fiche ajoutée (3 déjà présentes).' && (await bookOf(p)).length === 3, await p.textContent('#collectMsg'));
+  check('Carnet avec des fiches : toujours aucun mot de cryptographie', !CRYPTO.test(await sectionText(p, '#bookSec')));
 
   // --- Publier depuis les premiers pas ; message à l'équipe avec le code d'invitation ---
-  await go(p, 'publication');
+  await go(p, 'partage');
   await p.click('#publishBtn');
   await p.waitForSelector('#pubConfirm:not([hidden])');
   const sumTeam = await p.textContent('#pubConfirm');
-  check('première publication : le résumé dit ce que l’équipe recevra (fiches comprises)', sumTeam.includes("Ce que l'équipe recevra") && sumTeam.includes('Carnet de la rédaction') && sumTeam.includes('+ 3 fiches'), sumTeam);
+  check('première publication : le résumé dit ce que l’équipe recevra (fiches comprises)', sumTeam.includes("Ce que l'équipe recevra") && sumTeam.includes('Carnet de la rédaction') && sumTeam.includes('+ 3 fiches'), sumTeam);
   await p.click('#publishGo');
   await waitStorage(sw, 'redactionAdmin', (v) => v.lastPublished === 1, { timeout: 30000 });
   await p.waitForSelector('#pubDone:not([hidden])');
   const invite = await p.evaluate(() => document.getElementById('inviteCode').textContent.trim());
   const done = await p.textContent('#pubDoneText');
-  check('après la publication : « À transmettre à l’équipe » contient le code d’invitation', invite.startsWith('TabulaPix-redaction:1:') && done.includes(invite), done);
+  check('après la publication : « À transmettre à l’équipe » contient le code d’invitation', invite.startsWith('TabulaPix-redaction:1:') && done.includes(invite), done);
   await p.waitForFunction(() => document.getElementById('pubState').textContent.endsWith('rien de nouveau à partager'));
+  check('admin seul qui vient de partager : pas de « Reprendre la dernière version… » (personne d’autre ne partage)', await p.evaluate(() => document.getElementById('takeLine').hidden));
   d = await dots(p);
   s = await steps(p);
-  check('après la publication : plus de point sur Publication (rien de nouveau à partager), « Publier » coché ; « Inviter l’équipe » sans action en double (Copier le message est juste au-dessus)',
-    !d.publication && d.cle && s && s[1][1] && !s[2][1] && s[2][2] === '' && !(await p.$('#stepList li[data-step="invite"] .adm-step-wait')), JSON.stringify({ d, s }));
+  check('après la publication : plus de point sur Publication (rien de nouveau à partager), « Publier » coché ; « Inviter l’équipe » sans action en double (Copier le message est juste au-dessus)',
+    !d.partage && d.equipe && s && s[1][1] && !s[2][1] && s[2][2] === '' && !(await p.$('#stepList li[data-step="invite"] .adm-step-wait')), JSON.stringify({ d, s }));
   // Emplacement pour l'équipe, demandé une fois : le message le reprend.
   await p.fill('#placeAskIn', 'Lecteur P: › Photo › TabulaPix');
   await p.click('#placeAskGo');
   await waitStorage(sw, 'redactionAdmin', (v) => v.teamPlace === 'Lecteur P: › Photo › TabulaPix');
   await p.waitForFunction(() => document.getElementById('placeAsk').hidden);
   const done2 = await p.textContent('#pubDoneText');
-  check('emplacement enregistré (rien de secret) : le champ disparaît, la ligne 3 du message le dit', done2.endsWith('3. Choisissez le fichier tabulapix-redaction.tabulapix, dans Lecteur P: › Photo › TabulaPix.')
+  check('emplacement enregistré (rien de secret) : le champ disparaît, la ligne 3 du message le dit', done2.endsWith('3. Choisissez le fichier tabulapix-redaction.tabulapix, dans Lecteur P: › Photo › TabulaPix.')
     && done2.split('\n').length === 5, done2);
-  await go(p, 'cle');
-  check('Clé et équipe : l’emplacement modifiable, avec sa valeur', (await p.inputValue('#placeIn')) === 'Lecteur P: › Photo › TabulaPix');
-  await go(p, 'publication');
-  check('Publication après publication : aucun mot de cryptographie', !CRYPTO.test(await sectionText(p, '#pubSec')), await sectionText(p, '#pubSec'));
+  await go(p, 'equipe');
+  check('Clé et équipe : l’emplacement modifiable, avec sa valeur', (await p.inputValue('#placeIn')) === 'Lecteur P: › Photo › TabulaPix');
+  await go(p, 'partage');
+  check('Publication après publication : aucun mot de cryptographie', !CRYPTO.test(await sectionText(p, '#pubSec')), await sectionText(p, '#pubSec'));
   await p.click('#pubDoneCopy');
   await waitStorage(sw, 'redactionAdmin', (v) => v.firstSteps && v.firstSteps.invite === true);
   s = await steps(p);
-  check('message copié (il contient le code et l’emplacement) : « Inviter l’équipe » coché', s && s[2][1] && (await p.evaluate(() => __copied[0])).includes(invite)
+  check('message copié (il contient le code et l’emplacement) : « Inviter l’équipe » coché', s && s[2][1] && (await p.evaluate(() => __copied[0])).includes(invite)
     && (await p.evaluate(() => __copied[0])).includes('Lecteur P:'), JSON.stringify(s));
   // Configuration changée dans la fenêtre : le point revient.
   await sw.evaluate(() => chrome.storage.local.set({ customAgencies: [{ id: 'custom-dddd', name: 'Photothèque D', url: 'https://photos-d.example.org/s?q={q}' }] }));
-  await p.waitForFunction(() => !document.querySelector('#rubs a[data-rub="publication"] .rub-dot').hidden, null, { timeout: 10000 });
-  check('changement à partager : le point revient sur Publication', (await dots(p)).publication && /changements? à partager$/.test(await p.textContent('#pubState')), await p.textContent('#pubState'));
+  await p.waitForFunction(() => !document.querySelector('#rubs a[data-rub="partage"] .rub-dot').hidden, null, { timeout: 10000 });
+  check('changement à partager : le point revient sur Publication', (await dots(p)).partage && /changements? à partager$/.test(await p.textContent('#pubState')), await p.textContent('#pubState'));
 
   // --- Sauvegarder la clé depuis les premiers pas : tout est fait, la liste disparaît ---
   await p.click('#stepList li[data-step="backup"] .adm-step-go');
   await p.waitForSelector('#backupBox:not([hidden])');
-  check('« Sauvegarder… » : Clé et équipe, la sauvegarde ouverte', JSON.stringify((await rubState(p)).shown) === '["cle"]' && await p.evaluate(() => document.activeElement.id === 'bkPass1'));
+  check('« Sauvegarder… » : Clé et équipe, la sauvegarde ouverte', JSON.stringify((await rubState(p)).shown) === '["equipe"]' && await p.evaluate(() => document.activeElement.id === 'bkPass1'));
   await p.fill('#bkPass1', BK); await p.fill('#bkPass2', BK);
   const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), p.click('#backupGo')]);
   check('sauvegarde téléchargée', JSON.parse(fs.readFileSync(await dl.path(), 'utf8')).v === 2);
   await waitStorage(sw, 'redactionAdmin', (v) => v.backupAt > 0 && v.firstSteps && v.firstSteps.done === true);
   await p.waitForSelector('#keySaved:not([hidden])');
   d = await dots(p);
-  check('clé sauvegardée : plus de point sur Clé et équipe, état « Sauvegarde faite le … »', !d.cle && /^✓ Sauvegarde faite le \d+ \S+\.$/.test(await p.textContent('#keySaved')) && !(await visible(p, '#keyUnsaved')), JSON.stringify(d));
-  await go(p, 'publication');
-  check('tout est fait : les premiers pas ont disparu', (await steps(p)) === null && await p.evaluate(() => document.getElementById('firstSteps').hidden));
+  check('clé sauvegardée : plus de point sur Clé et équipe, état « Sauvegarde faite le … »', !d.equipe && /^✓ Sauvegarde faite le \d+ \S+\.$/.test(await p.textContent('#keySaved')) && !(await visible(p, '#keyUnsaved')), JSON.stringify(d));
+  await go(p, 'partage');
+  check('tout est fait : les premiers pas ont disparu', (await steps(p)) === null && await p.evaluate(() => document.getElementById('firstSteps').hidden));
   await p.reload();
   await p.waitForFunction(() => document.body.dataset.ready === '1');
   await p.waitForSelector('#adminView:not([hidden])', { timeout: 30000 });
-  check('rechargement : les premiers pas ne reviennent pas', (await steps(p)) === null);
+  check('rechargement : les premiers pas ne reviennent pas', (await steps(p)) === null);
 
   // --- Carnet personnel relu (écrit ailleurs) pendant une modification : jamais perdue en silence ---
   await go(p, 'carnet');
@@ -279,7 +289,7 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
     await persistBook();
     return (await Carnet.adminGet()).book.people[0].notes;
   });
-  check('relecture du carnet personnel : la modification en attente est écrite ensuite, pas perdue', kept === 'Gardée pendant la relecture' && (await p.textContent('#bookStaleMsg')) === '', kept);
+  check('relecture du carnet personnel : la modification en attente est écrite ensuite, pas perdue', kept === 'Gardée pendant la relecture' && (await p.textContent('#bookStaleMsg')) === '', kept);
   // Délai « à la fermeture de l'onglet » (aucune clé de session gardée) : la relecture se fait avec la clé en mémoire,
   // sans verrou de passage ; la page reste ouverte et la modification en attente est écrite.
   const tabMode = await p.evaluate(async () => {
@@ -297,7 +307,7 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
       return { during, after: Carnet.isUnlocked(), mode: pageMode, notes: (await Carnet.adminGet()).book.people[0].notes };
     } finally { Carnet.setLockMinutes(240); } // délai d'avant, clé de session de nouveau gardée
   });
-  check('relecture, délai « à la fermeture de l’onglet » : jamais verrouillée, la modification écrite', tabMode.during && tabMode.after && tabMode.mode === 'admin'
+  check('relecture, délai « à la fermeture de l’onglet » : jamais verrouillée, la modification écrite', tabMode.during && tabMode.after && tabMode.mode === 'admin'
     && tabMode.notes === 'Gardée sans clé de session' && (await p.textContent('#bookStaleMsg')) === '', JSON.stringify(tabMode));
   const stale = await p.evaluate(async () => {
     book.known = '{"people":[]}'; // le carnet de la rédaction enregistré n'est plus celui que la page a lu
@@ -306,24 +316,24 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
     await persistBook();
     return { msg: document.getElementById('bookStaleMsg').textContent, notes: (await Carnet.adminGet()).book.people[0].notes };
   });
-  check('carnet de la rédaction changé ailleurs : rechargé, et la page dit que la modification n’a pas été enregistrée', stale.msg.includes('modifié dans un autre onglet')
+  check('carnet de la rédaction changé ailleurs : rechargé, et la page dit que la modification n’a pas été enregistrée', stale.msg.includes('modifié dans un autre onglet')
     && stale.msg.includes('pas été enregistrée') && stale.notes === 'Gardée sans clé de session', JSON.stringify(stale));
 
   // --- Verrou venu d'ailleurs : la clé de session reste ; « Verrouiller » l'efface ---
   const sessKey = () => sw.evaluate(() => chrome.storage.session.get('carnetSessionKey').then((x) => Boolean(x.carnetSessionKey)));
   await p.evaluate(() => onCarnetLocked(t('admin.lock.changed')));
   await p.waitForSelector('#lockView:not([hidden])');
-  check('verrou venu d’ailleurs : la boîte, la clé de session gardée (lock(true))', await sessKey() && !(await p.evaluate(() => Carnet.isUnlocked())) && !(await visible(p, '#rubs')));
+  check('verrou venu d’ailleurs : la boîte, la clé de session gardée (lock(true))', await sessKey() && !(await p.evaluate(() => Carnet.isUnlocked())) && !(await visible(p, '#rubs')));
   const lockWords = await sectionText(p, '#lockView');
-  check('boîte de déverrouillage : aucun mot de cryptographie ni « clé »', !CRYPTO.test(lockWords) && !/clé/i.test(lockWords), lockWords);
+  check('boîte de déverrouillage : aucun mot de cryptographie ni « clé »', !CRYPTO.test(lockWords) && !/clé/i.test(lockWords), lockWords);
   await p.fill('#unlockPass', PERSO);
   await p.click('#unlockGo');
   await p.waitForSelector('#adminView:not([hidden])', { timeout: 30000 });
   await p.click('#lockNow');
   await p.waitForSelector('#lockView:not([hidden])');
-  check('« Verrouiller » : la clé de session effacée', !(await sessKey()));
+  check('« Verrouiller » : la clé de session effacée', !(await sessKey()));
   await shot(p, '2-verrouille');
-  check('textes du parcours principal sans « clé » : déverrouillage, carnet désactivé, repartir', await p.evaluate(() => ['admin.lock.help', 'admin.carnetOff.text', 'admin.carnetNew.text', 'admin.recover.ask', 'admin.restart.short', 'admin.book.help', 'admin.config.help', 'opt.redaction.help']
+  check('textes du parcours principal sans « clé » : déverrouillage, carnet désactivé, repartir', await p.evaluate(() => ['admin.lock.help', 'admin.carnetOff.text', 'admin.carnetNew.text', 'admin.recover.ask', 'admin.restart.short', 'admin.book.help', 'admin.config.help', 'opt.redaction.help']
     .every((k) => !/clé|empreinte|signature/i.test(I18N.fr[k]) && !/\bkey\b|fingerprint|signature/i.test(I18N.en[k]))));
 
   // Thème sombre (captures).

@@ -18,7 +18,7 @@ const [EXT] = process.argv.slice(2);
     await first;
     await new Promise((r) => setTimeout(r, 1500));
     const n = await count();
-    check(`deux recherches à ${gap} ms : un onglet par agence (25)`, n === 25, String(n));
+    check(`deux recherches à ${gap} ms : un onglet par agence (25)`, n === 25, String(n));
   }
   await ctx.close();
 })();

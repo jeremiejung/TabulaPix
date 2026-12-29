@@ -41,13 +41,13 @@ async function run(mode) {
   await openSettings();
   await p.selectOption('#carnetLock', '240'); await p.selectOption('#carnetUnit', 'mi'); await p.waitForTimeout(300);
   await p.click('#exportBtn'); await p.waitForTimeout(400);
-  check(`${L} Exporter : la ligne du carnet est proposée et cochée`, await p.isChecked('#exportCarnetRow input') && await p.isVisible('#exportCarnetRow'));
+  check(`${L} Exporter : la ligne du carnet est proposée et cochée`, await p.isChecked('#exportCarnetRow input') && await p.isVisible('#exportCarnetRow'));
   await p.click('#exportOk'); await p.waitForSelector('#exportDialog[open]', T); // « Phrase secrète du fichier » : garder celle du carnet
   const [dl] = await Promise.all([p.waitForEvent('download', T), p.click('#exGo')]);
   const file = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
   const env = (await all()).carnet;
   const fc = file.carnet || {};
-  check(`${L} fichier : carnet chiffré, carnetEnabled, carnetTiles (défaut), carnetLockMinutes 240, carnetUnit mi`,
+  check(`${L} fichier : carnet chiffré, carnetEnabled, carnetTiles (défaut), carnetLockMinutes 240, carnetUnit mi`,
     fc.envelope && fc.envelope.data === env.data && fc.enabled === true && !('tiles' in fc) && fc.lockMinutes === 240 && fc.unit === 'mi' && file.contains.includes('carnet') && file.formatVersion === 9, JSON.stringify({ ...fc, envelope: !!fc.envelope }));
   const buf = Buffer.from(JSON.stringify(file));
   const pick = async (url) => {
@@ -60,10 +60,10 @@ async function run(mode) {
   await p.selectOption('#carnetLock', '15'); await p.selectOption('#carnetUnit', 'km'); await p.waitForTimeout(300);
   await pick(panel ? POP : POP + '#import');
   const addView = await p.evaluate(() => ({ same: document.getElementById('importCarnetSame').textContent, set: document.getElementById('importCarnetSettings').hidden }));
-  check(`${L} même carnet, Ajouter : réglages d'ici gardés, et dit comment les reprendre`, /Remplacer/.test(addView.same) && addView.set, JSON.stringify(addView));
+  check(`${L} même carnet, Ajouter : réglages d'ici gardés, et dit comment les reprendre`, /Remplacer/.test(addView.same) && addView.set, JSON.stringify(addView));
   await p.click('input[name="importMode"][value="replace"]'); await p.waitForTimeout(150);
   const bx = await p.evaluate(() => ({ same: document.getElementById('importCarnetSame').textContent, row: !document.getElementById('importCarnet').hidden, on: document.getElementById('importCarnetPart').checked, help: document.getElementById('importCarnetSettings').textContent, ok: !document.getElementById('importOk').disabled }));
-  check(`${L} même carnet ici, réglages différents : dit, et « Carnet de photographes » cochée`, /déjà celui de cet ordinateur/.test(bx.same) && bx.row && bx.on && /4 h/.test(bx.help) && /Miles/.test(bx.help) && bx.ok, JSON.stringify(bx));
+  check(`${L} même carnet ici, réglages différents : dit, et « Carnet de photographes » cochée`, /déjà celui de cet ordinateur/.test(bx.same) && bx.row && bx.on && /4 h/.test(bx.help) && /Miles/.test(bx.help) && bx.ok, JSON.stringify(bx));
   // Ajouter : un carnet existe ici, ni lui ni ses réglages ne bougent.
   await p.click('#importCancel');
   // (le fichier apporte ici une agence, pour qu'il reste quelque chose à importer)
@@ -74,16 +74,16 @@ async function run(mode) {
   await p.click('input[name="importMode"][value="replace"]'); await p.waitForTimeout(150);
   await p.uncheck('#importCarnetPart'); await p.click('#importOk'); await p.waitForTimeout(1200);
   let st = await all();
-  check(`${L} case décochée : carnet et réglages inchangés (15 min, km)`, st.carnetLockMinutes === 15 && st.carnetUnit === 'km' && st.carnet.data === env.data, JSON.stringify([st.carnetLockMinutes, st.carnetUnit]));
+  check(`${L} case décochée : carnet et réglages inchangés (15 min, km)`, st.carnetLockMinutes === 15 && st.carnetUnit === 'km' && st.carnet.data === env.data, JSON.stringify([st.carnetLockMinutes, st.carnetUnit]));
   await pick(POP);
   await p.click('input[name="importMode"][value="replace"]'); await p.waitForTimeout(150);
   await p.click('#importOk'); await p.waitForTimeout(1200);
   st = await all();
-  check(`${L} Remplacer, même carnet : réglages repris (4 h, miles), carnet inchangé`, st.carnetLockMinutes === 240 && st.carnetUnit === 'mi' && st.carnet.data === env.data, JSON.stringify([st.carnetLockMinutes, st.carnetUnit]));
-  check(`${L} bilan : réglages du carnet repris`, /Réglages du carnet de photographes repris/.test(await p.textContent('#backupMsg')), await p.textContent('#backupMsg'));
+  check(`${L} Remplacer, même carnet : réglages repris (4 h, miles), carnet inchangé`, st.carnetLockMinutes === 240 && st.carnetUnit === 'mi' && st.carnet.data === env.data, JSON.stringify([st.carnetLockMinutes, st.carnetUnit]));
+  check(`${L} bilan : réglages du carnet repris`, /Réglages du carnet de photographes repris/.test(await p.textContent('#backupMsg')), await p.textContent('#backupMsg'));
   // Même fichier encore : réglages identiques, le carnet est nommé.
   await pick(POP);
-  check(`${L} même carnet, mêmes réglages : dit qu'il est gardé`, await p.evaluate(() => !document.getElementById('importCarnet').hidden && /gardé tel quel/.test(document.getElementById('importCarnetSame').textContent) && document.getElementById('importCarnetSettings').hidden));
+  check(`${L} même carnet, mêmes réglages : dit qu'il est gardé`, await p.evaluate(() => !document.getElementById('importCarnet').hidden && /gardé tel quel/.test(document.getElementById('importCarnetSame').textContent) && document.getElementById('importCarnetSettings').hidden));
   await p.click('#importCancel');
 
   // (A) Configuration d'usine par les Options, puis « Importer… ».
@@ -93,19 +93,19 @@ async function run(mode) {
   await Promise.all([p.waitForEvent('load', T), p.click('#factoryOk')]);
   await p.waitForTimeout(500);
   st = await all();
-  check(`${L} configuration d'usine : plus de carnet ni de réglages`, !('carnet' in st) && !('carnetLockMinutes' in st) && !('carnetUnit' in st), Object.keys(st).join());
+  check(`${L} configuration d'usine : plus de carnet ni de réglages`, !('carnet' in st) && !('carnetLockMinutes' in st) && !('carnetUnit' in st), Object.keys(st).join());
   await sw.evaluate(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done' }));
   await pick(panel ? POP : POP + '#import');
   const box = await p.evaluate(() => ({ note: !document.getElementById('importCarnetNew').hidden, set: document.getElementById('importCarnetSettings').textContent, ok: !document.getElementById('importOk').disabled }));
-  check(`${L} import : restauration annoncée avec ses réglages`, box.note && box.ok && /4 h/.test(box.set) && /Miles/.test(box.set), JSON.stringify(box));
+  check(`${L} import : restauration annoncée avec ses réglages`, box.note && box.ok && /4 h/.test(box.set) && /Miles/.test(box.set), JSON.stringify(box));
   await p.click('#importOk'); await p.waitForTimeout(1200);
   st = await all();
-  check(`${L} import : carnet, activation, 4 h et miles restaurés`, st.carnet && st.carnet.data === env.data && st.carnetEnabled === true && st.carnetLockMinutes === 240 && st.carnetUnit === 'mi', JSON.stringify([!!st.carnet, st.carnetEnabled, st.carnetLockMinutes, st.carnetUnit]));
+  check(`${L} import : carnet, activation, 4 h et miles restaurés`, st.carnet && st.carnet.data === env.data && st.carnetEnabled === true && st.carnetLockMinutes === 240 && st.carnetUnit === 'mi', JSON.stringify([!!st.carnet, st.carnetEnabled, st.carnetLockMinutes, st.carnetUnit]));
   await c.goto(CAR); await c.waitForSelector('#lockView:not([hidden])', T);
   await c.fill('#pass1', PASS); await c.click('#lockGo');
   await c.waitForSelector('body:not(.locked)', T);
   const r = await c.evaluate(() => ({ names: Carnet.list().map((x) => x.lastName).sort().join(), ms: Carnet.LOCK_MS, lock: document.getElementById('carnetLock').value, unit: document.getElementById('carnetUnit').value }));
-  check(`${L} carnet restauré : s'ouvre avec sa phrase, fiches, 4 h et miles`, r.names === 'Arnaud,Zylberstein' && r.ms === 4 * 3600 * 1000 && r.lock === '240' && r.unit === 'mi', JSON.stringify(r));
+  check(`${L} carnet restauré : s'ouvre avec sa phrase, fiches, 4 h et miles`, r.names === 'Arnaud,Zylberstein' && r.ms === 4 * 3600 * 1000 && r.lock === '240' && r.unit === 'mi', JSON.stringify(r));
   check(`${L} aucune erreur de page`, errs.length === 0, errs.join(' | '));
   await ctx.close();
 }

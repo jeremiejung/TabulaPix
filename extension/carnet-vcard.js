@@ -59,7 +59,7 @@ function renderVcardPreview() {
     ul.append(li);
   };
   const withNames = (key, n, names, extra) => {
-    const inner = [names && names.length ? namesText(names) : "", extra || ""].filter(Boolean).join(LANG === "fr" ? " ; " : "; ");
+    const inner = [names && names.length ? namesText(names) : "", extra || ""].filter(Boolean).join(punct(";"));
     return t(key, { n }) + (inner ? ` (${inner})` : "");
   };
   const noCity = pv.added.filter((p) => placesOf(p).some((pl) => pl.city && pl.lat === null));

@@ -41,19 +41,19 @@ const T = { timeout: 15000 };
       bold: Number(getComputedStyle(km).fontWeight) >= 650, placeW: Number(getComputedStyle(place).fontWeight), below: box('.card-acts').top >= box('.place').bottom - 1,
       bg: cs.backgroundColor, border: cs.borderTopColor, h: box('.share').height, caretW: box('.share-more').width };
   }, card(ids.a));
-  check('corps : lieu puis actions ; distance en gras puis « Itinéraire » sur la rangée du lieu, à droite', body.order.join('|') === 'card-top|card-acts' && body.sameRow && body.route && body.right && body.bold && body.placeW >= 600 && body.below, JSON.stringify(body));
-  check('actions discrètes au repos : fond et bord transparents, cibles de 24 px', body.bg === 'rgba(0, 0, 0, 0)' && body.border === 'rgba(0, 0, 0, 0)' && body.h >= 24 && body.caretW >= 24, JSON.stringify(body));
+  check('corps : lieu puis actions ; distance en gras puis « Itinéraire » sur la rangée du lieu, à droite', body.order.join('|') === 'card-top|card-acts' && body.sameRow && body.route && body.right && body.bold && body.placeW >= 600 && body.below, JSON.stringify(body));
+  check('actions discrètes au repos : fond et bord transparents, cibles de 24 px', body.bg === 'rgba(0, 0, 0, 0)' && body.border === 'rgba(0, 0, 0, 0)' && body.h >= 24 && body.caretW >= 24, JSON.stringify(body));
   await p.hover(`${card(ids.a)} .edit`);
   const hov = await p.evaluate((s) => { const cs = getComputedStyle(document.querySelector(s + ' .edit')); return { bg: cs.backgroundColor, border: cs.borderTopColor }; }, card(ids.a));
-  check('survol d’une action : le bord et le fond d’un bouton', hov.bg !== 'rgba(0, 0, 0, 0)' && hov.border !== 'rgba(0, 0, 0, 0)', JSON.stringify(hov));
+  check('survol d’une action : le bord et le fond d’un bouton', hov.bg !== 'rgba(0, 0, 0, 0)' && hov.border !== 'rgba(0, 0, 0, 0)', JSON.stringify(hov));
   await away();
 
   // Clic : choisie, et ce qui suit le survol reste après.
-  check('au départ : aucune fiche choisie', (await state()).chosen.length === 0);
+  check('au départ : aucune fiche choisie', (await state()).chosen.length === 0);
   await p.click(`${card(ids.a)} .card-body`);
   await away(); await p.waitForTimeout(50);
   let s = await state();
-  check('clic : fiche choisie (aria-current), marqueur rouge et trait restent après le survol', s.chosen.join() === ids.a && s.current.join() === ids.a && s.hot.join() === ids.a && s.ends.join() === '45.76' && !!s.label, JSON.stringify(s));
+  check('clic : fiche choisie (aria-current), marqueur rouge et trait restent après le survol', s.chosen.join() === ids.a && s.current.join() === ids.a && s.hot.join() === ids.a && s.ends.join() === '45.76' && !!s.label, JSON.stringify(s));
   // Fiche « soulevée » (mode clair) : fond plus clair qu'une fiche normale, nom au moins aussi contrasté.
   await p.emulateMedia({ colorScheme: 'light' });
   const lift = await p.evaluate((pids) => {
@@ -65,59 +65,59 @@ const T = { timeout: 15000 };
       const name = lum(getComputedStyle(li.querySelector('.tab.who .name')).color), head = lum(getComputedStyle(li.querySelector('.card-head')).backgroundColor);
       return { body: lum(getComputedStyle(li).backgroundColor), name: (Math.max(name, head) + .05) / (Math.min(name, head) + .05) }; });
   }, [ids.a, ids.b]);
-  check('fiche choisie : plus claire qu’une fiche normale, nom au moins aussi contrasté', lift[0].body > lift[1].body && lift[0].name >= lift[1].name, JSON.stringify(lift));
+  check('fiche choisie : plus claire qu’une fiche normale, nom au moins aussi contrasté', lift[0].body > lift[1].body && lift[0].name >= lift[1].name, JSON.stringify(lift));
   // Survol d'une autre fiche : elle prend la main un instant ; fin du survol : la fiche choisie revient.
   await p.hover(`${card(ids.b)} .card-body`);
   s = await state();
-  check('survol d’une autre fiche : ses marqueurs et son trait, la fiche choisie reste soulevée', s.hot.join() === ids.b && s.ends.join() === '45.19' && s.chosen.join() === ids.a, JSON.stringify(s));
+  check('survol d’une autre fiche : ses marqueurs et son trait, la fiche choisie reste soulevée', s.hot.join() === ids.b && s.ends.join() === '45.19' && s.chosen.join() === ids.a, JSON.stringify(s));
   await away(); await p.waitForTimeout(50);
   s = await state();
-  check('fin du survol : la fiche choisie revient (marqueur, trait)', s.hot.join() === ids.a && s.ends.join() === '45.76', JSON.stringify(s));
+  check('fin du survol : la fiche choisie revient (marqueur, trait)', s.hot.join() === ids.a && s.ends.join() === '45.76', JSON.stringify(s));
   // Second clic : relâchée.
   await p.click(`${card(ids.a)} .card-body`); await away(); await p.waitForTimeout(50);
   s = await state();
-  check('second clic : plus de fiche choisie, ni marqueur rouge ni trait', !s.chosen.length && !s.current.length && !s.hot.length && !s.ends.length, JSON.stringify(s));
+  check('second clic : plus de fiche choisie, ni marqueur rouge ni trait', !s.chosen.length && !s.current.length && !s.hot.length && !s.ends.length, JSON.stringify(s));
   // Clic sur une autre fiche : elle prend la place.
   await p.click(`${card(ids.a)} .card-body`); await p.click(`${card(ids.b)} .card-body`); await away(); await p.waitForTimeout(50);
   s = await state();
-  check('clic sur une autre fiche : elle est choisie à la place', s.chosen.join() === ids.b && s.hot.join() === ids.b, JSON.stringify(s));
+  check('clic sur une autre fiche : elle est choisie à la place', s.chosen.join() === ids.b && s.hot.join() === ids.b, JSON.stringify(s));
   // Échap.
   await p.keyboard.press('Escape');
-  check('Échap : plus de fiche choisie', !(await state()).chosen.length);
+  check('Échap : plus de fiche choisie', !(await state()).chosen.length);
   // Clavier : Entrée sur l'onglet du nom.
   await p.focus(`${card(ids.a)} [role="tab"].who`); await p.keyboard.press('Enter');
   await p.focus('#where'); await p.waitForTimeout(50);
   s = await state();
-  check('Entrée sur l’onglet du nom : fiche choisie, qui reste quand le focus part', s.chosen.join() === ids.a && s.hot.join() === ids.a && s.ends.join() === '45.76', JSON.stringify(s));
+  check('Entrée sur l’onglet du nom : fiche choisie, qui reste quand le focus part', s.chosen.join() === ids.a && s.hot.join() === ids.a && s.ends.join() === '45.76', JSON.stringify(s));
   // Menu de partage ouvert : Échap ferme le menu, la fiche reste choisie.
   await p.click(`${card(ids.a)} .share-more`); await p.waitForSelector('#shareMenu:not([hidden])', T);
   await p.keyboard.press('Escape');
-  check('Échap dans le menu de partage : le menu se ferme, la fiche reste choisie', (await p.isHidden('#shareMenu')) && (await state()).chosen.join() === ids.a);
+  check('Échap dans le menu de partage : le menu se ferme, la fiche reste choisie', (await p.isHidden('#shareMenu')) && (await state()).chosen.join() === ids.a);
   // Modification ouverte puis refermée : le choix tient.
   await p.click(`${card(ids.a)} .edit`); await p.waitForSelector('#personForm:not([hidden])', T);
   await p.click('#pfCancel'); await p.waitForSelector('#personForm', { state: 'hidden', ...T }); await away(); await p.waitForTimeout(50);
   s = await state();
-  check('modification ouverte puis annulée : la fiche reste choisie, marqueur et trait reviennent', s.chosen.join() === ids.a && s.hot.join() === ids.a && s.ends.join() === '45.76', JSON.stringify(s));
+  check('modification ouverte puis annulée : la fiche reste choisie, marqueur et trait reviennent', s.chosen.join() === ids.a && s.hot.join() === ids.a && s.ends.join() === '45.76', JSON.stringify(s));
   // Clic sur un endroit vide de la carte.
   await p.mouse.click(900, 700); await p.waitForTimeout(100);
   s = await state();
-  check('clic sur la carte : plus de fiche choisie', !s.chosen.length && !s.hot.length && !s.ends.length, JSON.stringify(s));
+  check('clic sur la carte : plus de fiche choisie', !s.chosen.length && !s.hot.length && !s.ends.length, JSON.stringify(s));
   await p.evaluate(() => map.closePopup());
   // Clic sur un marqueur : la fiche est choisie (et montrée).
   await p.click(`#map .pin[data-id="${ids.b}"]`); await away(); await p.waitForTimeout(50);
   s = await state();
-  check('clic sur un marqueur : sa fiche choisie', s.chosen.join() === ids.b && s.hot.join() === ids.b, JSON.stringify(s));
+  check('clic sur un marqueur : sa fiche choisie', s.chosen.join() === ids.b && s.hot.join() === ids.b, JSON.stringify(s));
   // Filtre qui cache la fiche choisie : plus de choix, même quand elle revient.
   await p.fill('#where', 'Zylb'); await p.waitForTimeout(400);
   s = await state();
-  check('filtre qui cache la fiche choisie : plus de fiche choisie', !s.chosen.length && !s.hot.length, JSON.stringify(s));
+  check('filtre qui cache la fiche choisie : plus de fiche choisie', !s.chosen.length && !s.hot.length, JSON.stringify(s));
   await p.fill('#where', ''); await p.waitForTimeout(400);
-  check('filtre retiré : la fiche revient sans être choisie', !(await state()).chosen.length && (await p.$$('#people li.card')).length === 2);
+  check('filtre retiré : la fiche revient sans être choisie', !(await state()).chosen.length && (await p.$$('#people li.card')).length === 2);
   // Fiche choisie supprimée : plus de choix.
   await p.click(`${card(ids.a)} .card-body`); await away();
   await p.evaluate(async (x) => { await Carnet.remove(x); people = Carnet.list(); render(); }, ids.a);
   s = await state();
-  check('fiche choisie supprimée : plus de fiche choisie, ni trait', !s.chosen.length && !s.ends.length, JSON.stringify(s));
+  check('fiche choisie supprimée : plus de fiche choisie, ni trait', !s.chosen.length && !s.ends.length, JSON.stringify(s));
   check('aucune erreur de page', errs.length === 0, errs.join(' | '));
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();

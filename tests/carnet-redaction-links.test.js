@@ -54,7 +54,7 @@ const T = { timeout: 15000 };
   await p.fill('#rkCode', CODE);
   await p.click('#rkGo');
   await p.waitForSelector('#redLinksDialog[open]', T);
-  check('première application : deux doublons proposés', (await proposals()).length === 2, JSON.stringify(await proposals()));
+  check('première application : deux doublons proposés', (await proposals()).length === 2, JSON.stringify(await proposals()));
 
   // « Plus tard » : proposés de nouveau au déverrouillage suivant.
   await p.click('#rlClose');
@@ -62,7 +62,7 @@ const T = { timeout: 15000 };
   await p.click('#lockNow');
   await unlock();
   await p.waitForSelector('#redLinksDialog[open]', T);
-  check('« Plus tard » : les deux doublons reviennent à l’ouverture suivante', (await proposals()).length === 2, JSON.stringify(await proposals()));
+  check('« Plus tard » : les deux doublons reviennent à l’ouverture suivante', (await proposals()).length === 2, JSON.stringify(await proposals()));
 
   // Refus retenu : Moreau n'est plus proposé ; Roussel, remis à plus tard, l'est encore.
   await p.locator('#rlList > li', { hasText: 'Moreau' }).getByRole('button', { name: 'Ce n\'est pas la même personne' }).click();
@@ -73,7 +73,7 @@ const T = { timeout: 15000 };
   await unlock();
   await p.waitForSelector('#redLinksDialog[open]', T);
   const again = await proposals();
-  check('refus retenu : seul Roussel revient', again.length === 1 && /Roussel/.test(again[0]), JSON.stringify(again));
+  check('refus retenu : seul Roussel revient', again.length === 1 && /Roussel/.test(again[0]), JSON.stringify(again));
   await p.click('#rlClose');
   await p.waitForSelector('#redLinksDialog', { state: 'hidden', ...T });
 
@@ -84,7 +84,7 @@ const T = { timeout: 15000 };
   await p.click('#pfSave');
   await p.waitForSelector('#redLinksDialog[open]', T);
   const added = await proposals();
-  check('fiche personnelle ajoutée : le doublon avec la rédaction est proposé', added.some((x) => /Quillev/.test(x)), JSON.stringify(added));
+  check('fiche personnelle ajoutée : le doublon avec la rédaction est proposé', added.some((x) => /Quillev/.test(x)), JSON.stringify(added));
   // Lier Roussel, puis une mise à jour de sa fiche : la comparaison dit ce que fait « Reprendre ».
   await p.locator('#rlList > li', { hasText: 'Roussel' }).getByRole('button', { name: 'Lier' }).click();
   await p.waitForFunction(() => !/Roussel/.test(document.getElementById('rlList').textContent), null, T);
@@ -96,11 +96,11 @@ const T = { timeout: 15000 };
   await p.waitForFunction(() => /La rédaction a mis à jour cette fiche/.test([...document.querySelectorAll('#people li[data-id]')].find((l) => /Roussel/.test(l.textContent))?.textContent || ''), null, T);
   await rous.getByRole('button', { name: /^Comparer/ }).click();
   await p.waitForSelector('#redCompareDialog[open]', T);
-  check('comparaison d’une fiche liée : une seule ligne, « Prendre celle de la rédaction » supprime la fiche d’ici, notes comprises (dit)', await p.isVisible('#rcLinkedNote')
-    && (await p.textContent('#rcLinkedNote')) === 'Garder la mienne masque cette mise à jour. Prendre celle de la rédaction supprime votre fiche et ses notes.' && !(await p.isVisible('#rcKeepNote')), await p.textContent('#redCompareDialog'));
+  check('comparaison d’une fiche liée : une seule ligne, « Prendre la version de la rédaction » supprime la fiche d’ici, notes comprises (dit)', await p.isVisible('#rcLinkedNote')
+    && (await p.textContent('#rcLinkedNote')) === '« Garder ma version » masque cette mise à jour. « Prendre la version de la rédaction » supprime votre fiche et ses notes.' && !(await p.isVisible('#rcKeepNote')), await p.textContent('#redCompareDialog'));
   await p.keyboard.press('Escape');
   await p.waitForSelector('#redCompareDialog', { state: 'hidden', ...T });
-  check('fiche liée différente de celle de la rédaction : « Prendre la fiche de la rédaction » proposé', await rous.locator('.red-revert').count() === 1);
+  check('fiche liée différente de celle de la rédaction : « Prendre la fiche de la rédaction » proposé', await rous.locator('.red-revert').count() === 1);
   // Fiche liée identique à celle de la rédaction : rien à prendre, pas de lien.
   await ev(async () => {
     const mine = await Carnet.save({ firstName: 'Bruno', lastName: 'Vasseur', phone: '+33639980011' });
@@ -110,7 +110,7 @@ const T = { timeout: 15000 };
   if (await p.isVisible('#redLinksDialog')) await p.click('#rlClose');
   const vass = p.locator('#people li[data-id]', { hasText: 'Vasseur' });
   await vass.locator('.red-mine').waitFor(T);
-  check('fiche liée identique à celle de la rédaction : « liée à la rédaction », sans « Prendre la fiche de la rédaction »', (await vass.locator('.red-mine').textContent()) === 'liée à la rédaction'
+  check('fiche liée identique à celle de la rédaction : « liée à la rédaction », sans « Prendre la fiche de la rédaction »', (await vass.locator('.red-mine').textContent()) === 'liée à la rédaction'
     && await vass.locator('.red-revert').count() === 0);
 
   // Partage d'une fiche liée : sans origin (code en clair, code chiffré) ; la sauvegarde complète le garde.
@@ -123,18 +123,18 @@ const T = { timeout: 15000 };
     const all = await openCarnet(await Carnet.exportSealed(pass), pass);
     return { plain: d.obj.people, one: one.people, all: all.people.filter((x) => x.lastName === 'Roussel') };
   }, [rid, 'phrase du fichier exporté assez longue']);
-  check('fiche liée partagée seule : pas d’origin (code en clair et fichier chiffré)', shared.plain.length === 1 && !('origin' in shared.plain[0]) && shared.one.length === 1 && !('origin' in shared.one[0]), JSON.stringify(shared));
-  check('sauvegarde complète : le lien (origin) reste', shared.all.length === 1 && shared.all[0].origin && shared.all[0].origin.id === 'R3', JSON.stringify(shared.all));
+  check('fiche liée partagée seule : pas d’origin (code en clair et fichier chiffré)', shared.plain.length === 1 && !('origin' in shared.plain[0]) && shared.one.length === 1 && !('origin' in shared.one[0]), JSON.stringify(shared));
+  check('sauvegarde complète : le lien (origin) reste', shared.all.length === 1 && shared.all[0].origin && shared.all[0].origin.id === 'R3', JSON.stringify(shared.all));
 
   // Attente laissée par une autre rédaction que celle du poste : retirée, jamais appliquée.
   await sw.evaluate(() => chrome.storage.local.set({ redactionTrust: { newsroomId: 'nr-autre', name: 'Autre', keys: [], revoked: [], lastVersion: 1, mode: 'linked' } }));
   const before = JSON.stringify((await ev(() => Carnet.list())).map((x) => [x.id, x.rev || 0]));
   const other = await ev((pd) => Carnet.applyRedaction(pd).then((r) => r), { ...v2, version: 3 });
-  check('attente d’une autre rédaction (appel direct) : other-newsroom, rien d’appliqué', other.ok === false && other.reason === 'other-newsroom'
+  check('attente d’une autre rédaction (appel direct) : other-newsroom, rien d’appliqué', other.ok === false && other.reason === 'other-newsroom'
     && JSON.stringify((await ev(() => Carnet.list())).map((x) => [x.id, x.rev || 0])) === before, JSON.stringify(other));
   await setPending({ ...v2, version: 3 });
   await waitStorage(sw, 'redactionPendingCarnet', (v) => v === undefined, T);
-  check('attente d’une autre rédaction (carnet ouvert) : retirée sans fenêtre ni changement', !(await p.isVisible('#redCodeDialog'))
+  check('attente d’une autre rédaction (carnet ouvert) : retirée sans fenêtre ni changement', !(await p.isVisible('#redCodeDialog'))
     && JSON.stringify((await ev(() => Carnet.list())).map((x) => [x.id, x.rev || 0])) === before && (await local()).redactionPendingCarnet === undefined);
 
   check('aucune erreur de page', errs.length === 0, errs.join(' | '));

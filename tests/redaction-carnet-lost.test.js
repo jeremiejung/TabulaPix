@@ -60,7 +60,7 @@ const CONFIG = { format: 'tabulapix-config', formatVersion: 8, minReaderVersion:
   // Avant : la version 5 est « à jour ».
   let p = await open(f5);
   await verify(p);
-  check('avant l’import : version 5 à jour', (await p.textContent('#redactionMsg')) === '✓ À jour : version 5.', await p.textContent('#redactionMsg'));
+  check('avant l’import : version 5 à jour', (await p.textContent('#redactionMsg')) === '✓ À jour : version 5.', await p.textContent('#redactionMsg'));
 
   // Import de configuration qui remplace le carnet.
   const file = { ...CONFIG, formatVersion: 9, contains: ['settings', 'carnet'], carnet: { envelope: ENV('C'), enabled: true } };
@@ -73,27 +73,27 @@ const CONFIG = { format: 'tabulapix-config', formatVersion: 8, minReaderVersion:
   await waitStorage(sw, 'carnet', (v) => v && v.data === ENV('C').data); // le carnet du fichier est en place
   await waitStorage(sw, 'redactionTrust', (v) => v && v.carnetLost === true).catch(() => {});
   let st = await all();
-  check('import : carnet remplacé, partie Carnet marquée perdue', st.carnet.data === ENV('C').data && st.redactionTrust.carnetLost === true && st.redactionTrust.lastVersion === 5, JSON.stringify(st.redactionTrust));
+  check('import : carnet remplacé, partie Carnet marquée perdue', st.carnet.data === ENV('C').data && st.redactionTrust.carnetLost === true && st.redactionTrust.lastVersion === 5, JSON.stringify(st.redactionTrust));
   await p.close();
 
   // Version plus ancienne : toujours refusée, la marque reste.
   p = await open(f4);
   await verify(p);
   st = await all();
-  check('version plus ancienne : refusée, pas de dialogue', !(await p.isVisible('#redactionApply')) && st.redactionTrust.carnetLost === true && !st.redactionPendingCarnet, await p.textContent('#redactionMsg'));
+  check('version plus ancienne : refusée, pas de dialogue', !(await p.isVisible('#redactionApply')) && st.redactionTrust.carnetLost === true && !st.redactionPendingCarnet, await p.textContent('#redactionMsg'));
   await p.close();
 
   // Même version : le dialogue propose le Carnet seul ; appliquer le met en attente et efface la marque.
   p = await open(f5);
   await verify(p);
   const parts = await p.evaluate(() => [...document.querySelectorAll('#redactionApplyParts input')].map((b) => b.value + ':' + b.checked).join());
-  check('vérification suivante : la partie Carnet seule est proposée de nouveau', (await p.isVisible('#redactionApply')) && parts === 'carnet:true', parts);
+  check('vérification suivante : la partie Carnet seule est proposée de nouveau', (await p.isVisible('#redactionApply')) && parts === 'carnet:true', parts);
   await p.click('#redactionApplyOk');
   await p.waitForFunction(() => document.getElementById('redactionApply').hidden, null, T);
   st = await all();
-  check('appliquer : carnet en attente (code d’invitation redemandé au carnet), marque effacée', st.redactionPendingCarnet && st.redactionPendingCarnet.version === 5 && st.redactionPendingCarnet.envelope.data === NR.data && !('carnetLost' in st.redactionTrust) && st.redactionTrust.lastVersion === 5, JSON.stringify(st.redactionTrust));
+  check('appliquer : carnet en attente (code d’invitation redemandé au carnet), marque effacée', st.redactionPendingCarnet && st.redactionPendingCarnet.version === 5 && st.redactionPendingCarnet.envelope.data === NR.data && !('carnetLost' in st.redactionTrust) && st.redactionTrust.lastVersion === 5, JSON.stringify(st.redactionTrust));
   await verify(p);
-  check('ensuite : de nouveau à jour', (await p.textContent('#redactionMsg')) === '✓ À jour : version 5.' && !(await p.isVisible('#redactionApply')), await p.textContent('#redactionMsg'));
+  check('ensuite : de nouveau à jour', (await p.textContent('#redactionMsg')) === '✓ À jour : version 5.' && !(await p.isVisible('#redactionApply')), await p.textContent('#redactionMsg'));
 
   // Un import qui remplace un carnet sans la rédaction ne marque rien.
   await sw.evaluate(() => chrome.storage.local.remove('redactionPendingCarnet'));
@@ -107,7 +107,7 @@ const CONFIG = { format: 'tabulapix-config', formatVersion: 8, minReaderVersion:
   await waitStorage(sw, 'carnet', (v) => v && v.data === ENV('D').data);
   await waitStorage(sw, 'redactionTrust', (v) => v && !('carnetLost' in v)).catch(() => {});
   st = await all();
-  check('carnet sans la rédaction remplacé : aucune marque', st.carnet.data === ENV('D').data && !('carnetLost' in st.redactionTrust), JSON.stringify(st.redactionTrust));
+  check('carnet sans la rédaction remplacé : aucune marque', st.carnet.data === ENV('D').data && !('carnetLost' in st.redactionTrust), JSON.stringify(st.redactionTrust));
 
   check('aucune erreur de page', errs.length === 0, errs.join(' | '));
   await ctx.close();

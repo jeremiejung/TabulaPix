@@ -11,22 +11,22 @@ const [EXT, OUT] = process.argv.slice(2);
   await p.waitForTimeout(200);
   const y = () => p.evaluate(() => Math.round(document.getElementById('selBar').getBoundingClientRect().top));
   const v = () => p.evaluate(() => ({ msg: document.getElementById('msg').textContent, err: document.getElementById('msg').classList.contains('err'), offre: !document.getElementById('tgOffer').hidden, focus: document.activeElement.id, valide: document.getElementById('q').checkValidity() }));
-  console.log('repos, liste y :', await y());
+  console.log('repos, liste y :', await y());
   // 1. champ vide
   await p.fill('#q', ''); await p.press('#q', 'Enter'); await p.waitForTimeout(400);
-  console.log('1. champ vide :', JSON.stringify(await v()), 'liste y', await y());
+  console.log('1. champ vide :', JSON.stringify(await v()), 'liste y', await y());
   await p.screenshot({ path: `${OUT}/empty-q.png`, clip: { x: 0, y: 0, width: 400, height: 220 } });
   await p.keyboard.type('e'); await p.waitForTimeout(300);
-  console.log('   après frappe :', JSON.stringify(await v()));
+  console.log('   après frappe :', JSON.stringify(await v()));
   // 2. recherche normale (plusieurs dossiers) : pas de confirmation, la proposition se déroule
   await p.fill('#q', 'estonie'); await p.press('#q', 'Enter'); await p.waitForTimeout(600);
-  console.log('2. recherche :', JSON.stringify(await v()), 'liste y', await y());
+  console.log('2. recherche :', JSON.stringify(await v()), 'liste y', await y());
   await p.keyboard.type('x'); await p.waitForTimeout(400);
-  console.log('   après frappe :', JSON.stringify(await v()), 'liste y', await y());
+  console.log('   après frappe :', JSON.stringify(await v()), 'liste y', await y());
   // 3. avec une agence à autoriser
   await p.check('.agency-box[value="abacapress"]'); await p.waitForTimeout(300);
   await p.waitForTimeout(600); await p.fill('#q', 'estonie'); await p.press('#q', 'Enter'); await p.waitForTimeout(600);
-  console.log('3. agence sautée :', JSON.stringify(await v()));
+  console.log('3. agence sautée :', JSON.stringify(await v()));
   await p.screenshot({ path: `${OUT}/skipped.png`, clip: { x: 0, y: 0, width: 400, height: 240 } });
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();

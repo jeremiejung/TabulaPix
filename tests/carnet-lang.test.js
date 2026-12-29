@@ -15,22 +15,22 @@ const T = { timeout: 20000 };
   await c.evaluate(() => { window.__same = true; }); // disparaît si la page se recharge
   await sw.evaluate(() => chrome.storage.local.set({ lang: 'en' }));
   await c.waitForFunction(() => document.getElementById('lockTitle').textContent === 'Create the address book', null, T);
-  check('verrou : titre en anglais sans rechargement', await c.evaluate(() => window.__same === true && document.title === 'Photographers'));
+  check('verrou : titre en anglais sans rechargement', await c.evaluate(() => window.__same === true && document.title === 'Photographers'));
   await c.fill('#pass1', PASS); await c.fill('#pass2', PASS); await c.click('#lockGo'); await c.waitForSelector('body:not(.locked)', T);
   await c.evaluate(() => Carnet.save({ lastName: 'Durand', places: [] }).then(() => { people = Carnet.list(); render(); }));
   check('liste en anglais', /1 entry/.test(await c.textContent('#listTitle')), await c.textContent('#listTitle'));
   await sw.evaluate(() => chrome.storage.local.set({ lang: 'fr' }));
   await c.waitForFunction(() => /1 fiche/.test(document.getElementById('listTitle').textContent), null, T);
-  check('retour au français : liste et titre suivent', await c.evaluate(() => window.__same === true && document.title === 'Photographes'));
+  check('retour au français : liste et titre suivent', await c.evaluate(() => window.__same === true && document.title === 'Photographes'));
 
   // Fenêtre occupée (écriture en cours) : Échap ne la ferme pas ; libérée, Échap la ferme.
   const dlg = await c.evaluate(() => { const d = document.getElementById('vcardDialog'); d.showModal(); busyDialog(d, true); return d.open; });
   await c.keyboard.press('Escape'); await c.waitForTimeout(150);
-  check('fenêtre occupée : Échap sans effet', dlg && await c.evaluate(() => document.getElementById('vcardDialog').open));
+  check('fenêtre occupée : Échap sans effet', dlg && await c.evaluate(() => document.getElementById('vcardDialog').open));
   await c.evaluate(() => busyDialog(document.getElementById('vcardDialog'), false));
   await c.keyboard.press('Escape');
   await c.waitForFunction(() => !document.getElementById('vcardDialog').open, null, T);
-  check('fenêtre libérée : Échap la ferme', await c.evaluate(() => !document.getElementById('vcardDialog').open));
+  check('fenêtre libérée : Échap la ferme', await c.evaluate(() => !document.getElementById('vcardDialog').open));
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
 })();

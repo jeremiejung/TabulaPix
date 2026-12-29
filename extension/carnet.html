@@ -26,7 +26,7 @@
       <p id="lockHelp" class="help"></p>
       <label for="pass1" class="lbl" data-i18n="carnet.lock.pass">Phrase secrète</label>
       <input id="pass1" type="password" autocomplete="off" spellcheck="false" aria-describedby="lockExample">
-      <p id="lockExample" class="help small" data-i18n="carnet.lock.example">Une courte phrase facile à retenir suffit.</p>
+      <p id="lockExample" class="help small" data-i18n="carnet.lock.example">Une courte phrase facile à retenir suffit, par exemple : « le café de la gare ouvre à six heures ».</p>
       <div id="pass2Row">
         <label for="pass2" class="lbl" data-i18n="carnet.lock.confirm">Confirmer la phrase secrète</label>
         <input id="pass2" type="password" autocomplete="off" spellcheck="false">
@@ -43,7 +43,7 @@
   <section id="offView" class="lock" aria-labelledby="offTitle" hidden>
     <div class="lock-box pix-box">
       <h2 id="offTitle" data-i18n="carnet.off.title">Carnet désactivé</h2>
-      <p class="help" data-i18n="carnet.off.text">Le carnet de photographes est désactivé. Pour l'utiliser, activez-le dans les Options de TabulaPix (section « Photographes »).</p>
+      <p class="help" data-i18n="carnet.off.text">Le carnet de photographes est désactivé. Pour l'utiliser, activez-le dans les Options de TabulaPix (section « Photographes »).</p>
     </div>
   </section>
 
@@ -191,7 +191,7 @@
     <p id="shWho" class="help"></p>
     <form id="shCodeBox" novalidate hidden>
       <p class="help small" data-i18n="carnet.code.sealedHelp"></p>
-      <label for="shCodePass" class="lbl" data-i18n="carnet.code.pass">Phrase secrète du code (12 caractères au moins)</label><input id="shCodePass" type="password" autocomplete="off" spellcheck="false">
+      <label for="shCodePass" class="lbl" data-i18n="carnet.code.pass">Phrase secrète du code (12 caractères au moins), à transmettre à part</label><input id="shCodePass" type="password" autocomplete="off" spellcheck="false">
       <label for="shCodePass2" class="lbl" data-i18n="carnet.lock.confirm">Confirmer la phrase secrète</label><input id="shCodePass2" type="password" autocomplete="off" spellcheck="false">
       <p id="shCodeMsg" class="status err" role="alert"></p>
       <div class="acts">
@@ -283,7 +283,7 @@
   <!-- Doublons : une fiche de la rédaction qui semble déjà dans le carnet, proposée au lien -->
   <dialog id="redLinksDialog" class="pix-box" aria-labelledby="rlTitle">
     <h2 id="rlTitle" data-i18n="carnet.redaction.links">Ces fiches semblent déjà dans votre carnet</h2>
-    <p class="help small" data-i18n="carnet.redaction.links.help">Liée, votre fiche reste affichée à la place de celle de la rédaction, et ses mises à jour vous sont signalées.</p>
+    <p class="help small" data-i18n="carnet.redaction.links.help">Lier : vous gardez votre fiche, et TabulaPix vous signale les mises à jour de la rédaction.</p>
     <ul id="rlList" class="red-links"></ul>
     <p id="rlMsg" class="status err" role="alert"></p>
     <div class="acts"><button id="rlClose" type="button" class="secondary" data-i18n="carnet.redaction.later">Plus tard</button></div>
@@ -298,13 +298,13 @@
       <tbody id="rcBody"></tbody>
     </table>
     <p id="rcSame" class="help small" data-i18n="carnet.redaction.compare.same" hidden>Les informations sont les mêmes.</p>
-    <p id="rcKeepNote" class="help small" data-i18n="carnet.redaction.compare.keepNote">Garder la mienne masque cette mise à jour. Prendre celle de la rédaction remplace vos notes.</p>
+    <p id="rcKeepNote" class="help small" data-i18n="carnet.redaction.compare.keepNote">« Garder ma version » masque cette mise à jour. « Prendre la version de la rédaction » remplace vos notes.</p>
     <!-- Fiche à soi liée : la prendre supprime la fiche d'ici, notes comprises (dit avant le choix) -->
-    <p id="rcLinkedNote" class="help small" data-i18n="carnet.redaction.compare.linkedNote" hidden>Garder la mienne masque cette mise à jour. Prendre celle de la rédaction supprime votre fiche et ses notes.</p>
+    <p id="rcLinkedNote" class="help small" data-i18n="carnet.redaction.compare.linkedNote" hidden>« Garder ma version » masque cette mise à jour. « Prendre la version de la rédaction » supprime votre fiche et ses notes.</p>
     <p id="rcMsg" class="status err" role="alert"></p>
     <div class="acts">
-      <button id="rcKeep" type="button" class="primary pix-go" data-i18n="carnet.redaction.keep">Garder la mienne</button>
-      <button id="rcTake" type="button" class="secondary" data-i18n="carnet.redaction.take">Reprendre celle de la rédaction</button>
+      <button id="rcKeep" type="button" class="primary pix-go" data-i18n="carnet.redaction.keep">Garder ma version</button>
+      <button id="rcTake" type="button" class="secondary" data-i18n="carnet.redaction.take">Prendre la version de la rédaction</button>
     </div>
   </dialog>
 
@@ -321,7 +321,7 @@
 
   <dialog id="redRemoveDialog" class="pix-box" aria-labelledby="rrTitle" aria-describedby="rrText">
     <h2 id="rrTitle" data-i18n="carnet.redaction.remove.title">Retirer les fiches de la rédaction ?</h2>
-    <p id="rrText" class="help" data-i18n="carnet.redaction.remove.text">Elles sont retirées de ce carnet, avec la clé de lecture gardée. Vos versions personnelles et vos fiches liées restent, sans lien avec la rédaction.</p>
+    <p id="rrText" class="help" data-i18n="carnet.redaction.remove.text">Les fiches de la rédaction quittent ce carnet. Vos fiches personnelles et liées restent.</p>
     <p id="rrMsg" class="status err" role="alert"></p>
     <div class="acts">
       <button id="rrGo" type="button" class="danger" data-i18n="carnet.redaction.remove.go">Retirer</button>

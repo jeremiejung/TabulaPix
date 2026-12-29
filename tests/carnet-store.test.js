@@ -31,7 +31,7 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
     }
     return r.join(' ');
   });
-  check('coordonnées hors limites : lat et lon écartées ensemble', oob === 'null,null null,null null,null null,null 90,180 -90,-180', oob);
+  check('coordonnées hors limites : lat et lon écartées ensemble', oob === 'null,null null,null null,null null,null 90,180 -90,-180', oob);
   check('nom obligatoire', (await errOf(() => Carnet.save({ lastName: '   ' }))) === 'name-required');
   // Fiche qui entre : longueurs plafonnées (noms et adresse 200, téléphone 50, notes 10 000) ; fiche relue : intacte.
   const caps = await ev(() => {
@@ -97,7 +97,7 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
     await Carnet.unlock('p1');
     return [lockedAfter, Carnet.list().some((x) => x.lastName === 'EnVol')];
   });
-  check('lock pendant save : fiche conservée, mémoire vide', inflight[0] && inflight[1], JSON.stringify(inflight));
+  check('lock pendant save : fiche conservée, mémoire vide', inflight[0] && inflight[1], JSON.stringify(inflight));
 
   const failq = await ev(async () => {
     const r = await Promise.allSettled([Carnet.remove('inconnu'), Carnet.save({ lastName: 'Apres' })]);
@@ -118,7 +118,7 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
     await Promise.allSettled([pr, pe]);
     return [await Carnet.exists(), Carnet.isUnlocked()];
   });
-  check('erase pendant save : rien ressuscité', er.join() === 'false,false', er.join());
+  check('erase pendant save : rien ressuscité', er.join() === 'false,false', er.join());
 
   await ev(() => Carnet.create('p1'));
   await ev(() => { Carnet.LOCK_MS = 300; Carnet.touch(); });
@@ -138,7 +138,7 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
       at(16); Carnet.checkIdle(); return [awake, Carnet.isUnlocked()];
     } finally { Date.now = real; }
   });
-  check('checkIdle : 1 minute sans action, ouvert ; 16 minutes (veille), verrouillé', sleep.join() === 'true,false', sleep.join());
+  check('checkIdle : 1 minute sans action, ouvert ; 16 minutes (veille), verrouillé', sleep.join() === 'true,false', sleep.join());
   await ev(() => Carnet.unlock('p1'));
   const b1 = JSON.stringify(await sw.evaluate(() => chrome.storage.local.get('carnet')));
   check('mauvaise ancienne phrase', (await errOf(() => Carnet.changePassphrase('faux', 'z'))) === 'bad-passphrase');
@@ -159,18 +159,18 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
   await sw.evaluate(() => chrome.storage.local.clear());
   const v1 = await ev(() => sealCarnet({ people: [{ id: 'p-1', lastName: 'Ancien', firstName: '', created: 1, modified: 1, phone: '0612345678' }, { id: 'p-bad', firstName: 'SansNom' }], extra: 'gardé' }, 'phrase v1', 1000));
   await sw.evaluate((e) => chrome.storage.local.set({ carnet: e }), v1);
-  check('v1 : mauvaise phrase refusée, rien de réécrit', (await errOf(() => Carnet.unlock('autre'))) === 'bad-passphrase' && (await sw.evaluate(() => chrome.storage.local.get('carnet'))).carnet.v === 1);
+  check('v1 : mauvaise phrase refusée, rien de réécrit', (await errOf(() => Carnet.unlock('autre'))) === 'bad-passphrase' && (await sw.evaluate(() => chrome.storage.local.get('carnet'))).carnet.v === 1);
   await ev(() => Carnet.unlock('phrase v1'));
   await p.waitForTimeout(1500);
   const mig = await sw.evaluate(() => chrome.storage.local.get('carnet'));
-  check('v1 → v2 : re-scellé en Argon2id après le déverrouillage', mig.carnet.v === 2 && mig.carnet.kdf.name === 'Argon2id' && mig.carnet.data !== v1.data, JSON.stringify(mig.carnet.kdf));
-  check('v1 → v2 : la page reste ouverte, fiches intactes', await ev(() => Carnet.isUnlocked() && Carnet.list()[0].lastName === 'Ancien'));
+  check('v1 → v2 : re-scellé en Argon2id après le déverrouillage', mig.carnet.v === 2 && mig.carnet.kdf.name === 'Argon2id' && mig.carnet.data !== v1.data, JSON.stringify(mig.carnet.kdf));
+  check('v1 → v2 : la page reste ouverte, fiches intactes', await ev(() => Carnet.isUnlocked() && Carnet.list()[0].lastName === 'Ancien'));
   const resealed = await ev(async (e) => openCarnet(e, 'phrase v1'), mig.carnet);
-  check('v1 → v2 : contenu re-scellé tel quel (fiche illisible, numéro et champ inconnu gardés)', JSON.stringify(resealed) === JSON.stringify({ people: [{ id: 'p-1', lastName: 'Ancien', firstName: '', created: 1, modified: 1, phone: '0612345678' }, { id: 'p-bad', firstName: 'SansNom' }], extra: 'gardé' }), JSON.stringify(resealed));
+  check('v1 → v2 : contenu re-scellé tel quel (fiche illisible, numéro et champ inconnu gardés)', JSON.stringify(resealed) === JSON.stringify({ people: [{ id: 'p-1', lastName: 'Ancien', firstName: '', created: 1, modified: 1, phone: '0612345678' }, { id: 'p-bad', firstName: 'SansNom' }], extra: 'gardé' }), JSON.stringify(resealed));
   const again = await ev(async () => { Carnet.lock(); await Carnet.unlock('phrase v1'); return Carnet.list()[0].lastName; });
   await p.waitForTimeout(800);
-  check('v2 : la même phrase l’ouvre, pas de nouvelle écriture', again === 'Ancien' && (await sw.evaluate(() => chrome.storage.local.get('carnet'))).carnet.data === mig.carnet.data);
-  check('v2 : une écriture ordinaire reste en v2', await ev(async () => { await Carnet.save({ lastName: 'Nouveau' }); return (await chrome.storage.local.get('carnet')).carnet.v === 2; }));
+  check('v2 : la même phrase l’ouvre, pas de nouvelle écriture', again === 'Ancien' && (await sw.evaluate(() => chrome.storage.local.get('carnet'))).carnet.data === mig.carnet.data);
+  check('v2 : une écriture ordinaire reste en v2', await ev(async () => { await Carnet.save({ lastName: 'Nouveau' }); return (await chrome.storage.local.get('carnet')).carnet.v === 2; }));
   console.log('erreurs', JSON.stringify(errs));
   check('aucune erreur de page', errs.length === 0);
   await ctx.close();

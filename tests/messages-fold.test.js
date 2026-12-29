@@ -14,24 +14,24 @@ const [EXT, OUT] = process.argv.slice(2);
   await p.hover('#list li.group[data-folder="tp-actu"] > .group-head');
   await p.click('#list li.group[data-folder="tp-actu"] > .group-head .row-share');
   await p.waitForTimeout(80);
-  const a = await st(); check('copie : message court, déroulé', a.txt.includes('copié. Votre destinataire') && a.anim.includes('unfold'), JSON.stringify(a));
+  const a = await st(); check('copie : message court, déroulé', a.txt.includes('copié. Votre destinataire') && a.anim.includes('unfold'), JSON.stringify(a));
   await p.screenshot({ path: `${OUT}/msg-copie.png`, clip: { x: 0, y: 0, width: 400, height: 260 } });
   await p.fill('#q', ''); await p.press('#q', 'Enter'); await p.waitForTimeout(80);
-  { const b = await st(); check('erreur : rouge, déroulée', b.err && b.anim.includes('unfold'), JSON.stringify(b)); }
+  { const b = await st(); check('erreur : rouge, déroulée', b.err && b.anim.includes('unfold'), JSON.stringify(b)); }
   await p.waitForTimeout(15600);
-  { const c = await st(); check('erreur : toujours là après 15 s (rien n’a été corrigé)', c.err && c.txt.includes('mot-clé'), JSON.stringify(c)); }
+  { const c = await st(); check('erreur : toujours là après 15 s (rien n’a été corrigé)', c.err && c.txt.includes('mot-clé'), JSON.stringify(c)); }
   await p.type('#q', 'e'); await p.waitForTimeout(400);
-  { const c = await st(); check('on tape un mot-clé : l’erreur s’en va', c.txt === '', JSON.stringify(c)); }
+  { const c = await st(); check('on tape un mot-clé : l’erreur s’en va', c.txt === '', JSON.stringify(c)); }
   // « Cochez au moins une agence » : s'en va dès qu'une agence est cochée.
   await p.click('[data-sel=none]'); await p.press('#q', 'Enter'); await p.waitForTimeout(150);
-  { const c = await st(); check('aucune agence : erreur', c.err && c.txt.includes('agence'), JSON.stringify(c)); }
+  { const c = await st(); check('aucune agence : erreur', c.err && c.txt.includes('agence'), JSON.stringify(c)); }
   await p.check('.agency-box[value="afp"]'); await p.waitForTimeout(400);
-  { const c = await st(); check('une agence cochée : l’erreur s’en va', c.txt === '', JSON.stringify(c)); }
+  { const c = await st(); check('une agence cochée : l’erreur s’en va', c.txt === '', JSON.stringify(c)); }
   // Une information (copie) se replie toujours après 15 s.
   await p.hover('#list li.group[data-folder="tp-actu"] > .group-head');
   await p.click('#list li.group[data-folder="tp-actu"] > .group-head .row-share');
   await p.waitForTimeout(15800);
-  { const c = await st(); check('information : repliée après 15 s', c.txt === '', JSON.stringify(c)); }
+  { const c = await st(); check('information : repliée après 15 s', c.txt === '', JSON.stringify(c)); }
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
 })();

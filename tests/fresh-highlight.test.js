@@ -22,7 +22,7 @@ const [EXT] = process.argv.slice(2);
   await p.focus('li.agency[data-id="afp"] input.agency-box'); await p.keyboard.press('Alt+ArrowDown'); await p.waitForTimeout(100);
   const movedSoon = await p.evaluate(() => document.querySelector('li.agency[data-id="afp"]').classList.contains('fresh'));
   const check = (l, c) => console.log(c ? 'OK ' : 'ÉCHEC', l);
-  check('surlignage à l’ajout', during); check('fini après 2,4 s', !after); check('déplacée ensuite : pas de clignotement', !moved); check('déplacée tout de suite : pas de clignotement', !movedSoon);
+  check('surlignage à l’ajout', during); check('fini après 2,4 s', !after); check('déplacée ensuite : pas de clignotement', !moved); check('déplacée tout de suite : pas de clignotement', !movedSoon);
   console.log('erreurs', JSON.stringify(errs));
   await ctx.close();
 })();

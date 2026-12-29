@@ -28,15 +28,15 @@ const still = (pg) => pg.evaluate(() => new Promise((done) => { const s = docume
     await still(p);
     const m = await p.evaluate(() => { const s = document.querySelector('.side'), map = document.getElementById('map').getBoundingClientRect();
       return { sh: document.scrollingElement.scrollHeight, ih: innerHeight, y: scrollY, end: Math.abs(s.scrollTop + s.clientHeight - s.scrollHeight) < 2, mapBottom: Math.round(map.bottom) }; });
-    check(`${w} px : la liste défile jusqu’au bout dans sa colonne, la page ne défile pas`, m.end && m.y === 0 && m.sh <= m.ih, JSON.stringify(m));
-    check(`${w} px : la carte va jusqu’en bas de la fenêtre`, m.mapBottom > m.ih - 80 && m.mapBottom <= m.ih, JSON.stringify(m));
+    check(`${w} px : la liste défile jusqu’au bout dans sa colonne, la page ne défile pas`, m.end && m.y === 0 && m.sh <= m.ih, JSON.stringify(m));
+    check(`${w} px : la carte va jusqu’en bas de la fenêtre`, m.mapBottom > m.ih - 80 && m.mapBottom <= m.ih, JSON.stringify(m));
   }
 
   await p.setViewportSize({ width: 600, height: 768 }); await frames(p);
   await p.evaluate(() => scrollTo(0, 1e6)); await frames(p);
   const n = await p.evaluate(() => { const side = document.querySelector('.side'), last = [...side.children].filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'none').pop();
     return { sh: document.scrollingElement.scrollHeight, bottom: Math.round(last.getBoundingClientRect().bottom + scrollY), pad: parseFloat(getComputedStyle(side).paddingBottom), y: scrollY }; });
-  check('600 px : la page défile, rien après le dernier élément que la marge du bas', n.y > 0 && n.sh - n.bottom <= n.pad + 1, JSON.stringify(n));
+  check('600 px : la page défile, rien après le dernier élément que la marge du bas', n.y > 0 && n.sh - n.bottom <= n.pad + 1, JSON.stringify(n));
 
   check('aucune erreur de page', !errs.length, errs.join(' | '));
   console.log('erreurs', JSON.stringify(errs));
