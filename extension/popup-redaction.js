@@ -294,10 +294,12 @@ redactionOn.addEventListener("change", async () => {
   await chrome.storage.local.set({ [REDACTION_ON_KEY]: on });
   redactionMsg.textContent = "";
   await renderRedaction();
-  // Décochée : le dire (masqué, liaison gardée) sous la case ; cochée, l'encart qui s'ouvre suffit (pas de « Enregistré »).
+  // Décochée avec une rédaction reliée : le dire (masqué, liaison gardée) sous la case. Sans liaison, ou cochée (l'encart
+  // qui s'ouvre suffit) : rien, pas même « Enregistré ».
   const keep = document.getElementById("redactionKeep");
-  if (on) keep.textContent = "";
-  else flash(t("opt.redaction.keep"), keep, "ok");
+  const linked = !on && !!(await chrome.storage.local.get(REDACTION_TRUST_KEY))[REDACTION_TRUST_KEY];
+  if (linked) flash(t("opt.redaction.keep"), keep, "ok");
+  else keep.textContent = "";
 });
 
 // Choisir le fichier (étape 2, ou « Importer la configuration de la rédaction… » d'un poste relié sans sélecteur).

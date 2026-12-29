@@ -455,7 +455,8 @@ const Carnet = (() => {
     // Ce qu'un import changerait, sans rien écrire. Pour « remplacer » (le carnet devient le fichier), les fiches
     // sont rapprochées comme pour « ajouter » (même id, sinon même e-mail et même nom), l'id d'abord :
     // `removed` / `lost` : fiches locales absentes du fichier ; `reverted` : rapprochées mais différentes ;
-    // `brought` : nombre de fiches du fichier qui n'existent pas ici ; `total` : fiches du fichier.
+    // `brought` : nombre de fiches du fichier qui n'existent pas ici ; `total` : fiches du fichier ; `personal` : fiches
+    // personnelles d'ici (0 : carnet vide, « Remplacer » n'a pas lieu d'être).
     previewImport(env, filePass) {
       requireUnlocked();
       return enqueue(async () => {
@@ -476,7 +477,7 @@ const Carnet = (() => {
         }
         const lost = mine.filter((_, i) => !match.has(i)).map((p) => ({ ...p }));
         const reverted = mine.filter((p, i) => match.has(i) && !sameFields(p, match.get(i))).map((p) => ({ ...p }));
-        return { added, updated, unchanged, removed: lost.length, lost, reverted, brought, total: incoming.length };
+        return { added, updated, unchanged, removed: lost.length, lost, reverted, brought, total: incoming.length, personal: mine.length };
       });
     },
 

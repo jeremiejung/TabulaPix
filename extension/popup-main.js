@@ -199,8 +199,34 @@ if (location.hash === "#import") {
     flash(t("backup.chooseFile"), backupMsg, "ok");
   });
 }
-// Ouvert depuis la page Rédaction (carnet de photographes à activer) : directement aux Options.
-if (location.hash === "#settings") langReady.then(showSettings);
+// Ouvert depuis la page Rédaction (carnet de photographes à activer) : directement aux Options, à « Photographes ».
+// La colonne qui vient de s'ouvrir n'a parfois pas encore sa taille : la section est ramenée en vue à l'image suivante.
+const showCarnetSettings = () => langReady.then(showSettings).then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+  document.getElementById("carnetOptTitle").scrollIntoView({ block: "start" });
+  done();
+}))));
+// Dans un onglet (repli de la page Rédaction) : par l'adresse.
+if (location.hash === "#settings") showCarnetSettings();
+// Popup ou colonne de la fenêtre de la page Rédaction (déjà ouverte, ou ouverte par son clic) : par SETTINGS_PENDING_KEY,
+// repris une fois ; la clé est retirée avant. Autre fenêtre : laissée à la vue de celle-ci. Trop vieille : oubliée.
+let takingSettings = false;
+async function takeSettingsPending() {
+  if (takingSettings || !(isPopup || isSidePanel)) return; // un onglet de la fenêtre passe par #settings
+  takingSettings = true;
+  try {
+    const { [SETTINGS_PENDING_KEY]: item } = await chrome.storage.session.get(SETTINGS_PENDING_KEY);
+    if (item === undefined) return;
+    const fresh = item && Number.isFinite(item.at) && Date.now() - item.at < SETTINGS_PENDING_MS;
+    if (fresh) {
+      const w = await chrome.windows.getCurrent().catch(() => null);
+      if (w && Number.isInteger(item.windowId) && item.windowId !== w.id) return;
+    }
+    await chrome.storage.session.remove(SETTINGS_PENDING_KEY);
+    if (fresh) await showCarnetSettings();
+  } finally { takingSettings = false; }
+}
+takeSettingsPending();
+chrome.storage.session.onChanged.addListener((c) => { if (c[SETTINGS_PENDING_KEY] && c[SETTINGS_PENDING_KEY].newValue) takeSettingsPending(); });
 
 // Réouverture après un repérage : on revient directement à l'étape « vérifier ».
 chrome.storage.session.get([AGENCY_DRAFT_KEY, PICK_RESULT_KEY]).then((data) => {

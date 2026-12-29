@@ -4,7 +4,7 @@
  * Le fichier s'ouvre avec la phrase du carnet, ou avec sa propre phrase, transmise à part (fenêtre commune avec
  * les Options : openFilePass, shared.js). Import : phrase du fichier,
  * aperçu de ce qui change (avec les noms), puis « Ajouter » (par défaut) ou « Remplacer »
- * (seconde confirmation). Rien n'est écrit avant la confirmation ; le contenu déchiffré du
+ * (seconde confirmation ; pas proposé quand le carnet personnel est vide). Rien n'est écrit avant la confirmation ; le contenu déchiffré du
  * fichier ne vit que dans `share`, effacé à la fermeture de la fenêtre.
  */
 
@@ -301,9 +301,11 @@ const namesText = (list) => nameList(list.map(fullName));
 
 function renderPreview(pv) {
   const fromCode = Boolean(share && share.code);
+  const empty = pv.personal === 0; // carnet personnel vide : « Ajouter » seul, sans phrase d'aide (rien à garder ni écraser)
   $("imAdd").disabled = false; $("imReplace").disabled = false; // aperçu à jour : les choix reviennent
-  $("imReplace").hidden = fromCode;
-  $("imAddHelp").textContent = t(fromCode ? "carnet.code.addHelp" : "carnet.share.addHelp");
+  $("imReplace").hidden = fromCode || empty;
+  $("imAddHelp").hidden = empty;
+  $("imAddHelp").textContent = empty ? "" : t(fromCode ? "carnet.code.addHelp" : "carnet.share.addHelp");
   const ul = $("imSummary");
   ul.textContent = "";
   const line = (key, n, names) => {
@@ -420,7 +422,7 @@ function renderReplace(pv) {
 }
 
 function askReplace() {
-  if (!share || !share.pv) return; // aperçu en cours de recalcul
+  if (!share || !share.pv || share.pv.personal === 0) return; // aperçu en cours de recalcul ; carnet vide : pas de Remplacer
   renderReplace(share.pv);
   showStep("confirm");
   $("imBack").focus(); // le choix sans risque d'abord

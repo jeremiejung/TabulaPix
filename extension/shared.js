@@ -1411,6 +1411,10 @@ const CARNET_PENDING_ENV_KEY = "carnetPendingEnvelope";
 // Code d'agences collé dans le carnet (« Ouvrir les agences ») : { code, at } en session, jusqu'à ce que la fenêtre ou la
 // colonne le reprenne comme s'il avait été collé dans sa recherche ; plus vieux que CARNET_PENDING_MS, il est oublié.
 const AGENCY_PENDING_KEY = "agencyPendingCode";
+// « Ouvrir les Options » de la page Rédaction : { at, windowId } en session ; la popup ou la colonne TabulaPix de cette
+// fenêtre (déjà ouverte, ou ouverte par le clic) le reprend une fois et montre les Options à « Photographes ».
+const SETTINGS_PENDING_KEY = "settingsPending";
+const SETTINGS_PENDING_MS = 60 * 1000;
 
 // Réglage lu une fois puis suivi (autre fenêtre, import, configuration d'usine) : apply(valeur) à chaque fois.
 function watchSetting(key, apply) {

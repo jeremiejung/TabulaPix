@@ -417,8 +417,47 @@ $("lockForm").addEventListener("submit", (e) => {
   });
 });
 // Carnet désactivé : les Options ; pas encore créé : le carnet, qui propose de le créer.
+// Les Options s'ouvrent dans TabulaPix même (colonne ou popup), pas dans un onglet pleine page : la demande part en
+// session (SETTINGS_PENDING_KEY), reprise par la vue de cette fenêtre. Colonne déjà ouverte : elle bascule sur les
+// Options. Sinon le mode retenu : la colonne (sidePanel.open), ou la popup (action.openPopup). Chrome n'ouvre l'une ou
+// l'autre que directement dans le clic : la fenêtre, la colonne ouverte et le mode sont lus d'avance (viewState). En
+// dernier recours (Chrome plus ancien, ouverture refusée) : la fenêtre dans un onglet, à #settings.
+const viewState = { windowId: null, panelOpen: false, panelMode: false };
+async function readViewState() {
+  try {
+    const w = await chrome.windows.getCurrent();
+    viewState.windowId = w.id;
+    const { preferredMode } = await chrome.storage.local.get("preferredMode");
+    viewState.panelMode = preferredMode === "panel";
+    if (!chrome.runtime.getContexts) return;
+    const panels = await chrome.runtime.getContexts({ contextTypes: ["SIDE_PANEL"] });
+    // Fenêtre non précisée par Chrome (-1) : elle ne compte que s'il n'y a qu'une fenêtre.
+    const single = (await chrome.windows.getAll({ windowTypes: ["normal"] })).length === 1;
+    viewState.panelOpen = panels.some((c) => c.windowId === w.id || (c.windowId === -1 && single));
+  } catch (_) { /* Chrome plus ancien : le repli en onglet */ }
+}
+readViewState();
+addEventListener("focus", readViewState);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) readViewState(); });
+$("carnetOffGo").addEventListener("pointerdown", readViewState); // avant le clic : la colonne a pu s'ouvrir ou se fermer
+chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.preferredMode) readViewState(); });
+if (chrome.sidePanel && chrome.sidePanel.onOpened) chrome.sidePanel.onOpened.addListener(readViewState);
+if (chrome.sidePanel && chrome.sidePanel.onClosed) chrome.sidePanel.onClosed.addListener(() => setTimeout(readViewState, 100));
+function openSettingsInView() {
+  const inTab = () => chrome.storage.session.remove(SETTINGS_PENDING_KEY).catch(() => {})
+    .then(() => openExtensionTab("popup.html#settings"));
+  const { windowId, panelOpen, panelMode } = viewState;
+  if (windowId === null) return inTab();
+  const saved = chrome.storage.session.set({ [SETTINGS_PENDING_KEY]: { at: Date.now(), windowId } });
+  let opening = null;
+  try {
+    if ((panelOpen || panelMode) && chrome.sidePanel && chrome.sidePanel.open) opening = chrome.sidePanel.open({ windowId });
+    else if (chrome.action && chrome.action.openPopup) opening = chrome.action.openPopup({ windowId });
+  } catch (_) { opening = null; }
+  return saved.then(() => (opening ? opening.catch(inTab) : inTab()));
+}
 $("carnetOffGo").addEventListener("click", () => {
-  openExtensionTab(pageMode === "carnetOff" ? "popup.html#settings" : "carnet.html").catch(() => {});
+  (pageMode === "carnetOff" ? openSettingsInView() : openExtensionTab("carnet.html")).catch(() => {});
 });
 
 /* ---------- Créer la clé ---------- */

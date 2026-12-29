@@ -115,9 +115,50 @@ const AGS = [
   check('carnet désactivé : « Activez votre carnet de photographes », ni création ni déverrouillage', await visible(p, '#carnetOffView')
     && (await p.textContent('#carnetOffTitle')) === 'Activez votre carnet de photographes' && (await p.textContent('#carnetOffText')).includes('Options')
     && !(await visible(p, '#createView')) && !(await visible(p, '#lockView')) && !(await unlocked(p)));
+  // « Ouvrir les Options » : dans TabulaPix même (popup ou colonne), à « Photographes », jamais un onglet pleine page.
+  // La vue ouverte n'est pas une page Playwright : lue par chrome.extension.getViews depuis la page Rédaction.
+  const viewOf = async (pg, type) => {
+    for (let end = Date.now() + 15000; ; await new Promise((r) => setTimeout(r, 50))) {
+      const r = await viewNow(pg, type);
+      if ((r && r.photographes && !r.pending) || Date.now() > end) return r || {};
+    }
+  };
+  const viewNow = (pg, type) => pg.evaluate(async (ty) => {
+    const ctxs = await chrome.runtime.getContexts({ contextTypes: [ty] });
+    const v = chrome.extension.getViews().find((w) => w !== window && w.location.pathname.endsWith('/popup.html'));
+    if (!ctxs.length || !v || v.document.getElementById('settingsView').hidden) return null;
+    const pending = (await chrome.storage.session.get('settingsPending')).settingsPending;
+    // « Photographes » en haut de la vue, juste sous le bandeau qui reste affiché.
+    const top = v.document.getElementById('carnetOptTitle').getBoundingClientRect().top;
+    const head = v.document.getElementById('masthead');
+    const under = head ? head.getBoundingClientRect().bottom : 0;
+    return { photographes: v.document.scrollingElement.scrollTop > 0 && Math.abs(top - under) < 24, pending: pending !== undefined, top, under };
+  }, type);
+  const closeViews = (pg) => pg.evaluate(() => chrome.extension.getViews().filter((w) => w !== window && w.location.pathname.endsWith('/popup.html')).forEach((w) => w.close()));
+  const tabsBefore = ctx.pages().length;
+  check('carnet désactivé : bouton « Ouvrir les Options »', (await p.textContent('#carnetOffGo')) === 'Ouvrir les Options');
+  await p.click('#carnetOffGo');
+  let v = await viewOf(p, 'POPUP');
+  check('« Ouvrir les Options » (mode fenêtre) : la popup s’ouvre sur les Options, à « Photographes », sans onglet', v.photographes && !v.pending && ctx.pages().length === tabsBefore, JSON.stringify(v));
+  await closeViews(p);
+  // Mode colonne retenu : la colonne s'ouvre sur les Options.
+  await sw.evaluate(() => chrome.storage.local.set({ preferredMode: 'panel' }));
+  await p.click('#carnetOffGo');
+  v = await viewOf(p, 'SIDE_PANEL');
+  check('« Ouvrir les Options » (mode colonne) : la colonne s’ouvre sur les Options, à « Photographes »', v.photographes && !v.pending && ctx.pages().length === tabsBefore, JSON.stringify(v));
+  // Colonne déjà ouverte, revenue à la liste : elle bascule sur les Options.
+  await p.evaluate(() => chrome.extension.getViews().find((w) => w !== window && w.location.pathname.endsWith('/popup.html')).showMain());
+  await p.click('#carnetOffGo');
+  v = await viewOf(p, 'SIDE_PANEL');
+  check('colonne déjà ouverte : elle bascule sur les Options, à « Photographes »', v.photographes && !v.pending && ctx.pages().length === tabsBefore, JSON.stringify(v));
+  await closeViews(p);
+  await sw.evaluate(() => chrome.storage.local.remove('preferredMode'));
+  // Ni popup ni colonne possibles : repli sur la fenêtre dans un onglet, à #settings.
+  await p.evaluate(() => { chrome.action.openPopup = () => Promise.reject(new Error('refusé')); chrome.sidePanel.open = () => Promise.reject(new Error('refusé')); });
   const [opts] = await Promise.all([ctx.waitForEvent('page'), p.click('#carnetOffGo')]);
   await opts.waitForSelector('#settingsView:not([hidden])');
-  check('carnet désactivé : « Ouvrir les Options » ouvre les Options', (await p.textContent('#carnetOffGo')) === 'Ouvrir les Options' && opts.url().endsWith('popup.html#settings'), opts.url());
+  check('repli : popup refusée, les Options dans un onglet, demande en session retirée', opts.url().endsWith('popup.html#settings')
+    && !(await sw.evaluate(() => chrome.storage.session.get('settingsPending'))).settingsPending, opts.url());
   await opts.close();
   // Activé mais pas encore créé : le carnet, à créer d'abord.
   await sw.evaluate(() => chrome.storage.local.set({ carnetEnabled: true }));
