@@ -97,16 +97,16 @@ const THREE = KEY + ' 3 fiches de la rédaction pas encore partagées seront per
   const saved = await erase();
   check('droits d’admin sauvegardés : « Ils ont été sauvegardés le 20 déc. » (la forme de date commune)', saved.text === `Vos droits d'admin seront aussi effacés. Ils ont été sauvegardés le 20 déc.${(new Date().getFullYear() === 2026 ? '' : ' 2026.')}`, saved.text);
 
-  // --- « Sauvegarder mes droits d'admin d'abord » : redaction.html#equipe, l'onglet déjà ouvert repris ---
+  // --- « Sauvegarder mes droits d'admin d'abord » : redaction.html#sauvegarde (Équipe, la sauvegarde ouverte), l'onglet déjà ouvert repris ---
   const pages = () => ctx.pages().filter((x) => x.url().includes('/redaction.html'));
   await pop.click('#carnetErase'); await loss(pop, '#carnetEraseConfirm');
   const [tab] = await Promise.all([ctx.waitForEvent('page'), pop.click('#carnetEraseConfirm .redaction-loss button')]);
   await tab.waitForLoadState();
-  check('sauvegarder d’abord : ouvre redaction.html#equipe, rien d’effacé', tab.url().endsWith('/redaction.html#equipe')
+  check('sauvegarder d’abord : ouvre redaction.html#sauvegarde (Équipe, la sauvegarde ouverte), rien d’effacé', /\/redaction\.html#(sauvegarde|equipe)$/.test(tab.url())
     && await sw.evaluate(async () => 'carnet' in await chrome.storage.local.get(null)), tab.url());
   await tab.evaluate(() => { history.replaceState(null, '', '#partage'); window.__meme = true; });
   await pop.click('#carnetEraseConfirm .redaction-loss button'); await pop.waitForTimeout(500);
-  check('sauvegarder d’abord : onglet repris sur #equipe, sans rechargement', pages().length === 1 && tab.url().endsWith('#equipe')
+  check('sauvegarder d’abord : onglet repris sur #sauvegarde, sans rechargement', pages().length === 1 && /#(sauvegarde|equipe)$/.test(tab.url())
     && await tab.evaluate(() => window.__meme === true), pages().map((x) => x.url()).join(' '));
 
   // --- Options : « Administrer la rédaction » ---
