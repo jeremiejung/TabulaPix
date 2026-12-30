@@ -171,7 +171,7 @@ const T = { timeout: 15000 };
   await c.evaluate(() => Carnet.lock());
   check('Options, autre phrase, carnet verrouillé : la phrase actuelle est demandée', await exportOther(''));
   await p.click('#exGo');
-  check('phrase actuelle vide : dit, rien n’est téléchargé', /Saisissez la phrase secrète actuelle du carnet/.test(await p.textContent('#exMsg')) && await p.evaluate(() => document.getElementById('exportDialog').open && document.activeElement.id === 'exCurrent'), await p.textContent('#exMsg'));
+  check('phrase actuelle vide : dit, rien n’est téléchargé', /Saisissez votre phrase secrète/.test(await p.textContent('#exMsg')) && await p.evaluate(() => document.getElementById('exportDialog').open && document.activeElement.id === 'exCurrent'), await p.textContent('#exMsg'));
   await p.fill('#exCurrent', 'pas la bonne phrase du tout');
   await p.click('#exGo');
   await p.waitForFunction(() => /incorrecte/.test(document.getElementById('exMsg').textContent), null, T);

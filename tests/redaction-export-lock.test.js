@@ -1,5 +1,5 @@
 // Export par les Options d'un carnet qui contient les fiches de la rédaction, délai « À la fermeture de l'onglet » (aucune
-// clé de session) : « Garder la phrase secrète du carnet » demande la phrase actuelle du carnet, qui l'ouvre pour en
+// clé de session) : « Utiliser votre phrase secrète » demande la phrase actuelle du carnet, qui l'ouvre pour en
 // retirer les fiches de la rédaction ; « Exporter d'abord » (configuration d'usine) fait de même. Une phrase fausse se
 // dit « Phrase secrète incorrecte », jamais « carnet verrouillé » ; le fichier s'ouvre avec la phrase du carnet et ne
 // contient que les fiches personnelles.
@@ -39,7 +39,7 @@ const T = { timeout: 15000 };
   const openSettings = async () => { await p.goto(`chrome-extension://${id}/popup.html`); await p.waitForSelector('#list li', T); await p.click('#settings'); await p.waitForSelector('#settingsView:not([hidden])', T); };
   const opens = (env) => c.evaluate(async ([e, pass]) => { try { const d = await openCarnet(e, pass); return { people: d.people.map((x) => x.lastName), meta: 'meta' in d, sources: d.people.map((x) => x.source || '') }; } catch (x) { return { err: x.message }; } }, [env, PASS]);
 
-  // --- Exporter, carnet coché, « Garder la phrase secrète du carnet » ---
+  // --- Exporter, carnet coché, « Utiliser votre phrase secrète » ---
   await openSettings();
   await p.click('#exportBtn');
   await p.waitForSelector('#exportBox:not([hidden])', T);
@@ -48,7 +48,7 @@ const T = { timeout: 15000 };
   check('garder la phrase, sans clé de session, fiches de la rédaction : la phrase actuelle du carnet est demandée (focus dedans)', await p.isChecked('#exMode-keep')
     && await p.isVisible('#exCurrent') && !(await p.isVisible('#exPass')) && await p.evaluate(() => document.activeElement.id === 'exCurrent'));
   await p.click('#exGo');
-  check('phrase actuelle vide : dit, la fenêtre reste ouverte', /Saisissez la phrase secrète actuelle du carnet/.test(await p.textContent('#exMsg')) && await p.evaluate(() => document.getElementById('exportDialog').open));
+  check('phrase actuelle vide : dit, la fenêtre reste ouverte', /Saisissez votre phrase secrète/.test(await p.textContent('#exMsg')) && await p.evaluate(() => document.getElementById('exportDialog').open));
   await p.fill('#exCurrent', 'pas la bonne phrase du tout');
   await p.click('#exGo');
   await p.waitForFunction(() => document.getElementById('exMsg').textContent !== '' && !/Saisissez/.test(document.getElementById('exMsg').textContent), null, T);

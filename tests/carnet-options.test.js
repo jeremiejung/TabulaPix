@@ -241,7 +241,7 @@ const TILE_HOSTS = ['tile.openstreetmap.org', 'tiles.example.org'];
   await c.waitForSelector('body:not(.locked)', T);
   await p.click('#exportBtn'); await p.waitForTimeout(200);
   await p.click('#exportOk'); await p.waitForSelector('#exportDialog[open]', T);
-  check('Options, export avec le carnet : « Phrase secrète du fichier », « Garder la phrase secrète du carnet » coché', await p.evaluate(() => document.getElementById('exTitle').textContent === 'Phrase secrète du fichier' && document.getElementById('exMode-keep').checked && document.getElementById('exNew').hidden));
+  check('Options, export avec le carnet : « Phrase de partage », « Utiliser votre phrase secrète » coché', await p.evaluate(() => document.getElementById('exTitle').textContent === 'Phrase de partage' && document.getElementById('exMode-keep').checked && document.getElementById('exNew').hidden));
   const [dl] = await Promise.all([p.waitForEvent('download', T), p.click('#exGo')]);
   const file = fs.readFileSync(await dl.path(), 'utf8');
   const fj = JSON.parse(file), stNow = await all();

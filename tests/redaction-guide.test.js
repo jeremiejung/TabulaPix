@@ -92,7 +92,7 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
     JSON.stringify(await prog(p)));
   check('Rédaction, carnet verrouillé : sa phrase est demandée ici, les champs attendent ; le focus est dans le champ de la phrase',
     await visible(p, '#gUnlockPass') && !(await visible(p, '#nrName')) && !(await visible(p, '#createGo')) && (await focused(p)) === 'gUnlockPass'
-    && (await p.textContent('#gGateText')) === "Pour partager, TabulaPix range vos droits d'admin dans votre carnet de photographes. Déverrouillez-le.");
+    && (await p.textContent('#gGateText')) === "Vos droits d'admin sont rangés dans votre carnet de photographes. Déverrouillez-le.");
   await p.keyboard.type(PERSO);
   await p.keyboard.press('Enter');
   await p.waitForSelector('#gNameFields:not([hidden])', { timeout: 30000 });
@@ -210,7 +210,7 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
   check('boîte de sauvegarde ouverte : « Copier le message » redevient secondaire, « Télécharger la sauvegarde » est le seul bouton à pixels',
     await p.evaluate(() => !document.getElementById('gCopy').classList.contains('pix-go') && document.getElementById('gCopy').classList.contains('secondary')
       && document.getElementById('backupGo').classList.contains('pix-go') && [...document.querySelectorAll('#gTeam .pix-go')].filter((b) => b.checkVisibility()).length === 1));
-  await p.fill('#bkPass1', BK); await p.fill('#bkPass2', BK);
+  await p.check('#bkModeOther'); await p.fill('#bkPass1', BK); await p.fill('#bkPass2', BK);
   const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), p.click('#backupGo')]);
   await waitStorage(A.sw, 'redactionAdmin', (v) => v.backupAt > 0);
   await p.waitForSelector('#gBackupState:not([hidden])');
@@ -255,7 +255,7 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
   check('En attente d’ajout : ce qui se passe (l’admin ajoute le code et publie ; quand il ou elle prévient, le fichier), « Choisir le fichier de la rédaction… » en secondaire',
     (await q.textContent('#gWait .g-title')) === "En attente d'ajout"
     && (await q.textContent('#gWait .g-next-list li:first-child')) === "L'admin de votre rédaction ajoute votre code, puis partage."
-    && (await q.textContent('#gWait .g-next-list li:last-child')) === 'Quand il ou elle vous prévient, choisissez le fichier de la rédaction (dans le dossier partagé).'
+    && (await q.textContent('#gWait .g-next-list li:last-child')) === 'Quand il ou elle vous prévient, choisissez le fichier de la rédaction dans le dossier partagé.'
     && (await q.textContent('#gTake')) === 'Choisir le fichier de la rédaction…' && await q.evaluate(() => document.getElementById('gTake').classList.contains('secondary'))
     && JSON.stringify(await prog(q)) === JSON.stringify([['Votre nom', 'done'], ['Votre code', 'done'], ['Ensuite', 'now']]));
   await q.reload();

@@ -195,7 +195,7 @@ const T = { timeout: 15000 };
   const cmpText = await p.textContent('#redCompareDialog');
   check('Comparer : la comparaison s’ouvre ; « Garder la mienne » / « Prendre celle de la rédaction », sans Annuler, une ligne sous le tableau', /Notice du 12 mars/.test(cmpText)
     && JSON.stringify(await p.$$eval('#redCompareDialog .acts button', (bs) => bs.map((b) => b.textContent))) === JSON.stringify(['Garder ma version', 'Prendre la version de la rédaction'])
-    && /reprend les lignes cochées\s; vos notes restent tant que leur ligne n'est pas cochée/.test(await p.textContent('#rcKeepNote')) && !(await p.isVisible('#rcLinkedNote')), cmpText);
+    && /Seules les lignes cochées sont reprises\s; vos notes restent tant que leur ligne n'est pas cochée/.test(await p.textContent('#rcKeepNote')) && !(await p.isVisible('#rcLinkedNote')), cmpText);
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/7-comparaison.png` });
   await p.keyboard.press('Escape');
   await p.waitForSelector('#redCompareDialog', { state: 'hidden', ...T });

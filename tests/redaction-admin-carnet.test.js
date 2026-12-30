@@ -358,7 +358,7 @@ const VCF = [
   // --- reprendre : second poste admin (avec son carnet), clé restaurée de la sauvegarde v2 ---
   await openKeys(a);
   await a.click('#backupKey');
-  await a.fill('#bkPass1', BK); await a.fill('#bkPass2', BK);
+  await a.check('#bkModeOther'); await a.fill('#bkPass1', BK); await a.fill('#bkPass2', BK);
   const [dlA] = await Promise.all([a.waitForEvent('download', { timeout: 30000 }), a.click('#backupGo')]);
   const backup = JSON.parse(require('fs').readFileSync(await dlA.path(), 'utf8'));
   check('sauvegarde v2 téléchargée chez A', backup.v === 2 && backup.pub === adminA.myPub && Boolean(backup.sealed));

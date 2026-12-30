@@ -42,7 +42,7 @@ async function run(mode) {
   await p.selectOption('#carnetLock', '240'); await p.selectOption('#carnetUnit', 'mi'); await p.waitForTimeout(300);
   await p.click('#exportBtn'); await p.waitForTimeout(400);
   check(`${L} Exporter : la ligne du carnet est proposée et cochée`, await p.isChecked('#exportCarnetRow input') && await p.isVisible('#exportCarnetRow'));
-  await p.click('#exportOk'); await p.waitForSelector('#exportDialog[open]', T); // « Phrase secrète du fichier » : garder celle du carnet
+  await p.click('#exportOk'); await p.waitForSelector('#exportDialog[open]', T); // « Phrase de partage » : garder celle du carnet
   const [dl] = await Promise.all([p.waitForEvent('download', T), p.click('#exGo')]);
   const file = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
   const env = (await all()).carnet;

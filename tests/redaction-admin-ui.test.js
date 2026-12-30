@@ -286,8 +286,8 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
   // --- Sauvegarder la clé depuis les premiers pas : tout est fait, la liste disparaît ---
   await p.click('#stepList li[data-step="backup"] .adm-step-go');
   await p.waitForSelector('#backupBox:not([hidden])');
-  check('« Sauvegarder… » : Clé et équipe, la sauvegarde ouverte', JSON.stringify((await rubState(p)).shown) === '["equipe"]' && await p.evaluate(() => document.activeElement.id === 'bkPass1'));
-  await p.fill('#bkPass1', BK); await p.fill('#bkPass2', BK);
+  check('« Sauvegarder… » : Clé et équipe, la sauvegarde ouverte', JSON.stringify((await rubState(p)).shown) === '["equipe"]' && await p.evaluate(() => document.activeElement.id === 'bkModeKeep'));
+  await p.check('#bkModeOther'); await p.fill('#bkPass1', BK); await p.fill('#bkPass2', BK);
   const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), p.click('#backupGo')]);
   check('sauvegarde téléchargée', JSON.parse(fs.readFileSync(await dl.path(), 'utf8')).v === 2);
   await waitStorage(sw, 'redactionAdmin', (v) => v.backupAt > 0 && v.firstSteps && v.firstSteps.done === true);
@@ -360,7 +360,7 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
   await p.waitForSelector('#lockView:not([hidden])');
   check('« Verrouiller » : la clé de session effacée', !(await sessKey()));
   await shot(p, '2-verrouille');
-  check('textes du parcours principal sans « clé » : déverrouillage, carnet désactivé, repartir', await p.evaluate(() => ['admin.lock.help', 'admin.carnetOff.text', 'admin.carnetNew.text', 'admin.recover.ask', 'admin.restart.short', 'admin.book.help', 'admin.config.help', 'opt.redaction.help']
+  check('textes du parcours principal sans « clé » : déverrouillage, carnet désactivé, repartir', await p.evaluate(() => ['admin.carnetOff.text', 'admin.carnetNew.text', 'admin.recover.ask', 'admin.restart.short', 'admin.book.help', 'admin.config.help', 'opt.redaction.help']
     .every((k) => !/clé|empreinte|signature/i.test(I18N.fr[k]) && !/\bkey\b|fingerprint|signature/i.test(I18N.en[k]))));
 
   // Thème sombre (captures).

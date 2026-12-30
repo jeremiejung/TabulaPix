@@ -38,7 +38,7 @@ const T = { timeout: 15000 };
   check('export : petit carnet, pas d’avertissement de taille', await p.evaluate(() => document.getElementById('exportCarnetBig').hidden));
   await p.click('#exportOk'); await p.waitForSelector('#exportDialog[open]', T);
   const dlg = await p.evaluate(() => ({ title: document.getElementById('exTitle').textContent, keep: document.getElementById('exMode-keep').checked, labels: [...document.querySelectorAll('#exportDialog .xp-mode')].map((l) => l.textContent.trim()), fields: !document.getElementById('exNew').hidden, focus: document.activeElement.id }));
-  check('Options, export avec le carnet : fenêtre « Phrase secrète du fichier », garder la phrase du carnet par défaut', dlg.title === 'Phrase secrète du fichier' && dlg.keep && dlg.labels.join('|') === 'Garder la phrase secrète du carnet|Choisir une autre phrase' && !dlg.fields && dlg.focus === 'exMode-keep', JSON.stringify(dlg));
+  check('Options, export avec le carnet : fenêtre « Phrase de partage », garder la phrase du carnet par défaut', dlg.title === 'Phrase de partage' && dlg.keep && dlg.labels.join('|') === 'Utiliser votre phrase secrète|Choisir une autre phrase' && !dlg.fields && dlg.focus === 'exMode-keep', JSON.stringify(dlg));
   const [dl] = await Promise.all([p.waitForEvent('download', T), p.click('#exGo')]);
   const text = fs.readFileSync(await dl.path(), 'utf8');
   const file = JSON.parse(text);
@@ -121,7 +121,7 @@ const T = { timeout: 15000 };
   check('Ajouter : carnet et réglages d’ici inchangés', (await all()).carnet.data === env2.data && (await settingsOf()) === set2);
   await p.waitForFunction(() => /Les fiches du carnet seront ajoutées/.test(document.getElementById('backupMsg').textContent), null, T).catch(() => {});
   check('Ajouter : le bilan le dit', (await p.textContent('#backupMsg')).includes('Les fiches du carnet seront ajoutées'), await p.textContent('#backupMsg'));
-  check('carnet : phrase du carnet exporté demandée', (await c.textContent('#imPassLabel')) === 'Phrase secrète du carnet exporté');
+  check('carnet : phrase du carnet exporté demandée', (await c.textContent('#imPassLabel')) === 'Phrase de partage');
   // Un verrouillage garde le fichier en attente.
   await c.evaluate(() => { Carnet.lock(); onLocked(); });
   await c.fill('#pass1', PASS2); await c.click('#lockGo');

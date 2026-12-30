@@ -118,7 +118,7 @@ const AGS = [
   await p.click('#choiceNew');
   await p.waitForSelector('#gName:not([hidden])');
   check('carnet désactivé : l’écran Rédaction le dit d’abord, sans les champs', await visible(p, '#gGate') && !(await visible(p, '#nrName')) && !(await visible(p, '#createGo'))
-    && (await p.textContent('#gGateText')) === "Pour partager, TabulaPix range vos droits d'admin dans votre carnet de photographes. Activez-le d'abord.");
+    && (await p.textContent('#gGateText')) === "Vos droits d'admin sont rangés dans votre carnet de photographes. Activez-le d'abord.");
   // « Ouvrir les Options » : dans TabulaPix même (popup ou colonne), à « Photographes », jamais un onglet pleine page.
   // La vue ouverte n'est pas une page Playwright : lue par chrome.extension.getViews depuis la page Rédaction.
   const viewOf = async (pg, type) => {
@@ -184,7 +184,7 @@ const AGS = [
   // Verrouillé dans l'autre onglet : l'écran Rédaction demande la phrase du carnet, à sa place.
   await cp.evaluate(() => Carnet.lock());
   await p.waitForSelector('#gUnlock:not([hidden])', { timeout: 15000 });
-  check('carnet verrouillé ailleurs : l’écran Rédaction demande la phrase du carnet, sans les champs', (await p.textContent('#gGateText')) === "Pour partager, TabulaPix range vos droits d'admin dans votre carnet de photographes. Déverrouillez-le."
+  check('carnet verrouillé ailleurs : l’écran Rédaction demande la phrase du carnet, sans les champs', (await p.textContent('#gGateText')) === "Vos droits d'admin sont rangés dans votre carnet de photographes. Déverrouillez-le."
     && await visible(p, '#gUnlockPass') && !(await visible(p, '#nrName')) && !(await visible(p, '#lockView')) && !(await visible(p, '#adminView')) && !(await unlocked(p)));
   await cp.close();
   await p.fill('#gUnlockPass', 'pas la bonne phrase du tout');
@@ -273,11 +273,16 @@ const AGS = [
   await go(p, 'equipe');
   await p.click('#backupKey');
   await p.waitForSelector('#backupBox:not([hidden])');
-  check('sauvegarde : la phrase de la sauvegarde est demandée (deux fois), boîte carrée à escalier', await visible(p, '#bkPass1') && await visible(p, '#bkPass2')
+  check('sauvegarde : « Utiliser votre phrase secrète » coché par défaut, sans champ ; boîte carrée à escalier', await p.isChecked('#bkModeKeep') && !(await visible(p, '#bkPass1'))
+    && (await p.textContent('label:has(#bkModeKeep)')).trim() === 'Utiliser votre phrase secrète' && (await p.textContent('label:has(#bkModeOther)')).trim() === 'Choisir une autre phrase'
+    && (await p.textContent('#bkKeepHelp')) === 'Elle s\'ouvrira avec votre phrase secrète actuelle.'
     && await p.evaluate(() => document.getElementById('backupBox').classList.contains('pix-box')));
+  await p.check('#bkModeOther');
+  check('sauvegarde : « Choisir une autre phrase » → la phrase demandée deux fois, « Notez-la… »', await visible(p, '#bkPass1') && await visible(p, '#bkPass2') && !(await visible(p, '#bkKeepHelp'))
+    && (await p.textContent('#bkOtherHelp')) === "Notez-la : elle sera demandée pour récupérer vos droits d'admin.");
   await p.fill('#bkPass1', 'trop court'); await p.fill('#bkPass2', 'trop court');
   await p.click('#backupGo');
-  check('sauvegarde : phrase trop courte → message, rien de téléchargé', (await msgOf(p, '#keyMsg')) === 'La phrase secrète doit compter au moins 12 caractères.');
+  check('sauvegarde : phrase trop courte → message, rien de téléchargé', (await msgOf(p, '#keyMsg')) === 'La phrase doit compter au moins 12 caractères.');
   await p.fill('#bkPass1', BK); await p.fill('#bkPass2', BK + 'x');
   await p.click('#backupGo');
   check('sauvegarde : phrases différentes → message', (await msgOf(p, '#keyMsg')) === 'Les deux phrases ne sont pas identiques.');
@@ -524,7 +529,7 @@ const AGS = [
   await p.waitForSelector('#pubManual:not([hidden])');
   await p.click('#pubPickInPlace');
   const badPick = await msgOf(p, '#pubMsg');
-  check('emplacement inconnu, fichier choisi illisible : refusé, descripteur oublié, rien d’écrit', badPick.startsWith("Ce fichier n'est pas un fichier de la rédaction")
+  check('emplacement inconnu, fichier choisi illisible : refusé, descripteur oublié, rien d’écrit', badPick.startsWith("Ce fichier n'est pas un fichier de rédaction")
     && await visible(p, '#pubManual') && (await order(p)).includes('forget') && !(await writes(p)).length, badPick);
   // « Première publication » : sélecteur d'enregistrement (emplacement vidé), version 1.
   await patchAdmin({ lastPublished: 0 });
@@ -659,7 +664,7 @@ const AGS = [
   await p.waitForSelector('#restoreBox:not([hidden])');
   await p.fill('#restorePass', 'mauvaise phrase de passe');
   await p.click('#restoreGo');
-  check('restaurer : mauvaise phrase → message, rien d’écrit', (await msgOf(p, '#restoreMsg')).replace(/\u00a0/g, ' ') === 'Phrase secrète de la sauvegarde incorrecte : celle choisie au moment de la sauvegarde, pas celle du carnet.' && (await store('redactionAdmin')) === undefined
+  check('restaurer : mauvaise phrase → message, rien d’écrit', (await msgOf(p, '#restoreMsg')).replace(/\u00a0/g, ' ') === 'Phrase incorrecte : celle choisie au moment de la sauvegarde.' && (await store('redactionAdmin')) === undefined
     && (await secrets(p)) === null);
   await p.fill('#restorePass', BK);
   await p.click('#restoreGo');

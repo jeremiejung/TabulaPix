@@ -129,7 +129,12 @@ async function renderRedaction() {
       go.className = "link inline";
       go.textContent = t("opt.redaction.applyPending");
       go.addEventListener("click", () => redactionRun(() => redactionOpenSeen({ from: "options" })));
-      meta.append(" · ", go);
+      // Le dialogue déjà ouvert juste dessous : pas de second « Appliquer… » (redactionSyncPending).
+      const bit = document.createElement("span");
+      bit.id = "redactionApplyPendingBit";
+      bit.append(" · ", go);
+      bit.hidden = !redactionApply.hidden;
+      meta.append(bit);
     }
   }
   if (trust) renderRedactionKept().catch(() => {}); else { document.getElementById("redactionKept").hidden = true; redactionCloseCompare(); }
@@ -702,6 +707,7 @@ async function redactionOpenApply(payload, { first } = {}) {
   document.getElementById("redactionApplyConflicts").hidden = !conflicts.length;
   redactionSyncConflicts();
   redactionApply.hidden = false;
+  redactionSyncPending();
   redactionApply.scrollIntoView({ block: "nearest" });
   document.getElementById("redactionApplyOk").focus();
 }
@@ -729,6 +735,12 @@ function redactionSayComputeRefused({ refused, applied }) {
 function redactionCloseApply() {
   redactionApply.hidden = true;
   redactionApplying = null;
+  redactionSyncPending();
+}
+// « · Appliquer… » de la ligne d'état : caché tant que le dialogue est ouvert.
+function redactionSyncPending() {
+  const bit = document.getElementById("redactionApplyPendingBit");
+  if (bit) bit.hidden = !redactionApply.hidden;
 }
 
 document.getElementById("redactionApplyOk").addEventListener("click", () => redactionRun(async () => {

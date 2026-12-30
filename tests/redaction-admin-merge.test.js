@@ -99,7 +99,7 @@ const copyFile = async (C1, p1, C2, p2) => { const t = (await C1.disk(p1)).files
   await a.click('#gFinish'); await settle(a, 800);
   const invite = await a.evaluate(() => document.getElementById('inviteCode').textContent.trim());
   await a.click('#rubs a[data-rub="equipe"]'); await settle(a, 300);
-  await a.click('#backupKey'); await a.fill('#bkPass1', 'phrase de sauvegarde longue'); await a.fill('#bkPass2', 'phrase de sauvegarde longue');
+  await a.click('#backupKey'); await a.check('#bkModeOther'); await a.fill('#bkPass1', 'phrase de sauvegarde longue'); await a.fill('#bkPass2', 'phrase de sauvegarde longue');
   const [dl] = await Promise.all([a.waitForEvent('download'), a.click('#backupGo')]);
   const bpath = path.join(TMP, 'cle.json'); await dl.saveAs(bpath);
   const backup = fs.readFileSync(bpath, 'utf8');

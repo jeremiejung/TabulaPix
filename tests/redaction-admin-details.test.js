@@ -180,8 +180,8 @@ const AG = (k, name) => ({ id: 'custom-' + k.repeat(4), name, url: `https://phot
   await a.close();
   a = await A.page('#sauvegarde');
   await settle(a, 600);
-  check('#sauvegarde : Équipe, la sauvegarde ouverte, le focus dans sa phrase', (await a.evaluate(() => location.hash)) === '#equipe' && await vis(a, '#backupBox')
-    && await a.evaluate(() => document.activeElement.id === 'bkPass1'), JSON.stringify([await a.evaluate(() => location.hash), await vis(a, '#backupBox')]));
+  check('#sauvegarde : Équipe, la sauvegarde ouverte, le focus sur son choix de phrase', (await a.evaluate(() => location.hash)) === '#equipe' && await vis(a, '#backupBox')
+    && await a.evaluate(() => document.activeElement.id === 'bkModeKeep'), JSON.stringify([await a.evaluate(() => location.hash), await vis(a, '#backupBox')]));
   // Sauvegarde ancienne (sans empreinte d'ancrage) : faite à la main, comme avant.
   const oldBackup = await a.evaluate(async () => {
     const adm = (await chrome.storage.local.get('redactionAdmin')).redactionAdmin;
@@ -202,14 +202,14 @@ const AG = (k, name) => ({ id: 'custom-' + k.repeat(4), name, url: `https://phot
   await n.click('#restoreBtn'); await waitIdle(n); await settle(n, 400);
   await n.fill('#restorePass', 'mauvaise phrase de sauvegarde');
   await n.click('#restoreGo'); await waitIdle(n); await settle(n, 600);
-  check('phrase de la sauvegarde fausse : dire laquelle (pas celle du carnet)', (await txt(n, '#restoreMsg')) === 'Phrase secrète de la sauvegarde incorrecte : celle choisie au moment de la sauvegarde, pas celle du carnet.', await txt(n, '#restoreMsg'));
+  check('phrase de la sauvegarde fausse : dire laquelle', (await txt(n, '#restoreMsg')) === 'Phrase incorrecte : celle choisie au moment de la sauvegarde.', await txt(n, '#restoreMsg'));
   await n.fill('#restorePass', 'phrase de sauvegarde longue');
   await n.click('#restoreGo'); await waitIdle(n); await settle(n, 1500);
   await N.plan(n, { open: [F] });
   await n.click('#takeBtn'); await waitIdle(n); await settle(n, 800);
   check('sauvegarde ancienne : « Votre sauvegarde date d’avant… », puis le code demandé', await vis(n, '#takeCodeWhy') && (await txt(n, '#takeCodeWhy')).startsWith("Votre sauvegarde date d'avant cette version de TabulaPix")
     && await vis(n, '#takeCode') && await n.evaluate(() => document.getElementById('takeCodeWhy').compareDocumentPosition(document.getElementById('takeCode')) & Node.DOCUMENT_POSITION_FOLLOWING), await txt(n, '#takeBox'));
-  check('Code de vérification : une ligne dit quoi en faire', (await txt(n, '#takeInfo')).includes("Il doit être le même que celui affiché dans Équipe chez l'admin qui a partagé"), await txt(n, '#takeInfo'));
+  check('Code de vérification : une ligne dit quoi en faire', (await txt(n, '#takeInfo')).includes("Le même que dans Équipe chez l'admin qui a partagé"), await txt(n, '#takeInfo'));
   await shot(n, '05-old-backup-why', '#takeBox');
   await n.fill('#takeCode', newCode);
   await n.click('#takeGo'); await waitIdle(n); await settle(n, 1200);

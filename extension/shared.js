@@ -1854,7 +1854,7 @@ function filePassDialog() {
   const cur = el("div", { id: "exCur", hidden: true }, lbl("exCurrent", "export.pass.current"), pass("exCurrent"));
   const fresh = el("div", { id: "exNew", hidden: true },
     lbl("exPass", "export.pass.new"), pass("exPass"),
-    lbl("exPass2", "carnet.lock.confirm"), pass("exPass2"),
+    lbl("exPass2", "pass.confirm"), pass("exPass2"),
     i18n(el("p", { id: "exHelp", className: "xp-help" }), "export.pass.apart"));
   const go = i18n(el("button", { id: "exGo", type: "submit", className: "primary pix-go" }), "export.pass.go");
   const cancel = i18n(el("button", { id: "exCancel", type: "button", className: "secondary" }), "carnet.f.cancel");

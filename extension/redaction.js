@@ -492,7 +492,7 @@ function unlockWith(input, msg) {
     if (!pass) { adminSay(msg, t("admin.lock.empty"), "err"); input.focus(); return; }
     adminSay(msg, t("admin.working"), "info");
     try { await Carnet.unlock(pass); } catch (err) {
-      if (err && (err.message === "bad-envelope" || err.message === "bad-passphrase")) { adminSay(msg, t("admin.book.badPass"), "err"); input.select(); return; }
+      if (err && (err.message === "bad-envelope" || err.message === "bad-passphrase")) { adminSay(msg, t("carnet.err.badPass"), "err"); input.select(); return; }
       throw err;
     }
     input.value = "";
@@ -721,7 +721,7 @@ $("inviteChangeGo").addEventListener("click", () => adminRun($("inviteMsg"), "ad
 }));
 
 /* ---------- Sauvegarde et restauration de la clé ---------- */
-// Sauvegarde : une phrase choisie maintenant, propre à ce fichier (la seule phrase en dehors du carnet).
+// Sauvegarde : votre phrase secrète par défaut, ou une autre phrase choisie maintenant, propre à ce fichier.
 // Écran Équipe du guide : boîte de sauvegarde ouverte, son bouton est l'action principale ; « Copier le message »
 // redevient secondaire le temps qu'elle reste ouverte (un seul bouton à pixels par écran).
 function syncGuideCopy() {
@@ -733,10 +733,17 @@ function syncGuideCopy() {
   $("backupGo").classList.toggle("pix-go", backing && pageMode === "guide");
   $("backupGo").classList.toggle("secondary", !(backing && pageMode === "guide"));
 }
-function closeBackup() { $("backupBox").reset(); $("backupBox").hidden = true; syncGuideCopy(); }
+function closeBackup() { $("backupBox").reset(); $("backupBox").hidden = true; syncBackupMode(); syncGuideCopy(); }
+// Votre phrase secrète (par défaut) ou une autre : les champs de l'autre phrase seulement quand elle est choisie.
+function syncBackupMode() {
+  const other = $("bkModeOther").checked;
+  $("bkOther").hidden = !other;
+  $("bkKeepHelp").hidden = other;
+}
+$("backupBox").addEventListener("change", (e) => { if (e.target.name === "bkMode") { $("keyMsg").textContent = ""; syncBackupMode(); } });
 // Le bouton qui ouvre la sauvegarde : celui de Équipe, ou celui du guide (écran Équipe).
 const backupOpener = () => (pageMode === "guide" ? $("gBackup") : $("backupKey"));
-function openBackup() { $("keyMsg").textContent = ""; $("backupBox").hidden = false; syncGuideCopy(); $("bkPass1").focus(); }
+function openBackup() { $("keyMsg").textContent = ""; $("backupBox").hidden = false; syncBackupMode(); syncGuideCopy(); (($("bkModeOther").checked ? $("bkPass1") : $("bkModeKeep"))).focus(); }
 $("backupKey").addEventListener("click", openBackup);
 $("backupCancel").addEventListener("click", () => { closeBackup(); $("keyMsg").textContent = ""; backupOpener().focus(); });
 $("backupBox").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); $("backupCancel").click(); } });
@@ -744,9 +751,9 @@ $("backupBox").addEventListener("submit", (e) => {
   e.preventDefault();
   const msg = $("keyMsg");
   adminRun(msg, "admin.err.generic", async () => {
-    const p1 = $("bkPass1").value, p2 = $("bkPass2").value;
-    if (p1.length < MIN_PASS) { adminSay(msg, t("admin.backup.short"), "err"); $("bkPass1").focus(); return; }
-    if (p1 !== p2) { adminSay(msg, t("carnet.err.mismatch"), "err"); $("bkPass2").focus(); return; }
+    const keep = !$("bkModeOther").checked, p1 = $("bkPass1").value, p2 = $("bkPass2").value;
+    if (!keep && p1.length < MIN_PASS) { adminSay(msg, t("admin.backup.short"), "err"); $("bkPass1").focus(); return; }
+    if (!keep && p1 !== p2) { adminSay(msg, t("carnet.err.mismatch"), "err"); $("bkPass2").focus(); return; }
     const admin = await adminGet();
     const sec = await secretsOf(admin);
     if (!sec) { await render(); return; }
@@ -755,7 +762,11 @@ $("backupBox").addEventListener("submit", (e) => {
     // demandera aucun second secret (la première reprise est vérifiée par cette empreinte, comme par le code).
     // Nouvel admin : sans clé de lecture ni ancrage.
     const anchor = sec.readKey ? await redactionFingerprint(inviteAnchor(admin)) : null;
-    const sealed = await sealCarnet({ priv: sec.priv, ...(sec.readKey ? { readKey: sec.readKey, anchor } : {}) }, p1);
+    // Votre phrase secrète : scellée avec la clé du carnet ouvert (son sel et ses réglages Argon2id dans l'en-tête, comme
+    // l'export « Utiliser votre phrase secrète ») ; elle s'ouvre avec la phrase du carnet au moment de la sauvegarde.
+    // Autre phrase : un sel neuf, les mêmes réglages. La restauration lit les deux de la même façon (openCarnet).
+    const data = { priv: sec.priv, ...(sec.readKey ? { readKey: sec.readKey, anchor } : {}) };
+    const sealed = keep ? await Carnet.sealKeep(data) : await sealCarnet(data, p1);
     const file = { kind: REDACTION_KEY_KIND, v: 2, newsroom: admin.newsroom, pub: admin.myPub, sealed };
     downloadFile(REDACTION_KEY_FILE, JSON.stringify(file, null, 2), "application/json");
     closeBackup();

@@ -444,6 +444,13 @@ const Carnet = (() => {
       });
     },
 
+    // Données quelconques (sauvegarde des droits d'admin) scellées avec la clé de la session : elles s'ouvrent avec la
+    // phrase du carnet (openCarnet), comme exportKeep. Rien n'est écrit.
+    sealKeep(data) {
+      requireUnlocked();
+      return enqueue(async () => { requireUnlocked(); return sealCarnetWithKey(data, sess.key, sess.salt, sess.kdf); });
+    },
+
     // Fichier à sa propre phrase : tout le carnet (ou les fiches `ids`), scellé avec la phrase du fichier (sel neuf).
     exportSealed(filePass, ids = null) {
       requireUnlocked();

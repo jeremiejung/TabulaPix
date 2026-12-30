@@ -171,7 +171,7 @@
       "name": "How do I share my newsroom's configuration?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "In the Options, “Backup and sharing”, tick “Newsroom configuration”, then “I share my newsroom's configuration…”. A four-step guide has you choose what the team receives, save the file in a shared folder and copy the message to send to the team. Your photographer address book must be turned on (the guide turns it on and creates it if needed): your admin rights are kept in it, and their backup lets you recover them and take the latest version back, with no other secret. They are not part of the configuration export."
+        "text": "In the Options, “Backup and sharing”, tick “Newsroom configuration”, then “I share my newsroom's configuration…”. A four-step guide has you choose what the team receives, save the file in a shared folder and copy the message to send to the team. Your photographer address book must be turned on (the guide turns it on and creates it if needed): your admin rights are kept in it, and their backup, protected by your passphrase (or another passphrase if you choose one), lets you recover them and take the latest version back, with no other secret. They are not part of the configuration export."
       }
     },
     {
@@ -187,7 +187,7 @@
       "name": "Where are my photographers' entries kept?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "On your computer, in Chrome, encrypted. No entry is sent to a server. The key is derived from your passphrase by a method that makes trying passphrases in bulk slow and costly. This protection is only as good as the passphrase: choose a long one. The passphrase is stored nowhere. If you forget it, there is no recovery (see forgotten passphrase). The address book is optional and off by default. It locks after 1 hour of inactivity (adjustable), when its tab is closed, or with “Lock”. It only leaves if you export it: “Export…” creates an encrypted file, which opens with the address book passphrase or with another passphrase, to send separately. The full configuration export can also include it, still encrypted. Agency share codes never contain it. Technical detail: AES-256-GCM encryption, the standard encryption method, the one that also protects https connections, with a 256-bit key, considered safe even against future quantum computers; key derived from the passphrase by Argon2id (64 MB of memory). Before locking, reloading the page does not ask for the passphrase again: the key stays in Chrome's session memory, never on disk."
+        "text": "On your computer, in Chrome, encrypted. No entry is sent to a server. The key is derived from your passphrase by a method that makes trying passphrases in bulk slow and costly. This protection is only as good as the passphrase: choose a long one. The passphrase is stored nowhere. If you forget it, there is no recovery (see forgotten passphrase). The address book is optional and off by default. It locks after 1 hour of inactivity (adjustable), when its tab is closed, or with “Lock”. It only leaves if you export it: “Export…” creates an encrypted file, which opens with your passphrase or with a sharing passphrase, to send separately. The full configuration export can also include it, still encrypted. Agency share codes never contain it. Technical detail: AES-256-GCM encryption, the standard encryption method, the one that also protects https connections, with a 256-bit key, considered safe even against future quantum computers; key derived from the passphrase by Argon2id (64 MB of memory). Before locking, reloading the page does not ask for the passphrase again: the key stays in Chrome's session memory, never on disk."
       }
     },
     {
@@ -203,7 +203,7 @@
       "name": "I forgot my passphrase. What can I do?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "The entries cannot be recovered: the passphrase is stored nowhere, neither by TabulaPix nor anywhere else. If you have an export of the address book, it opens with the passphrase chosen for that export (the address book's at that time, or another one). Otherwise, the unlock screen offers “Forgot the passphrase? Erase the address book”. You start again with an empty address book."
+        "text": "The entries cannot be recovered: the passphrase is stored nowhere, neither by TabulaPix nor anywhere else. If you have an export of the address book, it opens with the sharing passphrase chosen for that export (your passphrase at that time, or another one). Otherwise, the unlock screen offers “Forgot the passphrase? Erase the address book”. You start again with an empty address book."
       }
     },
     {
@@ -358,7 +358,7 @@
       <h3 id="configuration-redaction">Can a newsroom share its configuration?</h3>
       <p>Yes, and it is off by default: an admin shares a signed file in a shared folder (network drive), and each person links to it by ticking “Newsroom configuration” in the Options, “Backup and sharing”, then pasting once the invitation code received from the newsroom and choosing the file (in Brave by default, the file is imported by hand). TabulaPix reads that file each time it opens, sends nothing and offers new versions; you choose what to apply, the newsroom entries included, and your own changes are kept. The file holds no agency login or password and cannot be modified without the signature showing it; the shared configuration is not encrypted, only the newsroom address book is, and it opens with the invitation code.</p>
       <h3 id="partager-redaction">How do I share my newsroom's configuration?</h3>
-      <p>In the Options, “Backup and sharing”, tick “Newsroom configuration”, then “I share my newsroom's configuration…”. A four-step guide has you choose what the team receives, save the file in a shared folder and copy the message to send to the team. Your photographer address book must be turned on (the guide turns it on and creates it if needed): your admin rights are kept in it, and their backup lets you recover them and take the latest version back, with no other secret. They are not part of the configuration export.</p>
+      <p>In the Options, “Backup and sharing”, tick “Newsroom configuration”, then “I share my newsroom's configuration…”. A four-step guide has you choose what the team receives, save the file in a shared folder and copy the message to send to the team. Your photographer address book must be turned on (the guide turns it on and creates it if needed): your admin rights are kept in it, and their backup, protected by your passphrase (or another passphrase if you choose one), lets you recover them and take the latest version back, with no other secret. They are not part of the configuration export.</p>
       <h3 id="collegues">Can my colleagues see my searches?</h3>
       <p>No. Nothing is shared, except a code or a file that you send yourself, and neither holds your searches.</p>
     </section>
@@ -371,7 +371,7 @@
         <li>The key is derived from your passphrase by a method that makes trying passphrases in bulk slow and costly. This protection is only as good as the passphrase: choose a long one.</li>
         <li>The passphrase is stored nowhere. If you forget it, there is no recovery (see <a href="#phrase-oubliee">forgotten passphrase</a>).</li>
         <li>The address book is optional and off by default. It locks after 1 hour of inactivity (adjustable), when its tab is closed, or with “Lock”.</li>
-        <li>It only leaves if you export it: “Export…” creates an encrypted file, which opens with the address book passphrase or with another passphrase, to send separately. The full configuration export can also include it, still encrypted. Agency share codes never contain it.</li>
+        <li>It only leaves if you export it: “Export…” creates an encrypted file, which opens with your passphrase or with a sharing passphrase, to send separately. The full configuration export can also include it, still encrypted. Agency share codes never contain it.</li>
       </ul>
       <p class="faq-tech">Technical detail: AES-256-GCM encryption, the standard encryption method, the one that also protects https connections, with a 256-bit key, considered safe even against future quantum computers; key derived from the passphrase by Argon2id (64 MB of memory). Before locking, reloading the page does not ask for the passphrase again: the key stays in Chrome's session memory, never on disk.</p>
       <h3 id="photographe">I&#x27;m a photographer: what does the address book keep about me?</h3>
@@ -387,7 +387,7 @@
       <h3 id="phrase-oubliee">I forgot my passphrase. What can I do?</h3>
       <p><b>The entries cannot be recovered: the passphrase is stored nowhere, neither by TabulaPix nor anywhere else.</b></p>
       <ul>
-        <li>If you have an export of the address book, it opens with the passphrase chosen for that export (the address book's at that time, or another one).</li>
+        <li>If you have an export of the address book, it opens with the sharing passphrase chosen for that export (your passphrase at that time, or another one).</li>
         <li>Otherwise, the unlock screen offers “Forgot the passphrase? Erase the address book”. You start again with an empty address book.</li>
       </ul>
       <h3 id="collegue-carnet">Can my colleagues see my address book?</h3>

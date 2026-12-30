@@ -171,7 +171,7 @@
       "name": "Comment partager la configuration de ma rédaction ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Dans les Options, « Sauvegarde et partage », cochez « Configuration de la rédaction », puis « Je partage la configuration de ma rédaction… ». Un guide en quatre étapes vous fait choisir ce que l'équipe reçoit, enregistrer le fichier dans un dossier partagé et copier le message à envoyer à l'équipe. Votre carnet de photographes doit être activé (le guide l'active et le crée au besoin) : vos droits d'admin y sont rangés, et leur sauvegarde permet de les récupérer et de reprendre la dernière version, sans autre secret. Ils ne font pas partie de l'export de la configuration."
+        "text": "Dans les Options, « Sauvegarde et partage », cochez « Configuration de la rédaction », puis « Je partage la configuration de ma rédaction… ». Un guide en quatre étapes vous fait choisir ce que l'équipe reçoit, enregistrer le fichier dans un dossier partagé et copier le message à envoyer à l'équipe. Votre carnet de photographes doit être activé (le guide l'active et le crée au besoin) : vos droits d'admin y sont rangés, et leur sauvegarde, protégée par votre phrase secrète (ou une autre phrase si vous le choisissez), permet de les récupérer et de reprendre la dernière version, sans autre secret. Ils ne font pas partie de l'export de la configuration."
       }
     },
     {
@@ -187,7 +187,7 @@
       "name": "Où sont gardées les fiches de mes photographes ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Sur votre ordinateur, dans Chrome, chiffrées. Aucune fiche n'est envoyée sur un serveur. La clé est tirée de votre phrase secrète par une méthode qui rend lent et coûteux l'essai de phrases en masse. Cette protection vaut ce que vaut la phrase : choisissez-la longue. La phrase n'est enregistrée nulle part. Si vous l'oubliez, aucune récupération n'est possible (voir phrase secrète oubliée). Le carnet est facultatif et désactivé par défaut. Il se verrouille après 1 heure sans activité (réglable), à la fermeture de son onglet, ou avec « Verrouiller ». Il ne sort que si vous l'exportez : « Exporter… » crée un fichier chiffré, qui s'ouvre avec la phrase du carnet ou avec une autre phrase, à envoyer à part. L'export complet de la configuration peut aussi l'inclure, toujours chiffré. Les codes de partage d'agences ne le contiennent jamais. Détail technique : chiffrement AES-256-GCM, la méthode de chiffrement standard, celle qui protège aussi les connexions https, avec une clé de 256 bits, jugée sûre même face aux futurs ordinateurs quantiques ; clé tirée de la phrase par Argon2id (64 Mo de mémoire). Avant le verrouillage, recharger la page ne redemande pas la phrase : la clé reste dans la mémoire de session de Chrome, jamais sur le disque."
+        "text": "Sur votre ordinateur, dans Chrome, chiffrées. Aucune fiche n'est envoyée sur un serveur. La clé est tirée de votre phrase secrète par une méthode qui rend lent et coûteux l'essai de phrases en masse. Cette protection vaut ce que vaut la phrase : choisissez-la longue. La phrase n'est enregistrée nulle part. Si vous l'oubliez, aucune récupération n'est possible (voir phrase secrète oubliée). Le carnet est facultatif et désactivé par défaut. Il se verrouille après 1 heure sans activité (réglable), à la fermeture de son onglet, ou avec « Verrouiller ». Il ne sort que si vous l'exportez : « Exporter… » crée un fichier chiffré, qui s'ouvre avec votre phrase secrète ou avec une phrase de partage, à envoyer à part. L'export complet de la configuration peut aussi l'inclure, toujours chiffré. Les codes de partage d'agences ne le contiennent jamais. Détail technique : chiffrement AES-256-GCM, la méthode de chiffrement standard, celle qui protège aussi les connexions https, avec une clé de 256 bits, jugée sûre même face aux futurs ordinateurs quantiques ; clé tirée de la phrase par Argon2id (64 Mo de mémoire). Avant le verrouillage, recharger la page ne redemande pas la phrase : la clé reste dans la mémoire de session de Chrome, jamais sur le disque."
       }
     },
     {
@@ -203,7 +203,7 @@
       "name": "J'ai oublié ma phrase secrète. Que faire ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Les fiches ne peuvent pas être récupérées : la phrase n'est enregistrée nulle part, ni par TabulaPix ni ailleurs. Si vous avez un export du carnet, il s'ouvre avec la phrase choisie pour cet export (celle du carnet à ce moment-là, ou une autre). Sinon, l'écran de déverrouillage propose « Phrase secrète oubliée ? Effacer le carnet ». Vous repartez d'un carnet vide."
+        "text": "Les fiches ne peuvent pas être récupérées : la phrase n'est enregistrée nulle part, ni par TabulaPix ni ailleurs. Si vous avez un export du carnet, il s'ouvre avec la phrase de partage choisie pour cet export (votre phrase secrète à ce moment-là, ou une autre). Sinon, l'écran de déverrouillage propose « Phrase secrète oubliée ? Effacer le carnet ». Vous repartez d'un carnet vide."
       }
     },
     {
@@ -358,7 +358,7 @@
       <h3 id="configuration-redaction">Une rédaction peut-elle partager sa configuration ?</h3>
       <p>C'est possible, et désactivé par défaut : un admin partage un fichier signé dans un dossier partagé (lecteur réseau), et chaque personne s'y relie en cochant « Configuration de la rédaction » dans les Options, « Sauvegarde et partage », puis en collant une fois le code d'invitation reçu de la rédaction et en choisissant le fichier (dans Brave par défaut, le fichier s'importe à la main). TabulaPix lit ce fichier à chaque ouverture, sans rien envoyer, et propose les nouvelles versions ; vous choisissez ce que vous appliquez, fiches de la rédaction comprises, et vos propres changements sont gardés. Le fichier ne contient aucun identifiant ni mot de passe d'agence et ne peut pas être modifié sans que la signature le montre ; la configuration partagée n'est pas chiffrée, seul le carnet de la rédaction l'est, et il s'ouvre avec le code d'invitation.</p>
       <h3 id="partager-redaction">Comment partager la configuration de ma rédaction ?</h3>
-      <p>Dans les Options, « Sauvegarde et partage », cochez « Configuration de la rédaction », puis « Je partage la configuration de ma rédaction… ». Un guide en quatre étapes vous fait choisir ce que l'équipe reçoit, enregistrer le fichier dans un dossier partagé et copier le message à envoyer à l'équipe. Votre carnet de photographes doit être activé (le guide l'active et le crée au besoin) : vos droits d'admin y sont rangés, et leur sauvegarde permet de les récupérer et de reprendre la dernière version, sans autre secret. Ils ne font pas partie de l'export de la configuration.</p>
+      <p>Dans les Options, « Sauvegarde et partage », cochez « Configuration de la rédaction », puis « Je partage la configuration de ma rédaction… ». Un guide en quatre étapes vous fait choisir ce que l'équipe reçoit, enregistrer le fichier dans un dossier partagé et copier le message à envoyer à l'équipe. Votre carnet de photographes doit être activé (le guide l'active et le crée au besoin) : vos droits d'admin y sont rangés, et leur sauvegarde, protégée par votre phrase secrète (ou une autre phrase si vous le choisissez), permet de les récupérer et de reprendre la dernière version, sans autre secret. Ils ne font pas partie de l'export de la configuration.</p>
       <h3 id="collegues">Mes collègues voient-ils mes recherches ?</h3>
       <p>Non. Rien n'est partagé, sauf un code ou un fichier que vous envoyez vous-même, et ni l'un ni l'autre ne contient vos recherches.</p>
     </section>
@@ -371,7 +371,7 @@
         <li>La clé est tirée de votre phrase secrète par une méthode qui rend lent et coûteux l'essai de phrases en masse. Cette protection vaut ce que vaut la phrase : choisissez-la longue.</li>
         <li>La phrase n'est enregistrée nulle part. Si vous l'oubliez, aucune récupération n'est possible (voir <a href="#phrase-oubliee">phrase secrète oubliée</a>).</li>
         <li>Le carnet est facultatif et désactivé par défaut. Il se verrouille après 1 heure sans activité (réglable), à la fermeture de son onglet, ou avec « Verrouiller ».</li>
-        <li>Il ne sort que si vous l'exportez : « Exporter… » crée un fichier chiffré, qui s'ouvre avec la phrase du carnet ou avec une autre phrase, à envoyer à part. L'export complet de la configuration peut aussi l'inclure, toujours chiffré. Les codes de partage d'agences ne le contiennent jamais.</li>
+        <li>Il ne sort que si vous l'exportez : « Exporter… » crée un fichier chiffré, qui s'ouvre avec votre phrase secrète ou avec une phrase de partage, à envoyer à part. L'export complet de la configuration peut aussi l'inclure, toujours chiffré. Les codes de partage d'agences ne le contiennent jamais.</li>
       </ul>
       <p class="faq-tech">Détail technique : chiffrement AES-256-GCM, la méthode de chiffrement standard, celle qui protège aussi les connexions https, avec une clé de 256 bits, jugée sûre même face aux futurs ordinateurs quantiques ; clé tirée de la phrase par Argon2id (64 Mo de mémoire). Avant le verrouillage, recharger la page ne redemande pas la phrase : la clé reste dans la mémoire de session de Chrome, jamais sur le disque.</p>
       <h3 id="photographe">Je suis photographe : que garde le carnet sur moi ?</h3>
@@ -387,7 +387,7 @@
       <h3 id="phrase-oubliee">J&#x27;ai oublié ma phrase secrète. Que faire ?</h3>
       <p><b>Les fiches ne peuvent pas être récupérées : la phrase n'est enregistrée nulle part, ni par TabulaPix ni ailleurs.</b></p>
       <ul>
-        <li>Si vous avez un export du carnet, il s'ouvre avec la phrase choisie pour cet export (celle du carnet à ce moment-là, ou une autre).</li>
+        <li>Si vous avez un export du carnet, il s'ouvre avec la phrase de partage choisie pour cet export (votre phrase secrète à ce moment-là, ou une autre).</li>
         <li>Sinon, l'écran de déverrouillage propose « Phrase secrète oubliée ? Effacer le carnet ». Vous repartez d'un carnet vide.</li>
       </ul>
       <h3 id="collegue-carnet">Mon carnet est-il visible par mes collègues ?</h3>

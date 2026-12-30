@@ -33,7 +33,7 @@ const SHOTS = process.env.CARNET_SHOTS;
   // Fiches choisies, fichier chiffré : la même fenêtre que l'export, « Choisir une autre phrase » coché d'abord (fichier à donner).
   const seal = async () => {
     await p.waitForSelector('#exportDialog[open]', T);
-    check('partage en fichier : « Phrase secrète du fichier », une autre phrase cochée, champs montrés', await p.evaluate(() => document.getElementById('exTitle').textContent === 'Phrase secrète du fichier' && document.getElementById('exMode-other').checked && !document.getElementById('exNew').hidden && document.activeElement.id === 'exPass'));
+    check('partage en fichier : « Phrase de partage », une autre phrase cochée, champs montrés', await p.evaluate(() => document.getElementById('exTitle').textContent === 'Phrase de partage' && document.getElementById('exMode-other').checked && !document.getElementById('exNew').hidden && document.activeElement.id === 'exPass'));
     await p.fill('#exPass', FILEPASS); await p.fill('#exPass2', FILEPASS); return dl('#exGo');
   };
 
@@ -107,7 +107,7 @@ const SHOTS = process.env.CARNET_SHOTS;
   check('configuration sans carnet : dit', (await p.textContent('#setMsg')) === 'Ce fichier de configuration ne contient pas de carnet.' && !(await p.evaluate(() => document.getElementById('importDialog').open)), await p.textContent('#setMsg'));
   await importFile('config.json', JSON.stringify(cfg.file));
   await p.waitForSelector('#importDialog[open]', T); // le fichier est lu sans attendre : la boîte s'ouvre ensuite
-  check('configuration avec carnet : phrase du carnet exporté demandée', (await p.textContent('#imPassLabel')) === 'Phrase secrète du carnet exporté');
+  check('configuration avec carnet : phrase du carnet exporté demandée', (await p.textContent('#imPassLabel')) === 'Phrase de partage');
   await add(PASS);
   check('configuration : fiches ajoutées', (await names()) === 'Autre,Keita,Zylberstein', await names());
   check('configuration : réglages ignorés, et dit', /Les réglages de TabulaPix contenus dans ce fichier ont été ignorés : pour les importer, passez par les Options de TabulaPix\./.test(await p.textContent('#setMsg')), await p.textContent('#setMsg'));

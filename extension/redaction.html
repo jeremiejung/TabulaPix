@@ -47,7 +47,6 @@
         <h2 id="lockTitle" data-i18n="admin.lock.title">Déverrouillez votre carnet pour administrer la rédaction</h2>
         <!-- Arrivée par « Sauvegarder mes droits d'admin d'abord » (#equipe) : pourquoi déverrouiller -->
         <p id="lockForKey" class="adm-state adm-state-todo" data-i18n="admin.lock.forKey" hidden></p>
-        <p class="help adm-lead" data-i18n="admin.lock.help"></p>
         <label for="unlockPass" class="lbl" data-i18n="admin.lock.pass">Phrase secrète de votre carnet</label>
         <input id="unlockPass" type="password" autocomplete="current-password" spellcheck="false">
         <p id="unlockMsg" class="status err" role="alert"></p>
@@ -92,7 +91,7 @@
             <p class="adm-restore"><button id="restoreBtn" type="button" class="link inline" data-i18n="admin.restore.open">Récupérer mes droits d'admin…</button> <span class="help small" data-i18n="admin.restore.help"></span></p>
             <form id="restoreBox" class="adm-sub pix-box" novalidate hidden>
               <p id="restoreTitle" class="adm-sub-title"></p>
-              <label for="restorePass" class="lbl" data-i18n="admin.backup.pass">Phrase secrète de la sauvegarde</label>
+              <label for="restorePass" class="lbl" data-i18n="admin.backup.pass">Phrase utilisée pour la sauvegarde</label>
               <input id="restorePass" type="password" autocomplete="current-password" spellcheck="false">
               <div class="adm-acts">
                 <button id="restoreGo" class="secondary" type="submit" data-i18n="admin.restore.go">Récupérer</button>
@@ -562,11 +561,22 @@
         <p id="keySaved" class="adm-state" hidden></p>
         <p id="backupWarn" class="help small" data-i18n="admin.key.backupWarn"></p>
         <div class="adm-acts"><button id="backupKey" type="button" class="secondary" data-i18n="admin.key.backup">Sauvegarder mes droits d'admin…</button></div>
+        <!-- Par défaut, votre phrase secrète (scellée avec la clé du carnet ouvert, comme « Utiliser votre phrase secrète »
+             à l'export) ; sinon une autre phrase, tapée deux fois -->
         <form id="backupBox" class="adm-sub pix-box" novalidate hidden>
-          <label for="bkPass1" class="lbl" data-i18n="admin.backup.pass">Phrase secrète de la sauvegarde</label>
-          <input id="bkPass1" type="password" autocomplete="new-password" spellcheck="false">
-          <label for="bkPass2" class="lbl" data-i18n="admin.backup.confirm">Confirmer la phrase secrète</label>
-          <input id="bkPass2" type="password" autocomplete="new-password" spellcheck="false">
+          <fieldset class="xp-modes">
+            <legend data-i18n="admin.backup.modes">Phrase de la sauvegarde</legend>
+            <label class="xp-mode"><input type="radio" name="bkMode" id="bkModeKeep" value="keep" checked> <span data-i18n="export.pass.keep">Utiliser votre phrase secrète</span></label>
+            <label class="xp-mode"><input type="radio" name="bkMode" id="bkModeOther" value="other"> <span data-i18n="export.pass.other">Choisir une autre phrase</span></label>
+          </fieldset>
+          <p id="bkKeepHelp" class="help small" data-i18n="admin.backup.keepHelp">Elle s'ouvrira avec votre phrase secrète actuelle.</p>
+          <div id="bkOther" hidden>
+            <label for="bkPass1" class="lbl" data-i18n="admin.backup.other">Autre phrase</label>
+            <input id="bkPass1" type="password" autocomplete="new-password" spellcheck="false" aria-describedby="bkOtherHelp">
+            <label for="bkPass2" class="lbl" data-i18n="admin.backup.confirm">Confirmer la phrase</label>
+            <input id="bkPass2" type="password" autocomplete="new-password" spellcheck="false">
+            <p id="bkOtherHelp" class="help small" data-i18n="admin.backup.otherHelp">Notez-la : elle sera demandée pour récupérer vos droits d'admin.</p>
+          </div>
           <div class="adm-acts">
             <button id="backupGo" class="secondary" type="submit" data-i18n="admin.backup.go">Télécharger la sauvegarde</button>
             <button id="backupCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
