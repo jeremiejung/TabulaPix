@@ -358,7 +358,8 @@ function renderSteps(admin) {
   const all = state.every(Boolean);
   // Rédaction mise en route par le guide : pas de Premiers pas (ils restent pour une rédaction d'avant le guide, ou
   // quand on quitte le guide).
-  $("firstSteps").hidden = Boolean(admin.joining) || Boolean(fs.done) || all || Boolean(admin.guide) || needsTake(admin);
+  $("firstSteps").hidden = Boolean(admin.joining) || Boolean(fs.done) || all || (Boolean(admin.guide) && !guidePaused(admin)) || needsTake(admin);
+  $("guideResumeLine").hidden = !guideResumable(admin);
   if (all && !fs.done) markStep("done");
   if ($("firstSteps").hidden) { $("stepList").replaceChildren(); return; }
   $("stepList").replaceChildren(...STEPS.map((s, i) => {
@@ -2947,7 +2948,12 @@ $("takeBox").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.st
 const GUIDE_STEPS = { new: ["name", "content", "file", "team"], join: ["name", "code", "wait"] };
 const GUIDE_LABELS = { name: "guide.prog.name", content: "guide.prog.content", file: "guide.prog.file", team: "guide.prog.team",
   code: "guide.prog.code", wait: "guide.prog.wait" };
-const guideOn = (admin) => Boolean(admin && admin.guide && typeof admin.guide === "object" && !admin.guide.done);
+const guideOn = (admin) => Boolean(admin && admin.guide && typeof admin.guide === "object" && !admin.guide.done && !admin.guide.paused);
+// Guide quitté en cours (« Quitter le guide ») : son écran et ce qui a été tapé restent ; « Reprendre le guide » y ramène,
+// tant que le chemin est le même (nouvel admin encore en attente) et que les Premiers pas ne sont pas tous faits.
+const guidePaused = (admin) => Boolean(admin && admin.guide && typeof admin.guide === "object" && admin.guide.paused === true && !admin.guide.done);
+const guideResumable = (admin) => guidePaused(admin) && !needsTake(admin) && !admin.removedAt
+  && (admin.guide.path === "join") === Boolean(admin.joining) && (Boolean(admin.joining) || !stepsOf(admin).done);
 let guidePre = {}; // état du guide avant la clé (redactionGuide)
 let linkedTo = null; // nom de la rédaction dont cet ordinateur reçoit la configuration (relié, pas admin), sinon null
 let guideOther = false; // « Autre rédaction… » choisi : l'accueil ordinaire, le temps de la page
@@ -3086,9 +3092,9 @@ function renderGuide(admin) {
     $("nrNameRow").hidden = path === "join";
     $("createFormTitle").textContent = t(path === "join" ? "admin.join.formTitle" : "guide.name.title");
     if (arrived) {
-      const mine = admin.keys.find((k) => k.pub === admin.myPub);
-      $("nrName").value = admin.newsroom.name || "";
-      $("nrLabel").value = (mine && mine.label) || "";
+      const mine = admin.keys.find((k) => k.pub === admin.myPub), draft = admin.guide.draft && typeof admin.guide.draft === "object" ? admin.guide.draft : {};
+      $("nrName").value = typeof draft.name === "string" ? draft.name : admin.newsroom.name || "";
+      $("nrLabel").value = typeof draft.label === "string" ? draft.label : (mine && mine.label) || "";
       $("createMsg").textContent = "";
     }
   } else if (step === "content") {
@@ -3116,20 +3122,33 @@ function renderGuideBackup(admin) {
 
 // Passe à un écran (clé créée) : noté dans redactionAdmin.guide, puis affiché, le focus sur son premier champ.
 async function guideStep(step) {
-  const next = await adminUpdate((cur) => (guideOn(cur) ? { ...cur, guide: { ...cur.guide, step } } : null));
+  const next = await adminUpdate((cur) => {
+    if (!guideOn(cur)) return null;
+    const guide = { ...cur.guide, step };
+    delete guide.draft; // noms tapés à l'écran Rédaction puis quittés : validés ou abandonnés en changeant d'écran
+    return { ...cur, guide };
+  });
   if (!next) { await render(); return; }
   renderGuide(next);
   focusLater(guideFirstField());
   if (!adminBusy) guideFocus();
 }
-// Fin du guide : Terminer ou une récupération ({ done: true }, plus de Premiers pas), ou Quitter (guide retiré :
-// les Premiers pas prennent le relais). La page en rubriques s'ouvre sur Publication.
+// Fin du guide : Terminer ou une récupération ({ done: true }, plus de Premiers pas), ou Quitter (guide en pause :
+// son écran, le chemin et les noms tapés à l'écran Rédaction restent ; les Premiers pas et « Reprendre le guide »
+// prennent le relais). La page en rubriques s'ouvre sur Partage.
 async function guideEnd(quit) {
+  const draft = quit && guideShown && guideShown.startsWith("name") && pageMode === "guide"
+    ? { name: $("nrName").value.slice(0, 200), label: $("nrLabel").value.slice(0, ADMIN_LABEL_MAX) } : null;
   const next = await adminUpdate((cur) => {
     const out = { ...cur };
-    if (quit) delete out.guide; else out.guide = { done: true };
+    if (!quit) out.guide = { done: true };
+    else if (guideOn(cur)) {
+      out.guide = { ...cur.guide, paused: true, path: cur.joining ? "join" : "new" };
+      if (draft) out.guide.draft = draft; else delete out.guide.draft;
+    } else delete out.guide;
     return out;
   });
+  guideShown = null; // à la reprise, l'écran est rempli de nouveau (arrived)
   history.replaceState(null, "", "#partage");
   await render();
   return next;
@@ -3296,8 +3315,24 @@ $("gFinish").addEventListener("click", () => adminRun($("gCopyMsg"), "admin.err.
 }));
 $("guideQuit").addEventListener("click", () => adminRun($("gBookMsg"), "admin.err.generic", async () => {
   closeBackup();
+  if (guideShown && guideShown.startsWith("file")) await savePlace($("gPlace").value, null).catch(() => {}); // l'emplacement tapé reste
   const next = await guideEnd(true);
   focusLater(next && next.joining ? $("copyJoinCode") : $("publishBtn"));
+}));
+
+// Guide quitté en cours : « Reprendre le guide » (sous la ligne d'édition) le rouvre au même écran.
+$("guideResume").addEventListener("click", () => adminRun($("takeMsg"), "admin.err.generic", async () => {
+  const next = await adminUpdate((cur) => {
+    if (!guideResumable(cur)) return null;
+    const guide = { ...cur.guide };
+    delete guide.paused;
+    delete guide.path;
+    return { ...cur, guide };
+  });
+  history.replaceState(null, "", location.pathname);
+  guideShown = null;
+  await render();
+  if (next) guideFocus();
 }));
 
 // Nouvel admin : son code (Copier), ce qui se passe ensuite, puis la récupération : le fichier choisi dans le clic, le guide
@@ -3325,7 +3360,10 @@ chrome.storage.local.onChanged.addListener((c) => {
   if (c[CARNET_ON_KEY]) { if (c[CARNET_ON_KEY].newValue !== true) onCarnetLocked(); else render().catch(() => {}); return; }
   if (c[CARNET_KEY]) { carnetChanged(c[CARNET_KEY].newValue); return; }
   if (c[REDACTION_ENABLED_KEY]) { render().catch(() => {}); return; }
-  if (redactionAdminCame(c)) render().catch(() => {});
+  if (redactionAdminCame(c)) { render().catch(() => {}); return; }
+  // Guide quitté ou repris dans un autre onglet : celui-ci suit (pas pendant une action d'ici, qui fait son propre rendu).
+  const ra = c[REDACTION_ADMIN_KEY];
+  if (ra && guideOn(ra.oldValue) !== guideOn(ra.newValue) && !adminBusy) render().catch(() => {});
 });
 // Carnet personnel écrit ailleurs (autre onglet : une fiche personnelle, une autre page Rédaction) : la copie en mémoire
 // n'est plus la bonne ; il est relu avec la clé de session gardée. Le carnet de la rédaction ouvert ici reste tel quel

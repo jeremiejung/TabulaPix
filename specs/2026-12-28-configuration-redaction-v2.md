@@ -187,9 +187,10 @@ Pour ne pas rebuter l'admin d'une rédaction, la première mise en route devient
   4. **Fichier** : « Publier ouvre une fenêtre : enregistrez le fichier dans un dossier que toute l'équipe peut ouvrir. », « Où se trouve ce dossier (facultatif) » (« Écrit dans le message pour l'équipe. »), « Publier ». La fenêtre d'enregistrement s'ouvre dans le clic ; toutes les règles de publication restent.
   5. **Équipe** : « C'est partagé. Envoyez ce message à l'équipe. », le message, « Copier le message », puis « Dernière étape conseillée : sauvegarder vos droits d'admin », et « Terminer ».
 - **Nouvel admin :** « Devenir admin » (son nom), puis « Envoyez ce code à l'admin de votre rédaction » avec « Copier », puis « En attente d'ajout » (l'admin ajoute le code et publie ; quand il ou elle prévient, « Choisir le fichier de la rédaction… »).
-- **Sortie :** une fois la clé créée, « Quitter le guide » mène à la page en rubriques, où les Premiers pas prennent le relais.
+- **Sortie :** une fois la clé créée, « Quitter le guide » mène à la page en rubriques, où les Premiers pas prennent le relais. Le guide n'est pas terminé pour autant : il est mis en pause, avec son écran, le chemin, l'emplacement tapé (écran Fichier) et les noms tapés mais pas validés (écran Rédaction).
+- **Reprise (30 décembre) :** sous la ligne d'édition, au-dessus des Premiers pas, un lien « Reprendre le guide » (EN « Resume the guide ») le rouvre au même écran. C'est là que l'on regarde après l'avoir quitté (le focus va au bouton Partager, juste au-dessus), sans boîte ni bandeau ; pour un nouvel admin en attente, sous son code. Il marche dans un nouvel onglet, après Verrouiller ou le carnet fermé, et un autre onglet ouvert suit. Il disparaît avec « Terminer » ou une récupération (`done`), quand les Premiers pas sont tous faits, quand les droits sont à reprendre ou retirés, et pour un nouvel admin qui a rejoint entre-temps. Une rédaction déjà partagée reprend à l'écran Équipe.
 - **Côté iconographe :** « Relié à « … » ✓ » dans l'encart des Options ; le dialogue d'application s'intitule « Nouveautés de votre rédaction ».
-- **Stockage :** `redactionGuide` (avant la clé : chemin et écran) et `redactionAdmin.guide` (écran, puis `{ done: true }`). Rien de secret.
+- **Stockage :** `redactionGuide` (avant la clé : chemin et écran) et `redactionAdmin.guide` (écran ; en pause `{ step, paused: true, path, draft? }`, `draft` = noms tapés ; puis `{ done: true }`). Rien de secret.
 
 ## Partage à plusieurs admins (30 décembre, après la simulation)
 

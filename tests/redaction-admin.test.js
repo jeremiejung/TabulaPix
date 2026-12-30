@@ -231,11 +231,12 @@ const AGS = [
   await p.waitForSelector('#gContent:not([hidden])', { timeout: 30000 });
   check('créer : le guide passe à Contenu (gardé dans redactionAdmin.guide), le guide d’avant la clé est retiré', admin.guide && admin.guide.step === 'content'
     && (await store('redactionGuide')) === undefined);
-  // Quitter le guide : la page en rubriques, avec les Premiers pas (le guide n'est plus là pour les remplacer).
+  // Quitter le guide : la page en rubriques, avec les Premiers pas et « Reprendre le guide » (le guide est en pause).
   await p.click('#guideQuit');
   await p.waitForSelector('#adminView:not([hidden])');
   await p.waitForFunction(() => document.activeElement && document.activeElement.id === 'publishBtn', null, { timeout: 30000 });
-  check('quitter le guide : redactionAdmin.guide retiré', !('guide' in (await store('redactionAdmin'))));
+  check('quitter le guide : redactionAdmin.guide en pause (écran gardé), « Reprendre le guide » proposé', await store('redactionAdmin').then((a) => a.guide && a.guide.paused === true && a.guide.step === 'content')
+    && await p.evaluate(() => document.getElementById('guideResume').checkVisibility()));
   const sec0 = await secrets(p);
   const made = await p.evaluate(async ([admin, sec]) => ({ fp: await redactionFingerprint(admin.myPub), shown: document.getElementById('keyFp').textContent,
     keyId: await redactionReadKeyId(fromB64url(sec.readKey)), note: document.getElementById('keyNote').textContent, warn: document.getElementById('backupWarn').textContent }), [admin, sec0]);

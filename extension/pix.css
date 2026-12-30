@@ -296,6 +296,8 @@ body.adm { display: block; height: auto; min-height: 100%;
 #publishBtn.secondary { min-height: 32px; } /* rien à publier : toujours là (republier ailleurs), sans les pixels */
 /* Rien sous la ligne d'édition (Premiers pas cachés) : pas de filet qui ne sépare rien */
 #pubSec:has(> #firstSteps[hidden]) > .adm-edition { border-bottom: 0; padding-bottom: 4px; }
+/* Guide quitté en cours : « Reprendre le guide », un lien sous la ligne d'édition, au-dessus des Premiers pas. */
+.adm-resume { margin: 10px 0 0; font-size: var(--t-ui); }
 .adm-take-line { margin: 6px 0 0; font-size: var(--t-meta); color: var(--muted); }
 .adm-parts-none { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--line); color: var(--muted); }
 .adm-notes { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
