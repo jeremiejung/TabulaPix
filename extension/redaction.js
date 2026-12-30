@@ -199,7 +199,8 @@ async function render() {
 }
 
 // Partie changée depuis la dernière version publiée : le même calcul que le résumé (redactionCountText).
-const partChanged = (part, base, next) => redactionCountText(part, base === undefined ? null : base, next) !== t("redaction.apply.none");
+// Dossiers : les agences rangées autrement comptent aussi (moves, redactionConfigMoves).
+const partChanged = (part, base, next, moves = null) => redactionCountText(part, base === undefined ? null : base, next, { moves }) !== t("redaction.apply.none");
 // Fiches du carnet de la rédaction changées depuis la dernière version publiée (ou reprise) : carnet ouvert, le
 // calcul ; sinon le compte gardé à la dernière écriture.
 function bookCounts(admin) {
@@ -224,7 +225,8 @@ function pendingCount(admin) {
   const snap = admin.publishedConfig && typeof admin.publishedConfig === "object" ? admin.publishedConfig : null;
   if (snap && lastConfig) {
     known = true;
-    for (const part of parts) if (part !== "carnet" && partChanged(part, snap[part], lastConfig[part])) n++;
+    const moves = redactionConfigMoves(snap, lastConfig);
+    for (const part of parts) if (part !== "carnet" && partChanged(part, snap[part], lastConfig[part], part === "folders" ? moves : null)) n++;
   }
   if (parts.includes("carnet")) {
     const c = bookCounts(admin);
@@ -913,7 +915,7 @@ async function showSummary(inPlace) {
       text = c ? bookCountText(c) : t("redaction.apply.carnet");
     } else {
       if (!before && Array.isArray(config[part]) && !config[part].length) continue;
-      text = redactionCountText(part, before ? before[part] : null, config[part]);
+      text = redactionCountText(part, before ? before[part] : null, config[part], { moves: part === "folders" && before ? redactionConfigMoves(before, config) : null });
       if (text === t("redaction.apply.none")) text = "";
     }
     if (!text) continue;

@@ -211,7 +211,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await p.click('#redactionBannerSee');
   await p.waitForSelector('#redactionApply:not([hidden])');
   const c3 = { fo: await partDetail(p, 'folders'), ag: await partDetail(p, 'agencies') };
-  check('partie décochée revient : la v3 propose encore le nouveau dossier ', c3.fo.text === '1 nouveau', JSON.stringify(c3));
+  check('partie décochée revient : la v3 propose encore le nouveau dossier ', c3.fo.text === '1 nouveau · 1 agence change de dossier', JSON.stringify(c3));
   check('partie sans changement : pas de case, et pas de ligne « Sans changement » (rien à dire)', c3.ag === null && !(await p.$('#redactionApplySame'))
     && !(await p.textContent('#redactionApply')).includes('Sans changement'), await p.textContent('#redactionApply'));
   check('agence dans un dossier absent ici, renommée ici : aucun conflit à la v3', await p.evaluate(() => document.getElementById('redactionApplyConflicts').hidden && !document.querySelectorAll('#redactionApplyConflictList input').length));

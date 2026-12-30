@@ -30,11 +30,13 @@ function redactionStable(v) {
   return v === undefined ? "null" : JSON.stringify(v);
 }
 
-// Même contenu pour cette partie (sans tenir compte de l'état personnel ni de l'ordre) ?
-function redactionSame(a, b, part) {
+// Même contenu pour cette partie (sans tenir compte de l'état personnel ni de l'ordre) ? ignore : champs non comparés
+// (le dossier d'une agence, quand la rédaction ne partage pas ses dossiers ou pour compter les agences changées).
+function redactionSame(a, b, part, ignore = []) {
   const pick = (x) => {
     const out = {};
     for (const k of REDACTION_FIELDS[part]) {
+      if (ignore.includes(k)) continue;
       let v = x[k];
       if (part === "selections" && k === "agencies" && Array.isArray(v)) v = [...v].map(String).sort();
       if (part === "agencies" && k === "builtin") v = v === true; // absent = agence ajoutée
@@ -62,6 +64,7 @@ function redactionSameSite(a, b, options) {
 // Changements de la rédaction entre base et next (base null à la première liaison : tout est ajouté).
 // Listes : { added, removed, changed } en éléments (ceux de next, ou de base pour un retrait).
 // Réglages : added et removed vides, changed = noms des clés de next dont la valeur diffère de base.
+// Agences : le dossier n'est pas comparé (un changement de dossier se compte avec les Dossiers, redactionFolderMoves).
 function redactionDiff(base, next, part) {
   if (part === "settings") {
     const b = redactionObj(base), n = redactionObj(next);
@@ -75,7 +78,7 @@ function redactionDiff(base, next, part) {
   for (const n of nextList) {
     const b = baseById.get(n.id);
     if (!b) added.push(n);
-    else if (!redactionSame(b, n, part)) changed.push(n);
+    else if (!redactionSame(b, n, part, part === "agencies" ? ["folder"] : [])) changed.push(n);
   }
   const removed = baseList.filter((b) => !nextIds.has(b.id));
   return { added, removed, changed };
@@ -100,10 +103,12 @@ function redactionDiff(base, next, part) {
 //     est traitée de même : pas de doublon ;
 //   - même site (première liaison ou plus tard) mais champs différents : la version locale reste sous l'id de la
 //     rédaction, avec un conflit « changed » (take : la version de la rédaction) ; sauf agence fournie (builtin) ;
-//   - élément local absent de base et de next (ajout personnel) : gardé tel quel.
+//   - élément local absent de base et de next (ajout personnel) : gardé tel quel ;
+//   - keep : champs traités comme l'état personnel (jamais comparés, valeur locale gardée). Le dossier d'une agence
+//     quand la rédaction ne partage pas ses dossiers : son fichier n'en dit rien, le rangement d'ici reste.
 // Ordre : celui du poste ; un élément ajouté par la rédaction se place juste après son voisin précédent dans next
 // s'il figure au résultat, sinon juste avant son voisin suivant, sinon à la fin.
-function redactionMerge(local, base, next, part, { take = new Set(), options = {} } = {}) {
+function redactionMerge(local, base, next, part, { take = new Set(), options = {}, keep = [] } = {}) {
   if (part === "settings") return { result: { ...redactionObj(local), ...redactionObj(next) }, conflicts: [], renamed: {} };
 
   const localList = redactionList(local), nextList = redactionList(next);
@@ -112,10 +117,12 @@ function redactionMerge(local, base, next, part, { take = new Set(), options = {
   const nextIds = new Set(nextList.map((x) => x.id));
   const localById = new Map(localList.map((x) => [x.id, x]));
   const conflicts = [], renamed = {};
+  const personal = [...REDACTION_PERSONAL, ...keep];
+  const same = (a, b) => redactionSame(a, b, part, keep);
   // Version de la rédaction avec l'état d'affichage personnel de l'élément du poste.
   const withChecked = (item, l) => {
     const out = { ...item };
-    for (const k of REDACTION_PERSONAL) { if (k in l) out[k] = l[k]; else delete out[k]; }
+    for (const k of personal) { if (k in l) out[k] = l[k]; else delete out[k]; }
     return out;
   };
 
@@ -143,7 +150,7 @@ function redactionMerge(local, base, next, part, { take = new Set(), options = {
     // de la rédaction, sans doublon), avec un conflit « changed » décoché par défaut (take : la version de la
     // rédaction). Exception : une agence fournie par TabulaPix (builtin) suit la rédaction, la copie d'ici n'en étant
     // qu'un double.
-    if (adopted.has(n.id) && n.builtin !== true && !redactionSame(l, n, part) && !take.has(n.id)) {
+    if (adopted.has(n.id) && n.builtin !== true && !same(l, n) && !take.has(n.id)) {
       merged.set(l.id, { ...l, id: n.id });
       conflicts.push({ id: n.id, kind: "changed", local: l, theirs: n });
       continue;
@@ -154,12 +161,12 @@ function redactionMerge(local, base, next, part, { take = new Set(), options = {
       continue;
     }
     if (l) {
-      if (b && redactionSame(l, b, part)) merged.set(l.id, withChecked(n, l));       // non touché : suit next
-      else if (redactionSame(l, n, part) || (b && redactionSame(b, n, part))) merged.set(l.id, l); // rien à reprendre
+      if (b && same(l, b)) merged.set(l.id, withChecked(n, l));       // non touché : suit next
+      else if (same(l, n) || (b && same(b, n))) merged.set(l.id, l); // rien à reprendre
       else if (take.has(n.id)) merged.set(l.id, withChecked(n, l));
       else { merged.set(l.id, l); conflicts.push({ id: n.id, kind: "changed", local: l, theirs: n }); }
     } else if (!b) additions.push(n);                                                 // ajout de la rédaction
-    else if (!redactionSame(b, n, part)) {                                            // retiré sur le poste, modifié par la rédaction
+    else if (!same(b, n)) {                                            // retiré sur le poste, modifié par la rédaction
       if (take.has(n.id)) additions.push(n);
       else conflicts.push({ id: n.id, kind: "changed", local: null, theirs: n });
     }
@@ -170,7 +177,7 @@ function redactionMerge(local, base, next, part, { take = new Set(), options = {
     for (const [id, b] of baseById) {
       if (nextIds.has(id) || !localById.has(id)) continue;
       const l = localById.get(id);
-      if (redactionSame(l, b, part) || take.has(id)) merged.set(id, null);
+      if (same(l, b) || take.has(id)) merged.set(id, null);
       else { merged.set(id, l); conflicts.push({ id, kind: "removed", local: l, theirs: null }); }
     }
   }
@@ -217,7 +224,36 @@ function redactionAgenciesText(list) {
   return n ? tn("admin.config.count.agenciesOwn", n, { n }) : t("admin.config.count.agenciesBuiltin");
 }
 
-function redactionCountText(part, base, next) {
+// La configuration donne-t-elle le dossier de ses agences ? Oui si elle contient la partie Dossiers (buildConfigExport
+// n'écrit le dossier d'une agence qu'avec elle) ; config sans « contains » (ancienne base) : si une agence en a un.
+function redactionHasFolders(config) {
+  const c = redactionObj(config);
+  if (Array.isArray(c.contains)) return c.contains.includes("folders");
+  return redactionList(c.agencies).some((a) => a.folder !== undefined);
+}
+// Agences rangées autrement entre deux états { idAgence: idDossier } (dossier absent = hors dossier), parmi ids :
+// { moved: changent de dossier (ou y entrent), out: sortent de leur dossier }.
+function redactionFolderMoves(before, after, ids) {
+  let moved = 0, out = 0;
+  for (const id of ids) {
+    const a = before[id] || "", b = after[id] || "";
+    if (a === b) continue;
+    if (a && !b) out++; else moved++;
+  }
+  return { moved, out };
+}
+// Dossier de chaque agence d'une liste au format du fichier : { idAgence: idDossier }.
+const redactionFolderOf = (list) => Object.fromEntries(redactionList(list).filter((a) => a.folder).map((a) => [a.id, a.folder]));
+// Agences rangées autrement entre deux configurations (les deux donnent leurs dossiers ; sinon rien à comparer).
+function redactionConfigMoves(before, after) {
+  if (!redactionHasFolders(before) || !redactionHasFolders(after)) return { moved: 0, out: 0 };
+  const b = redactionList(redactionObj(before).agencies), n = redactionList(redactionObj(after).agencies);
+  const here = new Set(n.map((a) => a.id));
+  return redactionFolderMoves(redactionFolderOf(b), redactionFolderOf(n), b.map((a) => a.id).filter((id) => here.has(id)));
+}
+
+// moves (Dossiers) : agences rangées autrement, { moved, out } (redactionFolderMoves) ; ajouté au compte des dossiers.
+function redactionCountText(part, base, next, { moves = null } = {}) {
   if (part === "carnet") return t("redaction.apply.carnet");
   if (part === "agencies" && (base === undefined || base === null)) return redactionAgenciesText(next); // première fois
   const d = redactionDiff(base === undefined ? null : base, next, part);
@@ -230,5 +266,11 @@ function redactionCountText(part, base, next) {
   const bits = part === "folders"
     ? [a && tn("redaction.apply.newM", a, { n: a }), r && tn("redaction.apply.goneM", r, { n: r }), c && tn("redaction.apply.changedM", c, { n: c })]
     : [a && t("redaction.apply.added", { n: a }), r && t("redaction.apply.removed", { n: r }), c && tn("redaction.apply.changedF", c, { n: c })];
+  if (part === "folders" && moves) bits.push(...redactionMovesBits(moves));
   return bits.filter(Boolean).join(" · ") || t("redaction.apply.none");
+}
+
+// « 2 agences changent de dossier · 1 agence sort de son dossier ».
+function redactionMovesBits({ moved = 0, out = 0 } = {}) {
+  return [moved && tn("redaction.apply.moved", moved, { n: moved }), out && tn("redaction.apply.out", out, { n: out })].filter(Boolean);
 }
