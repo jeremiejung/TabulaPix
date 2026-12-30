@@ -190,3 +190,30 @@ Pour ne pas rebuter l'admin d'une rédaction, la première mise en route devient
 - **Sortie :** une fois la clé créée, « Quitter le guide » mène à la page en rubriques, où les Premiers pas prennent le relais.
 - **Côté iconographe :** « Relié à « … » ✓ » dans l'encart des Options ; le dialogue d'application s'intitule « Nouveautés de votre rédaction ».
 - **Stockage :** `redactionGuide` (avant la clé : chemin et écran) et `redactionAdmin.guide` (écran, puis `{ done: true }`). Rien de secret.
+
+## Partage à plusieurs admins (30 décembre, après la simulation)
+
+Partager part de la dernière version de l'équipe, jamais seulement de mon ordinateur.
+
+- **Reprendre la dernière version** applique sa configuration ici, par le même chemin que l'iconographe (`redactionPlan`, `redaction-apply.js`) : l'état personnel (cases, masqués, dossiers repliés) ne change pas, ce qui change ici est listé, chaque conflit a sa case (décochée : ma version reste et partira au prochain partage). Les réglages arrivent décochés ; non repris, ceux d'ici sont notés (`settingsMine`) et le partage garde ceux de l'équipe tant qu'ils ne sont pas modifiés ici. Même chose pour « Repartir du fichier » (liste d'abord, puis un second clic) et pour un nouvel admin qui rejoint.
+- **Base** : `redactionAdmin.publishedConfig`, la dernière version partagée ou reprise d'ici (rien de secret). Première fois (pas de base) : un élément d'ici touché à la main qui diffère est un conflit, jamais remplacé en silence ; une agence ou un dossier tels que TabulaPix les fournit suivent la rédaction. La même règle vaut pour un iconographe qui se relie de nouveau.
+- **Partager après un autre admin** : la version en place, vérifiée avec les clés connues d'ici, est reprise d'abord (clés, fiches, configuration), puis mes changements partent par-dessus. Sans conflit ni code à coller, d'elle-même ; sinon la boîte de reprise s'ouvre (« Reprendre et continuer »). Les changements de l'autre admin ne sont jamais retirés en silence.
+- **Droits récupérés** (sauvegarde) : `needsTake` ; « Reprendre la dernière version… » est l'action principale, la ligne d'édition le dit, pas de Premiers pas.
+- **Admin retiré** : « Vous n'êtes plus admin de « X » », plus de Partager ; recevoir dans les Options, ou « Redevenir admin… » (de nouveaux droits, à faire ajouter).
+- **Premier partage** : un dossier est choisi (`showDirectoryPicker`), le fichier y est cherché par son nom avant d'être créé. Un fichier de ce nom déjà là n'est jamais remplacé : le sien, à reprendre ; un autre, un autre nom dans le même dossier.
+- **Rappels qui restent** jusqu'à la copie du message pour l'équipe : nouveau code d'invitation (`newCode`), fichier déplacé (`fileMoved`). Le message dit alors ce que chaque personne déjà reliée doit refaire.
+
+### Erreurs du fichier partagé : une cause, un message, une première action
+
+| Cause | Admin (Partager) | Équipe (Options) |
+|---|---|---|
+| Dossier inaccessible (`offline`) | Réessayer · Choisir de nouveau le fichier | Réessayer |
+| Fichier introuvable (`missing`) | Réessayer · Choisir de nouveau le fichier · Partager à un autre emplacement | Réessayer · Choisir de nouveau le fichier |
+| Accès refusé par Chrome (`denied`) | Réessayer (puis Autoriser) · Choisir de nouveau le fichier | Autoriser de nouveau · Choisir de nouveau le fichier ; dit aussi à l'ouverture |
+| Fichier perdu par le navigateur (`none`) | (Choisir le fichier existant, ou en créer un) | Choisir de nouveau le fichier (la liaison reste) |
+| En cours d'enregistrement (`format`) | Réessayer · Choisir de nouveau le fichier · Autre emplacement | Réessayer |
+| Pas un fichier de rédaction (`foreign`) | Choisir de nouveau le fichier · Autre emplacement | « Ce n'est pas le fichier de la rédaction » |
+| Fichier d'une autre rédaction | Choisir de nouveau le fichier · Autre emplacement (jamais remplacé) | refusé |
+| Plus admin | « Vous n'êtes plus admin de « X » » | — |
+
+Jamais « Déliez » pour un problème de fichier. Le code d'invitation est cherché dans un message entier, entre guillemets, suivi d'un point ; un code d'admin, d'agences ou de fiches est nommé. Collé dans « Coller un code de partage », il passe dans l'encart de la rédaction. Le code et le fichier en cours restent en mémoire de session si la fenêtre se ferme. « Devenir admin… » sur un ordinateur relié ouvre « Rejoindre les admins de « X » ».
