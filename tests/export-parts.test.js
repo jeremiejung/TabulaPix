@@ -42,7 +42,7 @@ const [EXT, OUT] = process.argv.slice(2);
       parsedFoldersContains: pf.contains,
     };
   }, ids);
-  check('export complet : lisible par toutes les versions, tout dedans', r.full.min === 1 && r.full.contains.join() === 'settings,agencies,folders,selections' && r.full.hasSettings && r.full.custom, JSON.stringify(r.full));
+  check('export complet : lisible par toutes les versions, tout dedans', r.full.min === 1 && r.full.contains.join() === 'agencies,folders,selections,settings' && r.full.hasSettings && r.full.custom, JSON.stringify(r.full));
   check('export « Dossiers » seul : version 2, ni options ni sélections, agences fournies nues', r.folders.min === 2 && r.folders.contains.join() === 'folders' && !r.folders.settings && !r.folders.sels && !r.folders.custom && r.folders.bare && r.folders.filed && r.folders.folderCount > 0, JSON.stringify(r.folders));
   check('export « Options » seul : sans agence, et pourtant importable', r.settings.agencies === 0 && r.settings.folders === 0 && !r.settings.error && r.settings.contains.join() === 'settings', JSON.stringify(r.settings));
   check('export sans « Dossiers » : ni dossiers ni rangement', r.agSel.folders === 0 && !r.agSel.folderField && r.agSel.sels === 1, JSON.stringify(r.agSel));
@@ -82,7 +82,7 @@ const [EXT, OUT] = process.argv.slice(2);
   await p.click('#exportBtn');
   const ui = () => p.evaluate(() => ({ open: !exportBox.hidden, expanded: document.getElementById('exportBtn').getAttribute('aria-expanded'), on: exportBoxes().filter((b) => b.checked).map((b) => b.value).join(), ok: !document.getElementById('exportOk').disabled, labels: [...exportBox.querySelectorAll('.import-part:not([hidden]) strong')].map((s) => s.textContent).join() })); // sans carnet : pas de ligne « Carnet »
   const u1 = await ui();
-  check('Exporter ouvre le choix, tout coché, quatre noms seuls', u1.open && u1.expanded === 'true' && u1.on === 'settings,agencies,folders,selections' && u1.ok && u1.labels === 'Réglages,Agences,Dossiers,Sélections', JSON.stringify(u1));
+  check('Exporter ouvre le choix, tout coché, quatre noms seuls', u1.open && u1.expanded === 'true' && u1.on === 'agencies,folders,selections,settings' && u1.ok && u1.labels === 'Agences,Dossiers,Sélections,Réglages', JSON.stringify(u1));
   for (const v of ['settings', 'agencies', 'folders', 'selections']) await p.click(`#exportBox input[value="${v}"]`);
   const u3 = await ui();
   check('rien de coché : Exporter grisé', !u3.ok, JSON.stringify(u3));
@@ -104,12 +104,12 @@ const [EXT, OUT] = process.argv.slice(2);
   await p.click('input[name="importMode"][value="replace"]');
   const imp = await p.evaluate(() => [...document.querySelectorAll('#importParts .import-part')].map((r) => ({ v: r.querySelector('input').value, dis: r.querySelector('input').disabled, on: r.querySelector('input').checked, note: r.classList.contains('is-off') ? r.querySelector('.only-replace').textContent : '' })));
   const off = imp.filter((x) => x.dis).map((x) => x.v).join();
-  check('import d’un fichier « Dossiers » : les trois autres grisées, « absent du fichier »', off === 'settings,agencies,selections' && imp.filter((x) => x.dis).every((x) => !x.on && x.note === 'absent du fichier') && imp.find((x) => x.v === 'folders').on, JSON.stringify(imp));
+  check('import d’un fichier « Dossiers » : les trois autres grisées, « absent du fichier »', off === 'agencies,selections,settings' && imp.filter((x) => x.dis).every((x) => !x.on && x.note === 'absent du fichier') && imp.find((x) => x.v === 'folders').on, JSON.stringify(imp));
   // Fichier complet en Remplacer : le détail des options juste sous « Options », pas sous « Sélections ».
   await p.evaluate(async () => showImportConfirm(parseConfigImport(await buildConfigExport())));
   await p.click('input[name="importMode"][value="replace"]');
   const order = await p.evaluate(() => [...document.querySelectorAll('#importParts > *')].map((el) => el.id === 'importSettings' ? 'détail' : el.querySelector('input').value).join());
-  check('détail des options juste sous « Options »', order === 'settings,détail,agencies,folders,selections', order);
+  check('détail des options juste sous « Options »', order === 'agencies,folders,selections,settings,détail', order);
   await p.evaluate((f) => showImportConfirm(parseConfigImport(f)), saved);
   await p.click('input[name="importMode"][value="replace"]');
   check('fichier sans options : pas de détail des réglages', await p.evaluate(() => document.getElementById('importSettings').hidden));

@@ -95,7 +95,7 @@ const THREE = KEY + ' 3 fiches de la rédaction pas encore partagées seront per
   // Clé sauvegardée : l'avertissement le dit, avec la date (redactionAdmin.backupAt).
   await setAdmin({ ...ADMIN, bookChanges: { added: 0, changed: 0, removed: 0 }, backupAt: Date.parse('2026-12-20T10:00:00Z') });
   const saved = await erase();
-  check('droits d’admin sauvegardés : « Ils ont été sauvegardés le 20 déc. » (la forme de date commune)', saved.text === `Vos droits d'admin seront aussi effacés. Ils ont été sauvegardés le 20 déc.${(new Date().getFullYear() === 2026 ? '' : ' 2026')}.`, saved.text);
+  check('droits d’admin sauvegardés : « Ils ont été sauvegardés le 20 déc. » (la forme de date commune)', saved.text === `Vos droits d'admin seront aussi effacés. Ils ont été sauvegardés le 20 déc.${(new Date().getFullYear() === 2026 ? '' : ' 2026.')}`, saved.text);
 
   // --- « Sauvegarder mes droits d'admin d'abord » : redaction.html#equipe, l'onglet déjà ouvert repris ---
   const pages = () => ctx.pages().filter((x) => x.url().includes('/redaction.html'));
