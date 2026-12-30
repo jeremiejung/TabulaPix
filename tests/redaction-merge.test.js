@@ -61,6 +61,17 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
       const rb = M([copy], null, [{ id: B0.id, builtin: true, name: B0.name, checked: true, hidden: false }], 'agencies');
       out.memeSiteFournie = { ids: rb.result.map((x) => x.id), renamed: rb.renamed, b0: B0.id };
       out.premiere = brief(M([ag('a', 'url1', { checked: false })], null, [ag('a', 'url2')], 'agencies'));
+      out.premiereTake = brief(M([ag('a', 'url1', { checked: false })], null, [ag('a', 'url2')], 'agencies', ['a']));
+      // agence fournie jamais touchée ici : suit la rédaction sans conflit ; touchée ici (nom) : conflit
+      const S = AGENCIES[1];
+      const shipped = { id: S.id, builtin: true, checked: true, hidden: false, ...(S.folder ? { folder: S.folder } : {}) };
+      const team = { ...shipped, name: 'Nom de la rédaction' };
+      out.premiereFournie = brief(M([shipped], null, [team], 'agencies'));
+      out.premiereFournieTouchee = brief(M([{ ...shipped, name: 'Mon nom' }], null, [team], 'agencies'));
+      // dossier fourni, nom dans l'autre langue : pas un conflit ; dossier renommé ici : conflit
+      const F0 = FOLDERS[0];
+      out.premiereDossier = brief(M([{ id: F0.id, name: F0.name.en, color: F0.color }], null, [{ id: F0.id, name: 'Actu du jour', color: F0.color }], 'folders'));
+      out.premiereDossierTouche = brief(M([{ id: F0.id, name: 'Mon actu', color: F0.color }], null, [{ id: F0.id, name: 'Actu du jour', color: F0.color }], 'folders'));
     }
     // masquer/replier reste personnel
     {
@@ -140,7 +151,11 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
   check('case cochée : suit next, garde checked:false, sans conflit', r.coche.urls[0].includes('url2') && r.coche.checked[0] === false && !r.coche.conflicts.length, J(r.coche));
   check('même site : une seule agence, id de la rédaction', r.memeSite.site && J(r.memeSite.ids) === '["x","r-9"]' && J(r.memeSite.renamed) === '{"c-1":"r-9"}' && r.memeSite.checked[1] === false && !r.memeSite.conflicts.length, J(r.memeSite));
   check('même site : agence fournie sans adresse dans le fichier', J(r.memeSiteFournie.ids) === J([r.memeSiteFournie.b0]) && r.memeSiteFournie.renamed['c-2'] === r.memeSiteFournie.b0, J(r.memeSiteFournie));
-  check('première liaison, même id : suit la rédaction, garde sa case', r.premiere.urls[0].includes('url2') && r.premiere.checked[0] === false && !r.premiere.conflicts.length, J(r.premiere));
+  check('première liaison, même id, agence touchée ici : la sienne reste, avec un conflit (relier ne remplace rien en silence)', r.premiere.urls[0].includes('url1') && r.premiere.checked[0] === false && JSON.stringify(r.premiere.conflicts) === '[["a","changed"]]', J(r.premiere));
+  check('première liaison, conflit repris (take) : version de la rédaction, case gardée', r.premiereTake.urls[0].includes('url2') && r.premiereTake.checked[0] === false && !r.premiereTake.conflicts.length, J(r.premiereTake));
+  check('première liaison, agence fournie jamais touchée : suit la rédaction sans conflit', !r.premiereFournie.conflicts.length, J(r.premiereFournie));
+  check('première liaison, agence fournie renommée ici : conflit', J(r.premiereFournieTouchee.conflicts).includes('changed'), J(r.premiereFournieTouchee));
+  check('première liaison, dossier fourni (autre langue) : pas de conflit ; renommé ici : conflit', !r.premiereDossier.conflicts.length && r.premiereDossierTouche.conflicts.length === 1, J([r.premiereDossier, r.premiereDossierTouche]));
   check('masquer/replier reste personnel', r.perso2.folder.name === 'Sports' && r.perso2.folder.collapsed === true && r.perso2.folder.hidden === true && !r.perso2.dConf && J(r.perso2.ag) === '[["a",true,true],["n",true,true]]' && !r.perso2.aConf, J(r.perso2));
   check('même site après la liaison, champs différents : la version locale reste sous l’id de la rédaction, conflit changed', J(r.memeSiteApres.ids) === '["a","r-9"]' && J(r.memeSiteApres.renamed) === '{"c-1":"r-9"}' && r.memeSiteApres.checked[1] === false && r.memeSiteApres.hidden === true && r.memeSiteApres.login === undefined && J(r.memeSiteApres.conflicts) === '[["r-9","changed"]]', J(r.memeSiteApres));
   check('même site après la liaison, conflit repris (take) : version de la rédaction, état personnel gardé', J(r.memeSiteApresTake.ids) === '["a","r-9"]' && J(r.memeSiteApresTake.renamed) === '{"c-1":"r-9"}' && r.memeSiteApresTake.checked[1] === false && r.memeSiteApresTake.hidden === true && r.memeSiteApresTake.login === 'https://photos.example.org/login' && !r.memeSiteApresTake.conflicts.length, J(r.memeSiteApresTake));

@@ -61,6 +61,22 @@ function redactionSameSite(a, b, options) {
   return Boolean(x.url && y.url) && sameAgencySite(x, y, options);
 }
 
+// Élément tel que TabulaPix le fournit (jamais touché ici) : agence fournie sans réglage propre, dans son dossier
+// d'origine ; dossier fourni avec son nom (dans l'une des langues) et sa couleur d'origine. keep : champs ignorés.
+function redactionPristine(item, part, keep = []) {
+  if (part === "agencies") {
+    const ship = item.builtin === true && typeof AGENCIES !== "undefined" ? AGENCIES.find((a) => a.id === item.id) : null;
+    if (!ship || REDACTION_AGENCY_EDITS.some((k) => item[k] !== undefined)) return false;
+    if (item.name !== undefined && item.name !== ship.name) return false;
+    return keep.includes("folder") || item.folder === undefined || item.folder === ship.folder;
+  }
+  if (part === "folders") {
+    const ship = typeof FOLDERS !== "undefined" ? FOLDERS.find((f) => f.id === item.id) : null;
+    return Boolean(ship) && Object.values(ship.name || {}).includes(item.name) && (item.color === undefined || item.color === ship.color);
+  }
+  return false;
+}
+
 // Changements de la rédaction entre base et next (base null à la première liaison : tout est ajouté).
 // Listes : { added, removed, changed } en éléments (ceux de next, ou de base pour un retrait).
 // Réglages : added et removed vides, changed = noms des clés de next dont la valeur diffère de base.
@@ -98,7 +114,8 @@ function redactionDiff(base, next, part) {
 //   - élément touché : la version locale reste, avec un conflit, sauf si son id est dans take ;
 //   - état personnel local (`checked`, `hidden`, `collapsed`) jamais modifié ; un élément ajouté prend celui de next ;
 //   - première liaison (base null) : un élément de next qui correspond à un élément local (même id, ou même site
-//     pour une agence) est considéré comme non touché et reçoit l'id de la rédaction ;
+//     pour une agence) est considéré comme non touché et reçoit l'id de la rédaction, sauf un élément d'ici touché
+//     à la main (redactionPristine faux) dont les champs diffèrent : il reste, avec un conflit ;
 //   - plus tard, une agence ajoutée par la rédaction qui a le même site qu'une agence personnelle (absente de base)
 //     est traitée de même : pas de doublon ;
 //   - même site (première liaison ou plus tard) mais champs différents : la version locale reste sous l'id de la
@@ -152,6 +169,14 @@ function redactionMerge(local, base, next, part, { take = new Set(), options = {
     // qu'un double.
     if (adopted.has(n.id) && n.builtin !== true && !same(l, n) && !take.has(n.id)) {
       merged.set(l.id, { ...l, id: n.id });
+      conflicts.push({ id: n.id, kind: "changed", local: l, theirs: n });
+      continue;
+    }
+    // Première fois (base null), même id : un élément d'ici touché à la main (pas tel que TabulaPix le fournit) qui
+    // diffère de la version de la rédaction reste, avec un conflit « changed » (take : celle de la rédaction). Ainsi une
+    // nouvelle liaison, ou la première reprise d'un admin, ne remplace jamais en silence ce qui a été modifié ici.
+    if (first && l && !adopted.has(n.id) && !same(l, n) && !redactionPristine(l, part, keep) && !take.has(n.id)) {
+      merged.set(l.id, l);
       conflicts.push({ id: n.id, kind: "changed", local: l, theirs: n });
       continue;
     }

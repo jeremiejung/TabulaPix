@@ -411,18 +411,6 @@ function redactionPartsOf(payload, trust) {
 }
 const redactionNextOf = (payload, part) => redactionObj(payload.config)[part];
 
-// Nouvel id des agences reconnues sous un autre id (même site) : dans les cases, l'ordre, les dossiers et les sélections.
-function redactionRenameIds(st, renamed) {
-  if (!Object.keys(renamed).length) return st;
-  const ren = (id) => renamed[id] || id;
-  const out = { ...st };
-  for (const k of [STORAGE_KEYS.checked, STORAGE_KEYS.order, HIDDEN_KEY]) if (Array.isArray(st[k])) out[k] = st[k].map(ren);
-  if (Array.isArray(st[CUSTOM_KEY])) out[CUSTOM_KEY] = st[CUSTOM_KEY].map((a) => (a && renamed[a.id] ? { ...a, id: renamed[a.id] } : a));
-  if (redactionIsObj(st[FOLDER_OF_KEY])) out[FOLDER_OF_KEY] = Object.fromEntries(Object.entries(st[FOLDER_OF_KEY]).map(([id, f]) => [ren(id), f]));
-  if (Array.isArray(st[SELECTIONS_KEY])) out[SELECTIONS_KEY] = st[SELECTIONS_KEY].map((s) => (s && Array.isArray(s.agencies) ? { ...s, agencies: s.agencies.map(ren) } : s));
-  return out;
-}
-
 // Tout ce qu'appliquer écrirait, calculé sans rien écrire : { write, conflicts, wantGroups }.
 // parts : parties cochées ; take : { partie: Set(ids) } des conflits dont la version de la rédaction est reprise.
 // Refus ({ refused: raison }) si, depuis la lecture du fichier, une autre fenêtre a appliqué cette version ou une plus
@@ -438,88 +426,11 @@ async function redactionCompute(payload, { parts, take = {} }) {
   // Première application (lastVersion 0) : aucune base, tout est nouveau (une base laissée par une liaison précédente ne compte pas).
   const base = trust.lastVersion ? { ...redactionObj(current[REDACTION_BASE_KEY]) } : {};
   const local = await buildConfigExport(EXPORT_PARTS); // l'état du poste, au format du fichier de configuration
-  const options = redactionObj(current[OPTIONS_KEY]);
   const config = parts.filter((p) => REDACTION_PARTS.includes(p));
-  const conflicts = [];
-  const merge = (part, mine) => {
-    const m = redactionMerge(mine, base[part] === undefined ? null : base[part], redactionNextOf(payload, part), part, { take: take[part] || new Set(), options });
-    for (const c of m.conflicts) conflicts.push({ part, ...c });
-    return m;
-  };
-  const file = { agencies: local.agencies, folders: local.folders, selections: local.selections || [], settings: local.settings };
-  let renamed = {};
-  // Dossier des agences : la rédaction ne le donne qu'avec sa partie Dossiers. Sans elle, son fichier n'en dit rien et
-  // le rangement d'ici reste tel quel (keep). Base sans dossiers (version appliquée sans la partie Dossiers) : le dossier
-  // de la base ne dit rien non plus ; celui d'ici y est reporté, pour qu'une agence rangée ici ne compte pas comme touchée.
-  const fileFolders = redactionHasFolders(redactionObj(payload.config));
-  const nextFolders = fileFolders && config.includes("folders"); // Dossiers décochés : le rangement d'ici reste aussi
-  const baseFolders = typeof base.agencyFolders === "boolean" ? base.agencyFolders : redactionHasFolders({ agencies: base.agencies });
-  if (config.includes("agencies")) {
-    const localFolder = new Map(local.agencies.map((a) => [a.id, a.folder]));
-    if (!baseFolders && Array.isArray(base.agencies)) {
-      base.agencies = base.agencies.map((b) => { const { folder: _f, ...x } = b; const f = localFolder.get(b.id); return f === undefined ? x : { ...x, folder: f }; });
-    }
-    // Agence restée hors dossier parce que le dossier de la rédaction n'existe pas ici (Dossiers pas encore appliqué) :
-    // comparée avec le dossier de sa base, elle compte comme non touchée ; le rangement se fera avec les dossiers.
-    const here = new Set(local.folders.map((f) => f.id));
-    const baseAg = new Map(redactionList(base.agencies).map((a) => [a.id, a]));
-    const mine = local.agencies.map((a) => {
-      const b = baseAg.get(a.id);
-      return b && b.folder !== undefined && a.folder === undefined && !here.has(b.folder) ? { ...a, folder: b.folder } : a;
-    });
-    const m = redactionMerge(mine, base.agencies === undefined ? null : base.agencies, redactionNextOf(payload, "agencies"), "agencies",
-      { take: take.agencies || new Set(), options, keep: nextFolders ? [] : ["folder"] });
-    for (const c of m.conflicts) conflicts.push({ part: "agencies", ...c });
-    file.agencies = m.result;
-    renamed = m.renamed;
-  }
-  // Agences reconnues sous l'id de la rédaction : les sélections d'ici suivent avant leur propre fusion.
-  file.selections = file.selections.map((s) => ({ ...s, agencies: s.agencies.map((id) => renamed[id] || id) }));
-  if (config.includes("folders")) file.folders = merge("folders", local.folders).result;
-  if (config.includes("selections")) file.selections = merge("selections", file.selections).result;
-  if (config.includes("settings")) {
-    const merged = merge("settings", local.settings).result;
-    // Options : celles de la rédaction s'ajoutent à celles d'ici (une option qu'elle ne donne pas reste).
-    file.settings = { ...merged, options: { ...redactionObj(local.settings.options), ...redactionObj(redactionObj(redactionNextOf(payload, "settings")).options) } };
-  }
-
-  const write = {};
-  let wantGroups = false;
-  // Ce que l'application change vraiment dans les dossiers d'ici (dialogue) : dossiers ajoutés, retirés, renommés ou
-  // recolorés, et agences rangées autrement. Comparé à l'état du poste, pas à la version précédente de la rédaction.
-  const effect = { folders: { added: 0, removed: 0, changed: 0, moved: 0, out: 0 } };
-  if (config.length) {
-    // Avec les agences, les dossiers sont repris tels quels (ou fusionnés) pour que le rangement suive chaque agence.
-    const importParts = config.includes("agencies") && !config.includes("folders") ? [...config, "folders"] : config;
-    const builtins = new Set(file.agencies.filter((a) => a.builtin === true).map((a) => a.id));
-    const parsed = parseConfigImport({
-      format: CONFIG_FORMAT, formatVersion: CONFIG_FORMAT_VERSION_BASE, minReaderVersion: 2, contains: importParts,
-      settings: file.settings, folders: file.folders, agencies: file.agencies, selections: file.selections,
-      removedBuiltins: config.includes("agencies") ? AGENCIES.filter((a) => !builtins.has(a.id)).map((a) => a.id) : local.removedBuiltins,
-    });
-    if (parsed.error) throw new Error("configuration fusionnée illisible : " + parsed.error);
-    const cur = redactionRenameIds(current, renamed);
-    const { storage } = mergeConfigImport(cur, parsed, { mode: "replace", parts: importParts });
-    // Les pastilles « Nouveau » des agences restent : une mise à jour n'est pas un remplacement de la configuration.
-    if (cur[NEW_KEY]) storage[NEW_KEY] = cur[NEW_KEY]; else delete storage[NEW_KEY];
-    Object.assign(write, storage);
-    if (storage[FOLDERS_KEY]) {
-      const before = new Map(local.folders.map((f) => [f.id, f]));
-      const after = cleanFolders(storage[FOLDERS_KEY]);
-      const afterIds = new Set(after.map((f) => f.id));
-      const fx = effect.folders;
-      fx.added = after.filter((f) => !before.has(f.id)).length;
-      fx.removed = [...before.keys()].filter((id) => !afterIds.has(id)).length;
-      fx.changed = after.filter((f) => before.has(f.id) && !redactionSame(before.get(f.id), f, "folders")).length;
-      const ren = (id) => renamed[id] || id;
-      const was = Object.fromEntries(local.agencies.filter((a) => a.folder).map((a) => [ren(a.id), a.folder]));
-      const now = Object.fromEntries(Object.entries(redactionObj(storage[FOLDER_OF_KEY])).filter(([, f]) => afterIds.has(f)));
-      const kept = new Set(redactionList(file.agencies).map((a) => a.id));
-      Object.assign(fx, redactionFolderMoves(was, now, local.agencies.map((a) => ren(a.id)).filter((id) => kept.has(id))));
-    }
-    wantGroups = config.includes("settings") && Boolean(storage[TAB_GROUPS_KEY] && storage[TAB_GROUPS_KEY].enabled)
-      && !(await chrome.permissions.contains(TAB_GROUPS_PERMISSION).catch(() => false));
-  }
+  const plan = await redactionPlan({ current, local, base, next: payload.config, parts: config, take, options: redactionObj(current[OPTIONS_KEY]) });
+  const { write, conflicts, effect, fileFolders } = plan;
+  const wantGroups = config.includes("settings") && Boolean(write[TAB_GROUPS_KEY] && write[TAB_GROUPS_KEY].enabled)
+    && !(await chrome.permissions.contains(TAB_GROUPS_PERMISSION).catch(() => false));
   const nextBase = { ...base };
   for (const p of config) nextBase[p] = redactionNextOf(payload, p);
   if (config.includes("agencies")) nextBase.agencyFolders = fileFolders;
@@ -598,12 +509,13 @@ async function redactionOpenApply(payload, { first } = {}) {
   // Calculé comme Appliquer le fera : les parties sans changement aussi (appliquées en silence), sauf les Réglages.
   const { conflicts, refused, effect } = await redactionCompute(payload, { parts: all.filter((part) => part !== "settings" || parts.includes(part)) });
   if (refused) { redactionCloseApply(); redactionSay(redactionRefused(refused), "err"); return; }
-  const fx = effect.folders;
-  const folderText = [fx.added && tn("redaction.apply.newM", fx.added, { n: fx.added }), fx.removed && tn("redaction.apply.goneM", fx.removed, { n: fx.removed }),
-    fx.changed && tn("redaction.apply.changedM", fx.changed, { n: fx.changed }), ...redactionMovesBits(fx)].filter(Boolean).join(" · ");
+  const folderText = redactionFolderEffectText(effect.folders);
   const counted = countOf;
   countOf = (part) => (part === "folders" ? folderText || t("redaction.apply.none") : counted(part));
   if (parts.includes("folders") && !folderText) parts.splice(parts.indexOf("folders"), 1);
+  // Une partie qui a un conflit garde sa case, même sans autre changement : sinon le conflit resterait grisé, sans issue.
+  for (const c of conflicts) if (!parts.includes(c.part) && all.includes(c.part)) parts.push(c.part);
+  parts.sort(byPartOrder);
   const same = all.filter((part) => !parts.includes(part));
   // Parties sans changement : sans case, mais appliquées en silence (leur base suit, rien ne change ici), sauf les
   // Réglages, personnels par nature (jamais appliqués sans une case cochée).
@@ -617,16 +529,12 @@ async function redactionOpenApply(payload, { first } = {}) {
     box.addEventListener("change", redactionSyncConflicts);
     return redactionRow(box, t("redaction.apply.part." + part), countOf(part));
   }));
-  const nameOf = (c) => {
-    const item = c.local || c.theirs || {};
-    return String(item.name || (c.part === "agencies" && (AGENCIES.find((a) => a.id === c.id) || {}).name) || c.id);
-  };
   document.getElementById("redactionApplyConflictList").replaceChildren(...conflicts.map((c) => {
     const box = document.createElement("input");
     box.type = "checkbox";
     box.dataset.part = c.part;
     box.dataset.id = c.id;
-    return redactionRow(box, nameOf(c), t(c.kind === "removed" ? "redaction.apply.conflict.removed" : "redaction.apply.conflict.changed", { part: t("redaction.apply.part." + c.part) }));
+    return redactionRow(box, redactionConflictName(c), t(c.kind === "removed" ? "redaction.apply.conflict.removed" : "redaction.apply.conflict.changed", { part: t("redaction.apply.part." + c.part) }));
   }));
   document.getElementById("redactionApplyConflicts").hidden = !conflicts.length;
   redactionSyncConflicts();
