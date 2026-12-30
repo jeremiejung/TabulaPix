@@ -97,6 +97,14 @@ const DOUBLE = () => {
   await dbl(p, { text: f2 });
   await p.click('#redactionCheck');
   await p.waitForSelector('#redactionApply:not([hidden])', { timeout: 15000 });
+  // --- Conflit d'une partie décochée : grisé, mais avec son texte et la raison ---
+  await p.uncheck('#redactionApplyParts input[value="agencies"]');
+  const off = await text(p, '#redactionApplyConflictList');
+  check('conflit grisé (partie décochée) : son texte, et « cochez « Agences » pour choisir »', off.includes('A — mon nom') && off.includes('changé aussi par la rédaction') && off.includes('cochez « Agences » pour choisir')
+    && await p.evaluate(() => document.querySelector('#redactionApplyConflictList input').disabled), off);
+  await shot(p, '19-conflict-off', '#redactionApply');
+  await p.check('#redactionApplyParts input[value="agencies"]');
+  check('partie recochée : le conflit redevient actif, sans la raison', !(await text(p, '#redactionApplyConflictList')).includes('cochez'));
   // --- Réglages : une ligne par réglage, avec les valeurs ; décochés ---
   const setRows = await p.$$eval('#redactionApplyParts input[data-setting]', (bs) => bs.map((b) => [b.dataset.setting, b.checked, b.closest('label').textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim()]));
   check('réglages : une ligne par réglage, toujours avec les valeurs (« Langue : français → English »), décochées', JSON.stringify(setRows) === JSON.stringify([['language', false, 'Langue : français → English'], ['undoSeconds', false, 'Délai pour annuler : 10 s → 15 s']]), JSON.stringify(setRows));

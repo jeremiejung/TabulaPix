@@ -628,12 +628,18 @@ function redactionRow(box, label, detail) {
   return row;
 }
 
-// Les cases des conflits d'une partie décochée sont grisées (rien de cette partie ne sera appliqué).
+// Les cases des conflits d'une partie décochée sont grisées (rien de cette partie ne sera appliqué) ; leur texte le dit
+// (« cochez « Dossiers » pour choisir »), comme pour toute autre ligne : jamais une case grisée sans raison.
 function redactionSyncConflicts() {
-  const on = new Set([...document.querySelectorAll("#redactionApplyParts input:checked")].map((b) => b.value));
+  const on = new Set([...document.querySelectorAll("#redactionApplyParts input:checked:not([data-setting])")].map((b) => b.value));
   for (const b of document.querySelectorAll("#redactionApplyConflictList input")) {
     b.disabled = !on.has(b.dataset.part);
-    b.closest(".import-part").classList.toggle("is-off", b.disabled);
+    const row = b.closest(".import-part"), detail = row.querySelector(".detail");
+    row.classList.toggle("is-off", b.disabled);
+    if (detail) {
+      if (detail.dataset.text === undefined) detail.dataset.text = detail.textContent;
+      detail.textContent = b.disabled ? detail.dataset.text + " · " + t("redaction.apply.conflictOff", { part: t("redaction.apply.part." + b.dataset.part) }) : detail.dataset.text;
+    }
   }
 }
 
