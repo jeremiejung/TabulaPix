@@ -127,8 +127,8 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
     && (await p.textContent('#gParts .adm-parts-none')) === 'Aucun dossier ni aucune sélection à partager.'
     && (await p.textContent('#gParts input[value="agencies"] + span .help')) === '1 ajoutée ou modifiée', JSON.stringify(content));
   check('Contenu : Réglages nomme ce que la partie contient, valeurs par défaut comprises, comme l’aperçu (sans options des sites quand aucune n’est réglée)',
-    /^Langue\s: français · Groupes d'onglets\s: désactivés · Délai pour annuler\s: \d+\ss$/.test(await p.textContent('#gParts input[value="settings"] + span .help'))
-    && /Langue\s: français · Groupes d'onglets\s: désactivés/.test(await p.textContent('#gMini')), await p.textContent('#gParts input[value="settings"] + span .help'));
+    /^Langue\s: français · Groupes\sd'onglets\s: désactivés · Délai\spour\sannuler\s: \d+\ss$/.test(await p.textContent('#gParts input[value="settings"] + span .help'))
+    && /Langue\s: français · Groupes\sd'onglets\s: désactivés/.test(await p.textContent('#gMini')), await p.textContent('#gParts input[value="settings"] + span .help'));
   check('Contenu : sous l’aperçu, « Les réglages arrivent décochés : chaque personne choisit de les prendre. »', (await p.textContent('.g-mini-note')) === 'Les réglages arrivent décochés : chaque personne choisit de les prendre.');
   check('Contenu : aperçu inerte des Options de l’équipe, « ✓ Relié à « … » » et « Nouveautés de votre rédaction »', content.role === 'img'
     && content.mini.includes('✓ Relié à « Service photo — Exemple »') && content.mini.includes('Nouveautés de votre rédaction') && content.mini.includes('Agences')
@@ -175,7 +175,7 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
   check('Fichier : une phrase (Publier ouvre une fenêtre), « Où se trouve le dossier partagé (facultatif) », l’aide (Chrome ne donne pas le chemin), un exemple neutre, Publier (le seul bouton à pixels)',
     (await p.textContent('#gFileLead')) === "Partager ouvre une fenêtre\u00a0: choisissez un dossier que toute l'équipe peut ouvrir. Le fichier y est créé."
     && (await p.textContent('label[for="gPlace"]')) === 'Où se trouve le dossier partagé (facultatif)' && (await p.textContent('#gPlaceHelp')) === 'Chrome ne donne pas le chemin du dossier : écrivez-le une fois, il est retenu.'
-    && (await p.getAttribute('#gPlace', 'placeholder')) === 'Ex. Partage réseau › Photo › TabulaPix'
+    && (await p.getAttribute('#gPlace', 'placeholder')) === 'Ex. Réseau › Photo'
     && (await p.textContent('#gPublish')) === 'Partager' && (await focused(p)) === 'gPlace'
     && await p.evaluate(() => [...document.querySelectorAll('.pix-go')].filter((b) => b.checkVisibility()).length === 1));
   await p.keyboard.type('Lecteur P: › Photo › TabulaPix');

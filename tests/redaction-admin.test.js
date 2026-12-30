@@ -392,7 +392,7 @@ const AGS = [
       '1. Ouvrez TabulaPix › Options › cochez « Configuration de la rédaction ».', "2. Collez ce code d'invitation :", invite0,
       '3. Choisissez le fichier r, dans le dossier partagé de la rédaction.'].join('\n') && !doneText.includes(made.fp) && await visible(p, '#pubDoneCopy')
     && !(await visible(p, '#pubDoneFile')), doneText);
-  check('après la première publication : l’emplacement pour l’équipe est demandé une fois', await visible(p, '#placeAsk') && (await p.getAttribute('#placeAskIn', 'placeholder')) === 'Ex. Partage réseau › Photo › TabulaPix'
+  check('après la première publication : l’emplacement pour l’équipe est demandé une fois', await visible(p, '#placeAsk') && (await p.getAttribute('#placeAskIn', 'placeholder')) === 'Ex. Réseau › Photo'
     && (await p.textContent('#placeAskHelp')) === 'Chrome ne donne pas le chemin du dossier : écrivez-le une fois, il est retenu.');
   check('après la publication : plus de rédaction « fraîche » (la question du fichier existant revient si l’emplacement se perd)', !('fresh' in (await store('redactionAdmin'))));
   check('après la publication : la page reste ouverte', await unlocked(p));

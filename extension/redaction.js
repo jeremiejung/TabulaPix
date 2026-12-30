@@ -736,7 +736,13 @@ function syncGuideCopy() {
   $("backupGo").classList.toggle("pix-go", backing && pageMode === "guide");
   $("backupGo").classList.toggle("secondary", !(backing && pageMode === "guide"));
 }
-function closeBackup() { $("backupBox").reset(); $("backupBox").hidden = true; syncBackupMode(); syncGuideCopy(); }
+// Boîte ouverte : son bouton d'ouverture (sa ligne) est caché, comme « Partager… » ; il revient à la fermeture.
+const backupOpenerRows = () => [$("backupKey").parentElement, $("gBackup").parentElement];
+function closeBackup() {
+  $("backupBox").reset(); $("backupBox").hidden = true;
+  for (const row of backupOpenerRows()) row.hidden = false;
+  syncBackupMode(); syncGuideCopy();
+}
 // Votre phrase secrète (par défaut) ou une autre : les champs de l'autre phrase seulement quand elle est choisie.
 function syncBackupMode() {
   const other = $("bkModeOther").checked;
@@ -746,7 +752,7 @@ function syncBackupMode() {
 $("backupBox").addEventListener("change", (e) => { if (e.target.name === "bkMode") { $("keyMsg").textContent = ""; syncBackupMode(); } });
 // Le bouton qui ouvre la sauvegarde : celui de Équipe, ou celui du guide (écran Équipe).
 const backupOpener = () => (pageMode === "guide" ? $("gBackup") : $("backupKey"));
-function openBackup() { $("keyMsg").textContent = ""; $("backupBox").hidden = false; syncBackupMode(); syncGuideCopy(); (($("bkModeOther").checked ? $("bkPass1") : $("bkModeKeep"))).focus(); }
+function openBackup() { $("keyMsg").textContent = ""; $("backupBox").hidden = false; for (const row of backupOpenerRows()) row.hidden = true; syncBackupMode(); syncGuideCopy(); (($("bkModeOther").checked ? $("bkPass1") : $("bkModeKeep"))).focus(); }
 $("backupKey").addEventListener("click", openBackup);
 $("backupCancel").addEventListener("click", () => { closeBackup(); $("keyMsg").textContent = ""; backupOpener().focus(); });
 $("backupBox").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); $("backupCancel").click(); } });

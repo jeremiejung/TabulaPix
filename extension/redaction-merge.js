@@ -292,7 +292,8 @@ function redactionCountText(part, base, next, { moves = null, entries = null, te
   if (part === "settings") {
     // Toujours avec les valeurs : « Langue : français → English » (la première fois : « Langue : français »).
     const lines = base === undefined || base === null ? redactionSettingValues(next) : redactionSettingLines(base, next, base);
-    return lines.map((l) => t("redaction.apply.settingLine", { label: l.label }) + " " + (base === undefined || base === null ? l.value : l.text)).join(" · ") || t("redaction.apply.none");
+    // Un libellé ne se coupe pas en fin de ligne (« Délai pour / annuler ») : ses espaces sont insécables.
+    return lines.map((l) => t("redaction.apply.settingLine", { label: l.label.replace(/ /g, "\u00a0") }) + " " + (base === undefined || base === null ? l.value : l.text)).join(" · ") || t("redaction.apply.none");
   }
   const [a, r, c] = [d.added.length, d.removed.length, d.changed.length];
   const bits = [a && t("redaction.apply.added", { n: a }), r && t("redaction.apply.removed", { n: r }),

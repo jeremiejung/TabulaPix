@@ -201,8 +201,20 @@ if (location.hash === "#import") {
 }
 // Ouvert depuis la page Rédaction (carnet de photographes à activer) : directement aux Options, à « Photographes ».
 // La colonne qui vient de s'ouvrir n'a parfois pas encore sa taille : la section est ramenée en vue à l'image suivante.
+// Ce qui est au-dessus (« À régler », la boîte de la rédaction) peut encore changer de hauteur juste après : la section
+// est gardée en vue pendant 1,5 s, tant que la personne ne fait pas défiler elle-même.
+function keepInView(el, ms = 1500) {
+  let mine = true;
+  const stop = () => { mine = false; ro.disconnect(); };
+  const ro = new ResizeObserver(() => { if (mine) el.scrollIntoView({ block: "start" }); });
+  ro.observe(document.body);
+  for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(type, stop, { once: true, passive: true });
+  setTimeout(stop, ms);
+}
 const showCarnetSettings = () => langReady.then(showSettings).then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
-  document.getElementById("carnetOptTitle").scrollIntoView({ block: "start" });
+  const title = document.getElementById("carnetOptTitle");
+  title.scrollIntoView({ block: "start" });
+  keepInView(title);
   done();
 }))));
 // Dans un onglet (repli de la page Rédaction) : par l'adresse.
