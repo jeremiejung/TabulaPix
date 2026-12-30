@@ -127,7 +127,7 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
     && (await p.textContent('#gParts .adm-parts-none')) === 'Aucun dossier ni aucune sélection à partager.'
     && (await p.textContent('#gParts input[value="agencies"] + span .help')) === '1 ajoutée ou modifiée', JSON.stringify(content));
   check('Contenu : Réglages nomme ce que la partie contient, valeurs par défaut comprises, comme l’aperçu (sans options des sites quand aucune n’est réglée)',
-    /^Langue\s: français · Groupes d'onglets\s: désactivés · Délai pour annuler\s: \d+ s$/.test(await p.textContent('#gParts input[value="settings"] + span .help'))
+    /^Langue\s: français · Groupes d'onglets\s: désactivés · Délai pour annuler\s: \d+\ss$/.test(await p.textContent('#gParts input[value="settings"] + span .help'))
     && /Langue\s: français · Groupes d'onglets\s: désactivés/.test(await p.textContent('#gMini')), await p.textContent('#gParts input[value="settings"] + span .help'));
   check('Contenu : sous l’aperçu, « Les réglages arrivent décochés : chaque personne choisit de les prendre. »', (await p.textContent('.g-mini-note')) === 'Les réglages arrivent décochés : chaque personne choisit de les prendre.');
   check('Contenu : aperçu inerte des Options de l’équipe, « ✓ Relié à « … » » et « Nouveautés de votre rédaction »', content.role === 'img'

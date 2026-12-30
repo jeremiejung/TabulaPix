@@ -161,8 +161,11 @@ async function render() {
   $("rubs").hidden = mode !== "admin";
   renderLock();
   // Arrivée par « Sauvegarder mes droits d'admin d'abord » (#equipe, ou l'ancien #cle) sans page ouverte : pourquoi déverrouiller, ou activer le carnet.
-  $("lockForKey").hidden = !(mode === "locked" && rubOf(location.hash.slice(1)) === "equipe");
-  $("carnetOffForKey").hidden = !(mode === "carnetOff" && rubOf(location.hash.slice(1)) === "equipe");
+  // Seulement l'arrivée pour sauvegarder (#sauvegarde, l'ancien #cle), pas la rubrique Équipe ouverte au moment de
+  // verrouiller : sinon la boîte redirait son titre.
+  const forKey = ["#sauvegarde", "#cle"].includes(location.hash);
+  $("lockForKey").hidden = !(mode === "locked" && forKey);
+  $("carnetOffForKey").hidden = !(mode === "carnetOff" && forKey);
   if (!open) { closePublish(); closeTake(); closeBook(); closeBackup(); closeInviteChange(); clearTeam(); }
   if (mode !== "create") { closeRestart(); }
   if (mode !== "guide") guideReturn(mode === "create" ? [$("gGate")] : []); // le carnet à ouvrir reste à sa place

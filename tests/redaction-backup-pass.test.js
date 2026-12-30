@@ -124,6 +124,12 @@ const PERSO = 'phrase du carnet personnel assez longue';
   const r3 = await restore('phrase du nouveau carnet', old, [OLD]);
   check('sauvegarde ancienne (phrase à part) : elle s’ouvre toujours', r3[0] === 'restored', JSON.stringify(r3));
 
+  // Verrouiller depuis Équipe : la boîte ne redit pas son titre (« … pour sauvegarder vos droits d'admin » seulement en
+  // arrivant par #sauvegarde).
+  await p.click('#lockNow');
+  await p.waitForSelector('#lockView:not([hidden])');
+  check('Verrouiller depuis Équipe : pas de seconde ligne « Déverrouillez… », le champ s’appelle « Votre phrase secrète »', !(await visible(p, '#lockForKey'))
+    && (await p.textContent('label[for="unlockPass"]')) === 'Votre phrase secrète' && !(await p.$('#lockView .adm-lead')));
   console.log('erreurs', JSON.stringify(errs));
   await A.ctx.close();
 })().catch((e) => { console.log(e); process.exit(1); });
