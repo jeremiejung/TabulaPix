@@ -1221,7 +1221,11 @@ async function existsAtFirst({ text, name }) {
     $("pubTakeNewerLine").hidden = false;
     return;
   }
-  holdError(msg, read.ok ? t("admin.pub.existsOther", { file: name, name: read.payload.newsroom.name || "?" }) : t("admin.pub.existsForeign", { file: name }));
+  // Même nom de rédaction, autre rédaction : sans doute la sienne, déjà partagée par un autre admin (« Lancer le partage »
+  // choisi au lieu de « Rejoindre les admins ») ; le dire.
+  const same = read.ok && admin && String(read.payload.newsroom.name || "").trim().toLowerCase() === String(admin.newsroom.name || "").trim().toLowerCase();
+  holdError(msg, !read.ok ? t("admin.pub.existsForeign", { file: name })
+    : t(same ? "admin.pub.existsSameName" : "admin.pub.existsOther", { file: name, name: read.payload.newsroom.name || "?" }));
   const slug = String((admin && admin.newsroom.name) || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
   $("pubNameIn").value = `tabulapix-${slug || "redaction-2"}.tabulapix`;
@@ -2609,7 +2613,8 @@ async function startTake(text, { thenShare = false } = {}) {
     $("takeInfo").replaceChildren(line + " ", t("admin.key.fp") + " ", fp);
   } else $("takeInfo").replaceChildren(line);
   $("takeNewer").hidden = !thenShare;
-  if (thenShare) $("takeNewer").textContent = t("admin.take.newerLead", { label: info.label, n: p.version });
+  // Un autre admin a partagé depuis ma dernière version ; ou cet ordinateur n'a encore rien repris (droits récupérés).
+  if (thenShare) $("takeNewer").textContent = known ? t("admin.take.newerLead", { label: info.label, n: p.version }) : t("admin.take.firstLead", { n: p.version });
   // Ce qui change sur cet ordinateur (rien n'est écrit avant Reprendre).
   const config = redactionObj(p.config);
   const plan = await takePlanOf(config, { base: known ? admin.publishedConfig : null });
