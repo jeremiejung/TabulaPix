@@ -221,6 +221,11 @@ const AGS = [
   await p.click('#createGo');
   check('créer : nom manquant → message, rien d’écrit', (await msgOf(p, '#createMsg')) === 'Le nom de la rédaction est obligatoire.' && (await store('redactionAdmin')) === undefined);
   await p.fill('#nrName', 'Service photo — Exemple');
+  await p.fill('#nrLabel', '  ');
+  await p.click('#createGo');
+  check('créer : « Votre nom » vide → message, focus sur le champ, rien d’écrit', (await msgOf(p, '#createMsg')) === 'Votre nom est obligatoire\u00a0: les autres admins le voient.'
+    && (await p.evaluate(() => document.activeElement.id)) === 'nrLabel' && (await store('redactionAdmin')) === undefined);
+  await p.fill('#nrLabel', 'Camille Martin');
   await p.click('#createGo');
   const admin = await waitStorage(sw, 'redactionAdmin', (v) => v !== undefined, { timeout: 20000 });
   await p.waitForSelector('#gContent:not([hidden])', { timeout: 30000 });

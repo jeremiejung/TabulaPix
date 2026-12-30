@@ -613,8 +613,9 @@ $("createForm").addEventListener("submit", (e) => {
     if (pageMode === "guide") { await guideRename(msg); return; }
     if (pageMode !== "create" || carnetState !== "open") return; // carnet d'abord
     const join = guidePath() === "join";
-    const name = join ? "" : $("nrName").value.trim(), label = $("nrLabel").value.trim() || "Admin";
+    const name = join ? "" : $("nrName").value.trim(), label = $("nrLabel").value.trim();
     if (!join && !name) { adminSay(msg, t("admin.err.name"), "err"); $("nrName").focus(); return; }
+    if (!label) { adminSay(msg, t("admin.err.label"), "err"); $("nrLabel").focus(); return; }
     if (await secretsOf(await adminGet())) { await render(); return; } // créée entre-temps dans un autre onglet
     adminSay(msg, t("admin.working"), "info");
     // Nouvelle rédaction (fresh) : aucun fichier n'existe encore, la première publication va droit au résumé. Le guide
@@ -901,13 +902,14 @@ $("restartBox").addEventListener("submit", (e) => {
       $("restartGo").focus();
       return;
     }
+    if (!$("restartLabel").value.trim()) { adminSay(msg, t("admin.err.label"), "err"); $("restartLabel").focus(); return; }
     adminSay(msg, t("admin.working"), "info");
     const choices = planChoices($("restartPlan"));
     const plan = await takePlanOf(config, { base: null, take: choices.take, settings: choices.settings });
     // Parties de la configuration publiée : la base des changements à publier. Nouveau code d'invitation : à envoyer
     // à toute l'équipe après le prochain partage (newCode, rappel permanent jusqu'à la copie du message).
     const extra = takenAdminFields({}, plan, config, choices.settings);
-    await writeNewKey({ id: p.newsroom.id, name: String(p.newsroom.name || "") }, $("restartLabel").value.trim() || "Admin", {
+    await writeNewKey({ id: p.newsroom.id, name: String(p.newsroom.name || "") }, $("restartLabel").value.trim(), {
       people, published: revsOf(people), ...extra, newCode: { shared: false, kind: "key" }, firstSteps: { done: true },
       lastPublished: p.version, lastPublishedAt: Date.parse(p.publishedAt) || Date.now(),
     });
@@ -3196,8 +3198,9 @@ $("createBack").addEventListener("click", async () => {
 // Rédaction, revue après la clé : les noms (rien n'est encore publié), puis l'écran suivant.
 async function guideRename(msg) {
   const join = guidePath() === "join";
-  const name = $("nrName").value.trim(), label = $("nrLabel").value.trim().slice(0, ADMIN_LABEL_MAX) || "Admin";
+  const name = $("nrName").value.trim(), label = $("nrLabel").value.trim().slice(0, ADMIN_LABEL_MAX);
   if (!join && !name) { adminSay(msg, t("admin.err.name"), "err"); $("nrName").focus(); return; }
+  if (!label) { adminSay(msg, t("admin.err.label"), "err"); $("nrLabel").focus(); return; }
   await adminUpdate((cur) => (published(cur) ? null : { ...cur, ...(join ? {} : { newsroom: { ...cur.newsroom, name } }),
     keys: cur.keys.map((k) => (k.pub === cur.myPub ? { ...k, label } : k)) }));
   msg.textContent = "";

@@ -109,7 +109,7 @@
               <label for="restartCode" class="lbl" data-i18n="admin.invite.title">Code d'invitation</label>
               <input id="restartCode" autocomplete="off" spellcheck="false" data-i18n-placeholder="admin.invite.ph">
               <label for="restartLabel" class="lbl" data-i18n="admin.create.label">Votre nom</label>
-              <input id="restartLabel" maxlength="80" autocomplete="off" data-i18n-placeholder="admin.create.labelPh">
+              <input id="restartLabel" maxlength="80" aria-required="true" autocomplete="off" data-i18n-placeholder="admin.create.labelPh">
               <!-- Le code vérifié : ce qui change sur cet ordinateur, avant de repartir -->
               <div id="restartPlan" class="adm-plan" hidden></div>
               <div class="adm-acts">
@@ -134,7 +134,7 @@
               <input id="nrName" maxlength="120" autocomplete="off" data-i18n-placeholder="admin.create.namePh">
             </div>
             <label for="nrLabel" class="lbl" data-i18n="admin.create.label">Votre nom</label>
-            <input id="nrLabel" maxlength="80" autocomplete="off" data-i18n-placeholder="admin.create.labelPh">
+            <input id="nrLabel" maxlength="80" aria-required="true" autocomplete="off" data-i18n-placeholder="admin.create.labelPh">
           </div>
           <p id="createMsg" class="status err" role="alert"></p>
           <div class="g-nav">
