@@ -95,7 +95,7 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
   // --- Rubriques ---
   let st = await rubState(p);
   check('rubriques : quatre liens sous le bandeau, Partage ouverte par défaut (aria-current, #partage), une seule section affichée',
-    JSON.stringify(st.links) === JSON.stringify(['Partage', 'Carnet de la rédaction', 'Agences et réglages', 'Admins et équipe']) && JSON.stringify(st.current) === '["partage"]'
+    JSON.stringify(st.links) === JSON.stringify(['Partage', 'Carnet', 'Contenu', 'Équipe']) && JSON.stringify(st.current) === '["partage"]'
     && JSON.stringify(st.shown) === '["partage"]' && st.hash === '#partage', JSON.stringify(st));
   check('rubriques : juste sous le bandeau', await p.evaluate(() => document.querySelector('header.mast').nextElementSibling.id === 'rubs'));
   check('rubrique ouverte soulignée d’un trait d’encre', await p.evaluate(() => {
@@ -103,11 +103,11 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
     return parseFloat(cur.borderBottomWidth) >= 2 && cur.borderBottomColor === getComputedStyle(document.body).color && other.borderBottomColor !== cur.borderBottomColor;
   }));
   let d = await dots(p);
-  check('points : Publication (rien de publié encore) et Clé et équipe (clé non sauvegardée), pas les autres', d.partage && d.equipe && !d.carnet && !d.agences, JSON.stringify(d));
+  check('points : Publication (rien de publié encore) et Clé et équipe (clé non sauvegardée), pas les autres', d.partage && d.equipe && !d.carnet && !d.contenu, JSON.stringify(d));
   let s = await steps(p);
   check('premiers pas : quatre lignes (Créer la clé · Publier · Inviter l’équipe · Sauvegarder la clé), la clé cochée', s && s.length === 4 && JSON.stringify(s.map((x) => x[0])) === '["key","publish","invite","backup"]'
     && s[0][1] && s.slice(1).every((x) => !x[1]) && (await p.textContent('#stepsTitle')) === 'Premiers pas'
-    && JSON.stringify(await p.$$eval('#stepList .adm-step-label', (ls) => ls.map((l) => l.textContent))) === JSON.stringify(['Créer la clé', 'Partager', "Inviter l'équipe", "Sauvegarder mes droits d'admin"]), JSON.stringify(s));
+    && JSON.stringify(await p.$$eval('#stepList .adm-step-label', (ls) => ls.map((l) => l.textContent))) === JSON.stringify(['Créer la rédaction', 'Partager', "Inviter l'équipe", "Sauvegarder mes droits d'admin"]), JSON.stringify(s));
   check('premiers pas : « Publier » sans action (le bouton Publier… est juste au-dessus), « Inviter l’équipe » dit « après la publication », sans fausse ellipse',
     s[1][2] === '' && s[3][2] === 'Sauvegarder…' && (await p.textContent('#stepList li[data-step="invite"] .adm-step-wait')) === 'après le partage'
     && !(await p.$('#stepList li[data-step="invite"] .adm-step-go')));
@@ -126,8 +126,8 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
   await p.focus('#rubs a[data-rub="carnet"]');
   await p.keyboard.press('ArrowRight');
   st = await rubState(p);
-  check('flèche droite : Configuration, le focus suit', JSON.stringify(st.shown) === '["agences"]' && st.hash === '#agences'
-    && await p.evaluate(() => document.activeElement.dataset.rub === 'agences'), JSON.stringify(st));
+  check('flèche droite : Configuration, le focus suit', JSON.stringify(st.shown) === '["contenu"]' && st.hash === '#contenu'
+    && await p.evaluate(() => document.activeElement.dataset.rub === 'contenu'), JSON.stringify(st));
   await p.keyboard.press('ArrowLeft');
   check('flèche gauche : retour au Carnet', JSON.stringify((await rubState(p)).shown) === '["carnet"]');
   await p.keyboard.press('End');
@@ -141,7 +141,7 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
   await p.waitForSelector('#adminView:not([hidden])', { timeout: 30000 });
   st = await rubState(p);
   check('ancienne adresse #cle, rechargée : Admins et équipe, l’adresse devient #equipe', JSON.stringify(st.shown) === '["equipe"]' && JSON.stringify(st.current) === '["equipe"]' && st.hash === '#equipe', JSON.stringify(st));
-  for (const [old, now] of [['#publication', 'partage'], ['#configuration', 'agences']]) {
+  for (const [old, now] of [['#publication', 'partage'], ['#configuration', 'contenu'], ['#agences', 'contenu']]) {
     await p.evaluate((h) => { location.hash = h; }, old);
     await p.waitForFunction((n) => location.hash === '#' + n, now, { timeout: 5000 }).catch(() => {});
     st = await rubState(p);
@@ -150,13 +150,13 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
   await p.evaluate(() => { location.hash = '#equipe'; });
   await p.waitForFunction(() => !document.getElementById('keySec').hidden);
   const keyText = await sectionText(p, '#keySec');
-  check('Admins et équipe, par besoin : code d’invitation, dossier partagé, sauvegarde (« Droits d’admin non sauvegardés »), admins, puis un volet fermé, sans « Mon code d’admin »', ['Code d\'invitation', 'Où se trouve le dossier partagé (facultatif)', 'Sauvegarde des droits d\'admin', 'Droits d\'admin non sauvegardés', 'Admins', 'Ajouter un admin…', 'Vérification']
+  check('Admins et équipe, par besoin : code d’invitation, dossier partagé, sauvegarde (« Droits d’admin non sauvegardés »), admins, puis un volet fermé, sans « Mon code d’admin »', ['Message pour l\'équipe', 'Où se trouve le dossier partagé (facultatif)', 'Sauvegarde des droits d\'admin', 'Droits d\'admin non sauvegardés', 'Admins', 'Ajouter un admin…', 'Vérifier de vive voix']
     .reduce((at, w) => (at < 0 ? at : keyText.indexOf(w, at + 1)), 0) > 0 /* dans cet ordre, après le titre */ && !/Empreinte|Mon code d'admin/.test(keyText)
-    && !(await visible(p, '#addAdminCode')) && (await p.textContent('#inviteChange')) === 'Changer…', keyText);
+    && !(await visible(p, '#addAdminCode')) && (await p.textContent('#inviteChange')) === "Changer le code d'invitation…", keyText);
   await p.click('#verifyBox > summary');
   const verifyText = await sectionText(p, '#verifyBox');
-  check('volet « Vérification » : l’empreinte, une seule fois ; « Reprendre la dernière version… » n’y est pas (sous la ligne d’édition)', /Empreinte de la clé : [A-Z2-9-]{19}/.test(verifyText) && !verifyText.includes('Reprendre la dernière version…')
-    && (await sectionText(p, '#keySec')).split('Empreinte').length === 2 && await p.evaluate(() => document.getElementById('takeBtn').closest('#edition') !== null), verifyText);
+  check('volet « Vérification » : l’empreinte, une seule fois ; « Reprendre la dernière version… » n’y est pas (sous la ligne d’édition)', /Code de vérification : [A-Z2-9-]{19}/.test(verifyText) && !verifyText.includes('Reprendre la dernière version…')
+    && (await sectionText(p, '#keySec')).split('Code de vérification').length === 2 && await p.evaluate(() => document.getElementById('takeBtn').closest('#edition') !== null), verifyText);
   await p.click('#verifyBox > summary');
   await p.click('#addAdminOpen');
   check('« Ajouter un admin… » : le champ s’ouvre, focus dedans ; Échap le referme', await visible(p, '#addAdminCode') && await p.evaluate(() => document.activeElement.id === 'addAdminCode'));
@@ -251,6 +251,29 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
     && done2.split('\n').length === 5, done2);
   await go(p, 'equipe');
   check('Clé et équipe : l’emplacement modifiable, avec sa valeur', (await p.inputValue('#placeIn')) === 'Lecteur P: › Photo › TabulaPix');
+  // Message pour l'équipe, permanent dans Équipe : le même que celui du partage (code, nom du fichier, emplacement).
+  check('Équipe : « Message pour l’équipe », le message entier (le même que celui du partage), « Copier le message » et « Copier le code seul »',
+    await visible(p, '#teamText') && (await p.textContent('#teamText')) === done2 && (await p.textContent('#inviteTitle')) === "Message pour l'équipe"
+    && (await p.textContent('#teamHelp')) === 'À envoyer à chaque nouvelle personne (Slack, e-mail).' && !(await visible(p, '#teamNotYet'))
+    && (await p.textContent('#teamCopy')) === 'Copier le message' && (await p.textContent('#copyInvite')) === 'Copier le code seul'
+    && !(await visible(p, '#inviteCode')) && (await p.textContent('#inviteCode')).trim() === invite, await p.textContent('#keySec'));
+  // L'emplacement changé ici : le message suit tout de suite ; et il reste après un rechargement.
+  await p.fill('#placeIn', 'Serveur › Photo');
+  await p.click('#placeGo');
+  await waitStorage(sw, 'redactionAdmin', (v) => v.teamPlace === 'Serveur › Photo');
+  await p.waitForFunction(() => document.getElementById('teamText').textContent.includes('Serveur › Photo'));
+  await p.reload();
+  await p.waitForFunction(() => document.body.dataset.ready === '1');
+  await p.waitForSelector('#teamText:not([hidden])', { timeout: 30000 });
+  const kept = await p.textContent('#teamText');
+  check('Équipe : le message reste après un rechargement, à jour (nouvel emplacement)', kept.includes(invite) && kept.endsWith('dans Serveur › Photo.') && kept.includes('tabulapix-redaction.tabulapix'), kept);
+  await p.click('#teamCopy');
+  await p.waitForFunction(() => __copied.length > 0);
+  check('Équipe : « Copier le message » copie ce message', (await p.evaluate(() => __copied.at(-1))) === kept);
+  await p.evaluate(() => { __copied.length = 0; });
+  await p.fill('#placeIn', 'Lecteur P: › Photo › TabulaPix');
+  await p.click('#placeGo');
+  await waitStorage(sw, 'redactionAdmin', (v) => v.teamPlace === 'Lecteur P: › Photo › TabulaPix');
   await go(p, 'partage');
   check('Publication après publication : aucun mot de cryptographie', !CRYPTO.test(await sectionText(p, '#pubSec')), await sectionText(p, '#pubSec'));
   await p.click('#pubDoneCopy');

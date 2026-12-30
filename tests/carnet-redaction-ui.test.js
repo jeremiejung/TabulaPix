@@ -109,12 +109,13 @@ const T = { timeout: 15000 };
   const moreau = items.filter({ hasText: 'Moreau' });
   await moreau.getByRole('button', { name: 'Ce n\'est pas la même personne' }).click();
   await p.waitForFunction(() => document.querySelectorAll('#rlList > li').length === 1, null, T);
-  await roussel.getByRole('button', { name: 'Lier' }).click();
+  await roussel.getByRole('button', { name: 'Lier les deux fiches' }).click();
   await p.waitForSelector('#redLinksDialog', { state: 'hidden', ...T });
   check('ce n’est pas la même personne : deux lignes (Moreau, Vasseur)', (await rowOf('Moreau').count()) === 1 && (await rowOf('Vasseur').count()) === 1);
   check('ce n’est pas la même personne : plus reproposé', (await ev(() => Carnet.redactionMatches())).length === 0);
   check('lier : une seule ligne Roussel, « liée à la rédaction » (pas « votre version »), Bérangier masquée', (await rowOf('Roussel').count()) === 1 && (await rowOf('Bérangier').count()) === 0
-    && (await rowOf('Roussel').locator('.red-mine').textContent()) === 'liée à la rédaction');
+    && (await rowOf('Roussel').locator('.red-mark').textContent()) === 'Liée à la rédaction'
+    && /La rédaction a d'autres informations · Comparer/.test(await rowOf('Roussel').textContent()) && (await rowOf('Roussel').locator('.red-revert').count()) === 0);
 
   // Marqueur : sur une fiche de la rédaction, pas sur une fiche personnelle.
   check('marqueur : la fiche de la rédaction a le badge « Rédaction »', (await rowOf('Quillevere').locator('.red-mark').count()) === 1 && /Rédaction/.test(await rowOf('Quillevere').locator('.red-mark').textContent()));
@@ -138,7 +139,7 @@ const T = { timeout: 15000 };
   const q = rowOf('Quillevere');
   await p.waitForFunction(() => document.querySelectorAll('#people li[data-id]').length === 5, null, T);
   check('modifier crée la copie : une seule ligne pour ce photographe', (await q.count()) === 1, String(await q.count()));
-  check('modifier crée la copie : « votre version », sans badge', /votre version/.test(await q.textContent()) && (await q.locator('.red-mark').count()) === 0);
+  check('modifier crée la copie : la pastille « Votre version » (pas « Rédaction »)', (await q.locator('.red-mark').textContent()) === 'Votre version');
   const mine = (await ev(() => Carnet.list())).find((x) => x.lastName === 'Quillevere');
   check('modifier crée la copie : notes enregistrées, origin R1', mine.notes === 'Mes notes' && mine.origin && mine.origin.id === 'R1' && !mine.redaction, JSON.stringify(mine));
 
@@ -154,22 +155,22 @@ const T = { timeout: 15000 };
   await p.click('#rcKeep');
   await p.waitForSelector('#redCompareDialog', { state: 'hidden', ...T });
   await p.waitForFunction(() => !/La rédaction a mis à jour/.test(document.querySelector('#people').textContent), null, T);
-  check('garder la mienne : le texte de mise à jour disparaît', (await ev(() => Carnet.redactionUpdates())).length === 0 && /votre version/.test(await q.textContent()));
+  check('garder la mienne : le texte de mise à jour disparaît', (await ev(() => Carnet.redactionUpdates())).length === 0 && /Votre version/.test(await q.textContent()));
   check('garder la mienne : mes notes restent', (await ev(() => Carnet.list())).find((x) => x.lastName === 'Quillevere').notes === 'Mes notes');
 
   // Retour à la version de la rédaction : la copie propose « Revenir… », la fiche liée « Utiliser… ».
   const r = rowOf('Roussel');
-  check('un seul verbe : copie et fiche liée proposent « Prendre la version de la rédaction »', (await q.locator('.red-revert button').textContent()) === 'Prendre la version de la rédaction'
-    && (await r.locator('.red-revert button').textContent()) === 'Prendre la version de la rédaction');
-  check('fiche de la rédaction et fiche personnelle : rien à reprendre', (await rowOf('Vasseur').locator('.red-revert').count()) === 0 && (await rowOf('Laurentin').locator('.red-revert').count()) === 0);
-  await r.locator('.red-revert button').click();
-  await p.waitForSelector('#redRevertDialog[open]', T);
-  check('fiche liée : « Prendre la fiche de la rédaction ? », la confirmation parle des notes, « Annuler » a le focus', (await p.textContent('#rvText')) === 'Votre fiche et ses notes seront supprimées.'
-    && (await p.textContent('#rvTitle')) === 'Prendre la version de la rédaction ?' && (await p.textContent('#rvGo')) === 'Prendre la version de la rédaction'
-    && (await p.evaluate(() => document.activeElement.id)) === 'rvCancel', await p.textContent('#redRevertDialog'));
+  check('un seul verbe : la copie propose « Prendre la version de la rédaction » ; la fiche liée, qui diffère, « La rédaction a d’autres informations · Comparer »',
+    (await q.locator('.red-revert button').textContent()) === 'Prendre la version de la rédaction' && (await r.locator('.red-revert').count()) === 0
+    && (await r.locator('.red-update').textContent()) === "La rédaction a d'autres informations · Comparer");
+  check('fiche de la rédaction et fiche personnelle : rien à reprendre', (await rowOf('Vasseur').locator('.red-revert').count()) === 0 && (await rowOf('Laurentin').locator('.red-revert').count()) === 0);
+  await r.getByRole('button', { name: /^Comparer avec la fiche de la rédaction/ }).click();
+  await p.waitForSelector('#redCompareDialog[open]', T);
+  check('fiche liée : Comparer ouvre la comparaison, « Prendre la version de la rédaction » y dit que la fiche et ses notes partent', await p.isVisible('#rcLinkedNote')
+    && /Claire/.test(await p.textContent('#redCompareDialog')) && /Chloé/.test(await p.textContent('#redCompareDialog')), await p.textContent('#redCompareDialog'));
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/6-carnet-prendre.png` });
-  await p.click('#rvCancel');
-  await p.waitForSelector('#redRevertDialog', { state: 'hidden', ...T });
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('#redCompareDialog', { state: 'hidden', ...T });
   await q.locator('.red-revert button').click();
   await p.waitForSelector('#redRevertDialog[open]', T);
   check('copie : même verbe, « Vos modifications seront remplacées. »', (await p.textContent('#rvText')) === 'Vos modifications seront remplacées.' && (await p.textContent('#rvTitle')) === 'Prendre la version de la rédaction ?');
@@ -222,7 +223,7 @@ const T = { timeout: 15000 };
   await p.reload();
   await p.waitForSelector('#bookView', { state: 'visible', ...T });
   await rowOf('Orpheline').waitFor(T);
-  check('fiche de la rédaction absente : pas de lien de retour', (await rowOf('Orpheline').locator('.red-revert').count()) === 0 && (await rowOf('Roussel').locator('.red-revert').count()) === 1);
+  check('fiche de la rédaction absente : pas de lien de retour', (await rowOf('Orpheline').locator('.red-revert, .red-update').count()) === 0 && (await rowOf('Roussel').locator('.red-update').count()) === 1);
   await ev(() => Carnet.remove('orphan'));
   await p.reload();
   await p.waitForSelector('#bookView', { state: 'visible', ...T });
@@ -305,7 +306,7 @@ const T = { timeout: 15000 };
   await p.waitForSelector('#redLinksDialog[open]', T);
   const before = await p.locator('#rlList > li').count();
   await ev(() => { const o = Carnet.link; Carnet.link = async () => { Carnet.link = o; throw new Error('boom'); }; });
-  await p.locator('#rlList > li').first().getByRole('button', { name: 'Lier' }).click();
+  await p.locator('#rlList > li').first().getByRole('button', { name: 'Lier les deux fiches' }).click();
   await p.waitForFunction(() => document.querySelector('#rlMsg').textContent.trim() !== '', null, T);
   const btnsOk = await p.$$eval('#rlList > li:first-child button', (bs) => bs.length === 2 && bs.every((b) => !b.disabled));
   check('lier en échec : message, boutons réactivés, proposition gardée', btnsOk && (await p.locator('#rlList > li').count()) === before && /échoué/.test(await p.textContent('#rlMsg')), await p.textContent('#rlMsg'));

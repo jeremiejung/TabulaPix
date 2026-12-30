@@ -77,7 +77,7 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
   await at(p, 'welcome');
   check('accueil : une phrase, deux choix, l’illustration (un seul pixel rouge), sans avancement ni rubriques',
     (await p.textContent('#gWelcomeTitle')) === 'Partagez vos agences et vos fiches avec votre équipe.'
-    && (await p.textContent('#choiceNew strong')) === 'Premier partage' && (await p.textContent('#choiceJoin strong')) === 'Je deviens admin moi aussi'
+    && (await p.textContent('#choiceNew strong')) === 'Lancer le partage' && (await p.textContent('#choiceJoin strong')) === 'Rejoindre les admins'
     && (await p.textContent('#choiceNew .help')) === 'Personne ne partage encore pour votre rédaction.'
     && (await p.textContent('#choiceJoin .help')) === 'Votre rédaction partage déjà : un admin vous ajoute.'
     && (await p.textContent('.g-receive')).replace(/\s+/g, ' ').trim() === 'Pour seulement recevoir la configuration : Options' /* \s compte aussi l'insécable */
@@ -92,7 +92,7 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
     JSON.stringify(await prog(p)));
   check('Rédaction, carnet verrouillé : sa phrase est demandée ici, les champs attendent ; le focus est dans le champ de la phrase',
     await visible(p, '#gUnlockPass') && !(await visible(p, '#nrName')) && !(await visible(p, '#createGo')) && (await focused(p)) === 'gUnlockPass'
-    && (await p.textContent('#gGateText')) === 'Pour partager, TabulaPix range une clé secrète dans votre carnet de photographes. Déverrouillez-le.');
+    && (await p.textContent('#gGateText')) === "Pour partager, TabulaPix range vos droits d'admin dans votre carnet de photographes. Déverrouillez-le.");
   await p.keyboard.type(PERSO);
   await p.keyboard.press('Enter');
   await p.waitForSelector('#gNameFields:not([hidden])', { timeout: 30000 });
@@ -123,9 +123,9 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
   const content = await p.evaluate(() => ({ title: document.querySelector('#gContent .g-title').textContent, parts: [...document.querySelectorAll('#gParts input')].map((b) => b.value),
     inGuide: document.getElementById('partList').closest('#gContent') !== null, mini: document.getElementById('gMini').innerText, role: document.getElementById('gMini').getAttribute('role') }));
   check('Contenu : « Ce que l’équipe reçoit », les parties avec leurs comptes (la liste de Configuration, prêtée au guide) ; dossiers et sélections vides : une ligne « Rien à partager »',
-    content.title === "Ce que l'équipe reçoit" && content.inGuide && JSON.stringify(content.parts) === JSON.stringify(['settings', 'agencies'])
-    && (await p.textContent('#gParts .adm-parts-none')) === 'Rien à partager : dossiers, sélections'
-    && (await p.textContent('#gParts input[value="agencies"] + span .help')) === '1 agence ajoutée ou modifiée', JSON.stringify(content));
+    content.title === "Ce que l'équipe reçoit" && content.inGuide && JSON.stringify(content.parts) === JSON.stringify(['agencies', 'settings'])
+    && (await p.textContent('#gParts .adm-parts-none')) === 'Aucun dossier ni aucune sélection à partager.'
+    && (await p.textContent('#gParts input[value="agencies"] + span .help')) === '1 ajoutée ou modifiée', JSON.stringify(content));
   check('Contenu : Réglages nomme ce que la partie contient, valeurs par défaut comprises, comme l’aperçu (sans options des sites quand aucune n’est réglée)',
     (await p.textContent('#gParts input[value="settings"] + span .help')) === "langue, groupes d'onglets, délai pour annuler"
     && (await p.textContent('#gMini')).includes("langue, groupes d'onglets, délai pour annuler"));
@@ -134,7 +134,7 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
     && content.mini.includes('✓ Relié à « Service photo — Exemple »') && content.mini.includes('Nouveautés de votre rédaction') && content.mini.includes('Agences')
     && !(await p.$('#gMini button, #gMini input')), content.mini);
   const dlg = await p.evaluate(() => [...document.querySelectorAll('#gMini .g-mini-dialog .g-mini-row')].map((r) => [r.querySelector('strong').textContent, r.querySelector('.g-mini-box').classList.contains('on')]));
-  check('aperçu : dans l’ordre des cases (Réglages décochés par défaut, puis Agences), sans ligne « Sans changement »', JSON.stringify(dlg) === JSON.stringify([['Réglages', false], ['Agences', true]])
+  check('aperçu : dans l’ordre des cases (Agences, puis Réglages décochés par défaut), sans ligne « Sans changement »', JSON.stringify(dlg) === JSON.stringify([['Agences', true], ['Réglages', false]])
     && !(await p.textContent('#gMini')).includes('Sans changement'), JSON.stringify(dlg));
   await p.uncheck('#gParts input[value="agencies"]');
   check('aperçu : il suit les cases (Agences décochée, plus dans l’aperçu)', !(await p.textContent('#gMini')).includes('Agences'));
@@ -245,11 +245,11 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
   await at(q, 'code');
   const code = (await q.textContent('#gCodeText')).trim();
   check('Votre code : « Envoyez ce code à l’admin de votre rédaction », le code d’admin en grand (le nom en clair, sans %C3%A9), Copier (le bouton à pixels)', dep.joining === true && dep.guide.step === 'code'
-    && (await q.textContent('#gCode .g-title')) === "Envoyez ce code à l'admin de votre rédaction" && code === `tabulapix-admin:${dep.myPub}:Zoé Laurentin`
+    && (await q.textContent('#gCode .g-title')) === "Envoyez ce code à l'admin de votre rédaction" && code === `TabulaPix-admin:1:${dep.myPub}:Zoé Laurentin`
     && (await q.textContent('#gCodeCopy')) === 'Copier' && await q.evaluate(() => document.getElementById('gCodeCopy').classList.contains('pix-go')));
   await q.click('#gCodeCopy');
   check('Copier : « ✓ Code d’admin copié. », le code encodé (celui que lit « Ajouter un admin »)', (await msgOf(q, '#gCodeMsg')) === "✓ Code d'admin copié."
-    && await q.evaluate((pub) => __copied.at(-1) === `tabulapix-admin:${pub}:Zo%C3%A9%20Laurentin`, dep.myPub));
+    && await q.evaluate((pub) => __copied.at(-1) === `TabulaPix-admin:1:${pub}:Zo%C3%A9%20Laurentin`, dep.myPub));
   await q.click('#gCodeGo');
   await at(q, 'wait');
   check('En attente d’ajout : ce qui se passe (l’admin ajoute le code et publie ; quand il ou elle prévient, le fichier), « Choisir le fichier de la rédaction… » en secondaire',
@@ -278,7 +278,7 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
     return b.checkVisibility() && b.classList.contains('secondary') && !b.classList.contains('pix-go'); }));
   await p.click('#rubs a[data-rub="equipe"]');
   await p.click('#addAdminOpen');
-  await p.fill('#addAdminCode', `tabulapix-admin:${dep.myPub}:Zo%C3%A9%20Laurentin`); // le code copié (encodé)
+  await p.fill('#addAdminCode', `tabulapix-admin:${dep.myPub}:Zo%C3%A9%20Laurentin`); // l'ancienne forme du code (avant « TabulaPix-admin:1: ») : toujours acceptée
   await p.click('#addAdminGo');
   await waitStorage(A.sw, 'redactionAdmin', (v) => v.keys.length === 2);
   check('admin ajouté : nom en clair dans la liste', (await p.textContent('#adminList')).includes('Zoé Laurentin'));

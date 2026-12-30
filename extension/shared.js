@@ -664,8 +664,11 @@ function sameAgencySite(builtin, custom, options) {
 const CONFIG_FORMAT = "tabulapix-config";
 const CONFIG_FORMAT_VERSION = 9; // version du format écrit par cette extension (2 : dossiers repliés ; 3 : dossiers masqués ; 4 : page de connexion ; 5 : groupes d'onglets ; 6 : sélections ; 7 : sélections masquées ; 8 : contenu choisi, contains ; 9 : carnet chiffré)
 const CONFIG_READER_VERSION = 2; // plus haut minReaderVersion que cette extension sait lire (2 : fichier partiel, contains)
-// Parties d'un fichier, dans l'ordre affiché à l'export comme à l'import.
-const EXPORT_PARTS = ["settings", "agencies", "folders", "selections"];
+// Parties d'un fichier, dans l'ordre affiché partout (export, import, rédaction) : Agences, Dossiers, Sélections, puis le
+// carnet (fiches) s'il y est, et les Réglages, personnels, en dernier (PART_ORDER).
+const EXPORT_PARTS = ["agencies", "folders", "selections", "settings"];
+const PART_ORDER = ["agencies", "folders", "selections", "carnet", "settings"];
+const byPartOrder = (a, b) => PART_ORDER.indexOf(a) - PART_ORDER.indexOf(b);
 const EXPORT_PARTS_KEY = "exportParts"; // dernier choix fait à l'export
 const CARNET_PART = "carnet"; // partie facultative : le carnet de photographes, chiffré (seulement s'il existe)
 const CONFIG_MAX_BYTES = 1024 * 1024; // code de partage
@@ -797,7 +800,7 @@ function parseCarnetFileImport(file) {
   return { ...r, carnet: { ...r.carnet, tiles: undefined }, carnetFile: true };
 }
 // Effacement définitif (carnet, configuration d'usine avec un carnet) : un mot à taper d'abord, « EFFACER » ou
-// "DELETE" selon la langue de l'interface, sans tenir compte de la casse ni des espaces autour.
+// "ERASE" selon la langue de l'interface, sans tenir compte de la casse ni des espaces autour.
 const eraseWordMatches = (v) => String(v || "").trim().toLowerCase() === t("erase.word").toLowerCase();
 // Prépare le champ (vide, consigne dans la langue du moment) ; le bouton reste grisé tant que le mot ne correspond pas.
 function armEraseWord(label, input, button) {

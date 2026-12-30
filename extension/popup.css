@@ -80,8 +80,10 @@ input[type=search] { width: 100%; box-sizing: border-box; padding: 7px 9px; font
 input[type=search]:focus-visible { outline-offset: 0; }
 #q { padding: 5px 7px; } /* bord, escalier et pixel rouge : .pix-field (pix.css) */
 .bar { display: flex; gap: 6px; margin: 8px 0 6px; }
-.bar button { flex: 1; height: 26px; padding: 0 6px; font: 600 12px system-ui, sans-serif; color: inherit; background: Canvas; border: 1px solid var(--line); border-radius: var(--r-control); cursor: pointer; }
+.bar button { flex: 1; height: 26px; padding: 0 6px; font: 600 12px system-ui, sans-serif; color: inherit; background: Canvas; border: 1px solid var(--line-edge); border-radius: var(--r-control); cursor: pointer; } /* bord à 3:1, comme .secondary */
 .bar button:hover { background: var(--hover-bg); }
+/* Exporter… / Importer… : la même taille que dans le carnet (Réglages du carnet, .secondary de carnet.css) */
+#exportBtn, #importBtn { height: 32px; font: 650 13px system-ui, sans-serif; }
 
 /* Liste des agences */
 ul { list-style: none; margin: 0; padding: 0; }
@@ -506,11 +508,10 @@ label.with-status { display: flex; align-items: baseline; gap: 8px; }
 .import-part.is-off { cursor: default; }
 .import-part.is-off strong { color: var(--muted); font-weight: 600; }
 .import-part.is-off .only-replace { display: inline; font-style: italic; }
-#redactionApply .import-part { min-height: 24px; box-sizing: border-box; } /* cibles d'au moins 24 px */
-/* Thème sombre : « Appliquer » en clair sur le fond sombre, pour qu'il se lise actif (comme sur la page Rédaction) */
+.import-part { min-height: 24px; box-sizing: border-box; } /* cibles d'au moins 24 px (export, import, dialogue de la rédaction) */
+/* Thème sombre : « Appliquer » (pix-go) en clair sur le fond sombre, pour qu'il se lise actif (comme sur la page Rédaction) */
 @media (prefers-color-scheme: dark) {
-  #redactionApplyOk { color: #141516; background: #dcdbd6; }
-  #redactionApplyOk:hover { background: #f1f0ec; }
+  #redactionApplyOk { --pix-btn: #dcdbd6; --pix-btn-hover: #f1f0ec; --pix-btn-active: #c6c5c0; --pix-on: #141516; }
 }
 /* Réglages un par un, sous « Réglages » */
 .import-subs { margin: 0 0 2px 22px; }
@@ -661,10 +662,13 @@ html.sel-editing #go { display: none; }
 .export-carnet-help { margin: 0 0 4px 22px; }
 /* Mot à taper avant un effacement définitif (« EFFACER ») */
 .erase-word { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 8px; }
-.erase-word input { width: 100%; box-sizing: border-box; letter-spacing: .04em; }
+.erase-word input { width: 100%; min-height: 28px; box-sizing: border-box; letter-spacing: .04em; } /* cible d'au moins 24 px */
 #carnetLockField select { display: block; width: 100%; margin-top: 3px; }
 
 /* Configuration de la rédaction (Options) : encart sous sa case, boutons empilés comme dans les boîtes. */
+/* « Sauvegarde et partage » : un filet sépare la sauvegarde personnelle (export, import, code) de la configuration de la
+   rédaction, reçue de l'équipe */
+.check-line.redaction-on { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
 .redaction-box { margin: 2px 0 8px; }
 .redaction-box > .help { margin-top: 0; }
 .redaction-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }

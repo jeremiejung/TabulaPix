@@ -798,13 +798,13 @@ function row(p) {
   edit.setAttribute("aria-label", t("carnet.edit.aria", { name: n }));
   edit.addEventListener("click", () => (p.redaction ? editRedaction(p) : openForm(p.id)));
   acts.append(edit);
-  // Carnet de la rédaction : marqueur discret au bout de la rangée des actions (« Rédaction », « votre version », ou
-  // « liée à la rédaction » pour une fiche à soi liée).
+  // Carnet de la rédaction : marqueur discret au bout de la rangée des actions, une seule pastille pour les trois états
+  // (« Rédaction », « Votre version », ou « Liée à la rédaction » pour une fiche à soi liée).
   if (p.redaction || p.origin) {
     const mark = document.createElement("span");
     const [word, tip] = p.redaction ? ["carnet.redaction.badge", "carnet.redaction.badge.title"]
       : p.origin.kind === "link" ? ["carnet.redaction.linked", "carnet.redaction.linked.title"] : ["carnet.redaction.mine", "carnet.redaction.mine.title"];
-    mark.className = p.redaction ? "red-mark pix-mark" : "red-mine";
+    mark.className = "red-mark pix-mark";
     mark.textContent = t(word);
     mark.title = t(tip);
     acts.append(mark);
@@ -846,8 +846,16 @@ function row(p) {
         link(t("carnet.redaction.see"), t("carnet.redaction.see.aria", { name: n }), openCompare));
       wrap.append(up);
     }
-    // Fiche liée identique à celle de la rédaction : rien à prendre, pas de lien.
-    if (p.origin.kind !== "link" || fieldDiffs(p, Carnet.redactionEntry(p.origin.id)).length) {
+    // Fiche liée : rien à prendre si elle est identique à celle de la rédaction ; sinon, une ligne dit pourquoi et
+    // mène à la comparaison (qui propose de prendre la version de la rédaction), jamais un « Prendre » sans raison.
+    if (p.origin.kind === "link") {
+      if (!update && fieldDiffs(p, Carnet.redactionEntry(p.origin.id)).length) {
+        const other = document.createElement("p");
+        other.className = "red-update";
+        other.append(t("carnet.redaction.other") + " · ", link(t("carnet.redaction.see"), t("carnet.redaction.other.aria", { name: n }), openCompare));
+        wrap.append(other);
+      }
+    } else {
       const back = document.createElement("p");
       back.className = "red-revert";
       back.append(link(t("carnet.redaction.revert"), t("carnet.redaction.revert.aria", { name: n }), openRevert)); // un seul verbe : Prendre
@@ -1962,6 +1970,7 @@ function openLinks(matches) {
     ul.append(li);
   }
   if (!ul.children.length) return;
+  $("rlTitle").textContent = t(ul.children.length > 1 ? "carnet.redaction.links" : "carnet.redaction.linksOne");
   $("redLinksDialog").showModal();
   ul.querySelector("button").focus();
 }

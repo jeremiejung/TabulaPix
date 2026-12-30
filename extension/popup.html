@@ -96,7 +96,7 @@
         <label for="detQ" data-i18n="ed.detQ">Mots-clés cherchés</label>
         <input id="detQ" autocomplete="off" placeholder="ex. Estonie frontière" data-i18n-placeholder="ed.detQ.placeholder">
       </div>
-      <button type="button" id="detectBtn" class="primary" data-i18n="ed.detect">Détecter</button>
+      <button type="button" id="detectBtn" class="primary pix-go" data-i18n="ed.detect">Détecter</button>
       <p id="detectMsg" class="status" role="status"></p>
       <button type="button" id="manualLink" class="link" data-i18n="ed.manual">Saisir l'adresse à la main</button>
     </div>
@@ -240,15 +240,15 @@
       <p id="exportTitle" class="replace-title"><span data-i18n="backup.export.title">Exporter dans un fichier</span></p>
       <fieldset class="import-parts export-parts">
         <legend class="sr-only" data-i18n="backup.export.parts">À exporter</legend>
-        <label class="import-part"><input type="checkbox" value="settings" checked> <span><strong data-i18n="backup.part.settings">Réglages</strong></span></label>
         <label class="import-part"><input type="checkbox" value="agencies" checked> <span><strong data-i18n="backup.part.agencies">Agences</strong></span></label>
         <label class="import-part"><input type="checkbox" value="folders" checked> <span><strong data-i18n="backup.part.folders">Dossiers</strong></span></label>
         <label class="import-part"><input type="checkbox" value="selections" checked> <span><strong data-i18n="backup.part.selections">Sélections</strong></span></label>
         <label id="exportCarnetRow" class="import-part" hidden><input type="checkbox" value="carnet" checked> <span><strong data-i18n="backup.part.carnet">Carnet de photographes (chiffré) et ses réglages</strong></span></label>
         <p id="exportCarnetBig" class="help export-carnet-help" data-i18n="backup.part.carnet.big" hidden>Avec le carnet, ce fichier dépasse 1 Mo : les versions plus anciennes de TabulaPix ne pourront pas l'ouvrir.</p>
+        <label class="import-part"><input type="checkbox" value="settings" checked> <span><strong data-i18n="backup.part.settings">Réglages</strong></span></label>
       </fieldset>
       <div class="replace-actions">
-        <button type="button" id="exportOk" class="primary" data-i18n="backup.export.ok">Exporter</button>
+        <button type="button" id="exportOk" class="primary pix-go" data-i18n="backup.export.ok">Exporter</button>
         <button type="button" id="exportCancel" class="secondary" data-i18n="backup.replace.cancel">Annuler</button>
       </div>
     </div>
@@ -338,7 +338,7 @@
           <div id="redactionApplyConflictList"></div>
         </div>
         <div class="replace-actions">
-          <button type="button" id="redactionApplyOk" class="primary" data-i18n="redaction.apply.ok">Appliquer</button>
+          <button type="button" id="redactionApplyOk" class="primary pix-go" data-i18n="redaction.apply.ok">Appliquer</button>
           <button type="button" id="redactionApplyLater" class="secondary" data-i18n="redaction.apply.later">Plus tard</button>
         </div>
       </div>

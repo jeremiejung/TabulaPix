@@ -42,7 +42,7 @@ const [EXT] = process.argv.slice(2);
   check('carnet apparu entre-temps : rien d’effacé, le mot est demandé', await p.evaluate(() => !document.getElementById('factoryWordLine').hidden && document.getElementById('factoryOk').disabled) && (await sw.evaluate(async () => 'carnet' in await chrome.storage.local.get(null))));
   // Changement de langue pendant que la boîte est ouverte : consigne et mot attendu suivent.
   await p.evaluate(() => { LANG = 'en'; applyI18n(); });
-  check('changement de langue : « To confirm, type DELETE: », DELETE accepté', (await p.textContent('#factoryWordLabel')) === 'To confirm, type DELETE:' && await (async () => { await p.fill('#factoryWord', 'delete'); return !(await p.isDisabled('#factoryOk')); })());
+  check('changement de langue : « To confirm, type ERASE: », ERASE accepté', (await p.textContent('#factoryWordLabel')) === 'To confirm, type ERASE:' && await (async () => { await p.fill('#factoryWord', 'erase'); return !(await p.isDisabled('#factoryOk')); })());
   await p.evaluate(() => { LANG = 'fr'; applyI18n(); });
   await sw.evaluate(() => chrome.storage.local.remove('carnet'));
   await p.click('#factoryCancel'); await p.waitForTimeout(100);

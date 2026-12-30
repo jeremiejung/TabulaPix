@@ -98,11 +98,13 @@ async function renderRedaction() {
   document.getElementById("redactionManualNote").hidden = !trust || picker;
   state.hidden = !trust;
   if (trust) {
-    // « Relié à « … » ✓ », puis, en petit, la version vue et la dernière vérification.
+    // « ✓ Relié à « … » », puis, en petit, la version vue et la dernière vérification. Version vue pas encore appliquée
+    // (dialogue ouvert, ou « Plus tard ») : pas de ✓, « version 2 à appliquer ».
+    const pending = (Number(trust.lastSeenVersion) || 0) > (Number(trust.lastVersion) || 0);
     const head = document.createElement("strong");
     head.className = "redaction-linked";
-    head.textContent = t("opt.redaction.linked", { name: trust.name });
-    const bits = [t("opt.redaction.state.version", { n: trust.lastSeenVersion, date: formatDay(trust.publishedAt) })];
+    head.textContent = t(pending ? "opt.redaction.linkedPending" : "opt.redaction.linked", { name: trust.name });
+    const bits = [t(pending ? "opt.redaction.state.toApply" : "opt.redaction.state.version", { n: trust.lastSeenVersion, date: formatDay(trust.publishedAt) })];
     if (trust.lastCheck) bits.push(t("opt.redaction.state.checked", { when: redactionWhen(trust.lastCheck) }));
     const meta = document.createElement("span");
     meta.className = "redaction-meta";
@@ -397,7 +399,7 @@ let redactionApplying = null; // dialogue ouvert : { payload }
 
 // La version déjà appliquée, relue parce que le carnet de la rédaction a été perdu ici (carnetLost).
 const redactionCarnetAgain = (trust, payload) => Boolean(trust) && trust.carnetLost === true && payload.version === trust.lastVersion;
-// Parties présentes dans le fichier, dans l'ordre du dialogue (Carnet en dernier). Version relue pour carnetLost : le
+// Parties présentes dans le fichier, dans l'ordre du dialogue (PART_ORDER : Réglages en dernier). Version relue pour carnetLost : le
 // Carnet seul (le reste est déjà appliqué).
 function redactionPartsOf(payload, trust) {
   if (redactionCarnetAgain(trust, payload)) return payload.carnet ? ["carnet"] : [];
@@ -405,7 +407,7 @@ function redactionPartsOf(payload, trust) {
   const listed = Array.isArray(c.contains) ? c.contains : REDACTION_PARTS;
   const parts = REDACTION_PARTS.filter((p) => listed.includes(p) && (p === "settings" ? redactionIsObj(c.settings) : Array.isArray(c[p])));
   if (payload.carnet) parts.push("carnet");
-  return parts;
+  return parts.sort(byPartOrder);
 }
 const redactionNextOf = (payload, part) => redactionObj(payload.config)[part];
 
@@ -530,6 +532,27 @@ async function redactionCompute(payload, { parts, take = {} }) {
   return { write, conflicts, wantGroups, effect };
 }
 
+// Nombre de fiches du carnet de la rédaction de ce fichier, avec la clé de lecture gardée en session (code tout juste
+// collé) ; null si elle manque ou ne l'ouvre pas.
+async function redactionBookCount(payload) {
+  try {
+    const held = (await chrome.storage.session.get(REDACTION_READ_KEY))[REDACTION_READ_KEY];
+    if (!held || held.newsroomId !== payload.newsroom.id) return null;
+    const key = redactionReadKeyFrom(held.keyRaw);
+    if (!key) return null;
+    try { const data = await redactionOpenBook(payload.carnet, key); return Array.isArray(data.people) ? data.people.length : null; } finally { key.fill(0); }
+  } catch (_) { return null; }
+}
+// Agences du fichier : seulement celles fournies par TabulaPix, sans réglage, dans l'ordre d'ici, cochées et masquées
+// comme ici ? (Rien ne changerait.)
+async function redactionSameAgencyList(payload) {
+  const next = redactionList(redactionNextOf(payload, "agencies"));
+  if (!next.length || redactionOwnAgencies(next)) return false;
+  const local = (await buildConfigExport(["agencies"])).agencies;
+  const brief = (list) => JSON.stringify(list.map((a) => [a.id, a.checked === true, a.hidden === true]));
+  return brief(local) === brief(next);
+}
+
 // Ligne d'une case : <label class="import-part"><input> <span><strong>nom</strong> <span class="detail">…</span></span>.
 function redactionRow(box, label, detail) {
   const row = document.createElement("label");
@@ -565,7 +588,12 @@ async function redactionOpenApply(payload, { first } = {}) {
   const base = !first && trust.lastVersion ? redactionObj((await chrome.storage.local.get(REDACTION_BASE_KEY))[REDACTION_BASE_KEY]) : {};
   // Une partie sans changement depuis sa dernière version appliquée n'a pas de case (ni de ligne : rien à dire).
   // Dossiers : ce que l'application change vraiment ici (dossiers et rangement des agences), calculé avec le reste.
-  let countOf = (part) => redactionCountText(part, base[part], redactionNextOf(payload, part));
+  // Première version : les agences fournies seules, dans le même ordre et avec les mêmes cases qu'ici, n'ont pas de ligne
+  // (rien ne change) ; les fiches sont comptées si la clé de lecture du code est là.
+  const entries = !trust.lastVersion && payload.carnet ? await redactionBookCount(payload) : null;
+  const sameAgencies = !trust.lastVersion && await redactionSameAgencyList(payload);
+  let countOf = (part) => (part === "agencies" && sameAgencies ? t("redaction.apply.none")
+    : redactionCountText(part, base[part], redactionNextOf(payload, part), { team: true, entries }));
   const parts = all.filter((part) => part === "folders" || countOf(part) !== t("redaction.apply.none"));
   // Calculé comme Appliquer le fera : les parties sans changement aussi (appliquées en silence), sauf les Réglages.
   const { conflicts, refused, effect } = await redactionCompute(payload, { parts: all.filter((part) => part !== "settings" || parts.includes(part)) });

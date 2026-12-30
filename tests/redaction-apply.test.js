@@ -88,7 +88,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await p.waitForSelector('#redactionApply:not([hidden])');
   const first = { ag: await partDetail(p, 'agencies'), set: await partDetail(p, 'settings'), carnet: await partDetail(p, 'carnet') };
   check('première liaison : dialogue, agences « 4 agences ajoutées ou modifiées » (pas les agences fournies) cochées, Réglages décochés, pas de ligne Carnet',
-    first.ag.on && first.ag.text === '4 agences ajoutées ou modifiées' && !first.set.on && first.carnet === null, JSON.stringify(first));
+    first.ag.on && first.ag.text === '4 ajoutées ou modifiées' && !first.set.on && first.carnet === null, JSON.stringify(first));
   check('dialogue : lignes de cases d’au moins 24 px', await p.evaluate(() => [...document.querySelectorAll('#redactionApplyParts .import-part')].every((r) => r.getBoundingClientRect().height >= 24)));
   check('dialogue : titre « Nouveautés de votre rédaction »', (await p.textContent('#redactionApplyTitle')) === 'Nouveautés de votre rédaction');
   await p.click('#redactionApplyOk');
@@ -159,7 +159,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   st = await checked(p);
   await p.waitForSelector('#redactionBanner:not([hidden])');
   check('bandeau : « Configuration de la rédaction : version 2 du 28 décembre », « Voir les changements » et « Plus tard »',
-    st.status === 'new' && (await p.textContent('#redactionBannerText')) === `Configuration de la rédaction : version 2 du 28 déc.${(new Date().getFullYear() === 2026 ? '' : ' 2026')}`
+    st.status === 'new' && (await p.textContent('#redactionBannerText')) === `Nouvelle configuration de la rédaction : version 2 du 28 déc.${(new Date().getFullYear() === 2026 ? '' : ' 2026')}`
     && (await p.textContent('#redactionBannerSee')).trim() === 'Voir les changements' && (await p.textContent('#redactionBannerLater')).trim() === 'Plus tard', await p.textContent('#redactionBanner'));
   check('bandeau : lastSeenVersion écrit, rien d’appliqué', (await store('redactionTrust')).lastSeenVersion === 2 && (await store('redactionTrust')).lastVersion === 1);
   await p.click('#redactionBannerLater');
@@ -286,7 +286,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await p.click('#redactionBannerSee');
   await p.waitForSelector('#redactionApply:not([hidden])');
   const ca = await partDetail(p, 'carnet');
-  check('carnet : ligne Carnet cochée', ca && ca.on, JSON.stringify(ca));
+  check('carnet : ligne Carnet cochée, « dans votre carnet de photographes » (sans répéter « fiches de la rédaction »)', ca && ca.on && ca.text === 'dans votre carnet de photographes', JSON.stringify(ca));
   await p.click('#redactionApplyOk');
   const pending = await waitStorage(sw, 'redactionPendingCarnet', (v) => v !== undefined);
   check('carnet coché : redactionPendingCarnet avec l’enveloppe du fichier', pending.newsroomId === 'nr-exemple' && pending.version === 5 && pending.envelope.data === CARNET.data && pending.envelope.kdf.salt === CARNET.kdf.salt && pending.envelope.cipher.iv === CARNET.cipher.iv, JSON.stringify(pending));

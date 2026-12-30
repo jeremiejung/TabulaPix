@@ -379,7 +379,7 @@ const VCF = [
   await r.waitForSelector('#takeBox:not([hidden])');
   const takeInfo = await r.textContent('#takeInfo');
   const takeConfig = await r.textContent('#takeConfig');
-  check('récupérer (première fois) : l’empreinte de la clé qui signe affichée, à comparer', takeInfo.includes('Empreinte de la clé : ' + made.fp), takeInfo);
+  check('récupérer (première fois) : l’empreinte de la clé qui signe affichée, à comparer', takeInfo.includes('Code de vérification : ' + made.fp) && !takeInfo.includes('..'), takeInfo);
   check('reprendre : fichier lu, version, signataire et configuration affichés pour information', takeInfo.includes('version 3') && takeInfo.includes('Camille Martin')
     && takeConfig.includes('Agences'), takeInfo + ' | ' + takeConfig);
   // Première reprise (rien de publié ni repris ici) : le code d'invitation est exigé, il confirme d'où vient le fichier.
@@ -411,7 +411,7 @@ const VCF = [
   const codeB = (await b.textContent('#joinCode')).trim();
   check('« Je rejoins… » : clé sans nom de rédaction, en attente (joining)', adminB.joining === true && adminB.newsroom.name === '' && adminB.keys.length === 1);
   check('« Je rejoins… » : en attente (dit), mon code d’admin à envoyer, « Récupérer la dernière version… » en secondaire, pas de Publier…', await visible(b, '#joinCode')
-    && codeB === `tabulapix-admin:${adminB.myPub}:Adjoint` && (await b.getAttribute('#joinCode', 'data-code')) === codeB && !(await visible(b, '#publishBtn'))
+    && codeB === `TabulaPix-admin:1:${adminB.myPub}:Adjoint` && (await b.getAttribute('#joinCode', 'data-code')) === codeB && !(await visible(b, '#publishBtn'))
     && await visible(b, '#joinTake') && await b.evaluate(() => document.getElementById('joinTake').classList.contains('secondary') && !document.querySelector('#pubSec .pix-go:not([hidden])')?.checkVisibility())
     && (await b.textContent('#joinWait')) === 'En attente : un admin doit ajouter votre code, puis partager.' && !(await visible(b, '#configSec')) && !(await visible(b, '#bookSec'))
     && !(await b.evaluate(() => document.getElementById('inviteBlock').checkVisibility({ visibilityProperty: true }) && !document.getElementById('inviteBlock').hidden)), codeB);

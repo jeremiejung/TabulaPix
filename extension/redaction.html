@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="pix.css">
 </head>
 <!-- Page Rédaction (côté admin) : ouverte par le carnet personnel déverrouillé ; quatre rubriques sous le bandeau
-     (Partage, Carnet de la rédaction, Agences et réglages, Admins et équipe), une seule affichée. redaction.js -->
+     (Partage, Carnet, Contenu, Équipe), une seule affichée. redaction.js -->
 <body class="adm locked">
   <header class="mast">
     <h1 class="brand"><picture><source media="(prefers-color-scheme: dark)" srcset="icons/icon-16-dark.png 1x, icons/icon-32-dark.png 2x"><img src="icons/icon-16.png" srcset="icons/icon-16.png 1x, icons/icon-32.png 2x" width="16" height="16" alt=""></picture><span class="brand-name">TabulaPix</span><span class="mast-sep" aria-hidden="true">·</span><span data-i18n="admin.title">Rédaction</span></h1>
@@ -21,9 +21,9 @@
        discret sur ce qui demande une action ; l'URL garde la rubrique (#partage…) ; flèches gauche et droite -->
   <nav id="rubs" class="adm-rubs" data-i18n-aria="admin.rub.nav" aria-label="Rubriques" hidden>
     <a href="#partage" data-rub="partage"><span data-i18n="admin.rub.publication">Partage</span><span class="rub-dot" hidden><span class="sr-only" data-i18n="admin.rub.todo">à faire</span></span></a>
-    <a href="#carnet" data-rub="carnet"><span data-i18n="admin.book.title">Carnet de la rédaction</span></a>
-    <a href="#agences" data-rub="agences"><span data-i18n="admin.config.title">Agences et réglages</span></a>
-    <a href="#equipe" data-rub="equipe"><span data-i18n="admin.rub.cle">Admins et équipe</span><span class="rub-dot" hidden><span class="sr-only" data-i18n="admin.rub.todo">à faire</span></span></a>
+    <a href="#carnet" data-rub="carnet"><span data-i18n="admin.rub.carnet">Carnet</span></a>
+    <a href="#contenu" data-rub="contenu"><span data-i18n="admin.rub.contenu">Contenu</span></a>
+    <a href="#equipe" data-rub="equipe"><span data-i18n="admin.rub.equipe">Équipe</span><span class="rub-dot" hidden><span class="sr-only" data-i18n="admin.rub.todo">à faire</span></span></a>
   </nav>
 
   <main class="adm-page">
@@ -78,8 +78,8 @@
         <!-- Clé de la rédaction absente du carnet (carnet effacé ou remplacé) : la restaurer, ou repartir du fichier publié -->
         <p id="orphanNote" class="status err" hidden></p>
         <div class="adm-choices">
-          <button id="choiceNew" type="button" class="adm-choice"><strong data-i18n="guide.choice.new">Premier partage</strong><span class="help small" data-i18n="guide.choice.newHelp"></span></button>
-          <button id="choiceJoin" type="button" class="adm-choice"><strong data-i18n="guide.choice.join">Je deviens admin moi aussi</strong><span class="help small" data-i18n="guide.choice.joinHelp"></span></button>
+          <button id="choiceNew" type="button" class="adm-choice"><strong data-i18n="guide.choice.new">Lancer le partage</strong><span class="help small" data-i18n="guide.choice.newHelp"></span></button>
+          <button id="choiceJoin" type="button" class="adm-choice"><strong data-i18n="guide.choice.join">Rejoindre les admins</strong><span class="help small" data-i18n="guide.choice.joinHelp"></span></button>
         </div>
         <!-- Recevoir seulement (iconographe) : ce n'est pas ici, mais dans les Options, ouvertes dans TabulaPix même -->
         <p class="g-receive"><span data-i18n="guide.choice.receive">Pour seulement recevoir la configuration :</span> <button id="receiveOpts" type="button" class="link inline" data-i18n="guide.choice.receiveGo">Options</button></p>
@@ -273,19 +273,19 @@
             </div>
             <form id="publishBox" class="adm-sub pix-box" novalidate hidden>
               <!-- Emplacement inconnu de cet ordinateur (clé restaurée, autre ordinateur) : le fichier existant (vérifié puis
-                   remplacé), ou « Premier fichier ». Une rédaction tout juste créée ici va droit au résumé. -->
+                   remplacé), ou « Créer un nouveau fichier ». Une rédaction tout juste créée ici va droit au résumé. -->
               <div id="pubManual" hidden>
                 <p class="help" data-i18n="admin.pub.manual"></p>
                 <div class="adm-acts">
                   <button id="pubPickInPlace" class="secondary" type="button" data-i18n="admin.pub.pickInPlace">Choisir le fichier existant…</button>
-                  <button id="pubSkipInPlace" class="secondary" type="button" data-i18n="admin.pub.skip">Premier fichier</button>
+                  <button id="pubSkipInPlace" class="secondary" type="button" data-i18n="admin.pub.skip">Créer un nouveau fichier</button>
                 </div>
               </div>
               <div id="pubConfirm" hidden>
                 <p id="pubSummaryTitle" class="adm-sub-title"></p>
                 <ul id="pubSummary" class="adm-summary"></ul>
                 <p id="pubSummaryNone" class="help small" data-i18n="admin.pub.summaryNone" hidden></p>
-                <!-- Premier fichier : où l'enregistrer, avant la fenêtre d'enregistrement -->
+                <!-- Nouveau fichier : où l'enregistrer, avant la fenêtre d'enregistrement -->
                 <p id="pubShared" class="adm-state adm-state-todo" data-i18n="admin.pub.sharedFolder" hidden></p>
               </div>
               <div class="adm-acts">
@@ -366,7 +366,7 @@
         <h2 id="bookTitle" data-i18n="admin.book.title">Carnet de la rédaction</h2>
         <p class="help" data-i18n="admin.book.help"></p>
         <div id="bookOpenView" hidden>
-          <h3 class="adm-h3" data-i18n="admin.book.collect">Collecter</h3>
+          <h3 class="adm-h3" data-i18n="admin.book.collect">Ajouter des fiches</h3>
           <!-- Une ligne : « Importer… » (menu : fichiers, depuis mon carnet, tout mon carnet), puis le champ du code -->
           <div class="adm-collect">
             <div class="adm-menu-wrap">
@@ -444,30 +444,39 @@
         <p id="bookStaleMsg" class="status" role="status"></p>
       </section>
 
-      <!-- Configuration : les parties qui partiront, avec leurs comptes -->
-      <section id="configSec" class="adm-rub" data-rub="agences" aria-labelledby="configTitle" hidden>
-        <h2 id="configTitle" data-i18n="admin.config.title">Agences et réglages</h2>
+      <!-- Contenu : les parties qui partiront, avec leurs comptes (les mêmes mots que l'étape Contenu du guide) -->
+      <section id="configSec" class="adm-rub" data-rub="contenu" aria-labelledby="configTitle" hidden>
+        <h2 id="configTitle" data-i18n="guide.content.title">Ce que l'équipe reçoit</h2>
         <p class="help" data-i18n="admin.config.help"></p>
         <div id="partList" class="adm-parts"></div>
         <p id="partBookWait" class="help small" data-i18n="admin.book.wait" hidden></p>
       </section>
 
-      <!-- Admins et équipe, par besoin : 1 code d'invitation et emplacement pour l'équipe, 2 sauvegarde des droits d'admin,
-           3 admins ; puis un volet fermé « Vérification » (empreinte, une seule fois dans la page). L'empreinte ne paraît
+      <!-- Équipe, par besoin : 1 message pour l'équipe (toujours à jour : code d'invitation, nom du fichier, emplacement)
+           et emplacement du dossier partagé, 2 sauvegarde des droits d'admin,
+           3 admins ; puis un volet fermé « Vérifier de vive voix » (code de vérification, une seule fois dans la page). L'empreinte ne paraît
            que là, et à la première reprise. Mon code d'admin ne paraît qu'en attente d'ajout (edJoin, guide). -->
       <section id="keySec" class="adm-rub" data-rub="equipe" aria-labelledby="keySecTitle" hidden>
-        <h2 id="keySecTitle" data-i18n="admin.rub.cle">Admins et équipe</h2>
-        <!-- Code d'invitation : rédaction, empreinte de la clé d'ancrage et clé de lecture du carnet de la rédaction -->
+        <h2 id="keySecTitle" data-i18n="admin.rub.equipe">Équipe</h2>
+        <!-- Message pour l'équipe, permanent : le même que celui du partage (teamMessage), avec le code d'invitation
+             (rédaction, empreinte de la clé d'ancrage et clé de lecture du carnet de la rédaction). Le code seul se copie
+             aussi ; il reste dans #inviteCode (caché : il est déjà dans le message). -->
         <div id="inviteBlock">
-          <h3 id="inviteTitle" class="adm-h3" data-i18n="admin.invite.title">Code d'invitation</h3>
+          <h3 id="inviteTitle" class="adm-h3" data-i18n="guide.team.msg">Message pour l'équipe</h3>
           <!-- Nouvel admin qui n'a pas encore récupéré le fichier publié : le code de la rédaction n'est pas encore connu ici -->
           <p id="inviteWait" class="help" data-i18n="admin.invite.wait" hidden></p>
           <div id="inviteHave">
-            <p class="help" data-i18n="admin.invite.help"></p>
-            <div class="adm-row adm-code-row"><code id="inviteCode" class="adm-code"></code><button id="copyInvite" type="button" class="secondary" data-i18n="admin.admins.copy">Copier</button></div>
+            <p id="teamHelp" class="help" data-i18n="admin.team.help"></p>
+            <p id="teamNotYet" class="help" data-i18n="admin.team.notYet" hidden></p>
+            <p id="teamText" class="adm-done-text" hidden></p>
+            <code id="inviteCode" class="adm-code" hidden></code>
+            <div id="teamActs" class="adm-acts" hidden>
+              <button id="teamCopy" type="button" class="primary pix-go" data-i18n="admin.done.copy">Copier le message</button>
+              <button id="copyInvite" type="button" class="link inline" data-i18n="admin.invite.copyOnly">Copier le code seul</button>
+            </div>
             <!-- Code changé, pas encore publié -->
             <p id="invitePending" class="adm-state adm-state-todo" data-i18n="admin.invite.pending" hidden></p>
-            <p class="adm-restore"><button id="inviteChange" type="button" class="link inline" data-i18n="admin.invite.change" data-i18n-aria="admin.invite.changeAria">Changer…</button></p>
+            <p class="adm-restore"><button id="inviteChange" type="button" class="link inline" data-i18n="admin.invite.change" data-i18n-aria="admin.invite.changeAria">Changer le code d'invitation…</button></p>
             <div id="inviteChangeBox" class="adm-sub pix-box" role="group" hidden>
               <p id="inviteChangeText" class="adm-confirm-text" data-i18n="admin.invite.changeAsk"></p>
               <div class="adm-acts">
@@ -523,8 +532,8 @@
         <p id="adminMsg" class="status" role="status"></p>
 
         <details id="verifyBox" class="adm-disc">
-          <summary data-i18n="admin.verify.title">Vérification</summary>
-          <p class="adm-fp"><span data-i18n="admin.key.fp">Empreinte de la clé :</span> <code id="keyFp"></code></p>
+          <summary data-i18n="admin.verify.title">Vérifier de vive voix</summary>
+          <p class="adm-fp"><span data-i18n="admin.key.fp">Code de vérification :</span> <code id="keyFp"></code></p>
           <p id="keyNote" class="help small" data-i18n="admin.key.note"></p>
         </details>
       </section>

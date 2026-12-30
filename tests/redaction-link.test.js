@@ -148,7 +148,7 @@ const DOUBLE = () => {
   const linked = await p.evaluate(() => ({ state: document.getElementById('redactionState').innerText, link: document.getElementById('redactionLink').checkVisibility(),
     check: document.getElementById('redactionCheck').textContent.trim(), unlink: document.getElementById('redactionUnlink').textContent.trim() }));
   check('relié : « ✓ Relié à « … » », puis la version sur sa ligne, « Vérifier maintenant », « Délier », plus de « Relier… »',
-    linked.state === `✓ Relié à « Service photo — Exemple »\nversion 4 du 28 déc.${new Date().getFullYear() === 2026 ? '' : ' 2026'} · vérifiée à l'instant` && !linked.link && linked.check === 'Vérifier maintenant' && linked.unlink === 'Délier', JSON.stringify(linked));
+    linked.state === `Relié à « Service photo — Exemple »\nversion 4 à appliquer · vérifiée à l'instant` && !linked.link && linked.check === 'Vérifier maintenant' && linked.unlink === 'Délier', JSON.stringify(linked));
 
   // Vérifier maintenant : rien encore appliqué → le dialogue revient ; version appliquée → à jour ; fichier introuvable.
   await p.evaluate(() => { __calls.length = 0; });
@@ -192,7 +192,7 @@ const DOUBLE = () => {
     && !(await p.evaluate(() => [...document.querySelectorAll('[data-redaction]')].some((e) => e.checkVisibility()))));
   await p.check('#redactionOn');
   await p.waitForSelector('#redactionCheck:not([hidden])');
-  check('recocher : de nouveau relié (version 5 vue)', (await p.textContent('#redactionState')).startsWith('✓ Relié à « Service photo — Exemple »version 5'));
+  check('recocher : de nouveau relié (version 5 vue)', (await p.textContent('#redactionState')).startsWith('Relié à « Service photo — Exemple »version 5 à appliquer'));
 
   // --- Délier : confiance et descripteur oubliés, agences et réglages intacts ---
   await sw.evaluate(() => chrome.storage.local.set({ customAgencies: [{ id: 'custom-abcd', name: 'Photothèque', url: 'https://photos.example.org/s?q={q}' }], undoDelay: 10 }));

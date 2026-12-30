@@ -217,11 +217,12 @@ function redactionOwnAgencies(list) {
     return !ship || (a.name !== undefined && a.name !== ship.name) || REDACTION_AGENCY_EDITS.some((k) => a[k] !== undefined);
   }).length;
 }
-// « 3 agences ajoutées ou modifiées », ou « agences fournies par TabulaPix » : le compte montré la première fois
-// (Configuration, résumé de la première publication, aperçu et dialogue d'une première version).
-function redactionAgenciesText(list) {
+// « 3 ajoutées ou modifiées » (sous « Agences »), ou « aucune ajoutée ni modifiée » : le compte montré la première fois
+// (Contenu, résumé du premier partage). team : côté équipe (aperçu du guide, dialogue d'une première version), seules
+// les agences fournies → « ordre et cases de la rédaction », ce qui change vraiment chez la personne.
+function redactionAgenciesText(list, { team = false } = {}) {
   const n = redactionOwnAgencies(list);
-  return n ? tn("admin.config.count.agenciesOwn", n, { n }) : t("admin.config.count.agenciesBuiltin");
+  return n ? tn("admin.config.count.agenciesOwn", n, { n }) : t(team ? "redaction.apply.agencyOrder" : "admin.config.count.agenciesBuiltin");
 }
 
 // La configuration donne-t-elle le dossier de ses agences ? Oui si elle contient la partie Dossiers (buildConfigExport
@@ -253,9 +254,10 @@ function redactionConfigMoves(before, after) {
 }
 
 // moves (Dossiers) : agences rangées autrement, { moved, out } (redactionFolderMoves) ; ajouté au compte des dossiers.
-function redactionCountText(part, base, next, { moves = null } = {}) {
-  if (part === "carnet") return t("redaction.apply.carnet");
-  if (part === "agencies" && (base === undefined || base === null)) return redactionAgenciesText(next); // première fois
+// entries (Fiches) : nombre de fiches, s'il est connu (« 2 fiches, dans votre carnet de photographes »).
+function redactionCountText(part, base, next, { moves = null, entries = null, team = false } = {}) {
+  if (part === "carnet") return Number.isInteger(entries) && entries > 0 ? tn("redaction.apply.carnetN", entries, { n: entries }) : t("redaction.apply.carnet");
+  if (part === "agencies" && (base === undefined || base === null)) return redactionAgenciesText(next, { team }); // première fois
   const d = redactionDiff(base === undefined ? null : base, next, part);
   if (part === "settings") {
     const emptyOptions = !Object.keys(redactionObj(redactionObj(next).options)).length; // rien à régler

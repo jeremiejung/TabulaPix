@@ -261,7 +261,7 @@ const TILE_HOSTS = ['tile.openstreetmap.org', 'tiles.example.org'];
   const fx = await p.evaluate(() => document.getElementById('factoryConfirm').textContent);
   check('usine : la boîte mentionne le carnet de photographes', /carnet de photographes/.test(fx), fx);
   check('usine avec un carnet : mot à taper, « Tout effacer » grisé avant', await p.isVisible('#factoryWord') && await p.isDisabled('#factoryOk'));
-  await p.fill('#factoryWord', 'DELETE'); await p.waitForTimeout(50);
+  await p.fill('#factoryWord', 'ERASE'); await p.waitForTimeout(50);
   check('usine : le mot de l’autre langue ne suffit pas', await p.isDisabled('#factoryOk'));
   await p.fill('#factoryWord', 'EFFACER');
   await Promise.all([p.waitForEvent('load').catch(() => {}), p.click('#factoryOk')]);

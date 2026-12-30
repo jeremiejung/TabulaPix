@@ -100,7 +100,7 @@ const T = { timeout: 15000 };
     && (await p.textContent('#rcLinkedNote')) === '« Garder ma version » masque cette mise à jour. « Prendre la version de la rédaction » supprime votre fiche et ses notes.' && !(await p.isVisible('#rcKeepNote')), await p.textContent('#redCompareDialog'));
   await p.keyboard.press('Escape');
   await p.waitForSelector('#redCompareDialog', { state: 'hidden', ...T });
-  check('fiche liée différente de celle de la rédaction : « Prendre la fiche de la rédaction » proposé', await rous.locator('.red-revert').count() === 1);
+  check('fiche liée différente, mise à jour par la rédaction : une seule entrée, « … · Comparer », pas de « Prendre » sans raison', await rous.locator('.red-revert').count() === 0 && await rous.locator('.red-update').count() === 1);
   // Fiche liée identique à celle de la rédaction : rien à prendre, pas de lien.
   await ev(async () => {
     const mine = await Carnet.save({ firstName: 'Bruno', lastName: 'Vasseur', phone: '+33639980011' });
@@ -109,9 +109,18 @@ const T = { timeout: 15000 };
   });
   if (await p.isVisible('#redLinksDialog')) await p.click('#rlClose');
   const vass = p.locator('#people li[data-id]', { hasText: 'Vasseur' });
-  await vass.locator('.red-mine').waitFor(T);
-  check('fiche liée identique à celle de la rédaction : « liée à la rédaction », sans « Prendre la fiche de la rédaction »', (await vass.locator('.red-mine').textContent()) === 'liée à la rédaction'
-    && await vass.locator('.red-revert').count() === 0);
+  await vass.locator('.red-mark').waitFor(T);
+  check('fiche liée identique à celle de la rédaction : la pastille « Liée à la rédaction » (même composant que « Rédaction »), rien à prendre', (await vass.locator('.red-mark').textContent()) === 'Liée à la rédaction'
+    && await vass.locator('.red-mark.pix-mark').count() === 1 && await vass.locator('.red-revert, .red-update').count() === 0);
+  // Fiche liée qui diffère, sans mise à jour de la rédaction : « La rédaction a d'autres informations · Comparer ».
+  await ev(async () => {
+    const mine = Carnet.list().find((x) => x.lastName === 'Vasseur' && !x.redaction);
+    await Carnet.save({ ...mine, phone: '+33611223344' });
+    people = Carnet.list(); render();
+  });
+  await p.waitForFunction(() => [...document.querySelectorAll('#people li[data-id]')].some((l) => /Vasseur/.test(l.textContent) && l.querySelector('.red-update')), null, T);
+  check('fiche liée différente, sans mise à jour : « La rédaction a d’autres informations · Comparer », pas de « Prendre » nu',
+    (await vass.locator('.red-update').textContent()) === "La rédaction a d'autres informations · Comparer" && await vass.locator('.red-revert').count() === 0, await vass.locator('.red-update').textContent());
 
   // Partage d'une fiche liée : sans origin (code en clair, code chiffré) ; la sauvegarde complète le garde.
   const rid = (await ev(() => Carnet.list())).find((x) => x.lastName === 'Roussel').id;
