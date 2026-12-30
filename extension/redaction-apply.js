@@ -109,7 +109,7 @@ function redactionRenameIds(st, renamed) {
 
 // « Dossiers » : ce que l'application change vraiment ici (effect.folders), dans les mots du dialogue.
 function redactionFolderEffectText(fx) {
-  return [fx.added && tn("redaction.apply.newM", fx.added, { n: fx.added }), fx.removed && tn("redaction.apply.goneM", fx.removed, { n: fx.removed }),
+  return [fx.added && t("redaction.apply.added", { n: fx.added }), fx.removed && t("redaction.apply.removed", { n: fx.removed }),
     fx.changed && tn("redaction.apply.changedM", fx.changed, { n: fx.changed }), ...redactionMovesBits(fx)].filter(Boolean).join(" · ");
 }
 

@@ -318,7 +318,7 @@ const AGS = [
   check('première publication : « Enregistrez le fichier dans un dossier partagé que toute l’équipe peut ouvrir. » avant la fenêtre d’enregistrement',
     await visible(p, '#pubShared') && (await p.textContent('#pubShared')) === "Choisissez un dossier partagé que toute l'équipe peut ouvrir\u00a0: le fichier y sera créé.");
   const summary = await p.textContent('#pubSummary');
-  check('publier… : résumé avant d’écrire (ce que l’équipe recevra, agences comptées ; parties vides absentes, pas de « aucun changement »)', summary.includes('Agences') && /Agences \d+ ajoutées? ou modifiées?/.test(summary)
+  check('publier… : résumé avant d’écrire (ce que l’équipe recevra, agences comptées ; parties vides absentes, pas de « aucun changement »)', summary.includes('Agences') && /Agences \+ \d+/.test(summary) && /Réglages Langue\s: français/.test(summary)
     && (await p.textContent('#pubSummaryTitle')) === "Ce que l'équipe recevra" && !summary.includes('aucun changement') && !summary.includes('Sélections'), summary);
   check('publier… : une seule action principale visible (Publier, dans la boîte), aucune phrase demandée',
     !(await visible(p, '#publishBtn')) && await visible(p, '#publishGo') && !(await p.$('#publishBox input[type=password]'))

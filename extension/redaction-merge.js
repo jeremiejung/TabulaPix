@@ -230,7 +230,6 @@ function redactionMerge(local, base, next, part, { take = new Set(), options = {
 // Texte des changements d'une partie (dialogue d'application de l'iconographe, résumé avant publication de l'admin) :
 // « + 3 · − 1 · 2 modifiées », « 1 nouveau », « langue, délai pour annuler ». base absent : tout est nouveau.
 // Seule fonction de ce fichier qui dépend des traductions (t, tn : i18n.js).
-const REDACTION_SETTING_NAMES = ["language", "options", "tabGroups", "undoSeconds"];
 // Agences d'une configuration qui diffèrent des agences fournies par TabulaPix : ajoutées, ou fournies et modifiées
 // (adresse, nom, remplissage, connexion…). Les cases, l'ordre et les agences masquées ne comptent pas ici.
 const REDACTION_AGENCY_EDITS = ["url", "payload", "encode", "fill", "login", "ascii"];
@@ -280,19 +279,24 @@ function redactionConfigMoves(before, after) {
 
 // moves (Dossiers) : agences rangées autrement, { moved, out } (redactionFolderMoves) ; ajouté au compte des dossiers.
 // entries (Fiches) : nombre de fiches, s'il est connu (« 2 fiches, dans votre carnet de photographes »).
+// Une seule forme pour toutes les parties : « + 3 · − 1 · 2 modifiées » (dossiers : « 2 modifiés »).
 function redactionCountText(part, base, next, { moves = null, entries = null, team = false } = {}) {
-  if (part === "carnet") return Number.isInteger(entries) && entries > 0 ? tn("redaction.apply.carnetN", entries, { n: entries }) : t("redaction.apply.carnet");
-  if (part === "agencies" && (base === undefined || base === null)) return redactionAgenciesText(next, { team }); // première fois
+  if (part === "carnet") return Number.isInteger(entries) && entries > 0 ? t("redaction.apply.carnetN", { n: entries }) : t("redaction.apply.carnet");
+  if (part === "agencies" && (base === undefined || base === null)) { // première fois : ajoutées, et fournies modifiées
+    const list = redactionList(next), own = redactionOwnAgencies(list);
+    if (!own) return t(team ? "redaction.apply.agencyOrder" : "admin.config.count.agenciesBuiltin");
+    const added = list.filter((a) => a.builtin !== true || !AGENCIES.some((x) => x.id === a.id)).length, changed = own - added;
+    return [added && t("redaction.apply.added", { n: added }), changed && tn("redaction.apply.changedF", changed, { n: changed })].filter(Boolean).join(" · ");
+  }
   const d = redactionDiff(base === undefined ? null : base, next, part);
   if (part === "settings") {
-    const emptyOptions = !Object.keys(redactionObj(redactionObj(next).options)).length; // rien à régler
-    const names = d.changed.filter((k) => REDACTION_SETTING_NAMES.includes(k) && !(k === "options" && emptyOptions)).map((k) => t("redaction.apply.set." + k));
-    return names.join(", ") || t("redaction.apply.none");
+    // Toujours avec les valeurs : « Langue : français → English » (la première fois : « Langue : français »).
+    const lines = base === undefined || base === null ? redactionSettingValues(next) : redactionSettingLines(base, next, base);
+    return lines.map((l) => t("redaction.apply.settingLine", { label: l.label }) + " " + (base === undefined || base === null ? l.value : l.text)).join(" · ") || t("redaction.apply.none");
   }
   const [a, r, c] = [d.added.length, d.removed.length, d.changed.length];
-  const bits = part === "folders"
-    ? [a && tn("redaction.apply.newM", a, { n: a }), r && tn("redaction.apply.goneM", r, { n: r }), c && tn("redaction.apply.changedM", c, { n: c })]
-    : [a && t("redaction.apply.added", { n: a }), r && t("redaction.apply.removed", { n: r }), c && tn("redaction.apply.changedF", c, { n: c })];
+  const bits = [a && t("redaction.apply.added", { n: a }), r && t("redaction.apply.removed", { n: r }),
+    c && tn(part === "folders" ? "redaction.apply.changedM" : "redaction.apply.changedF", c, { n: c })];
   if (part === "folders" && moves) bits.push(...redactionMovesBits(moves));
   return bits.filter(Boolean).join(" · ") || t("redaction.apply.none");
 }
@@ -300,4 +304,61 @@ function redactionCountText(part, base, next, { moves = null, entries = null, te
 // « 2 agences changent de dossier · 1 agence sort de son dossier ».
 function redactionMovesBits({ moved = 0, out = 0 } = {}) {
   return [moved && tn("redaction.apply.moved", moved, { n: moved }), out && tn("redaction.apply.out", out, { n: out })].filter(Boolean);
+}
+
+// Réglages du fichier qui diffèrent d'ici, une ligne chacun, toujours avec les valeurs : « Langue : français → English ».
+// Ids comme ceux de l'import : language, opt:<id> (options des sites), tabGroups, undoSeconds. base : les réglages de la
+// dernière version appliquée (null : tout est nouveau) ; un réglage que la rédaction n'a pas changé depuis n'a pas de
+// ligne. Un réglage sans valeur lisible n'a pas de ligne non plus. Rend [{ id, label, from, to, text }].
+const REDACTION_LANG_NAMES = { fr: "français", en: "English" }; // chaque langue dans la sienne : on la reconnaît
+function redactionSettingValue(id, v) {
+  if (v === null || v === undefined || v === "") return "";
+  if (id === "language") return REDACTION_LANG_NAMES[v] || (v === "auto" ? t("backup.lang.auto") : "");
+  if (id === "undoSeconds") return Number.isFinite(v) ? t("backup.undo.value", { n: v }) : "";
+  if (id === "tabGroups") return redactionIsObj(v) ? t(v.enabled ? "backup.tg.on" : "backup.tg.off") + (v.enabled && v.collapsed ? t("backup.tg.collapsed") : "") : "";
+  const opt = OPTIONS.find((o) => "opt:" + o.id === id);
+  if (opt && opt.type === "check") return t(v === "on" ? "backup.check.on" : "backup.check.off");
+  return typeof v === "string" ? v : "";
+}
+function redactionSettingLines(local, next, base = null) {
+  const l = redactionObj(local), n = redactionObj(next), b = base === null || base === undefined ? null : redactionObj(base);
+  const tg = (v) => (redactionIsObj(v) ? { enabled: v.enabled === true, collapsed: v.collapsed === true } : undefined);
+  const get = {
+    language: (s) => s.language, tabGroups: (s) => tg(s.tabGroups), undoSeconds: (s) => s.undoSeconds,
+    ...Object.fromEntries(OPTIONS.map((o) => ["opt:" + o.id, (s) => redactionObj(s.options)[o.id]])),
+  };
+  const def = (id) => { const o = OPTIONS.find((x) => "opt:" + x.id === id); return o ? o.default : id === "tabGroups" ? { enabled: false, collapsed: false } : undefined; };
+  const out = [];
+  for (const id of ["language", ...OPTIONS.map((o) => "opt:" + o.id), "tabGroups", "undoSeconds"]) {
+    const to = get[id](n);
+    if (to === undefined) continue;
+    if (b && redactionStable(get[id](b)) === redactionStable(to)) continue; // pas changé par la rédaction depuis
+    const mine = get[id](l), from = mine === undefined ? def(id) : mine;
+    if (redactionStable(from) === redactionStable(to)) continue; // déjà la même valeur ici
+    const a = redactionSettingValue(id, from), z = redactionSettingValue(id, to);
+    if (!z) continue; // jamais de ligne sans valeur
+    const label = t(id.startsWith("opt:") ? "backup.set." + id.slice(4) : "backup.set." + id);
+    out.push({ id, label, from, to, text: (a || "—") + " → " + z });
+  }
+  return out;
+}
+// Réglages d'une configuration, avec leur valeur (ce qui partira la première fois) : [{ id, label, value }].
+function redactionSettingValues(settings) {
+  const n = redactionObj(settings), out = [];
+  const add = (id, v) => { const value = redactionSettingValue(id, v); if (value) out.push({ id, label: t(id.startsWith("opt:") ? "backup.set." + id.slice(4) : "backup.set." + id), value }); };
+  add("language", n.language);
+  for (const o of OPTIONS) if (redactionObj(n.options)[o.id] !== undefined) add("opt:" + o.id, n.options[o.id]);
+  if (n.tabGroups !== undefined) add("tabGroups", n.tabGroups);
+  if (n.undoSeconds !== undefined) add("undoSeconds", n.undoSeconds);
+  return out;
+}
+// Réglages du fichier réduits à ceux choisis (ids de redactionSettingLines) ; les autres gardent ceux de other.
+function redactionPickSettings(next, other, ids) {
+  const n = redactionObj(next), o = redactionObj(other);
+  const out = { ...o, options: { ...redactionObj(o.options) } };
+  for (const id of ids) {
+    if (id.startsWith("opt:")) { const k = id.slice(4); if (redactionObj(n.options)[k] !== undefined) out.options[k] = n.options[k]; }
+    else if (n[id] !== undefined) out[id] = n[id];
+  }
+  return out;
 }

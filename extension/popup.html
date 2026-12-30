@@ -82,6 +82,9 @@
       </div>
     </div>
 
+    <!-- Agence dont la version d'ici a été gardée contre celle de la rédaction (popup-redaction.js) -->
+    <p id="edKept" class="help ed-kept" hidden><span data-i18n="redaction.kept.line">Différent de la version de la rédaction</span> · <button type="button" id="edKeptGo" class="link inline" data-i18n="redaction.kept.compare">Comparer…</button></p>
+
     <!-- Étape 1 : détection -->
     <!-- Après détection (ajout) : l'étape 1 se résume en une ligne -->
     <p id="step1Summary" class="step-summary" hidden><span id="step1Text"></span> <button type="button" id="step1Edit" class="link inline" data-i18n="ed.step1.edit">Modifier</button></p>
@@ -345,6 +348,16 @@
         </div>
       </div>
       <p id="redactionMsg" class="status" role="status" data-redaction></p>
+      <!-- Éléments où la version d'ici a été gardée contre celle de la rédaction (popup-redaction.js) -->
+      <ul id="redactionKept" class="redaction-kept" data-redaction hidden></ul>
+      <div id="redactionCompare" class="replace-box adding" role="dialog" aria-labelledby="redactionCompareTitle" data-redaction hidden>
+        <p id="redactionCompareTitle" class="replace-title"></p>
+        <ul id="redactionCompareList" class="redaction-compare"></ul>
+        <div class="replace-actions">
+          <button type="button" id="redactionCompareTake" class="primary" data-i18n="redaction.kept.take">Prendre la version de la rédaction</button>
+          <button type="button" id="redactionCompareKeep" class="secondary" data-i18n="redaction.kept.keep">Garder la mienne</button>
+        </div>
+      </div>
       <p id="redactionCarnetOffer" class="help" data-redaction hidden><span data-i18n="redaction.apply.carnetOff">Les fiches de la rédaction attendent votre carnet.</span> <button type="button" id="redactionCarnetOn" class="link inline" data-i18n="redaction.apply.carnetOn">Activer le carnet</button></p>
       <!-- Côté admin : la page Rédaction (redaction.html), dans un onglet -->
       <p class="redaction-admin"><button type="button" id="redactionAdminOpen" class="link inline" data-redaction data-i18n="opt.redaction.admin">Je partage la configuration de ma rédaction…</button></p>

@@ -243,6 +243,7 @@ for (const el of [ed.detUrl, ed.detQ]) {
 
 function resetEditor() {
   draft = null;
+  $id("edKept").hidden = true;
   layoutEditor(false);
   step1Summary.hidden = true;
   ed.form.reset();
@@ -277,6 +278,9 @@ function startEdit(a) {
   ed.login.value = a.login || "";
   ed.reset.hidden = !a.modified;
   showUpdateBox(a);
+  // Version d'ici gardée contre celle de la rédaction : une ligne discrète, « Comparer… » ouvre le choix (Options).
+  $id("edKept").hidden = true;
+  redactionAgencyKept(a.id).then((kept) => { if (draft && draft.id === a.id) $id("edKept").hidden = !kept; }).catch(() => {});
   ed.share.hidden = !isShareable(a); // version enregistrée de l'agence
   ed.submit.textContent = t("ed.saveEdit");
   setMode(draft.mode);
@@ -457,6 +461,10 @@ function showUpdateBox(a) {
   if (v) $id("updText").textContent = t("upd.text", { version: v, name: a.name });
 }
 $id("updTake").addEventListener("click", () => ed.reset.click()); // = « Rétablir l'original »
+$id("edKeptGo").addEventListener("click", () => {
+  const id = draft && draft.id;
+  if (id) redactionRun(() => redactionCompareAgency(id));
+});
 $id("updKeep").addEventListener("click", async () => {
   const id = draft.id;
   await markOverrideSeen(id);

@@ -151,7 +151,7 @@ const PERSO = 'phrase du carnet personnel assez longue';
     await pop.waitForFunction(() => document.getElementById('redactionMsg').textContent !== '');
     const after = await pop.evaluate(() => ({ msg: document.getElementById('redactionMsg').textContent, state: document.getElementById('redactionCodeState').textContent,
       cls: document.getElementById('redactionCodeState').className }));
-    check('fichier refusé avec ce code : message d’erreur, le code redevient neutre (sans ✓ ni vert)', after.msg === "Ce code ne correspond pas à ce fichier. Rien n'a changé."
+    check('fichier refusé avec ce code : message d’erreur, le code redevient neutre (sans ✓ ni vert)', /^Ce (code ne correspond plus|fichier vient d'une autre rédaction)/.test(after.msg)
       && after.state === 'Code de « Service photo — Exemple »' && after.cls === 'status', JSON.stringify(after));
     await pop.waitForTimeout(16000);
     check('erreur qui reste : le refus du fichier toujours là après 16 s', (await pop.textContent('#redactionMsg')) === after.msg);

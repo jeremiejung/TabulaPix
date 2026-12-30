@@ -101,7 +101,7 @@ const DOUBLE = ({ text = null } = {}) => {
   const r3 = await rows(p);
   const out = agencies.filter((a) => a.folder === gone.id && a.id !== moved.id).length;
   check('v3 : la ligne Dossiers dit le retrait et les agences qui sortent de leur dossier',
-    r3.folders === `1 retiré · ${out} agence${out > 1 ? 's sortent de leur' : ' sort de son'} dossier`, JSON.stringify(r3));
+    r3.folders === `− 1 · ${out} agence${out > 1 ? 's sortent de leur' : ' sort de son'} dossier`, JSON.stringify(r3));
   await p.click('#redactionApplyOk');
   await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 3);
   const after3 = await store('agencyFolderOf');

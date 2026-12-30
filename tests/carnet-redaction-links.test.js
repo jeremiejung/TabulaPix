@@ -7,6 +7,8 @@ const PASS = 'phrase du carnet assez longue';
 const T = { timeout: 15000 };
 
 (async () => {
+  const SHOTS = process.env.FIX_SHOTS || '';
+  const shot = (pg, name) => (SHOTS ? pg.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true }).catch(() => {}) : null);
   const { ctx, sw, id } = await launch(EXT, { viewport: { width: 1280, height: 800 } });
   await ctx.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', carnetEnabled: true, carnetLockMinutes: 240, redactionEnabled: true })));
@@ -119,8 +121,15 @@ const T = { timeout: 15000 };
     people = Carnet.list(); render();
   });
   await p.waitForFunction(() => [...document.querySelectorAll('#people li[data-id]')].some((l) => /Vasseur/.test(l.textContent) && l.querySelector('.red-update')), null, T);
-  check('fiche liée différente, sans mise à jour : « La rédaction a d’autres informations · Comparer », pas de « Prendre » nu',
-    (await vass.locator('.red-update').textContent()) === "La rédaction a d'autres informations · Comparer" && await vass.locator('.red-revert').count() === 0, await vass.locator('.red-update').textContent());
+  check('fiche liée différente, sans mise à jour : « La rédaction a d’autres informations · Comparer… », pas de « Prendre » nu',
+    (await vass.locator('.red-update').textContent()) === "La rédaction a d'autres informations · Comparer… ×" && await vass.locator('.red-revert').count() === 0, await vass.locator('.red-update').textContent());
+  // Dite une fois : fermée (×), elle ne revient pas tant que la fiche de la rédaction ne change pas.
+  await vass.locator('.red-quiet').click();
+  await p.waitForFunction(() => ![...document.querySelectorAll('#people li[data-id]')].some((l) => /Vasseur/.test(l.textContent) && l.querySelector('.red-update')), null, T);
+  await ev(async () => { people = Carnet.list(); render(); });
+  check('« La rédaction a d’autres informations » : fermée, elle ne revient pas (la fiche diffère toujours)', (await vass.locator('.red-update').count()) === 0
+    && (await ev(() => Carnet.list().find((x) => x.lastName === 'Vasseur' && !x.redaction).origin.quiet)) >= 0);
+  await shot(p, '09-other-closable');
 
   // Partage d'une fiche liée : sans origin (code en clair, code chiffré) ; la sauvegarde complète le garde.
   const rid = (await ev(() => Carnet.list())).find((x) => x.lastName === 'Roussel').id;

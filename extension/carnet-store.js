@@ -99,12 +99,14 @@ const Carnet = (() => {
   // entrée n'apporte un texte démesuré. Une fiche déjà enregistrée ("keep") n'est jamais rognée.
   const FIELD_MAX = { name: 200, email: 200, phone: 50, notes: 10000 };
   // Origine d'une version personnelle (ou d'une fiche liée) : la rédaction, l'identifiant de sa fiche, la révision vue
-  // et d'où vient la version : kind "copy" (copie modifiée) ou "link" (fiche personnelle liée) ; sans kind : "copy".
+  // (et quiet) et d'où vient la version : kind "copy" (copie modifiée) ou "link" (fiche personnelle liée) ; sans kind : "copy".
   function cleanOrigin(o) {
     if (!o || typeof o !== "object") return null;
     const newsroom = str(o.newsroom).slice(0, 100), id = str(o.id);
     if (!id || id.length > 100) return null;
-    return { newsroom, id, rev: Number.isInteger(o.rev) && o.rev >= 0 ? o.rev : 0, kind: o.kind === "link" ? "link" : "copy" };
+    // quiet : révision de la rédaction pour laquelle la différence n'est plus signalée (fermée, ou « Garder ma version »).
+    const quiet = Number.isInteger(o.quiet) && o.quiet >= 0 ? { quiet: o.quiet } : {};
+    return { newsroom, id, rev: Number.isInteger(o.rev) && o.rev >= 0 ? o.rev : 0, kind: o.kind === "link" ? "link" : "copy", ...quiet };
   }
   // Date de publication de la révision d'une fiche de la rédaction (ms) : gardée seulement si c'est un nombre valable.
   const cleanRevAt = (v) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? { revAt: v } : {});
@@ -857,13 +859,23 @@ const Carnet = (() => {
       });
     },
 
-    // Garder la sienne : la révision vue suit celle de la rédaction, rien d'autre ne change.
+    // Garder la sienne : la révision vue suit celle de la rédaction, rien d'autre ne change. La différence n'est plus
+    // signalée pour cette révision (origin.quiet) : elle ne revient qu'avec une nouvelle révision de la rédaction.
     keepMine(personalId) {
       return mutate((base) => {
         const p = findPersonal(base, personalId);
         const r = p && p.origin && findRed(base, p.origin.id);
         if (!r) throw new Error("not-found");
-        return { next: base.map((x) => (x === p ? { ...p, origin: { ...p.origin, rev: r.rev } } : x)), result: undefined };
+        return { next: base.map((x) => (x === p ? { ...p, origin: { ...p.origin, rev: r.rev, quiet: r.rev } } : x)), result: undefined };
+      });
+    },
+    // « La rédaction a d'autres informations » fermé (×) : plus dit pour cette révision de la fiche de la rédaction.
+    quietOther(personalId) {
+      return mutate((base) => {
+        const p = findPersonal(base, personalId);
+        const r = p && p.origin && findRed(base, p.origin.id);
+        if (!r) throw new Error("not-found");
+        return { next: base.map((x) => (x === p ? { ...p, origin: { ...p.origin, quiet: r.rev } } : x)), result: undefined };
       });
     },
 

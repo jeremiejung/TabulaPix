@@ -10,10 +10,12 @@
    Accepté : la clé de lecture du code va dans chrome.storage.session (redactionReadKey = { newsroomId, keyId,
    keyRaw }, jamais sur le disque ; le carnet la range dans ses métadonnées chiffrées à la première application de la
    partie Carnet), la confiance est retenue (redactionTrust) et le dialogue d'application s'ouvre (redactionOpenApply).
-   Carnet désactivé : « Activer le carnet pour recevoir les fiches de la rédaction » est proposé aussitôt.
+   Carnet désactivé : « Activer le carnet » est proposé une fois la version appliquée (jamais pendant le dialogue).
    lastVersion reste à la dernière version appliquée (0 tant que rien ne l'a été).
    redactionTrust : { newsroomId, name, keys, revoked, lastVersion, appliedAt, lastCheck, lastSeenVersion,
-   publishedAt (de lastSeenVersion), mode: "linked" | "manual", carnetLost? }.
+   publishedAt (de lastSeenVersion), mode: "linked" | "manual", carnetLost?, fileModified? (date de modification du
+   fichier à la dernière lecture : relu à chaque ouverture, vérifié seulement s'il a changé), problemAt? (fichier
+   inaccessible dit à l'ouverture : une fois par 24 h au plus), carnetApplied? (une partie Carnet a été appliquée) }.
    carnetLost : le carnet qui contenait celui de la rédaction a été remplacé (import de configuration, popup-backup.js).
    La version déjà appliquée est alors acceptée de nouveau, avec sa seule partie Carnet ; une version plus ancienne
    reste refusée. Effacé quand la partie Carnet est appliquée, ou quand la version vue n'a plus de carnet.
@@ -25,7 +27,11 @@
    la fusion (redactionBase) ; ce qui a été appliqué reste. Décocher garde la confiance. */
 const REDACTION_ON_KEY = "redactionEnabled", REDACTION_TRUST_KEY = "redactionTrust";
 const REDACTION_BASE_KEY = "redactionBase", REDACTION_PENDING_CARNET_KEY = "redactionPendingCarnet";
-const REDACTION_DAY_MS = 86_400_000; // lecture automatique : une fois par 24 h au plus
+// redactionKept : { agencies?: [id], folders?: [id], selections?: [id] } — éléments où la version d'ici a été gardée
+// contre celle de la rédaction (conflit laissé décoché). Rien de secret. Un élément y reste tant qu'il diffère de la
+// version de la rédaction (redactionBase) et que la personne n'a pas choisi (Comparer… : prendre, ou garder la sienne).
+const REDACTION_KEPT_KEY = "redactionKept";
+const REDACTION_DAY_MS = 86_400_000; // un fichier inaccessible se dit à l'ouverture une fois par 24 h au plus
 const REDACTION_READ_KEY = "redactionReadKey"; // chrome.storage.session : clé de lecture du code d'invitation
 // chrome.storage.session : les étapes en cours d'un poste pas encore relié ({ code, held }), pour que fermer la fenêtre
 // (popup refermée par un clic ailleurs, ou par le sélecteur de fichier) ne perde ni le code collé ni le fichier choisi.
@@ -115,7 +121,18 @@ async function renderRedaction() {
     meta.className = "redaction-meta";
     meta.textContent = bits.join(" · ");
     state.replaceChildren(head, meta);
+    // Version vue pas encore appliquée : « Appliquer… » ouvre le dialogue habituel, ici même.
+    if (pending && picker) {
+      const go = document.createElement("button");
+      go.type = "button";
+      go.id = "redactionApplyPending";
+      go.className = "link inline";
+      go.textContent = t("opt.redaction.applyPending");
+      go.addEventListener("click", () => redactionRun(() => redactionOpenSeen({ from: "options" })));
+      meta.append(" · ", go);
+    }
   }
+  if (trust) renderRedactionKept().catch(() => {}); else { document.getElementById("redactionKept").hidden = true; redactionCloseCompare(); }
   // Étapes en cours gardées en session : reprises une fois, après tout le reste (rien n'est réécrit sans brouillon).
   if (!trust && !ownAdmin) redactionRestoreSteps().catch(() => {}); // sans attendre : les Options s'ouvrent tout de suite
 }
@@ -138,6 +155,21 @@ function redactionSyncFix(linkedByPicker) {
 const redactionNoteProblem = (ev) => {
   redactionProblem = ev && (ev.status === "missing" || ev.status === "refused") ? (ev.status === "missing" ? (ev.reason === "offline" ? "offline" : "missing") : ev.reason) : null;
 };
+
+// redactionKept après une application : parties appliquées (config), conflits repris (take), conflits restants.
+function redactionKeptAfter(prev, config, take, conflicts) {
+  const out = {};
+  const old = redactionObj(prev);
+  for (const part of ["agencies", "folders", "selections"]) {
+    const ids = new Set(Array.isArray(old[part]) ? old[part] : []);
+    if (config.includes(part)) {
+      for (const id of take[part] || []) ids.delete(id);
+      for (const c of conflicts) if (c.part === part && c.kind === "changed") ids.add(c.id);
+    }
+    if (ids.size) out[part] = [...ids];
+  }
+  return out;
+}
 
 // Une erreur reste jusqu'à la prochaine action (holdError, shared.js) ; le reste se replie.
 function redactionSay(text, kind) { if (kind === "err") holdError(redactionMsg, text); else flash(text, redactionMsg, kind); }
@@ -206,7 +238,12 @@ async function redactionLinkWith(invite, held) {
   if (!res.ok) {
     redactionCodeNeutral();
     if (res.reason === "unknown-key" || res.reason === "newsroom") {
-      redactionSay(redactionRefused("mismatch"), "err");
+      // Lequel ne va pas, et quoi faire : un fichier d'une autre rédaction que le code (les deux noms), ou un code qui ne
+      // va plus avec le fichier de sa rédaction (code d'avant un changement d'admins : en demander un à jour).
+      const codeName = invite.newsroom.name || invite.newsroom.id, fileName = read.ok ? String(read.payload.newsroom.name || read.payload.newsroom.id) : "";
+      const other = res.reason === "newsroom" || (read.ok && read.payload.newsroom.id !== invite.newsroom.id);
+      redactionSay(other ? t(fileName === codeName ? "opt.redaction.refused.otherNewsroomSame" : "opt.redaction.refused.otherNewsroom", { file: fileName, code: codeName })
+        : t("opt.redaction.refused.oldCode", { name: codeName }), "err");
       document.getElementById("redactionStepsCancel").hidden = false; // le fichier attend un autre code, ou Annuler
       return false;
     }
@@ -228,8 +265,7 @@ async function redactionLinkWith(invite, held) {
   redactionSigners.set(p, res.fingerprint);
   redactionLastPayload = p;
   await renderRedaction();
-  // Carnet désactivé : la clé n'est qu'en mémoire du navigateur ; activer le carnet est proposé aussitôt.
-  if (p.carnet && (await chrome.storage.local.get(CARNET_ON_KEY))[CARNET_ON_KEY] !== true) document.getElementById("redactionCarnetOffer").hidden = false;
+  // Carnet désactivé : activer le carnet est proposé après Appliquer, jamais pendant le dialogue (une chose à la fois).
   (document.getElementById("redactionCheck").hidden ? document.getElementById("redactionUnlink") : document.getElementById("redactionCheck")).focus();
   await redactionOpenApply(p, { first: true });
   return true;
@@ -256,6 +292,8 @@ async function redactionReceive(text, mode) {
   redactionHeld = { text, mode };
   redactionSaveSteps();
   if (redactionInvite) { await redactionLinkWith(redactionInvite, redactionHeld); return true; }
+  // Un message à la fois : l'état du code (vide ou abîmé) cède la place à celui du fichier, qui dit la suite.
+  if (!redactionCode.value.trim()) redactionStepSay("redactionCodeState", "");
   redactionStepSay("redactionFileState", t("opt.redaction.file.held"), "ok");
   document.getElementById("redactionStepsCancel").hidden = false;
   redactionCode.focus();
@@ -268,23 +306,29 @@ async function redactionReceive(text, mode) {
 // l'ouverture suivante.
 async function redactionEvaluate(read, trust) {
   if (!read.ok) return { status: read.reason === "missing" || read.reason === "offline" ? "missing" : "refused", reason: read.reason };
+  // Fichier atteint : un problème d'accès pourra de nouveau se dire tout de suite ; sa date de modification est notée
+  // (sauf pour un fichier illisible, peut-être en cours d'écriture : relu à l'ouverture suivante).
+  const seen = (cur) => {
+    const { problemAt: _p, ...rest } = cur;
+    return { ...rest, lastCheck: Date.now(), ...(Number.isFinite(read.modified) ? { fileModified: read.modified } : {}) };
+  };
   const res = await redactionCheckText(read.text, trust);
   if (!res.ok) {
-    if (res.reason !== "format") await redactionTrustUpdate((cur) => ({ ...cur, lastCheck: Date.now() }));
+    if (res.reason !== "format") await redactionTrustUpdate(seen);
     return { status: res.reason === "same" ? "same" : "refused", reason: res.reason };
   }
   const p = res.payload;
   if (redactionCarnetAgain(trust, p) && !p.carnet) { // plus de carnet dans cette version : rien à reprendre
-    await redactionTrustUpdate((cur) => { const { carnetLost: _c, ...rest } = cur; return { ...rest, lastCheck: Date.now() }; });
+    await redactionTrustUpdate((cur) => { const { carnetLost: _c, ...rest } = seen(cur); return rest; });
     return { status: "same", reason: "same" };
   }
   // Plus ancien qu'une version déjà vue (fichier remis en place) : ni bandeau ni dialogue, la version vue reste.
   if (p.version < (Number(trust.lastSeenVersion) || 0)) {
-    await redactionTrustUpdate((cur) => ({ ...cur, lastCheck: Date.now() }));
+    await redactionTrustUpdate(seen);
     return { status: "refused", reason: "older-seen" };
   }
   const next = await redactionTrustUpdate((cur) => (cur.newsroomId !== p.newsroom.id ? null : {
-    ...cur, name: p.newsroom.name || cur.name, keys: res.keys, revoked: [...new Set([...(cur.revoked || []), ...res.revoked])], lastCheck: Date.now(),
+    ...seen(cur), name: p.newsroom.name || cur.name, keys: res.keys, revoked: [...new Set([...(cur.revoked || []), ...res.revoked])], lastCheck: Date.now(),
     ...(p.version >= (Number(cur.lastSeenVersion) || 0) ? { lastSeenVersion: p.version, publishedAt: p.publishedAt } : {}) }));
   if (!next) return { status: "refused", reason: "newsroom" }; // délié ou relié ailleurs pendant la lecture
   redactionSigners.set(p, res.fingerprint);
@@ -315,27 +359,49 @@ async function redactionHandle(read, mode) {
   await redactionReceive(read.text, mode);
 }
 
-// Vérification du fichier relié. Automatique (manual faux) : seulement si la case est cochée, le poste relié par le
-// sélecteur, la dernière vérification vieille de 24 h et l'autorisation de lecture déjà donnée (sinon "prompt" : un
-// clic demandera). manual : lit toujours, en demandant l'autorisation au besoin.
+// Vérification du fichier relié. Automatique (manual faux) : à chaque ouverture de la fenêtre, si la case est cochée,
+// le poste relié par le sélecteur et l'autorisation de lecture déjà donnée (sinon "prompt" : un clic demandera). Le
+// fichier est lu sur le disque ou le lecteur (aucun réseau) ; il n'est vérifié que si sa date de modification a changé
+// depuis la dernière lecture (fileModified), ou une fois par 24 h au plus. Un fichier qu'on n'atteint pas (dossier
+// inaccessible, introuvable, lecture bloquée, descripteur perdu) ne se dit qu'une fois par 24 h à l'ouverture
+// (problemAt) : hors du bureau, la ligne n'est pas répétée à chaque fois. manual : lit toujours, en demandant
+// l'autorisation au besoin, et dit toujours le problème.
 // Rend "none" | "same" | "new" | "refused" | "missing" | "prompt" ; le détail est dans redactionLastCheck.
 let redactionLastCheck = { status: "none" };
+const redactionUnreachable = (ev) => ev.status === "missing" || (ev.status === "refused" && (ev.reason === "denied" || ev.reason === "none"));
 async function redactionCheck({ manual = false } = {}) {
   redactionLastCheck = { status: "none" };
   const d = await chrome.storage.local.get([REDACTION_ON_KEY, REDACTION_TRUST_KEY]);
   const trust = d[REDACTION_TRUST_KEY] || null;
   if (d[REDACTION_ON_KEY] !== true || !trust || trust.mode !== "linked") return "none";
-  if (!manual) {
-    if (Date.now() - (Number(trust.lastCheck) || 0) < REDACTION_DAY_MS) return "none";
-    const state = await RedactionFile.state();
-    if (state === "prompt") { redactionLastCheck = { status: "prompt" }; return "prompt"; }
-    // Lecture bloquée par Chrome (« Bloquer »), ou fichier que le navigateur ne retrouve plus : dit à l'ouverture, avec
-    // de quoi y remédier, au lieu de ne plus rien annoncer en silence.
-    if (state === "denied" || state === "none") { redactionLastCheck = { status: "refused", reason: state }; return "refused"; }
-    if (state !== "granted") return "none";
+  if (manual) {
+    redactionLastCheck = await redactionEvaluate(await RedactionFile.read({ ask: true }), trust);
+    return redactionLastCheck.status;
   }
-  redactionLastCheck = await redactionEvaluate(await RedactionFile.read({ ask: manual }), trust);
-  return redactionLastCheck.status;
+  const state = await RedactionFile.state();
+  if (state === "prompt") { redactionLastCheck = { status: "prompt" }; return "prompt"; }
+  let ev;
+  // Lecture bloquée par Chrome (« Bloquer »), ou fichier que le navigateur ne retrouve plus : dit à l'ouverture, avec
+  // de quoi y remédier, au lieu de ne plus rien annoncer en silence (une fois par 24 h).
+  if (state === "denied" || state === "none") ev = { status: "refused", reason: state };
+  else if (state !== "granted") return "none";
+  else {
+    const read = await RedactionFile.read({ ask: false });
+    const stale = Date.now() - (Number(trust.lastCheck) || 0) >= REDACTION_DAY_MS;
+    if (read.ok && !stale && Number.isFinite(read.modified) && read.modified === trust.fileModified) {
+      // Fichier inchangé depuis la dernière lecture : rien à vérifier, la vérification est notée.
+      await redactionTrustUpdate((cur) => { const { problemAt: _p, ...rest } = cur; return { ...rest, lastCheck: Date.now() }; });
+      return "none";
+    }
+    ev = await redactionEvaluate(read, trust);
+  }
+  if (redactionUnreachable(ev)) {
+    const shownAt = Number(trust.problemAt) || 0;
+    if (Date.now() - shownAt < REDACTION_DAY_MS) return "none"; // déjà dit aujourd'hui
+    await redactionTrustUpdate((cur) => ({ ...cur, problemAt: Date.now() }));
+  }
+  redactionLastCheck = ev;
+  return ev.status;
 }
 
 // Un clic à la fois : boutons désactivés pendant la lecture.
@@ -379,11 +445,9 @@ async function redactionPickFile() {
   }
 }
 document.getElementById("redactionLink").addEventListener("click", () => redactionRun(redactionPickFile));
-document.getElementById("redactionPick").addEventListener("click", () => redactionRun(async () => {
-  // Le code d'abord : sans lui, le fichier choisi attend (les deux ordres mènent au même endroit).
-  if (!redactionInvite && !redactionCode.value.trim()) redactionStepSay("redactionCodeState", t("opt.redaction.file.needCode"));
-  await redactionPickFile();
-}));
+// Les deux ordres mènent au même endroit : sans code, le fichier choisi attend (« ✓ Fichier reçu. Collez maintenant le
+// code »). Un message à la fois : rien n'est dit avant le sélecteur.
+document.getElementById("redactionPick").addEventListener("click", () => redactionRun(redactionPickFile));
 
 // Étape 1 : le code collé est reconnu tout de suite (« ✓ nom ») ; un code abîmé se dit. Avec un fichier qui attend, le
 // poste est relié dans la foulée.
@@ -438,13 +502,14 @@ document.getElementById("redactionRepick").addEventListener("click", () => redac
 }));
 
 document.getElementById("redactionUnlink").addEventListener("click", () => redactionRun(async () => {
+  const was = (await chrome.storage.local.get(REDACTION_TRUST_KEY))[REDACTION_TRUST_KEY];
   await RedactionFile.forget("read");
   await chrome.storage.session.remove(REDACTION_READ_KEY).catch(() => {}); // la clé de lecture collée part aussi
   // Agences, dossiers, réglages et carnet ne changent pas ; la partie Carnet pas encore reprise par le carnet et les
   // bases de la fusion partent avec la confiance (une liaison suivante repart de zéro).
-  await chrome.storage.local.remove([REDACTION_TRUST_KEY, REDACTION_PENDING_CARNET_KEY, REDACTION_BASE_KEY]);
+  await chrome.storage.local.remove([REDACTION_TRUST_KEY, REDACTION_PENDING_CARNET_KEY, REDACTION_BASE_KEY, REDACTION_KEPT_KEY]);
   await renderRedaction();
-  redactionSay(t("opt.redaction.unlinked"), "ok");
+  redactionSay(t(was && was.carnetApplied ? "opt.redaction.unlinkedCarnet" : "opt.redaction.unlinked"), "ok");
   redactionCode.focus();
 }));
 
@@ -487,31 +552,40 @@ const redactionNextOf = (payload, part) => redactionObj(payload.config)[part];
 // parts : parties cochées ; take : { partie: Set(ids) } des conflits dont la version de la rédaction est reprise.
 // Refus ({ refused: raison }) si, depuis la lecture du fichier, une autre fenêtre a appliqué cette version ou une plus
 // récente (older), ou révoqué la clé qui l'a signée (unknown-key) : rien n'est calculé.
-async function redactionCompute(payload, { parts, take = {} }) {
+async function redactionCompute(payload, { parts, take = {}, settings = [] }) {
   const current = await chrome.storage.local.get(null);
   const trust = current[REDACTION_TRUST_KEY];
   if (!trust || trust.newsroomId !== payload.newsroom.id) throw new Error("redactionTrust absent ou d'une autre rédaction");
   const applied = Number(trust.lastVersion) || 0;
-  if (payload.version < applied || (payload.version === applied && !redactionCarnetAgain(trust, payload))) return { refused: "older" };
+  if (payload.version < applied || (payload.version === applied && !redactionCarnetAgain(trust, payload))) return { refused: "older", applied };
   const signer = redactionSigners.get(payload);
   if (signer && await redactionFindByFingerprint(Array.isArray(trust.revoked) ? trust.revoked : [], signer)) return { refused: "unknown-key" };
   // Première application (lastVersion 0) : aucune base, tout est nouveau (une base laissée par une liaison précédente ne compte pas).
   const base = trust.lastVersion ? { ...redactionObj(current[REDACTION_BASE_KEY]) } : {};
   const local = await buildConfigExport(EXPORT_PARTS); // l'état du poste, au format du fichier de configuration
-  const config = parts.filter((p) => REDACTION_PARTS.includes(p));
-  const plan = await redactionPlan({ current, local, base, next: payload.config, parts: config, take, options: redactionObj(current[OPTIONS_KEY]) });
+  // Réglages : seulement ceux cochés un par un (les autres gardent la valeur d'ici, et leur base celle d'avant : ils
+  // seront proposés de nouveau).
+  const config = parts.filter((p) => REDACTION_PARTS.includes(p) && (p !== "settings" || settings.length));
+  const next = config.includes("settings") ? { ...redactionObj(payload.config), settings: redactionPickSettings(redactionNextOf(payload, "settings"), local.settings, settings) } : payload.config;
+  const plan = await redactionPlan({ current, local, base, next, parts: config, take, options: redactionObj(current[OPTIONS_KEY]) });
   const { write, conflicts, effect, fileFolders } = plan;
   const wantGroups = config.includes("settings") && Boolean(write[TAB_GROUPS_KEY] && write[TAB_GROUPS_KEY].enabled)
     && !(await chrome.permissions.contains(TAB_GROUPS_PERMISSION).catch(() => false));
   const nextBase = { ...base };
-  for (const p of config) nextBase[p] = redactionNextOf(payload, p);
+  for (const p of config) nextBase[p] = p === "settings" ? redactionPickSettings(redactionNextOf(payload, p), base.settings, settings) : redactionNextOf(payload, p);
   if (config.includes("agencies")) nextBase.agencyFolders = fileFolders;
   write[REDACTION_BASE_KEY] = nextBase;
   write[REDACTION_TRUST_KEY] = { ...trust, lastVersion: payload.version, appliedAt: Date.now() };
-  if (parts.includes("carnet") && payload.carnet) delete write[REDACTION_TRUST_KEY].carnetLost; // reprise : plus perdu
+  if (parts.includes("carnet") && payload.carnet) {
+    delete write[REDACTION_TRUST_KEY].carnetLost; // reprise : plus perdu
+    write[REDACTION_TRUST_KEY].carnetApplied = true; // Délier dira que les fiches restent dans le carnet
+  }
   if (parts.includes("carnet") && payload.carnet) {
     write[REDACTION_PENDING_CARNET_KEY] = { newsroomId: payload.newsroom.id, version: payload.version, envelope: payload.carnet };
   }
+  // Conflits où la version d'ici est gardée (« changé aussi par la rédaction ») : notés, pour que l'élément le dise
+  // ensuite (« Différent de la version de la rédaction · Comparer… ») ; ceux repris ne le sont plus.
+  write[REDACTION_KEPT_KEY] = redactionKeptAfter(current[REDACTION_KEPT_KEY], config, take, conflicts);
   return { write, conflicts, wantGroups, effect };
 }
 
@@ -577,10 +651,14 @@ async function redactionOpenApply(payload, { first } = {}) {
   const sameAgencies = !trust.lastVersion && await redactionSameAgencyList(payload);
   let countOf = (part) => (part === "agencies" && sameAgencies ? t("redaction.apply.none")
     : redactionCountText(part, base[part], redactionNextOf(payload, part), { team: true, entries }));
-  const parts = all.filter((part) => part === "folders" || countOf(part) !== t("redaction.apply.none"));
+  const parts = all.filter((part) => part !== "settings" && (part === "folders" || countOf(part) !== t("redaction.apply.none")));
+  // Réglages : une ligne par réglage qui change ici, avec ses valeurs (« Langue : français → English »), décochée.
+  const setLines = all.includes("settings")
+    ? redactionSettingLines((await buildConfigExport(["settings"])).settings, redactionNextOf(payload, "settings"), base.settings === undefined ? null : base.settings) : [];
   // Calculé comme Appliquer le fera : les parties sans changement aussi (appliquées en silence), sauf les Réglages.
-  const { conflicts, refused, effect } = await redactionCompute(payload, { parts: all.filter((part) => part !== "settings" || parts.includes(part)) });
-  if (refused) { redactionCloseApply(); redactionSay(redactionRefused(refused), "err"); return; }
+  const computed = await redactionCompute(payload, { parts: all.filter((part) => part !== "settings") });
+  const { conflicts, refused, effect } = computed;
+  if (refused) { redactionCloseApply(); redactionSayComputeRefused({ refused, applied: computed.applied }); return; }
   const folderText = redactionFolderEffectText(effect.folders);
   const counted = countOf;
   countOf = (part) => (part === "folders" ? folderText || t("redaction.apply.none") : counted(part));
@@ -592,14 +670,21 @@ async function redactionOpenApply(payload, { first } = {}) {
   // Parties sans changement : sans case, mais appliquées en silence (leur base suit, rien ne change ici), sauf les
   // Réglages, personnels par nature (jamais appliqués sans une case cochée).
   redactionApplying = { payload, quiet: same.filter((part) => part !== "settings") };
+  document.getElementById("redactionCarnetOffer").hidden = true; // pas d'autre invitation pendant le dialogue
   document.getElementById("redactionApplyTitle").textContent = t("redaction.apply.title");
   document.getElementById("redactionApplyParts").replaceChildren(...parts.map((part) => {
     const box = document.createElement("input");
     box.type = "checkbox";
     box.value = part;
-    box.checked = part !== "settings"; // réglages personnels par nature : décochés par défaut
+    box.checked = true;
     box.addEventListener("change", redactionSyncConflicts);
     return redactionRow(box, t("redaction.apply.part." + part), countOf(part));
+  }), ...setLines.map((line) => {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.dataset.setting = line.id;
+    box.checked = false; // réglages personnels par nature (la langue d'abord) : décochés par défaut
+    return redactionRow(box, t("redaction.apply.settingLine", { label: line.label }), line.text);
   }));
   document.getElementById("redactionApplyConflictList").replaceChildren(...conflicts.map((c) => {
     const box = document.createElement("input");
@@ -615,6 +700,26 @@ async function redactionOpenApply(payload, { first } = {}) {
   document.getElementById("redactionApplyOk").focus();
 }
 
+// La partie Carnet en attente a-t-elle été prise par un carnet ouvert (redactionPendingCarnet retiré) dans les ms ?
+function redactionPendingTaken(ms) {
+  return new Promise((resolve) => {
+    let done = false;
+    const end = (v) => { if (done) return; done = true; chrome.storage.local.onChanged.removeListener(on); clearTimeout(timer); resolve(v); };
+    const on = (c) => { if (c[REDACTION_PENDING_CARNET_KEY] && c[REDACTION_PENDING_CARNET_KEY].newValue === undefined) end(true); };
+    chrome.storage.local.onChanged.addListener(on);
+    const timer = setTimeout(() => end(false), ms);
+    chrome.storage.local.get(REDACTION_PENDING_CARNET_KEY).then((d) => { if (!d[REDACTION_PENDING_CARNET_KEY]) end(true); }).catch(() => {});
+  });
+}
+
+// Calcul refusé au moment d'ouvrir ou d'appliquer : cette version (ou une plus récente) a été appliquée entre-temps,
+// dans une autre fenêtre (popup et colonne ouvertes ensemble) : « À jour », jamais « fichier plus ancien ». Une clé
+// révoquée entre-temps reste un refus.
+function redactionSayComputeRefused({ refused, applied }) {
+  if (refused === "older") redactionSay(t("opt.redaction.upToDate", { n: applied }), "ok");
+  else redactionSay(redactionRefused(refused), "err");
+}
+
 function redactionCloseApply() {
   redactionApply.hidden = true;
   redactionApplying = null;
@@ -623,15 +728,16 @@ function redactionCloseApply() {
 document.getElementById("redactionApplyOk").addEventListener("click", () => redactionRun(async () => {
   if (!redactionApplying) return;
   const { payload, quiet } = redactionApplying;
-  const parts = [...document.querySelectorAll("#redactionApplyParts input:checked")].map((b) => b.value).concat(quiet);
+  const settings = [...document.querySelectorAll("#redactionApplyParts input[data-setting]:checked")].map((b) => b.dataset.setting);
+  const parts = [...document.querySelectorAll("#redactionApplyParts input:checked:not([data-setting])")].map((b) => b.value).concat(quiet, settings.length ? ["settings"] : []);
   const take = {};
   for (const b of document.querySelectorAll("#redactionApplyConflictList input:checked:not(:disabled)")) {
     (take[b.dataset.part] = take[b.dataset.part] || new Set()).add(b.dataset.id);
   }
-  const plan = await redactionCompute(payload, { parts, take });
+  const plan = await redactionCompute(payload, { parts, take, settings });
   if (plan.refused) { // appliquée (ou clé révoquée) depuis une autre fenêtre pendant que ce dialogue était ouvert
     redactionCloseApply();
-    redactionSay(redactionRefused(plan.refused), "err");
+    redactionSayComputeRefused(plan);
     await renderRedaction();
     return;
   }
@@ -642,7 +748,10 @@ document.getElementById("redactionApplyOk").addEventListener("click", () => reda
   // Partie Carnet : elle attend le déverrouillage du carnet, ou son activation (proposée sous le message).
   const carnetWaits = Boolean(plan.write[REDACTION_PENDING_CARNET_KEY]);
   const carnetOff = carnetWaits && (await chrome.storage.local.get(CARNET_ON_KEY))[CARNET_ON_KEY] !== true;
-  redactionSay(t(carnetWaits && !carnetOff ? "redaction.apply.doneCarnet" : "redaction.apply.done", { n: payload.version }), "ok");
+  // Carnet ouvert ailleurs (onglet du carnet déverrouillé) : il prend les fiches tout de suite ; le message le dit.
+  const carnetOpen = carnetWaits && !carnetOff && Boolean((await chrome.storage.session.get("carnetSessionKey").catch(() => ({}))).carnetSessionKey);
+  const carnetTook = carnetOpen && await redactionPendingTaken(1500);
+  redactionSay(t(carnetTook ? "redaction.apply.doneCarnetIn" : carnetWaits && !carnetOff ? "redaction.apply.doneCarnet" : "redaction.apply.done", { n: payload.version }), "ok");
   document.getElementById("redactionCarnetOffer").hidden = !carnetOff;
   // Effets de bord (comme après un import) : ce qui est appliqué l'est déjà ; une panne ici est seulement notée.
   try {
@@ -662,6 +771,154 @@ document.getElementById("redactionApplyLater").addEventListener("click", () => {
   (document.getElementById("redactionCheck").hidden ? redactionOn : document.getElementById("redactionCheck")).focus();
 });
 redactionApply.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); document.getElementById("redactionApplyLater").click(); } });
+
+/* ---------- Versions d'ici gardées contre celle de la rédaction ----------
+   Un conflit laissé décoché n'est pas reproposé à chaque version : l'élément le dit, discrètement, dans l'encart
+   (« « A — mon nom » · Différent de la version de la rédaction · Comparer… ») et dans l'éditeur de l'agence.
+   Comparer… montre les champs qui diffèrent (le vôtre → celui de la rédaction) : « Prendre la version de la rédaction »
+   l'applique par le chemin habituel (redactionPlan : l'état d'affichage personnel reste), « Garder la mienne » le note.
+   Les deux, ou un élément redevenu identique, retirent la ligne. */
+const REDACTION_KEPT_PARTS = ["agencies", "folders", "selections"];
+const REDACTION_FIELD_SKIP = new Set(["id", "builtin", ...REDACTION_PERSONAL]);
+// Éléments gardés encore différents : [{ part, id, mine, theirs }] ; ceux redevenus identiques (ou disparus) sont
+// retirés de redactionKept.
+async function redactionKeptItems() {
+  const d = await chrome.storage.local.get([REDACTION_KEPT_KEY, REDACTION_BASE_KEY, REDACTION_TRUST_KEY]);
+  const kept = redactionObj(d[REDACTION_KEPT_KEY]), base = redactionObj(d[REDACTION_BASE_KEY]);
+  if (!d[REDACTION_TRUST_KEY] || !REDACTION_KEPT_PARTS.some((p) => Array.isArray(kept[p]) && kept[p].length)) return [];
+  const local = await buildConfigExport(REDACTION_KEPT_PARTS);
+  const out = [], still = {};
+  for (const part of REDACTION_KEPT_PARTS) {
+    for (const id of Array.isArray(kept[part]) ? kept[part] : []) {
+      const mine = redactionList(local[part]).find((x) => x.id === id), theirs = redactionList(base[part]).find((x) => x.id === id);
+      if (!mine || !theirs || redactionKeptSame(mine, theirs, part, base)) continue;
+      out.push({ part, id, mine, theirs });
+      (still[part] = still[part] || []).push(id);
+    }
+  }
+  if (JSON.stringify(still) !== JSON.stringify(Object.fromEntries(REDACTION_KEPT_PARTS.filter((p) => Array.isArray(kept[p]) && kept[p].length).map((p) => [p, kept[p]])))) {
+    await chrome.storage.local.set({ [REDACTION_KEPT_KEY]: still });
+  }
+  return out;
+}
+// Le dossier d'une agence ne compte que si la rédaction partage ses dossiers.
+const redactionKeptSame = (mine, theirs, part, base) => redactionSame(mine, theirs, part, part === "agencies" && base.agencyFolders === false ? ["folder"] : []);
+// Champs qui diffèrent : [{ key, mine, theirs }] (valeurs lisibles).
+function redactionKeptFields(item, folders) {
+  const keys = new Set([...Object.keys(item.mine), ...Object.keys(item.theirs)].filter((k) => !REDACTION_FIELD_SKIP.has(k)));
+  const show = (k, v) => {
+    if (v === undefined || v === null || v === "") return "—";
+    if (k === "folder") { const f = folders.find((x) => x.id === v); return f ? f.name : "—"; }
+    if (k === "agencies" && Array.isArray(v)) return tn("redaction.kept.agencies", v.length, { n: v.length });
+    if (typeof v === "boolean") return t(v ? "backup.check.on" : "backup.check.off");
+    if (Array.isArray(v)) return v.join(", ");
+    if (typeof v === "object") return t("redaction.kept.object");
+    return String(v);
+  };
+  const out = [];
+  for (const k of keys) {
+    if (k === "folder" && item.part === "agencies" && !("folder" in item.theirs)) continue;
+    if (redactionStable(item.mine[k]) === redactionStable(item.theirs[k])) continue;
+    const label = I18N.fr["redaction.kept.field." + k] ? t("redaction.kept.field." + k) : k;
+    out.push({ key: k, text: t("redaction.kept.diff", { field: label, mine: show(k, item.mine[k]), theirs: show(k, item.theirs[k]) }) });
+  }
+  return out;
+}
+async function renderRedactionKept() {
+  const box = document.getElementById("redactionKept");
+  const items = await redactionKeptItems().catch(() => []);
+  box.hidden = !items.length;
+  box.replaceChildren(...items.map((item) => {
+    const li = document.createElement("li");
+    const name = document.createElement("strong");
+    name.textContent = t("redaction.kept.name", { name: redactionConflictName({ ...item, local: item.mine }) });
+    const go = document.createElement("button");
+    go.type = "button";
+    go.className = "link inline";
+    go.dataset.part = item.part;
+    go.dataset.id = item.id;
+    go.textContent = t("redaction.kept.compare");
+    go.addEventListener("click", () => redactionRun(() => redactionOpenCompare(item.part, item.id, go)));
+    li.append(name, " · " + t("redaction.kept.line") + " · ", go);
+    return li;
+  }));
+  if (!items.length) redactionCloseCompare();
+}
+let redactionComparing = null; // { part, id, opener }
+async function redactionOpenCompare(part, id, opener = null) {
+  const item = (await redactionKeptItems()).find((x) => x.part === part && x.id === id);
+  if (!item) { await renderRedactionKept(); return false; }
+  redactionComparing = { part, id, opener };
+  const folders = (await buildConfigExport(["folders"])).folders;
+  document.getElementById("redactionCompareTitle").textContent = t("redaction.kept.title", { name: redactionConflictName({ ...item, local: item.mine }), part: t("redaction.apply.part." + part) });
+  document.getElementById("redactionCompareList").replaceChildren(...redactionKeptFields(item, folders).map((f) => {
+    const li = document.createElement("li");
+    li.textContent = f.text;
+    return li;
+  }));
+  const box = document.getElementById("redactionCompare");
+  box.hidden = false;
+  box.scrollIntoView({ block: "nearest" });
+  document.getElementById("redactionCompareTake").focus();
+  return true;
+}
+function redactionCloseCompare() {
+  redactionComparing = null;
+  document.getElementById("redactionCompare").hidden = true;
+}
+async function redactionKeptForget(part, id) {
+  const kept = redactionObj((await chrome.storage.local.get(REDACTION_KEPT_KEY))[REDACTION_KEPT_KEY]);
+  const out = { ...kept, [part]: (Array.isArray(kept[part]) ? kept[part] : []).filter((x) => x !== id) };
+  if (!out[part].length) delete out[part];
+  await chrome.storage.local.set({ [REDACTION_KEPT_KEY]: out });
+}
+// Prendre : l'élément seul devient celui de la rédaction, par le chemin d'une application (rien d'autre ne change ici :
+// la base de ce calcul est l'état d'ici, et seul cet élément diffère dans la version appliquée).
+document.getElementById("redactionCompareTake").addEventListener("click", () => redactionRun(async () => {
+  if (!redactionComparing) return;
+  const { part, id } = redactionComparing;
+  const item = (await redactionKeptItems()).find((x) => x.part === part && x.id === id);
+  if (item) {
+    const current = await chrome.storage.local.get(null);
+    const local = await buildConfigExport(EXPORT_PARTS);
+    const theirs = part === "agencies" && !("folder" in item.theirs) ? { ...item.theirs, folder: item.mine.folder } : item.theirs;
+    const next = { contains: [part], [part]: redactionList(local[part]).map((x) => (x.id === id ? { ...theirs } : x)) };
+    const plan = await redactionPlan({ current, local, base: { [part]: local[part] }, next, parts: [part], options: redactionObj(current[OPTIONS_KEY]) });
+    await chrome.storage.local.set(plan.write);
+  }
+  await redactionKeptForget(part, id);
+  redactionCloseCompare();
+  await applyNewAgencyDefaults().catch(() => {});
+  await releaseUnusedOrigins().catch(() => {});
+  await renderAttention().catch(() => {});
+  await renderRedactionKept();
+  redactionSay(t("redaction.kept.taken"), "ok");
+}));
+document.getElementById("redactionCompareKeep").addEventListener("click", () => redactionRun(async () => {
+  if (!redactionComparing) return;
+  const { part, id } = redactionComparing;
+  await redactionKeptForget(part, id);
+  redactionCloseCompare();
+  await renderRedactionKept();
+  redactionSay(t("redaction.kept.kept"), "ok");
+}));
+document.getElementById("redactionCompare").addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { e.stopPropagation(); const back = redactionComparing && redactionComparing.opener; redactionCloseCompare(); if (back && back.isConnected) back.focus(); }
+});
+// Depuis l'éditeur d'une agence : les Options, la comparaison ouverte.
+async function redactionCompareAgency(id) {
+  await showSettings();
+  await renderRedactionKept();
+  const opener = document.querySelector(`#redactionKept button[data-part="agencies"][data-id="${CSS.escape(id)}"]`);
+  return redactionOpenCompare("agencies", id, opener);
+}
+// L'agence a-t-elle une version d'ici gardée contre celle de la rédaction ?
+async function redactionAgencyKept(id) {
+  const d = await chrome.storage.local.get([REDACTION_ON_KEY, REDACTION_KEPT_KEY]);
+  if (d[REDACTION_ON_KEY] !== true) return false;
+  const ids = redactionObj(d[REDACTION_KEPT_KEY]).agencies;
+  return Array.isArray(ids) && ids.includes(id) && (await redactionKeptItems()).some((x) => x.part === "agencies" && x.id === id);
+}
 
 // « Activer le carnet de photographes » : la case du carnet dans les Options, cochée par son propre chemin (autorisation
 // du serveur de cartes demandée dans ce clic) ; la partie Carnet sera reprise au premier déverrouillage.
@@ -731,27 +988,33 @@ async function redactionLinePromptClick() {
   } finally { redactionBusy = false; }
 }
 
-// Voir : le dialogue dans les Options, avec le fichier déjà lu (sinon relu, l'autorisation au besoin).
+// La version vue (pas encore appliquée), dans le dialogue des Options : avec le fichier déjà lu (sinon relu, l'autorisation
+// au besoin). Rend false si le fichier relu ne l'a plus (la raison est dite : ligne d'état, ou message des Options).
+async function redactionOpenSeen({ from = "banner" } = {}) {
+  const trust = (await chrome.storage.local.get(REDACTION_TRUST_KEY))[REDACTION_TRUST_KEY];
+  if (!trust) return false;
+  let payload = redactionLastPayload && redactionLastPayload.version === trust.lastSeenVersion && redactionLastPayload.newsroom.id === trust.newsroomId ? redactionLastPayload : null;
+  if (!payload) {
+    const ev = await redactionEvaluate(await RedactionFile.read({ ask: true }), trust);
+    if (ev.status !== "new") {
+      if (from === "options") { await renderRedaction(); await redactionReport(ev, trust); } else redactionShowLine(ev);
+      return false;
+    }
+    payload = ev.payload;
+  }
+  if (from === "banner") await showSettings();
+  await redactionOpenApply(payload, { first: !trust.lastVersion });
+  return true;
+}
+
+// Voir : le dialogue dans les Options.
 async function redactionBannerSeeClick() {
   if (redactionBusy) return;
   redactionBannerDismissed = true;
   redactionBannerShow("");
-  let opened = false;
-  try {
-    const trust = (await chrome.storage.local.get(REDACTION_TRUST_KEY))[REDACTION_TRUST_KEY];
-    if (!trust) return;
-    let payload = redactionLastPayload && redactionLastPayload.version === trust.lastSeenVersion && redactionLastPayload.newsroom.id === trust.newsroomId ? redactionLastPayload : null;
-    if (!payload) {
-      const ev = await redactionEvaluate(await RedactionFile.read({ ask: true }), trust);
-      if (ev.status !== "new") { redactionShowLine(ev); return; }
-      payload = ev.payload;
-    }
-    await showSettings();
-    opened = true;
-    await redactionOpenApply(payload, { first: !trust.lastVersion });
-  } catch (e) {
+  try { await redactionOpenSeen(); } catch (e) {
     console.error("Configuration de la rédaction :", e);
-    if (opened) redactionSay(t("opt.redaction.error"), "err"); else redactionShowLine({ status: "error" });
+    if (!settingsView.hidden) redactionSay(t("opt.redaction.error"), "err"); else redactionShowLine({ status: "error" });
   }
 }
 

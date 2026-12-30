@@ -86,8 +86,8 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await w1.click('#redactionApplyOk');
   const m1 = await msg(w1);
   let trust = await store('redactionTrust');
-  check('deux fenêtres, version plus ancienne : refusée, dialogue fermé, lastVersion reste 3, rien d’écrit',
-    m1 === "Ce fichier est plus ancien que la version déjà appliquée. Rien n'a été appliqué." && await w1.evaluate(() => document.getElementById('redactionApply').hidden)
+  check('deux fenêtres, version plus ancienne que celle appliquée ailleurs : « À jour », dialogue fermé, lastVersion reste 3, rien d’écrit',
+    m1.replace(/\u00a0/g, ' ') === "✓ À jour : version 3." && await w1.evaluate(() => document.getElementById('redactionApply').hidden)
     && trust.lastVersion === 3 && JSON.stringify(await store('customAgencies')) === JSON.stringify(before), JSON.stringify({ m1, last: trust.lastVersion }));
   await w1.close(); await w2.close();
 
@@ -101,7 +101,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   const base4 = JSON.stringify(await store('redactionBase'));
   await w3.click('#redactionApplyOk');
   const m3 = await msg(w3);
-  check('deux fenêtres, même version déjà appliquée ailleurs : refusée, base inchangée', /plus ancien/.test(m3) && (await store('redactionTrust')).lastVersion === 4 && JSON.stringify(await store('redactionBase')) === base4, m3);
+  check('deux fenêtres, même version déjà appliquée ailleurs : « À jour », jamais « plus ancien », base inchangée', m3.replace(/\u00a0/g, ' ') === "✓ À jour : version 4." && (await store('redactionTrust')).lastVersion === 4 && JSON.stringify(await store('redactionBase')) === base4, m3);
   await w3.close(); await w4.close();
 
   // Clé qui signe révoquée ailleurs pendant que le dialogue est ouvert : refusée.
@@ -110,7 +110,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await patchTrust({ revoked: [pub] });
   await w5.click('#redactionApplyOk');
   const m5 = await msg(w5);
-  check('clé qui signe révoquée entre-temps : refusée (clé inconnue), rien d’appliqué', m5 === 'Ce fichier ne correspond pas à votre code. Rien n\'a changé.' && (await store('redactionTrust')).lastVersion === 4, m5);
+  check('clé qui signe révoquée entre-temps : refusée (clé inconnue), rien d’appliqué', m5.replace(/\u00a0/g, ' ') === "Ce fichier n'est pas signé par un admin connu de votre rédaction. Rien n'a été appliqué : demandez à l'admin de votre rédaction."  && (await store('redactionTrust')).lastVersion === 4, m5);
   await patchTrust({ revoked: [] });
   await w5.close();
 

@@ -850,10 +850,20 @@ function row(p) {
     // mène à la comparaison (qui propose de prendre la version de la rédaction), jamais un « Prendre » sans raison.
     if (p.origin.kind === "link") {
       // Les notes ne comptent pas : elles sont personnelles (gardées en prenant la version de la rédaction).
-      if (!update && fieldDiffs(p, Carnet.redactionEntry(p.origin.id)).some((f) => f !== "notes")) {
+      // Dite une fois : fermée (×) ou après « Garder ma version », elle ne revient qu'avec une nouvelle révision de la
+      // fiche de la rédaction (origin.quiet).
+      const theirs = Carnet.redactionEntry(p.origin.id);
+      if (!update && p.origin.quiet !== theirs.rev && fieldDiffs(p, theirs).some((f) => f !== "notes")) {
         const other = document.createElement("p");
         other.className = "red-update";
-        other.append(t("carnet.redaction.other") + " · ", link(t("carnet.redaction.see"), t("carnet.redaction.other.aria", { name: n }), openCompare));
+        const close = document.createElement("button");
+        close.type = "button";
+        close.className = "red-quiet";
+        close.textContent = "×";
+        close.title = t("carnet.redaction.quiet");
+        close.setAttribute("aria-label", t("carnet.redaction.quiet.aria", { name: n }));
+        close.addEventListener("click", () => quietOther(p.id));
+        other.append(t("carnet.redaction.other") + " · ", link(t("carnet.redaction.see"), t("carnet.redaction.other.aria", { name: n }), openCompare), " ", close);
         wrap.append(other);
       }
     } else {
@@ -1994,6 +2004,20 @@ async function linkChoice(li, pr) {
   for (const x of [...$("rlList").children]) if (!still.has(x.dataset.key)) x.remove();
   const next = $("rlList").querySelector("button");
   if (next) next.focus(); else $("redLinksDialog").close();
+}
+
+// × sur « La rédaction a d'autres informations » : la ligne part, jusqu'à une nouvelle révision de la rédaction.
+async function quietOther(personalId) {
+  try { await writeOp(Carnet.quietOther(personalId)); } catch (err) {
+    if (lockedByOther(err)) return;
+    if (isLockedErr(err)) return onLocked();
+    say(errText(err, "save"), "err");
+    return;
+  }
+  if (!Carnet.isUnlocked()) return lockedAfterWrite(t("carnet.lock.checkAfter"));
+  people = Carnet.list();
+  render();
+  focusRow(personalId);
 }
 
 // « Voir » sur une version personnelle mise à jour : les champs qui diffèrent, côte à côte ; garder la sienne ou reprendre

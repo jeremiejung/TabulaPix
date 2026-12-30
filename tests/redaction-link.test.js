@@ -111,14 +111,14 @@ const DOUBLE = () => {
   await p.evaluate((t) => { __fileText = t; __calls.length = 0; }, f.text);
   await p.click('#redactionPick');
   await p.waitForFunction(() => document.getElementById('redactionMsg').textContent !== '');
-  check('code d’une autre rédaction : « Ce code ne correspond pas à ce fichier », rien n’est enregistré', (await p.textContent('#redactionMsg')) === "Ce code ne correspond pas à ce fichier. Rien n'a changé."
+  check('code d’une autre rédaction : le message dit lequel (fichier de « … », code de « … ») et quoi faire, rien n’est enregistré', /^Ce fichier et ce code viennent de deux rédactions différentes|^Ce fichier vient d'une autre rédaction que votre code/.test(await p.textContent('#redactionMsg'))
     && (await store('redactionTrust')) === undefined && (await session()) === undefined && (await p.evaluate(() => __applied.length)) === 0, await p.textContent('#redactionMsg'));
   const otherKey = await forge(p); // même rédaction (nr-exemple), autre clé
   await paste(p, otherKey.code);
   await p.evaluate(() => { document.getElementById('redactionMsg').textContent = ''; });
   await p.click('#redactionPick');
   await p.waitForFunction(() => document.getElementById('redactionMsg').textContent !== '');
-  check('code d’une autre clé de la même rédaction : même refus, rien n’est enregistré', (await p.textContent('#redactionMsg')) === "Ce code ne correspond pas à ce fichier. Rien n'a changé."
+  check('code d’une autre clé de la même rédaction : « ce code ne correspond plus », demander le code actuel, rien n’est enregistré', (await p.textContent('#redactionMsg')).startsWith("Ce code ne correspond plus au fichier de") && (await p.textContent('#redactionMsg')).includes("Demandez le code actuel")
     && (await store('redactionTrust')) === undefined && (await session()) === undefined, await p.textContent('#redactionMsg'));
 
   // Annuler : le fichier refusé et le code sont oubliés.
@@ -148,7 +148,7 @@ const DOUBLE = () => {
   const linked = await p.evaluate(() => ({ state: document.getElementById('redactionState').innerText, link: document.getElementById('redactionLink').checkVisibility(),
     check: document.getElementById('redactionCheck').textContent.trim(), unlink: document.getElementById('redactionUnlink').textContent.trim() }));
   check('relié : « ✓ Relié à « … » », puis la version sur sa ligne, « Vérifier maintenant », « Délier », plus de « Relier… »',
-    linked.state === `Relié à « Service photo — Exemple »\nversion 4 à appliquer · vérifiée à l'instant` && !linked.link && linked.check === 'Vérifier maintenant' && linked.unlink === 'Délier', JSON.stringify(linked));
+    linked.state.replace(/\u00a0/g, ' ') === `Relié à « Service photo — Exemple »\nversion 4 à appliquer · vérifiée à l'instant · Appliquer…` && !linked.link && linked.check === 'Vérifier maintenant' && linked.unlink === 'Délier', JSON.stringify(linked));
 
   // Vérifier maintenant : rien encore appliqué → le dialogue revient ; version appliquée → à jour ; fichier introuvable.
   await p.evaluate(() => { __calls.length = 0; });

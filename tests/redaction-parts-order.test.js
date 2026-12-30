@@ -1,6 +1,6 @@
 // Les parties d'une configuration, dans un seul ordre partout : Agences, Dossiers, Sélections, Fiches (carnet), Réglages
 // en dernier (export, import, dialogue de la rédaction). Et les lignes du dialogue ne répètent pas leur libellé :
-// « Fiches de la rédaction — 2 fiches, dans votre carnet de photographes », « Agences — 3 ajoutées ou modifiées ».
+// « Fiches de la rédaction — + 2 · dans votre carnet de photographes », « Agences — + 3 » : une seule forme de compte.
 const { launch, check } = require('./helpers');
 const [EXT] = process.argv.slice(2);
 
@@ -32,9 +32,9 @@ const [EXT] = process.argv.slice(2);
   });
   check('dialogue de la rédaction : Agences, Dossiers, Sélections, Fiches, puis Réglages', JSON.stringify(r.dialog) === JSON.stringify(order), JSON.stringify(r.dialog));
   check('parties d’un fichier : Réglages en dernier', JSON.stringify(r.exportParts) === JSON.stringify(['agencies', 'folders', 'selections', 'settings']), JSON.stringify(r.exportParts));
-  check('Fiches : « 2 fiches, dans votre carnet de photographes », « 1 fiche, … », sans compte : « dans votre carnet de photographes »',
-    r.carnetN === '2 fiches, dans votre carnet de photographes' && r.carnetOne === '1 fiche, dans votre carnet de photographes' && r.carnetUnknown === 'dans votre carnet de photographes', JSON.stringify(r));
-  check('Agences : « 3 ajoutées ou modifiées » (le libellé n’est pas répété), des deux côtés', r.agencies === '3 ajoutées ou modifiées' && r.agenciesTeam === '3 ajoutées ou modifiées', JSON.stringify(r));
+  check('Fiches : « + 2 · dans votre carnet de photographes » (la forme des autres parties), sans compte : « dans votre carnet de photographes »',
+    r.carnetN === '+ 2 · dans votre carnet de photographes' && r.carnetOne === '+ 1 · dans votre carnet de photographes' && r.carnetUnknown === 'dans votre carnet de photographes', JSON.stringify(r));
+  check('Agences : « + 3 » (la forme des autres parties ; le libellé n’est pas répété), des deux côtés', r.agencies === '+ 3' && r.agenciesTeam === '+ 3', JSON.stringify(r));
   check('Agences fournies seules : « ordre et cases de la rédaction » chez l’équipe, « aucune ajoutée ni modifiée » chez l’admin',
     r.builtinTeam === 'ordre et cases de la rédaction' && r.builtinAdmin === 'aucune ajoutée ni modifiée', JSON.stringify(r));
 

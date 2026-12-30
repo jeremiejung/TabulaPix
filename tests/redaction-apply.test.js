@@ -62,7 +62,8 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   const visible = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); return Boolean(e && e.checkVisibility()); }, sel);
   const reads = (p) => p.evaluate(() => __calls.filter((c) => c[0] === 'read').length);
   const checked = (p) => p.waitForFunction(() => typeof redactionChecked !== 'undefined' && redactionChecked !== null, null, { timeout: 5000 }).then(() => p.evaluate(() => redactionChecked));
-  const partDetail = (p, part) => p.evaluate((part) => { const b = document.querySelector(`#redactionApplyParts input[value="${part}"]`); return b ? { on: b.checked, text: b.closest('label').querySelector('.detail').textContent } : null; }, part);
+  // part : une partie (value), ou « set:<réglage> » pour une ligne de réglage (data-setting).
+  const partDetail = (p, part) => p.evaluate((part) => { const b = document.querySelector(part.startsWith('set:') ? `#redactionApplyParts input[data-setting="${part.slice(4)}"]` : `#redactionApplyParts input[value="${part}"]`); return b ? { on: b.checked, label: b.closest('label').querySelector('strong').textContent, text: b.closest('label').querySelector('.detail').textContent } : null; }, part);
 
   // Clé de la rédaction et fichiers signés (dans une page de l'extension, avec redaction-format.js).
   const forgePage = await ctx.newPage();
@@ -86,9 +87,9 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await p.fill('#redactionCode', CODE);
   await p.click('#redactionPick');
   await p.waitForSelector('#redactionApply:not([hidden])');
-  const first = { ag: await partDetail(p, 'agencies'), set: await partDetail(p, 'settings'), carnet: await partDetail(p, 'carnet') };
-  check('première liaison : dialogue, agences « 4 agences ajoutées ou modifiées » (pas les agences fournies) cochées, Réglages décochés, pas de ligne Carnet',
-    first.ag.on && first.ag.text === '4 ajoutées ou modifiées' && !first.set.on && first.carnet === null, JSON.stringify(first));
+  const first = { ag: await partDetail(p, 'agencies'), set: await partDetail(p, 'set:language'), carnet: await partDetail(p, 'carnet') };
+  check('première liaison : dialogue, agences « + 4 » (pas les agences fournies) cochées, pas de ligne de langue (la même ici), pas de ligne Carnet',
+    first.ag.on && first.ag.text === '+ 4' && first.set === null && first.carnet === null, JSON.stringify(first));
   check('dialogue : lignes de cases d’au moins 24 px', await p.evaluate(() => [...document.querySelectorAll('#redactionApplyParts .import-part')].every((r) => r.getBoundingClientRect().height >= 24)));
   check('dialogue : titre « Nouveautés de votre rédaction »', (await p.textContent('#redactionApplyTitle')) === 'Nouveautés de votre rédaction');
   await p.click('#redactionApplyOk');
@@ -101,18 +102,23 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   check('appliquer : dialogue refermé, message', (await p.textContent('#redactionMsg')).includes('Version 1 appliquée'), await p.textContent('#redactionMsg'));
   await p.close();
 
-  // --- Une lecture par jour ---
+  // --- Lecture à chaque ouverture ; vérification seulement si le fichier a changé (date de modification) ---
   await patchTrust({ lastCheck: 0 });
   p = await open({ text: f1 });
   let st = await checked(p);
   const r1 = await reads(p);
-  const lastCheck1 = (await store('redactionTrust')).lastCheck;
+  const lastCheck1 = (await store('redactionTrust')).lastCheck, mod1 = (await store('redactionTrust')).fileModified;
   await p.close();
   p = await open({ text: f1 });
-  await checked(p); // la vérification d'ouverture est finie (redactionChecked), sans lecture
+  const st2 = await checked(p); // lu, même date de modification : rien à vérifier
   const r2 = await reads(p);
   await p.close();
-  check('une lecture par jour : deux ouvertures → 1 lecture (sans demander), lastCheck écrit', r1 === 1 && r2 === 0 && st.status === 'same' && lastCheck1 > 0, JSON.stringify({ r1, r2, st, lastCheck1 }));
+  check('lecture à chaque ouverture : 1 lecture chacune (sans demander) ; fichier inchangé → rien vérifié, lastCheck écrit', r1 === 1 && r2 === 1 && st.status === 'same' && st2.status === 'none' && lastCheck1 > 0 && mod1 === 1, JSON.stringify({ r1, r2, st, st2, lastCheck1, mod1 }));
+  p = await open({ text: f1, read: { ok: true, text: f1, name: 'redaction.tabulapix', modified: 2 } });
+  const st3 = await checked(p);
+  await p.close();
+  check('lecture à chaque ouverture : date de modification changée → vérifié aussitôt (pas d’attente de 24 h)', st3.status === 'same' && (await store('redactionTrust')).fileModified === 2, JSON.stringify(st3));
+  await patchTrust({ fileModified: 1 });
   await patchTrust({ lastCheck: Date.now() - 25 * 3600 * 1000 });
   p = await open({ text: f1 }, {});
   await checked(p);
@@ -168,12 +174,12 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   p = await open({ text: f2 });
   await checked(p);
   await p.waitForSelector('#redactionBanner:not([hidden])');
-  check('bandeau : revient à l’ouverture suivante (sans nouvelle lecture)', (await reads(p)) === 0);
+  check('bandeau : revient à l’ouverture suivante (fichier lu, pas revérifié)', (await reads(p)) === 1 && (await checked(p)).status === 'none');
   await p.click('#redactionBannerSee');
   await p.waitForSelector('#redactionApply:not([hidden])');
-  const counts = { ag: await partDetail(p, 'agencies'), fo: await partDetail(p, 'folders'), set: await partDetail(p, 'settings'), sel: await partDetail(p, 'selections') };
-  check('Voir : « + 3 · − 1 · 2 modifiées » et « 1 nouveau »', counts.ag.text === '+ 3 · − 1 · 2 modifiées' && counts.fo.text === '1 nouveau' && counts.fo.on && counts.ag.on, JSON.stringify(counts));
-  check('Voir : Réglages décochés, avec ce qui change', !counts.set.on && counts.set.text === 'langue', JSON.stringify(counts.set));
+  const counts = { ag: await partDetail(p, 'agencies'), fo: await partDetail(p, 'folders'), set: await partDetail(p, 'set:language'), sel: await partDetail(p, 'selections') };
+  check('Voir : une seule forme de compte, « + 3 · − 1 · 2 modifiées » et « + 1 »', counts.ag.text === '+ 3 · − 1 · 2 modifiées' && counts.fo.text === '+ 1' && counts.fo.on && counts.ag.on, JSON.stringify(counts));
+  check('Voir : une ligne par réglage, avec les valeurs (« Langue : français → English »), la langue décochée', !counts.set.on && /^Langue\s:$/.test(counts.set.label) && counts.set.text === 'français → English', JSON.stringify(counts.set));
   check('Voir : le bandeau s’efface', !(await visible(p, '#redactionBanner')));
 
   // --- Réglages décochés ; Dossiers décoché (revient à la version suivante) ---
@@ -211,11 +217,11 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await p.click('#redactionBannerSee');
   await p.waitForSelector('#redactionApply:not([hidden])');
   const c3 = { fo: await partDetail(p, 'folders'), ag: await partDetail(p, 'agencies') };
-  check('partie décochée revient : la v3 propose encore le nouveau dossier ', c3.fo.text === '1 nouveau · 1 agence change de dossier', JSON.stringify(c3));
+  check('partie décochée revient : la v3 propose encore le nouveau dossier ', c3.fo.text === '+ 1 · 1 agence change de dossier', JSON.stringify(c3));
   check('partie sans changement : pas de case, et pas de ligne « Sans changement » (rien à dire)', c3.ag === null && !(await p.$('#redactionApplySame'))
     && !(await p.textContent('#redactionApply')).includes('Sans changement'), await p.textContent('#redactionApply'));
   check('agence dans un dossier absent ici, renommée ici : aucun conflit à la v3', await p.evaluate(() => document.getElementById('redactionApplyConflicts').hidden && !document.querySelectorAll('#redactionApplyConflictList input').length));
-  await p.check('#redactionApplyParts input[value="settings"]');
+  await p.check('#redactionApplyParts input[data-setting="language"]');
   await p.click('#redactionApplyOk');
   await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 3);
   const s3 = await all();
@@ -376,13 +382,13 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   await p.click('#redactionPick');
   await p.waitForSelector('#redactionApply:not([hidden])');
   const sk = await session();
-  check('sans carnet : relié, clé de lecture en session (keyId de l’enveloppe), proposition d’activer le carnet aussitôt', sk && sk.newsroomId === 'nr-exemple' && sk.keyId === book.keyId
-    && await visible(p, '#redactionCarnetOffer') && (await p.textContent('#redactionCarnetOn')).trim() === 'Activer le carnet', JSON.stringify(sk));
+  check('sans carnet : relié, clé de lecture en session (keyId de l’enveloppe), pas d’autre invitation pendant le dialogue', sk && sk.newsroomId === 'nr-exemple' && sk.keyId === book.keyId
+    && !(await visible(p, '#redactionCarnetOffer')), JSON.stringify(sk));
   await p.click('#redactionApplyOk');
   await waitStorage(sw, 'redactionTrust', (v) => v && v.lastVersion === 8);
-  check('sans carnet : la configuration s’applique, la partie Carnet attend avec la clé en session, la proposition reste',
+  check('sans carnet : la configuration s’applique, la partie Carnet attend avec la clé en session, « Activer le carnet » proposé ensuite',
     (await store('redactionPendingCarnet'))?.version === 8 && (await session())?.keyId === book.keyId && await visible(p, '#redactionCarnetOffer')
-    && (await p.textContent('#redactionMsg')) === '✓ Version 8 appliquée.', await p.textContent('#redactionMsg'));
+    && (await p.textContent('#redactionCarnetOn')).trim() === 'Activer le carnet' && (await p.textContent('#redactionMsg')) === '✓ Version 8 appliquée.', await p.textContent('#redactionMsg'));
   await p.close();
   // Carnet activé : la clé en session reste (elle attend le premier déverrouillage) ; désactivé, ou effacé : elle part.
   const sk0 = await session();

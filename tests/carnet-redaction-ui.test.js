@@ -162,7 +162,7 @@ const T = { timeout: 15000 };
   const r = rowOf('Roussel');
   check('un seul verbe : la copie propose « Prendre la version de la rédaction » ; la fiche liée, qui diffère, « La rédaction a d’autres informations · Comparer »',
     (await q.locator('.red-revert button').textContent()) === 'Prendre la version de la rédaction' && (await r.locator('.red-revert').count()) === 0
-    && (await r.locator('.red-update').textContent()) === "La rédaction a d'autres informations · Comparer");
+    && (await r.locator('.red-update').textContent()) === "La rédaction a d'autres informations · Comparer… ×");
   check('fiche de la rédaction et fiche personnelle : rien à reprendre', (await rowOf('Vasseur').locator('.red-revert').count()) === 0 && (await rowOf('Laurentin').locator('.red-revert').count()) === 0);
   await r.getByRole('button', { name: /^Comparer avec la fiche de la rédaction/ }).click();
   await p.waitForSelector('#redCompareDialog[open]', T);
@@ -187,7 +187,7 @@ const T = { timeout: 15000 };
   }, SESS));
   await q.locator('.red-update').waitFor(T);
   const day12 = new Date().getFullYear() === 2026 ? '12 mars' : '12 mars 2026'; // l'année s'ajoute hors de l'année en cours
-  check('mise à jour datée (« 12 mars », la forme commune), avec « Comparer »', (await q.locator('.red-update').textContent()) === `La rédaction a mis à jour cette fiche le ${day12} · Comparer`, await q.locator('.red-update').textContent());
+  check('mise à jour datée (« 12 mars », la forme commune), avec « Comparer »', (await q.locator('.red-update').textContent()) === `La rédaction a mis à jour cette fiche le ${day12} · Comparer…`, await q.locator('.red-update').textContent());
   check('mise à jour : au-dessus des actions', await q.evaluate((li) => li.querySelector('.red-update').getBoundingClientRect().bottom <= li.querySelector('.card-acts').getBoundingClientRect().top));
   if (SHOTS) { await q.locator('.who').click(); await p.waitForTimeout(600); await p.screenshot({ path: `${SHOTS}/10-revenir.png` }); }
   await q.getByRole('button', { name: /^Comparer/ }).click();

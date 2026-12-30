@@ -827,8 +827,11 @@ $id("factoryBtn").addEventListener("click", async () => {
   hideExportBox();
   const st = await chrome.storage.local.get(null);
   const count = (k) => (Array.isArray(st[k]) ? st[k].length : st[k] && typeof st[k] === "object" ? Object.keys(st[k]).length : 0);
+  // Agences venues de la rédaction (liaison) : comptées à part dans les agences ajoutées.
+  const teamIds = new Set((st.redactionBase && Array.isArray(st.redactionBase.agencies) ? st.redactionBase.agencies : []).map((a) => a && a.id));
+  const fromTeam = Array.isArray(st[CUSTOM_KEY]) && st.redactionTrust ? st[CUSTOM_KEY].filter((a) => a && teamIds.has(a.id)).length : 0;
   const items = [[CUSTOM_KEY, "factory.fx.custom"], [OVERRIDES_KEY, "factory.fx.edited"], [REMOVED_KEY, "factory.fx.removed"], [SELECTIONS_KEY, "factory.fx.selections"]]
-    .filter(([k]) => count(k)).map(([k, key]) => t(key, { n: count(k) }));
+    .filter(([k]) => count(k)).map(([k, key]) => (k === CUSTOM_KEY && fromTeam ? t("factory.fx.customTeam", { n: count(k), k: fromTeam }) : t(key, { n: count(k) })));
   const perms = (await optionalOriginsGranted()).length;
   if (perms) items.push(t("factory.fx.perms", { n: perms }));
   // Le carnet de photographes part aussi (enveloppe chiffrée, activation, serveur de cartes).

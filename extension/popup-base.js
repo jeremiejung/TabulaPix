@@ -617,6 +617,7 @@ async function showSettings() {
   await renderCarnet(true);
   // Configuration de la rédaction (popup-redaction.js) : dialogue laissé ouvert refermé, messages effacés.
   redactionCloseApply();
+  redactionCloseCompare();
   document.getElementById("redactionMsg").textContent = "";
   document.getElementById("redactionKeep").textContent = "";
   await renderRedaction();

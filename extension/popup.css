@@ -689,4 +689,9 @@ html.sel-editing #go { display: none; }
 #redactionApplyConflicts > .help { margin: 0 0 2px; }
 /* Encart relié : « Relié à « … » ✓ » à l'encre, puis la version et la vérification en petit gris, sur leur ligne */
 #redactionState .redaction-linked { display: block; color: var(--ink, CanvasText); font-weight: 650; overflow-wrap: anywhere; }
+.redaction-kept { margin: 4px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--muted); }
+.redaction-kept li { margin: 2px 0; overflow-wrap: anywhere; }
+.redaction-kept strong { color: var(--ink, CanvasText); font-weight: 600; }
+.redaction-compare { margin: 4px 0 8px; padding: 0 0 0 16px; font-size: 12.5px; }
+.redaction-compare li { margin: 2px 0; overflow-wrap: anywhere; }
 #redactionState .redaction-meta { display: block; margin-top: 1px; font-size: 11.5px; font-variant-numeric: tabular-nums; }
