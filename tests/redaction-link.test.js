@@ -165,7 +165,8 @@ const DOUBLE = () => {
   await p.evaluate(() => { __redactionFileDouble.read = async () => ({ ok: false, reason: 'missing' }); document.getElementById('redactionMsg').textContent = ''; });
   await p.click('#redactionCheck');
   await p.waitForFunction(() => document.getElementById('redactionMsg').textContent !== '');
-  check('vérifier maintenant, lecteur absent : message calme', (await p.textContent('#redactionMsg')) === 'Dossier partagé introuvable (pas sur le réseau du bureau ?). Votre configuration actuelle reste en place.', await p.textContent('#redactionMsg'));
+  check('vérifier maintenant, fichier introuvable : son message, « Réessayer » d’abord', (await p.textContent('#redactionMsg')).startsWith('Fichier de la rédaction introuvable. Hors du bureau')
+    && (await p.textContent('#redactionCheck')) === 'Réessayer', await p.textContent('#redactionMsg'));
 
   // Exception pendant le traitement (ici le dialogue d'application) : message générique et console, pas refused.format.
   await p.evaluate(() => {

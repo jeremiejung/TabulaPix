@@ -1905,7 +1905,7 @@ async function onRedCode(e) {
   const bad = (key) => { msg.textContent = t(key); $("rkCode").select(); };
   if (!text) { msg.textContent = t("carnet.redaction.code.empty"); $("rkCode").focus(); return; }
   const code = redactionInviteDecode(text);
-  if (!code.ok) return bad("carnet.redaction.code.format");
+  if (!code.ok) return bad(redactionCodeProblem(text, "carnet.redaction.code.format"));
   if (code.invite.newsroom.id !== dlg.dataset.newsroom) return bad("carnet.redaction.code.bad"); // code d'une autre rédaction
   if (!Carnet.isUnlocked()) return onLocked();
   const btn = $("rkGo");

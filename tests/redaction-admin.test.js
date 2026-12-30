@@ -316,7 +316,7 @@ const AGS = [
   check('première publication d’une rédaction créée ici : droit au résumé, pas de « Premier fichier », aucun sélecteur ouvert avant Publier',
     !(await visible(p, '#pubManual')) && await visible(p, '#publishGo') && !(await p.evaluate(() => __calls.some((c) => c[0] === 'pickSave' || c[0] === 'pickWrite'))));
   check('première publication : « Enregistrez le fichier dans un dossier partagé que toute l’équipe peut ouvrir. » avant la fenêtre d’enregistrement',
-    await visible(p, '#pubShared') && (await p.textContent('#pubShared')) === "Enregistrez le fichier dans un dossier partagé que toute l'équipe peut ouvrir.");
+    await visible(p, '#pubShared') && (await p.textContent('#pubShared')) === "Choisissez un dossier partagé que toute l'équipe peut ouvrir\u00a0: le fichier y sera créé.");
   const summary = await p.textContent('#pubSummary');
   check('publier… : résumé avant d’écrire (ce que l’équipe recevra, agences comptées ; parties vides absentes, pas de « aucun changement »)', summary.includes('Agences') && /Agences \d+ ajoutées? ou modifiées?/.test(summary)
     && (await p.textContent('#pubSummaryTitle')) === "Ce que l'équipe recevra" && !summary.includes('aucun changement') && !summary.includes('Sélections'), summary);
@@ -407,7 +407,8 @@ const AGS = [
   await p.click('#publishGo');
   const failMsg = await msgOf(p, '#pubMsg');
   check('échec d’écriture : message « n’a pas pu être écrit », lastPublished inchangé',
-    failMsg === "Le fichier de la rédaction n'a pas pu être écrit (dossier partagé absent ou fichier introuvable). Rien n'a été partagé." && (await store('redactionAdmin')).lastPublished === 2, failMsg);
+    failMsg.startsWith("Fichier de la rédaction introuvable. Rien n'a été partagé.") && (await store('redactionAdmin')).lastPublished === 2
+    && await visible(p, '#pubRetry') && await visible(p, '#pubRepick'), failMsg);
   await p.evaluate(() => { __writeRes = { ok: true }; });
   // saveAs annulé ou en échec (première écriture) : même prudence.
   await p.evaluate(() => { __inPlace = null; __pickSaveRes = null; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; });
@@ -547,7 +548,7 @@ const AGS = [
   await p.click('#publishBtn');
   const bad = await msgOf(p, '#pubMsg');
   check('fichier en place tronqué : refusé avec un message clair, rien d’écrit',
-    bad === "Le fichier en place est illisible (peut-être en cours d'enregistrement par un autre ordinateur). Rien n'a été partagé."
+    bad.startsWith("Le fichier en place est illisible, peut-être en cours d'enregistrement par un autre ordinateur.") && await visible(p, '#pubRetry')
     && !(await writes(p)).length && !(await visible(p, '#publishBox')), bad);
   // Tronqué entre le résumé et la confirmation : même refus.
   await p.evaluate((t) => { __inPlace = t; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; }, published2);
@@ -562,7 +563,7 @@ const AGS = [
   // --- Sans API (Brave) : fichier en place choisi à la main ou étape passée, puis téléchargement ---
   p = await ctx.newPage();
   watch(p);
-  await p.addInitScript(() => { delete window.showSaveFilePicker; delete window.showOpenFilePicker; });
+  await p.addInitScript(() => { delete window.showSaveFilePicker; delete window.showOpenFilePicker; delete window.showDirectoryPicker; });
   await p.goto(`chrome-extension://${id}/redaction.html`);
   await p.waitForFunction(() => document.body.dataset.ready === '1');
   if (!(await p.isHidden('#lockView'))) await unlockAdmin(p);

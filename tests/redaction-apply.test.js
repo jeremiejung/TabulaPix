@@ -276,7 +276,7 @@ const CARNET = { v: 2, kdf: { name: 'Argon2id', m: 65536, t: 3, p: 1, salt: 'AAA
   st = await checked(p);
   await p.waitForSelector('#redactionLine:not([hidden])');
   check('introuvable : texte missing dans la ligne d’état, sans bandeau', st.status === 'missing' && !(await visible(p, '#redactionBanner'))
-    && (await p.textContent('#redactionLineText')) === 'Dossier partagé introuvable (pas sur le réseau du bureau ?). Votre configuration actuelle reste en place.', JSON.stringify(st));
+    && (await p.textContent('#redactionLineText')).startsWith('Fichier de la rédaction introuvable. Hors du bureau'), JSON.stringify(st));
   await p.close();
 
   // --- Carnet en attente ---

@@ -126,11 +126,17 @@ function redactionCheckShape(file) {
   return payload;
 }
 
-// Lit le texte d'un fichier (JSON tronqué compris) sans lui faire confiance. Refus : reason "format", ou "newer"
-// (fichier d'une version plus récente de TabulaPix).
+// Lit le texte d'un fichier (JSON tronqué compris) sans lui faire confiance. Refus : reason "format" (fichier de
+// rédaction illisible, vide ou coupé : peut-être en cours d'enregistrement), "foreign" (ce n'est pas un fichier de
+// rédaction TabulaPix : export ordinaire, vCard, autre fichier), ou "newer" (version plus récente de TabulaPix).
 function redactionRead(text) {
   let file;
-  try { file = JSON.parse(text); } catch (_) { return { ok: false, reason: "format" }; }
+  const raw = String(text ?? "");
+  try { file = JSON.parse(raw); } catch (_) {
+    const t = raw.trim();
+    return { ok: false, reason: !t || (t.startsWith("{") && t.includes(REDACTION_FORMAT)) ? "format" : "foreign" };
+  }
+  if (!redactionIsObj(file) || file.format !== REDACTION_FORMAT) return { ok: false, reason: "foreign" };
   const payload = redactionCheckShape(file);
   return payload ? { ok: true, file, payload } : { ok: false, reason: redactionTooNew(file) ? "newer" : "format" };
 }

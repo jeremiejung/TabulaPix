@@ -94,6 +94,7 @@ async function renderRedaction() {
   link.textContent = t("opt.redaction.import");
   link.hidden = !trust || picker;
   document.getElementById("redactionCheck").hidden = !trust || !picker;
+  redactionSyncFix(trust && picker);
   document.getElementById("redactionUnlink").hidden = !trust;
   document.getElementById("redactionManualNote").hidden = !trust || picker;
   state.hidden = !trust;
@@ -112,6 +113,23 @@ async function renderRedaction() {
     state.replaceChildren(head, meta);
   }
 }
+
+// Problème de fichier d'un poste relié par le sélecteur (dernière lecture) : « Vérifier maintenant » devient
+// « Réessayer » (ou « Autoriser de nouveau » quand Chrome bloque la lecture), et « Choisir de nouveau le fichier… »
+// garde la liaison. Plus de problème : les deux reviennent comme avant.
+let redactionProblem = null;
+const REDACTION_RETRY = { missing: "opt.redaction.retry", offline: "opt.redaction.retry", format: "opt.redaction.retry", denied: "opt.redaction.allowAgain" };
+const REDACTION_REPICK = ["missing", "offline", "denied", "none", "foreign", "newsroom", "unknown-key"];
+function redactionSyncFix(linkedByPicker) {
+  const check = document.getElementById("redactionCheck");
+  const key = linkedByPicker && REDACTION_RETRY[redactionProblem] || "opt.redaction.check";
+  check.dataset.i18n = key;
+  check.textContent = t(key);
+  document.getElementById("redactionRepick").hidden = !(linkedByPicker && REDACTION_REPICK.includes(redactionProblem));
+}
+const redactionNoteProblem = (ev) => {
+  redactionProblem = ev && (ev.status === "missing" || ev.status === "refused") ? (ev.status === "missing" ? (ev.reason === "offline" ? "offline" : "missing") : ev.reason) : null;
+};
 
 // Une erreur reste jusqu'à la prochaine action (holdError, shared.js) ; le reste se replie.
 function redactionSay(text, kind) { if (kind === "err") holdError(redactionMsg, text); else flash(text, redactionMsg, kind); }
@@ -215,7 +233,7 @@ async function redactionReceive(text, mode) {
 // sauf pour un fichier illisible (peut-être en cours d'écriture) ou absent : rien n'est écrit, nouvel essai à
 // l'ouverture suivante.
 async function redactionEvaluate(read, trust) {
-  if (!read.ok) return { status: read.reason === "missing" ? "missing" : "refused", reason: read.reason };
+  if (!read.ok) return { status: read.reason === "missing" || read.reason === "offline" ? "missing" : "refused", reason: read.reason };
   const res = await redactionCheckText(read.text, trust);
   if (!res.ok) {
     if (res.reason !== "format") await redactionTrustUpdate((cur) => ({ ...cur, lastCheck: Date.now() }));
@@ -242,9 +260,11 @@ async function redactionEvaluate(read, trust) {
 
 // Résultat d'une lecture dit dans l'encart des Options ; version nouvelle : le dialogue d'application.
 async function redactionReport(ev, trust) {
+  redactionNoteProblem(ev);
+  redactionSyncFix(trust.mode === "linked");
   if (ev.status === "new") { await redactionOpenApply(ev.payload, { first: !trust.lastVersion }); return; }
   if (ev.status === "same") { redactionSay(t("opt.redaction.upToDate", { n: trust.lastVersion }), "ok"); return; }
-  if (ev.status === "missing") { redactionSay(redactionRefused("missing")); return; }
+  if (ev.status === "missing") { redactionSay(redactionRefused(ev.reason === "offline" ? "offline" : "missing"), "err"); return; }
   if (ev.status === "refused") redactionSay(redactionRefused(ev.reason), "err");
 }
 
@@ -257,7 +277,7 @@ async function redactionHandle(read, mode) {
     await redactionReport(ev, trust);
     return;
   }
-  if (!read.ok) { redactionSay(redactionRefused(read.reason), read.reason === "missing" ? undefined : "err"); return; }
+  if (!read.ok) { redactionSay(redactionRefused(read.reason), "err"); return; }
   await redactionReceive(read.text, mode);
 }
 
@@ -275,6 +295,9 @@ async function redactionCheck({ manual = false } = {}) {
     if (Date.now() - (Number(trust.lastCheck) || 0) < REDACTION_DAY_MS) return "none";
     const state = await RedactionFile.state();
     if (state === "prompt") { redactionLastCheck = { status: "prompt" }; return "prompt"; }
+    // Lecture bloquée par Chrome (« Bloquer »), ou fichier que le navigateur ne retrouve plus : dit à l'ouverture, avec
+    // de quoi y remédier, au lieu de ne plus rien annoncer en silence.
+    if (state === "denied" || state === "none") { redactionLastCheck = { status: "refused", reason: state }; return "refused"; }
     if (state !== "granted") return "none";
   }
   redactionLastCheck = await redactionEvaluate(await RedactionFile.read({ ask: manual }), trust);
@@ -336,7 +359,7 @@ redactionCode.addEventListener("input", () => {
   redactionInvite = code && code.ok ? code.invite : null;
   redactionMsg.textContent = "";
   if (!text) redactionStepSay("redactionCodeState", "");
-  else if (!redactionInvite) redactionStepSay("redactionCodeState", t("opt.redaction.code.bad"), "err");
+  else if (!redactionInvite) redactionStepSay("redactionCodeState", t(redactionCodeProblem(text, "opt.redaction.code.bad")), "err");
   else {
     redactionStepSay("redactionCodeState", t("opt.redaction.code.ok", { name: redactionInvite.newsroom.name || redactionInvite.newsroom.id }), "ok");
     if (redactionHeld) { const invite = redactionInvite, held = redactionHeld; redactionRun(() => redactionLinkWith(invite, held)); }
@@ -363,6 +386,20 @@ document.getElementById("redactionCheck").addEventListener("click", () => redact
   redactionShowLine(null);
   if (trust) await redactionReport(redactionLastCheck, trust);
   await redactionShowBanner(); // après le dialogue : pas de bandeau pour la version qu'il montre
+}));
+
+// Choisir de nouveau le fichier (relié par le sélecteur) : le nouveau descripteur remplace l'ancien ; le fichier est
+// vérifié avec la confiance du poste (même rédaction, mêmes clés), rien d'autre ne change. Ni code ni Délier.
+document.getElementById("redactionRepick").addEventListener("click", () => redactionRun(async () => {
+  const trust = (await chrome.storage.local.get(REDACTION_TRUST_KEY))[REDACTION_TRUST_KEY] || null;
+  if (!trust) return;
+  const picked = await RedactionFile.pick();
+  if (!picked) return; // annulé
+  const ev = await redactionEvaluate(await RedactionFile.read({ ask: true }), trust);
+  await renderRedaction();
+  redactionShowLine(null);
+  await redactionReport(ev, trust);
+  await redactionShowBanner();
 }));
 
 document.getElementById("redactionUnlink").addEventListener("click", () => redactionRun(async () => {
@@ -642,6 +679,7 @@ async function redactionAtOpen() {
   redactionShowLine(redactionLastCheck);
   await redactionShowBanner().catch(() => {});
   redactionChecked = { status: redactionLastCheck.status, reason: redactionLastCheck.reason };
+  redactionNoteProblem(redactionLastCheck);
 }
 
 // « Vérifier la configuration de la rédaction » (autorisation à redonner) : ce clic demande, puis lit.

@@ -180,7 +180,7 @@ const check = (l, c, x) => { if (!c) failed++; console.log(c ? 'OK ' : 'ÉCHEC',
   check('empreinte stable', r.fp[0] === r.fp[1] && r.fp[0] !== r.fp[2], JSON.stringify(r.fp));
   check('un octet changé', r.tamper[0] && r.tamper[1] === 'signature' && r.tamper[2] === 'signature', JSON.stringify(r.tamper));
   check('tronqué', r.trunc.ok === false && r.trunc.reason === 'format', JSON.stringify(r.trunc));
-  check('texte vide, null, autre format, payload illisible : format', r.junk.every((x) => x === 'format'), JSON.stringify(r.junk));
+  check('texte vide, payload illisible : format (peut-être en cours d’écriture) ; null, autre format : foreign (pas un fichier de rédaction)', JSON.stringify(r.junk) === '["format","foreign","foreign","format"]', JSON.stringify(r.junk));
   check('clé inconnue', r.unknown === 'unknown-key', r.unknown);
   check('autre rédaction', r.newsroom === 'newsroom', r.newsroom);
   check('version : égale « same », inférieure « older », supérieure ok', JSON.stringify(r.version) === '["same","older",true]', JSON.stringify(r.version));

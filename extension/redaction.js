@@ -278,6 +278,7 @@ function renderEdition(admin) {
   $("keySaved").hidden = !admin.backupAt;
   if (admin.backupAt) $("keySaved").textContent = t("admin.backup.savedAt", { date: formatDay(admin.backupAt) });
   $("invitePending").hidden = !admin.inviteChanged;
+  renderTeamNotice(admin);
   // Points des rubriques : des changements à publier (ou rien de publié encore) ; la clé pas sauvegardée.
   const joining = Boolean(admin.joining);
   const pend = Number(admin.lastPublished) > 0 ? pendingCount(admin) : null;
@@ -635,7 +636,7 @@ const inviteOf = async (admin, sec) => redactionInviteEncode({ newsroom: admin.n
 $("copyInvite").addEventListener("click", async () => {
   const ok = await copyText($("inviteCode").textContent, { timeout: 1000 });
   adminSay($("inviteMsg"), t(ok ? "admin.invite.copied" : "admin.admins.copyFail"), ok ? "ok" : "err");
-  if (ok) markStep("invite");
+  if (ok) { markStep("invite"); await teamToldAll(); }
 });
 function closeInviteChange() { $("inviteChangeBox").hidden = true; }
 $("inviteChange").addEventListener("click", () => { $("inviteMsg").textContent = ""; $("inviteChangeBox").hidden = false; $("inviteChangeGo").focus(); });
@@ -653,7 +654,7 @@ $("inviteChangeGo").addEventListener("click", () => adminRun($("inviteMsg"), "ad
     fresh.fill(0);
     await Carnet.adminSet({ ...sec, readKey, prevReadKey: sec.prevReadKey || sec.readKey });
     // Un changement à publier ; la sauvegarde de la clé n'a pas la nouvelle clé de lecture.
-    const out = { ...admin, inviteChanged: true };
+    const out = { ...admin, inviteChanged: true, newCode: { shared: false, kind: "read" } };
     delete out.backupAt;
     await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: out });
     return out;
@@ -810,7 +811,7 @@ $("restartBox").addEventListener("submit", (e) => {
     const p = restartFile.payload;
     if (!$("restartCode").value.trim()) { adminSay(msg, t("admin.take.codeEmpty"), "err"); $("restartCode").focus(); return; }
     const code = redactionInviteDecode($("restartCode").value);
-    if (!code.ok) { adminSay(msg, t("admin.take.codeBad"), "err"); $("restartCode").select(); return; }
+    if (!code.ok) { adminSay(msg, t(redactionCodeProblem($("restartCode").value, "admin.take.codeBad")), "err"); $("restartCode").select(); return; }
     if (code.invite.newsroom.id !== p.newsroom.id) { adminSay(msg, t("admin.take.codeOther"), "err"); $("restartCode").select(); return; }
     // Le fichier doit venir de la clé du code (ou de sa chaîne) : sinon ni sa version ni sa configuration ne sont reprises.
     const res = await redactionVerify(restartFile.file, redactionPinnedTrust(code.invite));
@@ -849,7 +850,7 @@ $("restartBox").addEventListener("submit", (e) => {
     // à toute l'équipe après le prochain partage (newCode, rappel permanent jusqu'à la copie du message).
     const extra = takenAdminFields({}, plan, config, choices.settings);
     await writeNewKey({ id: p.newsroom.id, name: String(p.newsroom.name || "") }, $("restartLabel").value.trim() || "Admin", {
-      people, published: revsOf(people), ...extra, newCode: { shared: false }, firstSteps: { done: true },
+      people, published: revsOf(people), ...extra, newCode: { shared: false, kind: "key" }, firstSteps: { done: true },
       lastPublished: p.version, lastPublishedAt: Date.parse(p.publishedAt) || Date.now(),
     });
     await chrome.storage.local.set(plan.write);
@@ -876,30 +877,57 @@ $("restartPlan").addEventListener("change", () => adminRun($("restartMsg"), "adm
 async function inPlaceFromText(text, admin) {
   if (!String(text || "").trim()) return { version: 0, payload: null };
   const read = redactionRead(text);
-  if (!read.ok) return { error: read.reason === "newer" ? "newer" : "unreadable" };
+  if (!read.ok) return { error: read.reason === "newer" ? "newer" : read.reason === "foreign" ? "foreign" : "unreadable" };
   const p = read.payload;
-  if (p.newsroom.id !== admin.newsroom.id) return { error: "newsroom" };
+  if (p.newsroom.id !== admin.newsroom.id) return { error: "newsroom", otherName: String(p.newsroom.name || "") };
   // Qui l'a signé : l'entrée de la chaîne dont l'empreinte est sig.key.
   const signer = await redactionFindByFingerprint(p.keys.map((k) => k.pub), read.file.sig.key);
   const entry = p.keys.find((k) => k.pub === signer);
   return { version: p.version, payload: p, label: (entry && entry.label) || read.file.sig.key, publishedAt: p.publishedAt, text };
 }
 // Fichier en place, relu par le descripteur gardé : { first: true, version: 0 } (aucun descripteur : première
-// publication, ou sans l'API), { error: "denied" | "missing" }, ou ce que rend inPlaceFromText (avec le nom du fichier).
+// publication, ou sans l'API), { error: "denied" | "missing" | "offline" }, ou ce que rend inPlaceFromText (avec le nom
+// du fichier).
 async function readInPlace(admin) {
   const r = await RedactionFile.readWritten({ ask: true });
-  if (!r.ok) return r.reason === "none" ? { first: true, version: 0 } : { error: r.reason === "denied" ? "denied" : "missing" };
+  if (!r.ok) return r.reason === "none" ? { first: true, version: 0 } : { error: ["denied", "offline"].includes(r.reason) ? r.reason : "missing" };
   return { ...(await inPlaceFromText(r.text, admin)), name: r.name };
 }
 
-// Arrêt si le fichier en place ne permet pas de publier ; rend vrai si on peut continuer. Une version plus récente :
-// le message reste, avec « Reprendre cette version… » (le texte lu sert à la reprise, sans rien choisir).
+// Arrêt si le fichier en place ne permet pas de publier ; rend vrai si on peut continuer. Chaque cause a son message et
+// ses actions (pubFix) : « Réessayer » d'abord quand ce peut être passager (dossier inaccessible, introuvable, accès
+// refusé, fichier en cours d'enregistrement), « Choisir de nouveau le fichier… » (sans rien oublier d'autre), puis
+// « Partager à un autre emplacement… ». Une version plus récente : le message reste, avec « Reprendre cette version ».
+const PUB_ERRORS = {
+  offline: { key: "admin.pub.offline", acts: ["retry", "repick"] },
+  missing: { key: "admin.pub.readFailed", acts: ["retry", "repick", "elsewhere"] },
+  denied: { key: "admin.pub.denied", acts: ["retry", "repick"] },
+  unreadable: { key: "admin.pub.unreadable", acts: ["retry", "repick", "elsewhere"] },
+  foreign: { key: "admin.pub.foreign", acts: ["repick", "elsewhere"] },
+  newsroom: { key: "admin.pub.otherNewsroom", acts: ["repick", "elsewhere"] },
+  newer: { key: "admin.pub.newerApp", acts: [] },
+};
+let pubFixReason = null; // cause de la dernière erreur montrée (Choisir de nouveau le fichier : déplacé ou pas)
+function pubFix(reason, { elsewhere = true } = {}) {
+  const acts = reason ? PUB_ERRORS[reason].acts.filter((a) => a !== "elsewhere" || elsewhere) : [];
+  pubFixReason = reason;
+  $("pubRetry").hidden = !acts.includes("retry");
+  $("pubRepick").hidden = !acts.includes("repick");
+  $("pubElsewhere").hidden = !acts.includes("elsewhere");
+  $("pubElsewhereLine").hidden = !acts.length;
+  // Le guide (écran Fichier, premier partage) : Réessayer et un autre emplacement.
+  $("gRetry").hidden = !acts.includes("retry");
+  $("gElsewhere").hidden = !acts.includes("elsewhere") && !acts.includes("repick");
+  $("gElsewhereLine").hidden = !acts.length;
+}
+function pubError(reason, extra = {}, opts) {
+  adminSay(pubMsg(), t(PUB_ERRORS[reason].key, extra), "err");
+  pubFix(reason, opts);
+}
 function inPlaceAllows(inPlace, admin, { elsewhere = true } = {}) {
   const msg = pubMsg();
   if (inPlace.error) {
-    const key = { denied: "admin.pub.denied", missing: "admin.pub.readFailed", newsroom: "admin.pub.otherNewsroom", unreadable: "admin.pub.unreadable", newer: "admin.pub.newerApp" }[inPlace.error];
-    adminSay(msg, t(key), "err");
-    $("pubElsewhereLine").hidden = !elsewhere;
+    pubError(inPlace.error, { name: inPlace.otherName || "" }, { elsewhere });
     return false;
   }
   if (inPlace.version > (Number(admin.lastPublished) || 0)) {
@@ -922,6 +950,7 @@ function showPublishBtn() {
 function closePublish() {
   adminPending = null;
   $("publishBox").hidden = true;
+  $("pubNameBox").hidden = true;
   showPublishBtn();
   $("pubManual").hidden = true;
   $("pubConfirm").hidden = true;
@@ -930,7 +959,7 @@ function closePublish() {
 const clearPubLines = () => {
   conflictText = null;
   $("pubTakeNewerLine").hidden = true;
-  $("pubElsewhereLine").hidden = true;
+  pubFix(null);
   $("pubDone").hidden = true;
 };
 
@@ -986,7 +1015,7 @@ async function showSummary(inPlace) {
   $("publishGo").focus();
 }
 
-async function startPublish() {
+async function startPublish({ moved = false } = {}) {
   const msg = pubMsg();
   closePublish();
   msg.textContent = "";
@@ -999,7 +1028,7 @@ async function startPublish() {
   // Un autre admin (ou un autre ordinateur) a partagé depuis : sa version d'abord, puis mes changements par-dessus.
   if (!inPlace.error && inPlace.version > (Number(admin.lastPublished) || 0) && inPlace.text) { await startTake(inPlace.text, { thenShare: true }); return; }
   if (!inPlaceAllows(inPlace, admin)) return;
-  adminPending = { config: shareConfigOf(admin, await buildConfigExport(parts.filter((x) => x !== "carnet"))), parts, manual: false };
+  adminPending = { config: shareConfigOf(admin, await buildConfigExport(parts.filter((x) => x !== "carnet"))), parts, manual: false, moved };
   $("publishBox").hidden = false;
   $("publishBtn").hidden = true; // une seule action principale : Publier, dans la boîte
   // Emplacement inconnu de ce poste (première publication d'ici, clé restaurée, autre emplacement, descripteur perdu) :
@@ -1021,7 +1050,8 @@ async function startPublish() {
 
 // Avec l'API : le fichier choisi devient le fichier publié (descripteur « write », lu d'abord ; l'écriture est demandée
 // au clic sur Publier). Sans l'API (Brave) : son texte sert seulement à la vérification, la publication se télécharge.
-$("pubPickInPlace").addEventListener("click", () => adminRun($("pubMsg"), "admin.pub.error", async () => {
+$("pubPickInPlace").addEventListener("click", () => adminRun($("pubMsg"), "admin.pub.error", () => pickInPlace()));
+async function pickInPlace() {
   if (!adminPending) return;
   $("pubMsg").textContent = "";
   const api = RedactionFile.supported();
@@ -1040,12 +1070,12 @@ $("pubPickInPlace").addEventListener("click", () => adminRun($("pubMsg"), "admin
     await startTake(inPlace.text, { thenShare: true });
     return;
   }
-  const refused = inPlace.error === "unreadable" || inPlace.first || !inPlaceAllows(inPlace, admin, { elsewhere: false });
+  const refused = inPlace.error === "unreadable" || inPlace.error === "foreign" || inPlace.first || !inPlaceAllows(inPlace, admin, { elsewhere: false });
   if (refused && api) await RedactionFile.forget("write"); // fichier refusé : son descripteur n'est pas gardé
-  if (inPlace.error === "unreadable" || inPlace.first) { adminSay($("pubMsg"), t("admin.pub.pickBad"), "err"); return; }
+  if (inPlace.error === "unreadable" || inPlace.error === "foreign" || inPlace.first) { adminSay($("pubMsg"), t("admin.pub.pickBad"), "err"); return; }
   if (refused) { closePublish(); return; }
   await showSummary(api ? inPlace : { ...inPlace, first: true });
-}));
+}
 $("pubSkipInPlace").addEventListener("click", () => { if (adminPending) { $("pubMsg").textContent = ""; showSummary({ first: true, version: 0 }).catch(() => {}); } });
 
 // Parties publiées, gardées pour compter les changements suivants : celles de cette version, les autres comme avant.
@@ -1055,19 +1085,22 @@ function publishedParts(prev, config, parts) {
   return out;
 }
 
-async function confirmPublish() {
+async function confirmPublish({ picked = null } = {}) {
   const msg = pubMsg();
   if (!adminPending || !adminPending.inPlace) return;
   // Dans le geste du clic, avant tout le reste : l'emplacement (première publication) ou l'autorisation d'écrire.
-  // Chrome n'ouvre ces fenêtres que peu après un clic.
+  // Chrome n'ouvre ces fenêtres que peu après un clic. picked : fichier déjà créé sous un autre nom (pubNameBox).
   let target = "write";
-  if (adminPending.inPlace.first) { // seulement après « Première publication » dans ce même parcours (ou sans l'API)
+  if (picked) target = picked;
+  else if (adminPending.inPlace.first) { // seulement après « Première publication » dans ce même parcours (ou sans l'API)
     target = await RedactionFile.pickSave(REDACTION_FILE_NAME);
+    // Un fichier de ce nom existe déjà dans le dossier : jamais écrasé ; ce qu'il est se dit, et la suite est proposée.
+    if (target && target.exists) { await existsAtFirst(target.exists); return; }
     if (!target) { adminSay(msg, t("admin.pub.notSaved"), "err"); return; }
   } else {
     const allowed = await RedactionFile.askWrite();
     if (!allowed.ok) {
-      if (allowed.reason !== "none") { adminSay(msg, t(allowed.reason === "denied" ? "admin.pub.denied" : "admin.pub.writeFailed"), "err"); $("pubElsewhereLine").hidden = false; return; }
+      if (allowed.reason !== "none") { pubError(["denied", "offline"].includes(allowed.reason) ? allowed.reason : "missing"); return; }
       // Descripteur perdu entre le résumé et la confirmation (autre onglet) : jamais le sélecteur d'enregistrement ici
       // (il viderait le fichier publié s'il était choisi) ; retour au choix du fichier publié ou « Première publication ».
       await startPublish();
@@ -1111,8 +1144,7 @@ async function confirmPublish() {
   } else {
     const res = await RedactionFile.write(text, { ask: true });
     if (!res.ok) {
-      adminSay(msg, t(res.reason === "denied" ? "admin.pub.denied" : "admin.pub.writeFailed"), "err");
-      $("pubElsewhereLine").hidden = false;
+      pubError(["denied", "offline"].includes(res.reason) ? res.reason : "missing");
       return;
     }
   }
@@ -1121,7 +1153,7 @@ async function confirmPublish() {
   // n'a plus d'usage. Le fichier est écrit : la version publiée est notée d'abord, quoi qu'il arrive ensuite (carnet
   // verrouillé entre-temps, écriture des secrets qui échoue). Une panne de cette tenue de compte n'est jamais dite
   // « Rien n'a été publié » : « Version N publiée, mais… ».
-  const { config, parts } = adminPending;
+  const { config, parts, moved } = adminPending;
   closePublish();
   let localFail = false;
   const next = await adminQueue(async () => {
@@ -1129,6 +1161,10 @@ async function confirmPublish() {
     if (!now2) return null;
     const out = { ...now2, lastPublished: version, lastPublishedAt: now, keys: mergePublishedKeys(now2.keys, keys),
       publishedConfig: publishedParts(now2.publishedConfig, config, parts), fileName: writtenName || REDACTION_FILE_NAME };
+    // Nouvel emplacement après un partage déjà fait : l'équipe est reliée à l'ancien fichier (rappel jusqu'à la copie du
+    // message). Nouveau code d'invitation (changé, ou nouveaux droits) : il vaut maintenant, à envoyer à toute l'équipe.
+    if (moved && Number(now2.lastPublished) > 0) out.fileMoved = true;
+    if (now2.newCode || now2.inviteChanged) out.newCode = { shared: true, kind: (now2.newCode && now2.newCode.kind) || "read" };
     delete out.fresh;
     delete out.needsTake;
     await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: out });
@@ -1168,6 +1204,44 @@ async function confirmPublish() {
   $("publishBtn").focus();
 }
 
+// Premier partage dans un dossier qui a déjà un fichier de ce nom (non vide) : il n'est jamais remplacé. Le fichier de
+// cette rédaction : le reprendre d'abord (mes changements s'y ajoutent) ; celui d'une autre rédaction, ou un autre
+// fichier : un autre nom, créé dans le même dossier (pubNameBox), ou un autre dossier (Partager de nouveau).
+async function existsAtFirst({ text, name }) {
+  const admin = await adminGet();
+  const read = redactionRead(text);
+  const msg = pubMsg();
+  if (read.ok && admin && read.payload.newsroom.id === admin.newsroom.id && pageMode === "admin") {
+    holdError(msg, t("admin.pub.existsMine", { name: read.payload.newsroom.name || admin.newsroom.name, n: read.payload.version }));
+    await RedactionFile.keepExisting(); // c'est le fichier de la rédaction : il le reste pour la suite
+    conflictText = text;
+    $("pubTakeNewerLine").hidden = false;
+    return;
+  }
+  holdError(msg, read.ok ? t("admin.pub.existsOther", { file: name, name: read.payload.newsroom.name || "?" }) : t("admin.pub.existsForeign", { file: name }));
+  const slug = String((admin && admin.newsroom.name) || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  $("pubNameIn").value = `tabulapix-${slug || "redaction-2"}.tabulapix`;
+  if (pageMode === "guide") guideBorrow($("pubNameBox"), $("gNameSlot"));
+  $("pubNameBox").hidden = false;
+  $("pubNameIn").focus();
+  $("pubNameIn").select();
+}
+$("pubNameBox").addEventListener("submit", (e) => {
+  e.preventDefault();
+  adminRun(pubMsg(), "admin.pub.error", async () => {
+    let name = $("pubNameIn").value.trim().replace(/[\\/:*?"<>|]+/g, "-").slice(0, 120);
+    if (!name || name === ".tabulapix") { adminSay(pubMsg(), t("admin.pub.nameBad"), "err"); $("pubNameIn").focus(); return; }
+    if (!/\.tabulapix$/i.test(name)) name += ".tabulapix";
+    const r = await RedactionFile.saveIn(name);
+    if (r && r.exists) { await existsAtFirst(r.exists); return; }
+    if (!r) { adminSay(pubMsg(), t("admin.pub.notSaved"), "err"); return; }
+    $("pubNameBox").hidden = true;
+    await confirmPublish({ picked: r });
+  });
+});
+$("pubNameCancel").addEventListener("click", () => { $("pubNameBox").hidden = true; pubMsg().textContent = ""; });
+
 // Message pour l'équipe, en lignes numérotées : la rédaction et la version, les Options, le code d'invitation, le
 // fichier et son emplacement (redactionAdmin.teamPlace ; sans lui, « le dossier partagé de la rédaction »). null si le
 // code n'est pas connu ici (nouvel admin) ou rien n'est publié.
@@ -1179,8 +1253,19 @@ async function teamMessage(admin) {
 }
 function teamMessageWith(admin, code) {
   const file = admin.fileName || REDACTION_FILE_NAME, place = String(admin.teamPlace || "").trim();
-  return [t("admin.done.head", { name: admin.newsroom.name, n: admin.lastPublished }), t("admin.done.step1"), t("admin.done.step2"),
+  // Nouveau code ou fichier déplacé : une ligne dit d'abord ce que chaque personne déjà reliée doit refaire.
+  const nc = admin.newCode && admin.newCode.shared ? admin.newCode : null;
+  const again = nc ? [t(nc.kind === "key" ? "admin.done.newKey" : "admin.done.newCode")] : admin.fileMoved ? [t("admin.done.moved")] : [];
+  return [t("admin.done.head", { name: admin.newsroom.name, n: admin.lastPublished }), ...again, t("admin.done.step1"), t("admin.done.step2"),
     code, place ? t("admin.done.step3", { file, place }) : t("admin.done.step3Shared", { file })].join("\n");
+}
+// Rappel qui reste (Partage) tant que le message n'a pas été copié : nouveau code d'invitation (chaque personne doit le
+// coller), ou fichier déplacé (chaque personne doit le choisir de nouveau). Avant le partage, il dit d'abord de partager.
+function renderTeamNotice(admin) {
+  const nc = admin.newCode, key = nc ? (nc.shared ? "admin.notice.newCode" : "admin.notice.newCodeWait") : admin.fileMoved ? "admin.notice.moved" : "";
+  $("teamNotice").hidden = !key;
+  if (key) $("teamNotice").textContent = t(key);
+  if (key && key !== "admin.notice.newCodeWait" && $("pubDone").hidden && readKnown) showDone(admin).catch(() => {});
 }
 // Message pour l'équipe, permanent (Équipe) : le code d'invitation et le message à jour (code, nom du fichier,
 // emplacement) ; avant le premier partage, une ligne dit qu'il sera prêt après. sec null : code inconnu ici.
@@ -1208,7 +1293,9 @@ async function showDone(admin, { downloaded = doneDownloaded } = {}) {
   doneDownloaded = downloaded;
   showMessage($("pubDoneText"), text);
   $("pubDoneFile").hidden = !downloaded;
-  $("placeAsk").hidden = Boolean(admin.teamPlace);
+  // Emplacement demandé une fois ; de nouveau quand le fichier a changé de place (l'ancien est prérempli).
+  $("placeAsk").hidden = Boolean(admin.teamPlace) && !admin.fileMoved;
+  if (admin.fileMoved && document.activeElement !== $("placeAskIn")) $("placeAskIn").value = admin.teamPlace || "";
   $("pubDoneMsg").textContent = "";
   $("pubDone").hidden = false;
   renderSteps(admin); // « Copier le message » est maintenant juste au-dessus
@@ -1230,7 +1317,18 @@ async function copyTeamMessage(msgEl) {
   if (!text) return;
   const ok = await copyText(text, { timeout: 1000 });
   adminSay(msgEl, t(ok ? "admin.done.copied" : "admin.done.copyFail"), ok ? "ok" : "err");
-  if (ok) markStep("invite"); // le message contient le code d'invitation
+  if (ok) { markStep("invite"); await teamToldAll(); } // le message contient le code d'invitation
+}
+// Message copié après un nouveau code partagé ou un fichier déplacé : le rappel s'en va.
+async function teamToldAll() {
+  const next = await adminUpdate((cur) => {
+    if (!(cur.newCode && cur.newCode.shared) && !cur.fileMoved) return null;
+    const out = { ...cur };
+    if (out.newCode && out.newCode.shared) delete out.newCode;
+    delete out.fileMoved;
+    return out;
+  });
+  if (next) { renderEdition(next); if (!$("pubDone").hidden) await showDone(next); if (readKnown) await renderTeam(next, await secretsOf(next)); }
 }
 $("pubDoneCopy").addEventListener("click", () => copyTeamMessage($("pubDoneMsg")));
 $("teamCopy").addEventListener("click", () => copyTeamMessage($("inviteMsg")));
@@ -1266,9 +1364,27 @@ $("publishBox").addEventListener("submit", (e) => { e.preventDefault(); adminRun
 $("publishCancel").addEventListener("click", () => { closePublish(); $("pubMsg").textContent = ""; $("publishBtn").focus(); });
 $("publishBox").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); $("publishCancel").click(); } });
 // Fichier en place introuvable, refusé ou d'une autre rédaction : choisir un nouvel emplacement (le suivant oublié).
+// L'équipe reste reliée à l'ancien fichier : le partage suivant le dit (fileMoved), jusqu'à la copie du message.
 $("pubElsewhere").addEventListener("click", () => adminRun($("pubMsg"), "admin.pub.error", async () => {
   await RedactionFile.forget("write");
-  await startPublish();
+  await startPublish({ moved: true });
+}));
+// Réessayer : la même lecture, dans ce clic (l'autorisation de Chrome est redemandée au besoin).
+$("pubRetry").addEventListener("click", () => adminRun($("pubMsg"), "admin.pub.error", () => startPublish()));
+// Choisir de nouveau le fichier : le fichier de la rédaction, là où il est maintenant (vérifié, puis réécrit) ; rien
+// d'autre n'est oublié. Choisi après « introuvable » ou « pas le bon fichier » : l'équipe aura à le choisir aussi.
+$("pubRepick").addEventListener("click", () => adminRun($("pubMsg"), "admin.pub.error", async () => {
+  const moved = ["missing", "offline", "foreign", "newsroom", "unreadable"].includes(pubFixReason);
+  const admin = await adminGet();
+  const parts = checkedParts();
+  if (!admin || !parts.length) return;
+  closePublish();
+  clearPubLines();
+  adminPending = { config: shareConfigOf(admin, await buildConfigExport(parts.filter((x) => x !== "carnet"))), parts, manual: true, moved };
+  $("publishBox").hidden = false;
+  showPublishBtn();
+  await pickInPlace();
+  if (adminPending && !adminPending.inPlace && $("pubMsg").textContent === "") closePublish(); // sélecteur annulé
 }));
 // Version plus récente en place : la reprendre, depuis le texte déjà lu.
 $("pubTakeNewer").addEventListener("click", () => adminRun($("takeMsg"), "admin.err.generic", async () => {
@@ -2665,6 +2781,7 @@ async function confirmTake() {
       s2.readKey = toB64url(codeKey);
       delete s2.prevReadKey;
       delete out.inviteChanged;
+      delete out.newCode;
       if (sec.readKey !== s2.readKey) delete out.backupAt;
     }
     if (people) {
@@ -2817,7 +2934,7 @@ function renderGuide(admin) {
   if (path === "new" && published(admin)) step = "team";
   else if (step === "team") step = "file";
   const arrived = guideShow(step, path);
-  guideReturn(step === "content" ? [$("partList")] : step === "team" ? [$("backupBox"), $("keyMsg")] : []);
+  guideReturn(step === "content" ? [$("partList")] : step === "team" ? [$("backupBox"), $("keyMsg")] : step === "file" ? [$("pubNameBox")] : []);
   $("gGate").hidden = true;
   if (step === "name") {
     $("gNameFields").hidden = false;
@@ -2969,13 +3086,13 @@ async function guidePublish() {
   await startPublish();
   if (adminPending && adminPending.inPlace) await confirmPublish();
   else if (adminPending && adminPending.manual) { await guideEnd(true); showRub("partage"); focusLater($("pubPickInPlace")); return; }
-  $("gElsewhereLine").hidden = $("pubElsewhereLine").hidden;
 }
 $("gFile").addEventListener("submit", (e) => { e.preventDefault(); adminRun($("gPubMsg"), "admin.pub.error", guidePublish); });
 $("gElsewhere").addEventListener("click", () => adminRun($("gPubMsg"), "admin.pub.error", async () => {
   await RedactionFile.forget("write");
   await guidePublish();
 }));
+$("gRetry").addEventListener("click", () => adminRun($("gPubMsg"), "admin.pub.error", guidePublish));
 
 // Équipe : copier le message, sauvegarder la clé (la boîte de Équipe, prêtée), Terminer.
 $("gCopy").addEventListener("click", () => copyTeamMessage($("gCopyMsg")));

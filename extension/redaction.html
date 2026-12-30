@@ -199,7 +199,11 @@
         <input id="gPlace" maxlength="200" autocomplete="off" spellcheck="false" data-i18n-placeholder="admin.place.ph" aria-describedby="gPlaceHelp">
         <p id="gPlaceHelp" class="help small" data-i18n="admin.place.help"></p>
         <p id="gPubMsg" class="status" role="status"></p>
-        <p id="gElsewhereLine" hidden><button id="gElsewhere" type="button" class="link inline" data-i18n="admin.pub.elsewhere">Partager à un autre emplacement…</button></p>
+        <div id="gNameSlot"></div>
+        <p id="gElsewhereLine" class="adm-acts" hidden>
+          <button id="gRetry" type="button" class="secondary" data-i18n="admin.pub.retry">Réessayer</button>
+          <button id="gElsewhere" type="button" class="link inline" data-i18n="admin.pub.elsewhere">Partager à un autre emplacement…</button>
+        </p>
         <div class="g-nav">
           <button id="gFileBack" type="button" class="secondary g-back" data-i18n="guide.back">Retour</button>
           <button id="gPublish" class="primary pix-go g-next" type="submit" data-i18n="admin.pub.go">Partager</button>
@@ -305,13 +309,30 @@
               </div>
             </form>
             <p id="pubMsg" class="status" role="status"></p>
+            <!-- Premier partage, un fichier de ce nom existe déjà dans le dossier (jamais remplacé) : un autre nom -->
+            <form id="pubNameBox" class="adm-sub pix-box" novalidate hidden>
+              <label for="pubNameIn" class="lbl" data-i18n="admin.pub.nameLabel">Nom de votre fichier</label>
+              <input id="pubNameIn" maxlength="120" autocomplete="off" spellcheck="false">
+              <div class="adm-acts">
+                <button id="pubNameGo" class="primary pix-go" type="submit" data-i18n="admin.pub.nameGo">Partager sous ce nom</button>
+                <button id="pubNameCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
+              </div>
+            </form>
             <p id="pubTakeNewerLine" hidden><button id="pubTakeNewer" type="button" class="secondary" data-i18n="admin.pub.takeNewer">Reprendre cette version</button></p>
-            <p id="pubElsewhereLine" hidden><button id="pubElsewhere" type="button" class="link inline" data-i18n="admin.pub.elsewhere">Partager à un autre emplacement…</button></p>
+            <!-- Fichier en place qui ne permet pas de partager : « Réessayer » d'abord quand ce peut être passager, puis le fichier
+                 choisi de nouveau (rien d'autre n'est oublié), puis un autre emplacement (l'équipe devra le choisir aussi) -->
+            <p id="pubElsewhereLine" class="adm-acts" hidden>
+              <button id="pubRetry" type="button" class="secondary" data-i18n="admin.pub.retry">Réessayer</button>
+              <button id="pubRepick" type="button" class="secondary" data-i18n="admin.pub.repick">Choisir de nouveau le fichier…</button>
+              <button id="pubElsewhere" type="button" class="link inline" data-i18n="admin.pub.elsewhere">Partager à un autre emplacement…</button>
+            </p>
             <!-- La version publiée par un autre admin, ou depuis un autre ordinateur : à sa place, sous la ligne d'édition -->
             <p id="takeLine" class="adm-take-line"><button id="takeBtn" type="button" class="link inline" data-i18n="admin.take.open">Reprendre la dernière version…</button></p>
             <!-- Après une publication : le message pour l'équipe (lignes numérotées : Options, code d'invitation, fichier et
                  son emplacement), à copier. L'emplacement est demandé une fois (redactionAdmin.teamPlace) ; un fichier
                  téléchargé (sans accès direct au disque) se dit à l'admin seul, hors du message. -->
+            <!-- Rappel qui reste jusqu'à la copie du message : nouveau code d'invitation, ou fichier déplacé -->
+            <p id="teamNotice" class="adm-state adm-state-todo" role="status" hidden></p>
             <div id="pubDone" class="adm-done" hidden>
               <h3 class="adm-h3" data-i18n="admin.done.title">À transmettre à l'équipe</h3>
               <p id="pubDoneFile" class="adm-state adm-state-todo" data-i18n="admin.done.downloaded" hidden></p>

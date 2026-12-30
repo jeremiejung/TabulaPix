@@ -26,9 +26,15 @@ const RedactionFile = (() => {
   const getHandle = async (which) => { try { return (await idb("readonly", (s) => s.get(which))) || null; } catch (_) { return null; } };
   const putHandle = (which, handle) => idb("readwrite", (s) => s.put(handle, which));
 
-  // NotAllowedError, SecurityError (demande sans geste) : refus. Le reste (NotFoundError, lecteur éjecté, fichier
-  // illisible) : introuvable pour le moment.
-  const reasonOf = (e) => (e && (e.name === "NotAllowedError" || e.name === "SecurityError") ? "denied" : "missing");
+  // NotAllowedError, SecurityError (demande sans geste) : refus. NotFoundError : fichier introuvable (supprimé, déplacé,
+  // ou lecteur réseau absent : les deux se disent, « Réessayer » d'abord). Le reste (lecteur qui ne répond pas, fichier
+  // verrouillé ou illisible pour le moment) : dossier inaccessible, sans doute passager.
+  const reasonOf = (e) => {
+    const name = e && e.name;
+    if (name === "NotAllowedError" || name === "SecurityError") return "denied";
+    if (name === "NotFoundError" || name === "TypeMismatchError") return "missing";
+    return "offline";
+  };
 
   // Ouvre le descripteur gardé sous `which` avec l'autorisation `mode`, puis lui applique `run`. Rien n'est demandé à
   // l'utilisateur sans `ask`.
@@ -53,6 +59,23 @@ const RedactionFile = (() => {
     const out = await handle.createWritable();
     try { await out.write(text); await out.close(); }
     catch (e) { await out.abort().catch(() => {}); throw e; }
+  }
+
+  // Dossier du premier partage (pickSave), le temps de la page : un autre nom s'y crée sans nouveau sélecteur.
+  // existing : le dernier fichier trouvé là sous le nom demandé (keepExisting le garde comme fichier de publication).
+  let savedDir = null, existing = null;
+  // Fichier `name` dans le dossier : existant et non vide, rendu sans y toucher ; sinon créé (ou repris vide) et gardé.
+  async function createIn(dir, name) {
+    try {
+      const handle = await dir.getFileHandle(name);
+      const text = await (await handle.getFile()).text();
+      if (text.trim()) { existing = handle; return { exists: { text, name } }; }
+      await putHandle("write", handle);
+      return "picked";
+    } catch (e) { if (!e || e.name !== "NotFoundError") throw e; }
+    const handle = await dir.getFileHandle(name, { create: true });
+    await putHandle("write", handle);
+    return "picked";
   }
 
   function download(text, name) {
@@ -119,17 +142,25 @@ const RedactionFile = (() => {
       } catch (_) { return null; }
     },
 
-    // Choix de l'emplacement seul, sans rien écrire (Chromium vide un fichier existant dès « Remplacer » : seulement
-    // pour une première publication déclarée) : à appeler dans le geste du clic, avant un long calcul (la
-    // signature attend la clé lue dans le carnet). Le descripteur est gardé sous « write » ; write() écrit ensuite.
-    // Rend "picked", "download" (pas de showSaveFilePicker : saveAs téléchargera) ou null (annulé, échec).
+    // Premier partage : le dossier, choisi dans le geste du clic (showDirectoryPicker), puis le fichier y est cherché
+    // par son nom avant d'être créé. Jamais le sélecteur d'enregistrement : Chromium y vide un fichier existant dès
+    // « Remplacer », ce qui écraserait le fichier d'une rédaction. Un fichier non vide de ce nom n'est pas touché : rendu
+    // tel quel ({ exists: { text, name } }) pour que la page dise ce que c'est (le sien : Reprendre ; un autre : un autre
+    // nom, par saveIn dans le même dossier). Le descripteur créé est gardé sous « write » ; write() écrit ensuite.
+    // Rend "picked", "download" (ni dossier ni enregistrement possibles : saveAs téléchargera), { exists } ou null.
     async pickSave(suggestedName) {
-      if (typeof showSaveFilePicker !== "function") return "download";
+      if (typeof showDirectoryPicker !== "function" || typeof showOpenFilePicker !== "function") return "download"; // sans l'API (Brave)
       try {
-        const handle = await showSaveFilePicker({ suggestedName });
-        await putHandle("write", handle);
-        return "picked";
+        savedDir = await showDirectoryPicker({ id: "tabulapix-redaction", mode: "readwrite" });
+        return await createIn(savedDir, suggestedName);
       } catch (_) { return null; }
+    },
+    // Le fichier trouvé par pickSave est celui de la rédaction : gardé comme fichier de publication (rien n'est écrit).
+    async keepExisting() { if (existing) await putHandle("write", existing).catch(() => {}); },
+    // Autre nom, dans le dossier choisi par pickSave (sans nouveau sélecteur) : même règle.
+    async saveIn(name) {
+      if (!savedDir) return null;
+      try { return await createIn(savedDir, name); } catch (_) { return null; }
     },
 
     // Autorisation d'écrire dans le fichier publié, demandée au besoin (dans le geste du clic) : { ok } ou { ok: false, reason }.

@@ -90,6 +90,69 @@ const DOUBLE = () => {
   check('7. Appliquer sans cocher : « A — mon nom » et « Sport (moi) » restent', ags.find((a) => a.id === 'custom-aaaa').name === 'A — mon nom' && fold.find((f) => f.id === 'nr-sport').name === 'Sport (moi)', JSON.stringify([ags, fold]));
   await p.close();
 
+  // --- 13. Mauvais fichier à l'étape 2 : « ce n'est pas le fichier de la rédaction », pas « en cours d'enregistrement » ---
+  p = await open();
+  await p.click('#redactionUnlink'); await settle(p);
+  await p.fill('#redactionCode', K.code);
+  const exportFile = JSON.stringify(CFG({}));
+  for (const [label, file] of [['export de configuration', exportFile], ['vCard', 'BEGIN:VCARD\nVERSION:3.0\nFN:Ana\nEND:VCARD']]) {
+    await dbl(p, { text: file });
+    await p.click('#redactionPick'); await settle(p);
+    const m = await text(p, '#redactionMsg');
+    check(`13. ${label} choisi : « Ce n’est pas le fichier de la rédaction »`, m.startsWith("Ce n'est pas le fichier de la rédaction") && !(await store('redactionTrust')), m);
+  }
+  await dbl(p, { text: f1.slice(0, 120) });
+  await p.click('#redactionPick'); await settle(p);
+  check('13. fichier de rédaction coupé : « peut-être en cours d’enregistrement » (celui-là seulement)', (await text(p, '#redactionMsg')).includes("en cours d'enregistrement"), await text(p, '#redactionMsg'));
+
+  // --- 11. Code : message entier, guillemets et point, préfixe en minuscules ; code d'admin ---
+  const message = `Service photo — Exemple partage sa configuration.\n1. Ouvrez TabulaPix › Options.\n2. Collez ce code :\n${K.code}\n3. Choisissez le fichier tabulapix-redaction.tabulapix.`;
+  const codeCases = [['message entier', message], ['entre guillemets, suivi d’un point', `« ${K.code} ».`], ['préfixe en minuscules', K.code.replace('TabulaPix-redaction', 'tabulapix-redaction')],
+    ['coupé par un retour à la ligne au milieu d’un message', `Code : ${K.code.slice(0, 40)}\n${K.code.slice(40)}\nMerci`]];
+  for (const [label, pasted] of codeCases) {
+    await p.fill('#redactionCode', ''); await p.fill('#redactionCode', pasted); await settle(p, 150);
+    check(`11. code reconnu : ${label}`, (await text(p, '#redactionCodeState')) === '✓ Service photo — Exemple', await text(p, '#redactionCodeState'));
+  }
+  await p.fill('#redactionCode', 'TabulaPix-admin:1:' + K.pub + ':Camille'); await settle(p, 150);
+  check('11. code d’admin collé : « C’est un code d’admin », pas « incomplet »', (await text(p, '#redactionCodeState')).startsWith("C'est un code d'admin"), await text(p, '#redactionCodeState'));
+  await link(p, f2, message);
+  await p.click('#redactionApplyOk'); await p.waitForSelector('#redactionApply', { state: 'hidden' });
+  check('11. relié avec le message entier collé', (await store('redactionTrust')).lastVersion === 2);
+
+  // --- 3 (côté équipe). Dossier inaccessible ≠ fichier introuvable ; « Réessayer » d'abord ---
+  await dbl(p, { read: { ok: false, reason: 'offline' } });
+  await p.click('#redactionCheck'); await settle(p);
+  check('3. dossier inaccessible : son message, « Réessayer »', (await text(p, '#redactionMsg')).startsWith('Dossier partagé inaccessible') && (await text(p, '#redactionCheck')) === 'Réessayer', await text(p, '#redactionMsg'));
+  await dbl(p, { read: { ok: false, reason: 'missing' } });
+  await p.click('#redactionCheck'); await settle(p);
+  check('3. fichier introuvable : son message, « Réessayer » et « Choisir de nouveau le fichier… »', (await text(p, '#redactionMsg')).startsWith('Fichier de la rédaction introuvable')
+    && (await text(p, '#redactionCheck')) === 'Réessayer' && await visible(p, '#redactionRepick'), await text(p, '#redactionMsg'));
+
+  // --- 14. Le navigateur ne retrouve plus le fichier : le choisir de nouveau, sans délier ni recoller le code ---
+  await dbl(p, { read: { ok: false, reason: 'none' } });
+  await p.click('#redactionCheck'); await settle(p);
+  const none = await text(p, '#redactionMsg');
+  check('14. fichier perdu par le navigateur : « Choisissez-le de nouveau », jamais « Déliez »', none.includes('Choisissez-le de nouveau') && !/Déliez/.test(none) && await visible(p, '#redactionRepick'), none);
+  await undbl(p, ['read']);
+  await dbl(p, { text: f2 });
+  await p.click('#redactionRepick'); await settle(p, 600);
+  check('14. choisi de nouveau : la liaison est gardée, le fichier relu (« À jour »), plus d’erreur', (await store('redactionTrust')).newsroomId === 'nr-ex' && (await text(p, '#redactionMsg')).includes('À jour')
+    && !(await visible(p, '#redactionRepick')) && (await text(p, '#redactionCheck')) === 'Vérifier maintenant', await text(p, '#redactionMsg'));
+
+  // --- 12. Lecture bloquée par Chrome : dit à l'ouverture, avec « Autoriser de nouveau » ---
+  await dbl(p, { read: { ok: false, reason: 'denied' } });
+  await p.click('#redactionCheck'); await settle(p);
+  check('12. lecture refusée : dire quoi faire, « Autoriser de nouveau » et « Choisir de nouveau le fichier… »', (await text(p, '#redactionMsg')).startsWith('Chrome bloque')
+    && (await text(p, '#redactionCheck')) === 'Autoriser de nouveau' && await visible(p, '#redactionRepick'), await text(p, '#redactionMsg'));
+  await sw.evaluate(() => chrome.storage.local.get('redactionTrust').then((d) => chrome.storage.local.set({ redactionTrust: { ...d.redactionTrust, lastCheck: 0 } })));
+  await dbl(p, { state: 'denied' });
+  await p.close();
+  p = await open(false);
+  await p.waitForSelector('#redactionLine:not([hidden])', { timeout: 5000 }).catch(() => {});
+  check('12. à l’ouverture, lecture bloquée : la ligne le dit, avec « Autoriser de nouveau »', (await text(p, '#redactionLineText')).startsWith('Chrome bloque') && (await text(p, '#redactionLinePrompt')) === 'Autoriser de nouveau', await text(p, '#redactionLine'));
+  await undbl(p, ['state', 'read']);
+  await p.close();
+
   check('aucune erreur de page', !errs.length, JSON.stringify(errs));
   await ctx.close();
 })();

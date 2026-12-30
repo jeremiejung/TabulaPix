@@ -173,7 +173,7 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
   await p.click('#gContentGo');
   await at(p, 'file');
   check('Fichier : une phrase (Publier ouvre une fenêtre), « Où se trouve le dossier partagé (facultatif) », l’aide (Chrome ne donne pas le chemin), un exemple neutre, Publier (le seul bouton à pixels)',
-    (await p.textContent('#gFileLead')) === "Partager ouvre une fenêtre : enregistrez le fichier dans un dossier que toute l'équipe peut ouvrir."
+    (await p.textContent('#gFileLead')) === "Partager ouvre une fenêtre\u00a0: choisissez un dossier que toute l'équipe peut ouvrir. Le fichier y est créé."
     && (await p.textContent('label[for="gPlace"]')) === 'Où se trouve le dossier partagé (facultatif)' && (await p.textContent('#gPlaceHelp')) === 'Chrome ne donne pas le chemin du dossier : écrivez-le une fois, il est retenu.'
     && (await p.getAttribute('#gPlace', 'placeholder')) === 'Ex. Partage réseau › Photo › TabulaPix'
     && (await p.textContent('#gPublish')) === 'Partager' && (await focused(p)) === 'gPlace'

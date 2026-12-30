@@ -88,11 +88,16 @@ const redactionLine = document.getElementById("redactionLine");
 const redactionBanner = document.getElementById("redactionBanner");
 function redactionShowLine(ev) {
   const status = ev && ev.status;
-  const text = status === "missing" ? t("opt.redaction.refused.missing")
+  const text = status === "missing" ? t(ev.reason === "offline" ? "opt.redaction.refused.offline" : "opt.redaction.refused.missing")
     : status === "refused" && ev.reason !== "format" ? t("opt.redaction.refused." + ev.reason)
     : status === "error" ? t("opt.redaction.error") : "";
-  document.getElementById("redactionLineText").textContent = text;
-  document.getElementById("redactionLinePrompt").hidden = status !== "prompt";
+  // Autorisation à donner, ou refusée une fois (« Bloquer ») : ce clic la redemande, puis lit.
+  const denied = status === "refused" && ev.reason === "denied";
+  document.getElementById("redactionLineText").textContent = text + (denied ? " " : "");
+  const prompt = document.getElementById("redactionLinePrompt");
+  prompt.hidden = status !== "prompt" && !denied;
+  const key = denied ? "opt.redaction.allowAgain" : "redaction.line.prompt";
+  if (prompt.dataset.i18n !== key) { prompt.dataset.i18n = key; prompt.textContent = t(key); }
   const show = Boolean(text) || status === "prompt";
   if (show === !redactionLine.hidden) return;
   redactionLine.hidden = !show;

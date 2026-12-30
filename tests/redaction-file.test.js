@@ -106,27 +106,38 @@ const DOUBLE = () => {
   check('saveAs, write, readWritten', pub.saved === true && pub.suggested === 'redac.tabulapix' && pub.v1.text === 'version 1'
     && pub.write.ok === true && pub.v2.text === 'v2' && pub.readKey === 'none' && pub.after.reason === 'none', JSON.stringify(pub));
 
-  // Emplacement choisi d'abord (pickSave), écrit ensuite ; autorisation d'écrire demandée à part (askWrite).
+  // Premier partage : le dossier choisi d'abord (pickSave, showDirectoryPicker), le fichier y est créé vide puis écrit ;
+  // autorisation d'écrire demandée à part (askWrite). Un fichier non vide de ce nom n'est jamais touché : rendu tel quel
+  // ({ exists }) ; un autre nom se crée dans le même dossier (saveIn).
   const early = await p.evaluate(async () => {
-    const h = await (await navigator.storage.getDirectory()).getFileHandle('avant.tabulapix', { create: true });
-    window.showSaveFilePicker = async (o) => { window.__suggested = o.suggestedName; return h; };
-    const out = { picked: await RedactionFile.pickSave('redac.tabulapix'), suggested: window.__suggested };
+    const root = await navigator.storage.getDirectory();
+    const dir = await root.getDirectoryHandle('partage', { create: true });
+    window.showDirectoryPicker = async (o) => { window.__dirOpts = o; return dir; };
+    const out = { picked: await RedactionFile.pickSave('redac.tabulapix'), opts: window.__dirOpts };
     out.before = await RedactionFile.readWritten({ ask: false });
     out.ask = await RedactionFile.askWrite();
     out.write = await RedactionFile.write('signé', { ask: false });
     out.after = await RedactionFile.readWritten({ ask: false });
-    window.showSaveFilePicker = async () => { throw new DOMException('annulé', 'AbortError'); };
+    // Le même nom, maintenant écrit : pas touché, son texte rendu.
+    out.exists = await RedactionFile.pickSave('redac.tabulapix');
+    out.intact = await (await (await dir.getFileHandle('redac.tabulapix')).getFile()).text();
+    out.other = await RedactionFile.saveIn('redac-2.tabulapix');
+    out.otherWritten = await RedactionFile.write('ailleurs', { ask: false });
+    out.otherText = await (await (await dir.getFileHandle('redac-2.tabulapix')).getFile()).text();
+    window.showDirectoryPicker = async () => { throw new DOMException('annulé', 'AbortError'); };
     out.cancel = await RedactionFile.pickSave('x');
-    const keep = window.showSaveFilePicker; delete window.showSaveFilePicker;
+    const keep = window.showDirectoryPicker; delete window.showDirectoryPicker;
     out.noApi = await RedactionFile.pickSave('x');
-    window.showSaveFilePicker = keep;
+    window.showDirectoryPicker = keep;
     await RedactionFile.forget('write');
     out.askNone = await RedactionFile.askWrite();
     return out;
   });
-  check('pickSave : emplacement gardé sans rien écrire, puis write ; annulé : null ; sans API : download ; askWrite',
-    early.picked === 'picked' && early.suggested === 'redac.tabulapix' && early.before.ok && early.before.text === '' && early.ask.ok
+  check('pickSave : dossier choisi, fichier créé vide puis write ; annulé : null ; sans API : download ; askWrite',
+    early.picked === 'picked' && early.opts && early.opts.mode === 'readwrite' && early.before.ok && early.before.text === '' && early.ask.ok
     && early.write.ok && early.after.text === 'signé' && early.cancel === null && early.noApi === 'download' && early.askNone.reason === 'none', JSON.stringify(early));
+  check('pickSave : un fichier existant du même nom n’est jamais touché (rendu tel quel) ; saveIn crée un autre nom dans le même dossier',
+    early.exists && early.exists.exists && early.exists.exists.text === 'signé' && early.intact === 'signé' && early.other === 'picked' && early.otherWritten.ok && early.otherText === 'ailleurs', JSON.stringify(early));
 
   // Fichier déjà publié choisi par le sélecteur d'ouverture (pickWrite) : gardé comme « write », contenu intact.
   const opened = await p.evaluate(async () => {
