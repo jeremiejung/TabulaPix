@@ -26,6 +26,9 @@ const DOUBLE = () => {
   const { ctx, sw, id } = await launch(EXT);
   await sw.evaluate(() => chrome.storage.local.clear().then(() => chrome.storage.local.set({ lang: 'fr', tabGroupsOffer: 'done', redactionEnabled: true })));
   const errs = [];
+  // Captures (FIX_SHOTS=<dossier>) : les écrans des nouveaux messages.
+  const SHOTS = process.env.FIX_SHOTS || '';
+  const shot = (pg, name) => (SHOTS ? pg.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true }).catch(() => {}) : null);
   const open = async (settings = true) => {
     const p = await ctx.newPage();
     p.on('pageerror', (e) => errs.push(e.message));
@@ -84,6 +87,7 @@ const DOUBLE = () => {
   await link(p, f2);
   const conflicts = await p.$$eval('#redactionApplyConflictList label', (ls) => ls.map((l) => [l.textContent.trim(), l.querySelector('input').disabled]));
   check('7. relier après Délier : les modifications personnelles sont proposées en conflit', conflicts.length === 2 && conflicts.some(([t]) => t.startsWith('A — mon nom')) && conflicts.some(([t]) => t.startsWith('Sport (moi)')), JSON.stringify(conflicts));
+  await shot(p, '07-relink-conflicts');
   check('7. le conflit de dossier a sa case active (la partie Dossiers a sa ligne)', conflicts.every(([, d]) => !d), JSON.stringify(conflicts));
   await p.click('#redactionApplyOk'); await p.waitForSelector('#redactionApply', { state: 'hidden' });
   const ags = await store('customAgencies'), fold = await store('agencyFolders');
@@ -103,6 +107,7 @@ const DOUBLE = () => {
   }
   await dbl(p, { text: f1.slice(0, 120) });
   await p.click('#redactionPick'); await settle(p);
+  await shot(p, '13-wrong-file');
   check('13. fichier de rédaction coupé : « peut-être en cours d’enregistrement » (celui-là seulement)', (await text(p, '#redactionMsg')).includes("en cours d'enregistrement"), await text(p, '#redactionMsg'));
 
   // --- 11. Code : message entier, guillemets et point, préfixe en minuscules ; code d'admin ---
@@ -116,6 +121,7 @@ const DOUBLE = () => {
   }
   await p.fill('#redactionCode', 'TabulaPix-admin:1:' + K.pub + ':Camille'); await settle(p, 150);
   check('11. code d’admin collé : « C’est un code d’admin », pas « incomplet »', (await text(p, '#redactionCodeState')).startsWith("C'est un code d'admin"), await text(p, '#redactionCodeState'));
+  await shot(p, '11-admin-code');
   await link(p, f2, message);
   await p.click('#redactionApplyOk'); await p.waitForSelector('#redactionApply', { state: 'hidden' });
   check('11. relié avec le message entier collé', (await store('redactionTrust')).lastVersion === 2);
@@ -126,6 +132,7 @@ const DOUBLE = () => {
   check('3. dossier inaccessible : son message, « Réessayer »', (await text(p, '#redactionMsg')).startsWith('Dossier partagé inaccessible') && (await text(p, '#redactionCheck')) === 'Réessayer', await text(p, '#redactionMsg'));
   await dbl(p, { read: { ok: false, reason: 'missing' } });
   await p.click('#redactionCheck'); await settle(p);
+  await shot(p, '03-receiver-missing');
   check('3. fichier introuvable : son message, « Réessayer » et « Choisir de nouveau le fichier… »', (await text(p, '#redactionMsg')).startsWith('Fichier de la rédaction introuvable')
     && (await text(p, '#redactionCheck')) === 'Réessayer' && await visible(p, '#redactionRepick'), await text(p, '#redactionMsg'));
 
@@ -134,6 +141,7 @@ const DOUBLE = () => {
   await p.click('#redactionCheck'); await settle(p);
   const none = await text(p, '#redactionMsg');
   check('14. fichier perdu par le navigateur : « Choisissez-le de nouveau », jamais « Déliez »', none.includes('Choisissez-le de nouveau') && !/Déliez/.test(none) && await visible(p, '#redactionRepick'), none);
+  await shot(p, '14-none');
   await undbl(p, ['read']);
   await dbl(p, { text: f2 });
   await p.click('#redactionRepick'); await settle(p, 600);
@@ -145,12 +153,14 @@ const DOUBLE = () => {
   await p.click('#redactionCheck'); await settle(p);
   check('12. lecture refusée : dire quoi faire, « Autoriser de nouveau » et « Choisir de nouveau le fichier… »', (await text(p, '#redactionMsg')).startsWith('Chrome bloque')
     && (await text(p, '#redactionCheck')) === 'Autoriser de nouveau' && await visible(p, '#redactionRepick'), await text(p, '#redactionMsg'));
+  await shot(p, '12-denied-options');
   await sw.evaluate(() => chrome.storage.local.get('redactionTrust').then((d) => chrome.storage.local.set({ redactionTrust: { ...d.redactionTrust, lastCheck: 0 } })));
   await dbl(p, { state: 'denied' });
   await p.close();
   p = await open(false);
   await p.waitForSelector('#redactionLine:not([hidden])', { timeout: 5000 }).catch(() => {});
   check('12. à l’ouverture, lecture bloquée : la ligne le dit, avec « Autoriser de nouveau »', (await text(p, '#redactionLineText')).startsWith('Chrome bloque') && (await text(p, '#redactionLinePrompt')) === 'Autoriser de nouveau', await text(p, '#redactionLine'));
+  await shot(p, '12-denied-main-line');
   await undbl(p, ['state', 'read']);
   await p.close();
 
@@ -162,6 +172,7 @@ const DOUBLE = () => {
   check('21. relié, pas admin : « Rejoindre les admins de « Service photo — Exemple » », sans « Lancer le partage »', /^Rejoindre les admins de «\s?Service photo — Exemple\s?»$/.test(await text(r, '#createFormTitle')),
     await text(r, '#createFormTitle'));
   check('21. ni « Lancer le partage » ni Retour ; « Autre rédaction… » et « Récupérer mes droits d’admin… » en petit', !(await visible(r, '#choiceNew')) && !(await visible(r, '#createBack')) && await visible(r, '#gOther') && await visible(r, '#gRecover'));
+  await shot(r, '21-join-linked');
   await r.click('#gOther');
   check('21. « Autre rédaction… » : l’accueil ordinaire', await visible(r, '#choiceNew') && await visible(r, '#choiceJoin'));
   await r.close();
@@ -171,6 +182,7 @@ const DOUBLE = () => {
   await p.click('#factoryBtn'); await settle(p, 300);
   const fx = await text(p, '#factoryList');
   check('8. configuration d’usine : la liaison à la rédaction est citée', fx.includes('la liaison à la rédaction « Service photo — Exemple »') || /liaison à la rédaction/.test(fx), fx);
+  await shot(p, '08-factory');
   await p.click('#factoryCancel');
 
   // --- 10. Code d'invitation collé dans « Coller un code de partage » ---
@@ -181,11 +193,13 @@ const DOUBLE = () => {
   check('10. pas relié : le code (même dans le message entier) passe dans l’encart de la rédaction, qui le reconnaît ; la ligne le dit',
     (await text(p, '#redactionCodeState')) === '✓ Service photo — Exemple' && (await text(p, '#backupMsg')).startsWith("C'est le code d'invitation de votre rédaction") && (await p.inputValue('#shareCodeInput')) === '', await text(p, '#backupMsg'));
 
+  await shot(p, '10-share-paste');
   // --- 15. Fenêtre fermée en cours de route : le code collé et le fichier choisi restent ---
   await p.close();
   p = await open();
   check('15. fenêtre rouverte : le code collé est toujours là, reconnu', (await text(p, '#redactionCodeState')) === '✓ Service photo — Exemple' && (await p.inputValue('#redactionCode')).includes(K.code),
     JSON.stringify([await text(p, '#redactionCodeState'), (await p.inputValue('#redactionCode')).slice(0, 30), await sw.evaluate(() => chrome.storage.session.get('redactionStepsDraft').then((d) => d.redactionStepsDraft && Object.keys(d.redactionStepsDraft)))]));
+  await shot(p, '15-reopened');
   await p.click('#redactionStepsCancel').catch(() => {});
   await p.fill('#redactionCode', ''); await settle(p, 200);
   await dbl(p, { text: f2 });

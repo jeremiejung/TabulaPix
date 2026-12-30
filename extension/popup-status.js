@@ -91,17 +91,26 @@ function redactionShowLine(ev) {
   const text = status === "missing" ? t(ev.reason === "offline" ? "opt.redaction.refused.offline" : "opt.redaction.refused.missing")
     : status === "refused" && ev.reason !== "format" ? t("opt.redaction.refused." + ev.reason)
     : status === "error" ? t("opt.redaction.error") : "";
-  // Autorisation à donner, ou refusée une fois (« Bloquer ») : ce clic la redemande, puis lit.
-  const denied = status === "refused" && ev.reason === "denied";
-  document.getElementById("redactionLineText").textContent = text + (denied ? " " : "");
-  const prompt = document.getElementById("redactionLinePrompt");
-  prompt.hidden = status !== "prompt" && !denied;
-  const key = denied ? "opt.redaction.allowAgain" : "redaction.line.prompt";
-  if (prompt.dataset.i18n !== key) { prompt.dataset.i18n = key; prompt.textContent = t(key); }
+  document.getElementById("redactionLineText").textContent = text;
+  document.getElementById("redactionLinePrompt").hidden = status !== "prompt";
+  // Lecture refusée une fois (« Bloquer ») : le même bouton, « Autoriser de nouveau » (redactionLineDenied).
+  if (status === "refused" && ev.reason === "denied") redactionLineDenied();
+  else if (redactionLineWasDenied) redactionLineDenied(false);
   const show = Boolean(text) || status === "prompt";
   if (show === !redactionLine.hidden) return;
   redactionLine.hidden = !show;
   if (show) unfold(redactionLine);
+}
+// Bouton de la ligne : « Autoriser de nouveau » pour une lecture bloquée, sinon son texte d'origine. Rien n'est réécrit
+// dans les autres cas (réécrire un texte à l'ouverture fait sauter le défilement de la colonne).
+let redactionLineWasDenied = false;
+function redactionLineDenied(on = true) {
+  const prompt = document.getElementById("redactionLinePrompt");
+  redactionLineWasDenied = on;
+  if (on) prompt.hidden = false;
+  prompt.dataset.i18n = on ? "opt.redaction.allowAgain" : "redaction.line.prompt";
+  prompt.textContent = t(prompt.dataset.i18n);
+  if (on) document.getElementById("redactionLineText").textContent += " ";
 }
 function redactionBannerShow(text) {
   if (text) document.getElementById("redactionBannerText").textContent = text;

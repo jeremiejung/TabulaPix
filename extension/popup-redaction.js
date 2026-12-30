@@ -117,7 +117,7 @@ async function renderRedaction() {
     state.replaceChildren(head, meta);
   }
   // Étapes en cours gardées en session : reprises une fois, après tout le reste (rien n'est réécrit sans brouillon).
-  if (!trust && !ownAdmin) await redactionRestoreSteps();
+  if (!trust && !ownAdmin) redactionRestoreSteps().catch(() => {}); // sans attendre : les Options s'ouvrent tout de suite
 }
 
 // Problème de fichier d'un poste relié par le sélecteur (dernière lecture) : « Vérifier maintenant » devient

@@ -2811,7 +2811,7 @@ async function confirmTake() {
   const bits = [t(thenShare ? "admin.take.doneShare" : "admin.take.done", { n: p.version, next: p.version + 1, label })];
   if (kept) bits.push(t("admin.take.kept", { n: kept }));
   if (conflictsKept) bits.push(tn("admin.take.mineKept", conflictsKept, { n: conflictsKept }));
-  if (thenShare) { await startPublish(); adminSay(pubMsg(), bits.join(" "), "ok"); return; }
+  if (thenShare) { await startPublish(); if (!pubMsg().textContent) adminSay(pubMsg(), bits.join(" "), "ok"); return; }
   adminSay(msg, bits.join(" "), "ok");
 }
 $("takeBox").addEventListener("submit", (e) => { e.preventDefault(); adminRun($("takeMsg"), "admin.err.generic", confirmTake); });

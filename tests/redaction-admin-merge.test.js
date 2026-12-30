@@ -37,6 +37,9 @@ const DOUBLE = () => {
 };
 
 const errs = [];
+// Captures (FIX_SHOTS=<dossier>) : les écrans des nouveaux messages.
+const SHOTS = process.env.FIX_SHOTS || '';
+const shot = (p, name) => (SHOTS ? p.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: true }).catch(() => {}) : null);
 async function computer(storage = {}) {
   const { ctx, sw, id } = await launchExt(EXT, { acceptDownloads: true, viewport: { width: 1100, height: 900 } });
   const C = { ctx, sw, id };
@@ -119,10 +122,12 @@ const copyFile = async (C1, p1, C2, p2) => { const t = (await C1.disk(p1)).files
   const takePrimary = await n.evaluate(() => document.getElementById('takeBtn').classList.contains('primary') && document.getElementById('publishBtn').classList.contains('secondary'));
   check('18. droits récupérés : « Reprendre la dernière version… » est l’action principale, « Partager » passe derrière', takePrimary && await vis(n, '#takeBtn'), await txt(n, '#edition'));
   check('18. la ligne d’édition dit de reprendre d’abord (plus « Pas encore partagée »)', (await txt(n, '#pubState')).includes('reprenez d’abord') || (await txt(n, '#pubState')).includes("reprenez d'abord"), await txt(n, '#pubState'));
+  await shot(n, '18-restored');
   check('18. pas de Premiers pas pour une rédaction déjà partagée', !(await vis(n, '#firstSteps')));
   await N.plan(n, { open: [F] });
   await n.click('#takeBtn'); await waitIdle(n); await settle(n, 800);
   const plan = await txt(n, '#takePlan');
+  await shot(n, '01-take-plan');
   check('1. la reprise dit ce qui change sur cet ordinateur (Agences + 2)', plan.includes('Sur cet ordinateur') && plan.includes('Agences') && plan.includes('+ 2'), plan);
   await n.fill('#takeCode', invite);
   await n.click('#takeGo'); await waitIdle(n); await settle(n, 1200);
@@ -130,6 +135,7 @@ const copyFile = async (C1, p1, C2, p2) => { const t = (await C1.disk(p1)).files
   check('1. Reprendre ramène les agences de l’équipe sur cet ordinateur', ['custom-aaaa', 'custom-cccc'].every((id) => nAgs.some((x) => x.id === id)), JSON.stringify(nAgs));
   check('1. après la reprise : rien de nouveau à partager', (await txt(n, '#pubState')).includes('rien de nouveau à partager'), await txt(n, '#pubState'));
   const nSummary = await share(N, n, { go: false });
+  await shot(n, '01-after-take-summary');
   check('1. Partager ensuite : aucun changement, aucune agence retirée', !nSummary.includes('−') && nSummary.includes('Aucun changement'), nSummary);
   await n.click('#publishCancel').catch(() => {});
   await N.ctx.close();
@@ -157,6 +163,7 @@ const copyFile = async (C1, p1, C2, p2) => { const t = (await C1.disk(p1)).files
   await copyFile(A, a, B, b);
   const bSummary = await share(B, b, { go: false });
   check('2. Bruno partage après Camille : sa version est reprise d’elle-même, puis le résumé ne montre que son ajout', bSummary.includes('Agences') && bSummary.includes('+ 1') && !bSummary.includes('−'), bSummary + ' | ' + await txt(b, '#pubMsg'));
+  await shot(b, '02-auto-take-summary');
   check('2. un message dit que la version de Camille est reprise', (await txt(b, '#pubMsg')).includes('reprise'), await txt(b, '#pubMsg'));
   await b.click('#publishGo'); await waitIdle(b); await settle(b, 1000);
   const v5 = await copyFile(B, b, A, a);
@@ -175,6 +182,7 @@ const copyFile = async (C1, p1, C2, p2) => { const t = (await C1.disk(p1)).files
   await copyFile(B, b, A, a);
   await share(A, a, { go: false });
   const conflictRows = await a.$$eval('#takePlan input[data-id]', (xs) => xs.map((x) => x.closest('label').innerText));
+  await shot(a, '02-conflict');
   check('2. même agence modifiée des deux côtés : Camille voit le conflit avant de partager', (await vis(a, '#takeBox')) && conflictRows.length === 1 && conflictRows[0].includes('A (Camille)'), JSON.stringify(conflictRows) + ' | ' + await txt(a, '#takeMsg'));
   await a.click('#takeGo'); await waitIdle(a); await settle(a, 1000);
   if (await vis(a, '#publishGo')) { await a.click('#publishGo'); await waitIdle(a); await settle(a, 1000); }
@@ -191,6 +199,7 @@ const copyFile = async (C1, p1, C2, p2) => { const t = (await C1.disk(p1)).files
   await share(B, b, { go: false });
   const removedMsg = await txt(b, '#takeMsg');
   check('16. admin retiré : « Vous n’êtes plus admin de « … » », pas « pas encore admin »', removedMsg.includes('Vous n') && removedMsg.includes('plus admin') && !removedMsg.includes('pas encore'), removedMsg);
+  await shot(b, '16-removed');
   check('16. la page le garde : l’encart « Vous n’êtes plus admin » et plus de bouton Partager', (await vis(b, '#edRemoved')) && !(await vis(b, '#publishBtn')), await txt(b, '#edition'));
 
   // ---------- Repartir du fichier (seul admin sans sauvegarde) : ce qui change ici, puis appliqué ----------
@@ -204,6 +213,7 @@ const copyFile = async (C1, p1, C2, p2) => { const t = (await C1.disk(p1)).files
   await r.fill('#restartCode', invite); await r.fill('#restartLabel', 'Camille Martin');
   await r.click('#restartGo'); await waitIdle(r); await settle(r, 800);
   const rPlan = await txt(r, '#restartPlan');
+  await shot(r, 'restart-plan');
   check('Repartir : d’abord ce qui change sur cet ordinateur, rien d’écrit encore', rPlan.includes('Agences') && !(await R.store('redactionAdmin')), rPlan);
   await r.click('#restartGo'); await waitIdle(r); await settle(r, 1500);
   const rAgs = (await R.store('customAgencies')) || [];

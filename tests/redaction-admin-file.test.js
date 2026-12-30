@@ -37,6 +37,9 @@ const DOUBLE = () => {
 };
 
 const errs = [];
+// Captures (FIX_SHOTS=<dossier>) : les écrans des nouveaux messages.
+const SHOTS = process.env.FIX_SHOTS || '';
+const shot = (p, name) => (SHOTS ? p.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: true }).catch(() => {}) : null);
 async function computer(storage = {}) {
   const { ctx, sw, id } = await launchExt(EXT, { acceptDownloads: true, viewport: { width: 1100, height: 900 } });
   const C = { ctx, sw, id };
@@ -103,6 +106,7 @@ const copyFile = async (C1, p1, C2, p2) => { const t = (await C1.disk(p1)).files
   await a.click('#gPublish'); await waitIdle(a); await settle(a, 800);
   check('4. premier partage, fichier d’une autre rédaction en place : pas touché, ce qu’il est est dit', (await A.disk(a)).files[F] === other
     && (await txt(a, '#gPubMsg')).includes('Autre journal') && (await txt(a, '#gPubMsg')).includes("n'a pas été touché"), await txt(a, '#gPubMsg'));
+  await shot(a, '04-exists-other');
   check('4. un autre nom est proposé, dans le même dossier', (await vis(a, '#pubNameBox')) && (await a.inputValue('#pubNameIn')) === 'tabulapix-service-photo-exemple.tabulapix', await a.inputValue('#pubNameIn').catch(() => ''));
   await a.click('#pubNameGo'); await waitIdle(a); await settle(a, 1000);
   const F2 = 'P:/Photo/TabulaPix/tabulapix-service-photo-exemple.tabulapix';
@@ -112,6 +116,7 @@ const copyFile = async (C1, p1, C2, p2) => { const t = (await C1.disk(p1)).files
   // ---------- 3 et 17. Dossier inaccessible, introuvable, accès refusé, fichier illisible ----------
   await disk((d) => { d.offline = true; });
   await a.click('#publishBtn'); await waitIdle(a); await settle(a, 500);
+  await shot(a, '03-offline');
   check('3. dossier inaccessible : son message, « Réessayer » d’abord, pas d’autre emplacement proposé', (await txt(a, '#pubMsg')).startsWith('Dossier partagé inaccessible')
     && (await vis(a, '#pubRetry')) && !(await vis(a, '#pubElsewhere')), await txt(a, '#pubMsg'));
   await disk((d) => { d.offline = false; });
@@ -120,12 +125,14 @@ const copyFile = async (C1, p1, C2, p2) => { const t = (await C1.disk(p1)).files
   await a.click('#publishCancel');
   await disk((d) => { d.perm = 'denied'; });
   await a.click('#publishBtn'); await waitIdle(a); await settle(a, 500);
+  await shot(a, '17-denied');
   check('17. accès refusé : quoi faire (Réessayer puis Autoriser), « Réessayer » et « Choisir de nouveau le fichier… », pas d’autre emplacement', (await txt(a, '#pubMsg')).includes('Autoriser')
     && (await vis(a, '#pubRetry')) && (await vis(a, '#pubRepick')) && !(await vis(a, '#pubElsewhere')), await txt(a, '#pubMsg'));
   await disk((d) => { d.perm = 'granted'; });
   const good = (await A.disk(a)).files[F2];
   await A.put(a, { [F2]: good.slice(0, 80) });
   await a.click('#pubRetry'); await waitIdle(a); await settle(a, 500);
+  await shot(a, '17-unreadable');
   check('17. fichier illisible (en cours d’enregistrement) : « Réessayer dans un instant », bouton Réessayer', (await txt(a, '#pubMsg')).includes('Réessayez dans un instant') && await vis(a, '#pubRetry'), await txt(a, '#pubMsg'));
   await A.put(a, { [F2]: good });
 
@@ -133,12 +140,14 @@ const copyFile = async (C1, p1, C2, p2) => { const t = (await C1.disk(p1)).files
   const F3 = 'Q:/Nouveau/tabulapix-service-photo-exemple.tabulapix';
   await disk((d) => { d.files['Q:/Nouveau/tabulapix-service-photo-exemple.tabulapix'] = d.files['P:/Photo/TabulaPix/tabulapix-service-photo-exemple.tabulapix']; delete d.files['P:/Photo/TabulaPix/tabulapix-service-photo-exemple.tabulapix']; });
   await a.click('#pubRetry'); await waitIdle(a); await settle(a, 500);
+  await shot(a, '05-missing');
   check('5. fichier introuvable : Réessayer, Choisir de nouveau le fichier…, puis un autre emplacement', (await txt(a, '#pubMsg')).startsWith('Fichier de la rédaction introuvable')
     && (await vis(a, '#pubRetry')) && (await vis(a, '#pubRepick')) && (await vis(a, '#pubElsewhere')), await txt(a, '#pubMsg'));
   await A.plan(a, { open: [F3] });
   await a.click('#pubRepick'); await waitIdle(a); await settle(a, 600);
   await a.click('#publishGo'); await waitIdle(a); await settle(a, 1000);
   check('5. partagé au nouvel emplacement', payloadOf((await A.disk(a)).files[F3]).version === 2, await txt(a, '#pubMsg'));
+  await shot(a, '05-moved-notice');
   check('5. rappel : chaque personne doit choisir de nouveau le fichier ; le message le dit ; l’emplacement redemandé', (await txt(a, '#teamNotice')).includes('changé de place')
     && (await txt(a, '#pubDoneText')).includes('Choisir de nouveau le fichier') && await vis(a, '#placeAsk'), await txt(a, '#teamNotice') + ' | ' + await txt(a, '#pubDoneText'));
   await a.reload(); await a.waitForFunction(() => document.body.dataset.ready === '1');
@@ -150,10 +159,12 @@ const copyFile = async (C1, p1, C2, p2) => { const t = (await C1.disk(p1)).files
   await a.click('#rubs a[data-rub="equipe"]'); await settle(a, 300);
   await a.click('#inviteChange'); await a.click('#inviteChangeGo'); await waitIdle(a); await settle(a, 400);
   await a.click('#rubs a[data-rub="partage"]'); await settle(a, 300);
+  await shot(a, '06-code-wait');
   check('6. code changé : partager d’abord, puis envoyer le message (rappel)', (await txt(a, '#teamNotice')).startsWith("Nouveau code d'invitation"), await txt(a, '#teamNotice'));
   await a.click('#publishBtn'); await waitIdle(a); await settle(a, 500);
   await a.click('#publishGo'); await waitIdle(a); await settle(a, 1000);
   await a.waitForTimeout(13000);
+  await shot(a, '06-code-notice');
   check('6. après le partage, le rappel est toujours là après 13 s', (await txt(a, '#teamNotice')).includes('chaque personne doit coller le nouveau code'), await txt(a, '#teamNotice'));
   await a.reload(); await a.waitForFunction(() => document.body.dataset.ready === '1');
   check('6. et après un rechargement, avec le message prêt à copier', (await vis(a, '#teamNotice')) && (await vis(a, '#pubDoneCopy')) && (await txt(a, '#pubDoneText')).includes('Nouveau code'), await txt(a, '#pubDoneText'));
