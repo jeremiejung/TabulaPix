@@ -134,8 +134,11 @@ async function adminRun(msgEl, failKey, task) {
 // carnetState : l'état du carnet pour le guide avant la clé (off, new, locked, open).
 let carnetState = "open";
 async function render() {
-  const d = await chrome.storage.local.get([REDACTION_ENABLED_KEY, REDACTION_ADMIN_KEY, CARNET_ON_KEY, GUIDE_KEY]);
+  const d = await chrome.storage.local.get([REDACTION_ENABLED_KEY, REDACTION_ADMIN_KEY, CARNET_ON_KEY, GUIDE_KEY, "redactionTrust"]);
   const admin = d[REDACTION_ADMIN_KEY] || null;
+  // Ordinateur relié à une rédaction (il en reçoit la configuration), sans droits d'admin : « Devenir admin… » mène
+  // droit à « Rejoindre les admins de « X » » ; « Autre rédaction… » seulement en petit.
+  linkedTo = !admin && d.redactionTrust && typeof d.redactionTrust === "object" ? String(d.redactionTrust.name || "") : null;
   let mode, sec = null;
   const carnet = d[CARNET_ON_KEY] !== true ? "off" : !(await Carnet.exists()) ? "new" : !Carnet.isUnlocked() ? "locked" : "open";
   if (d[REDACTION_ENABLED_KEY] !== true) mode = "off";
@@ -2842,6 +2845,8 @@ const GUIDE_LABELS = { name: "guide.prog.name", content: "guide.prog.content", f
   code: "guide.prog.code", wait: "guide.prog.wait" };
 const guideOn = (admin) => Boolean(admin && admin.guide && typeof admin.guide === "object" && !admin.guide.done);
 let guidePre = {}; // état du guide avant la clé (redactionGuide)
+let linkedTo = null; // nom de la rédaction dont cet ordinateur reçoit la configuration (relié, pas admin), sinon null
+let guideOther = false; // « Autre rédaction… » choisi : l'accueil ordinaire, le temps de la page
 let guideShown = null; // écran affiché : pour ne remplir les champs qu'en y arrivant
 const guidePath = () => (pageMode === "guide" ? (guideAdmin && guideAdmin.joining ? "join" : "new") : guidePre.path === "join" ? "join" : "new");
 let guideAdmin = null; // redactionAdmin lu au dernier rendu du guide
@@ -2910,6 +2915,10 @@ function renderGate(slot) {
 // Avant la clé : Accueil, ou Rédaction (le chemin choisi) ; le carnet d'abord s'il n'est pas ouvert.
 function renderGuidePre(state) {
   guidePre = state && typeof state === "object" && state.step === "name" ? state : {};
+  // Relié à « X » : l'écran « Votre nom » du nouvel admin d'emblée, titré « Rejoindre les admins de « X » ».
+  const joinLinked = linkedTo !== null && !guideOther && (!guidePre.step || guidePre.path === "join");
+  if (joinLinked) guidePre = { path: "join", step: "name" };
+  $("gOtherLine").hidden = !joinLinked;
   const step = guidePre.step === "name" ? "name" : "welcome", path = guidePath();
   const arrived = guideShow(step, path);
   if (step === "welcome") {
@@ -2919,9 +2928,9 @@ function renderGuidePre(state) {
   const gate = renderGate($("gGateName"));
   $("gNameFields").hidden = gate;
   $("createGo").hidden = gate;
-  $("createBack").hidden = false;
   $("nrNameRow").hidden = path === "join";
-  $("createFormTitle").textContent = t(path === "join" ? "admin.join.formTitle" : "guide.name.title");
+  $("createFormTitle").textContent = joinLinked ? t("guide.join.linkedTitle", { name: linkedTo }) : t(path === "join" ? "admin.join.formTitle" : "guide.name.title");
+  $("createBack").hidden = joinLinked; // pas d'accueil derrière : « Autre rédaction… » en petit
   if (arrived) $("createMsg").textContent = "";
 }
 
@@ -2999,6 +3008,21 @@ async function guideChoose(path) {
   guideFocus();
 }
 $("choiceNew").addEventListener("click", () => { guideChoose("new").catch(() => {}); });
+// Ordinateur relié : une autre rédaction que celle reçue (rare) ; l'accueil ordinaire.
+$("gOther").addEventListener("click", async () => {
+  guideOther = true;
+  await chrome.storage.local.remove(GUIDE_KEY);
+  renderGuidePre(null);
+  $("choiceJoin").focus();
+});
+// Ordinateur relié, ancien admin qui a sauvegardé ses droits : l'accueil, « Récupérer… » ouvert.
+$("gRecover").addEventListener("click", async () => {
+  guideOther = true;
+  await chrome.storage.local.remove(GUIDE_KEY);
+  renderGuidePre(null);
+  openRecover();
+  $("restoreBtn").focus();
+});
 $("choiceJoin").addEventListener("click", () => { guideChoose("join").catch(() => {}); });
 $("createBack").addEventListener("click", async () => {
   const path = guidePath();

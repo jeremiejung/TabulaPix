@@ -492,3 +492,7 @@ body.adm { display: block; height: auto; min-height: 100%;
   .g-title { font-size: 24px; }
 }
 @media (max-width: 379px) { .g-nav { flex-wrap: wrap; } .g-nav > button { flex: 1; } }
+/* Comparaison d'une fiche : une case par ligne de la rédaction (ce qui est repris), 24 px de cible */
+.red-pick { display: flex; align-items: flex-start; gap: 6px; min-height: 24px; cursor: pointer; }
+.red-pick input { flex: none; margin: 2px 0 0; accent-color: var(--ink); }
+.g-nav .g-next { margin-left: auto; } /* seul (pas de Retour) : reste à droite */

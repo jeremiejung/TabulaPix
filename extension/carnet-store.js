@@ -840,6 +840,23 @@ const Carnet = (() => {
     // Reprendre la fiche de la rédaction mise à jour (comparaison) : même chose.
     takeRedaction(personalId) { return api.revertToRedaction(personalId); },
 
+    // Prendre seulement certains champs de la fiche de la rédaction (comparaison, cases cochées) : la version personnelle
+    // reste, avec ces champs repris ; les autres, notes comprises, ne changent pas. La révision vue suit la rédaction.
+    takeRedactionFields(personalId, fields) {
+      return mutate((base) => {
+        const p = findPersonal(base, personalId);
+        const r = p && p.origin && findRed(base, p.origin.id);
+        if (!r) throw new Error("not-found");
+        const theirs = outward(r);
+        const next = { ...p, origin: { ...p.origin, rev: r.rev }, modified: Date.now() };
+        for (const f of fields) {
+          if (!["firstName", "lastName", "email", "phone", "places", "website", "links", "notes"].includes(f)) continue;
+          if (theirs[f] === undefined) delete next[f]; else next[f] = JSON.parse(JSON.stringify(theirs[f]));
+        }
+        return { next: base.map((x) => (x === p ? next : x)), result: undefined };
+      });
+    },
+
     // Garder la sienne : la révision vue suit celle de la rédaction, rien d'autre ne change.
     keepMine(personalId) {
       return mutate((base) => {

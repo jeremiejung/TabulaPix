@@ -107,7 +107,8 @@ const DOUBLE = () => {
 
   // --- 11. Code : message entier, guillemets et point, préfixe en minuscules ; code d'admin ---
   const message = `Service photo — Exemple partage sa configuration.\n1. Ouvrez TabulaPix › Options.\n2. Collez ce code :\n${K.code}\n3. Choisissez le fichier tabulapix-redaction.tabulapix.`;
-  const codeCases = [['message entier', message], ['entre guillemets, suivi d’un point', `« ${K.code} ».`], ['préfixe en minuscules', K.code.replace('TabulaPix-redaction', 'tabulapix-redaction')],
+  const glued = `Collez ce code :${K.code}Choisissez le fichier tabulapix-redaction.tabulapix.`; // message collé dans un champ d'une ligne
+  const codeCases = [['message entier', message], ['message entier dans un champ d’une ligne (mots collés au code)', glued], ['entre guillemets, suivi d’un point', `« ${K.code} ».`], ['préfixe en minuscules', K.code.replace('TabulaPix-redaction', 'tabulapix-redaction')],
     ['coupé par un retour à la ligne au milieu d’un message', `Code : ${K.code.slice(0, 40)}\n${K.code.slice(40)}\nMerci`]];
   for (const [label, pasted] of codeCases) {
     await p.fill('#redactionCode', ''); await p.fill('#redactionCode', pasted); await settle(p, 150);
@@ -151,6 +152,53 @@ const DOUBLE = () => {
   await p.waitForSelector('#redactionLine:not([hidden])', { timeout: 5000 }).catch(() => {});
   check('12. à l’ouverture, lecture bloquée : la ligne le dit, avec « Autoriser de nouveau »', (await text(p, '#redactionLineText')).startsWith('Chrome bloque') && (await text(p, '#redactionLinePrompt')) === 'Autoriser de nouveau', await text(p, '#redactionLine'));
   await undbl(p, ['state', 'read']);
+  await p.close();
+
+  // --- 21. « Devenir admin… » sur un ordinateur relié : « Rejoindre les admins de « X » » d'emblée ---
+  let r = await ctx.newPage();
+  r.on('pageerror', (e) => errs.push(e.message));
+  await r.goto(`chrome-extension://${id}/redaction.html`);
+  await r.waitForFunction(() => document.body.dataset.ready === '1');
+  check('21. relié, pas admin : « Rejoindre les admins de « Service photo — Exemple » », sans « Lancer le partage »', /^Rejoindre les admins de «\s?Service photo — Exemple\s?»$/.test(await text(r, '#createFormTitle')),
+    await text(r, '#createFormTitle'));
+  check('21. ni « Lancer le partage » ni Retour ; « Autre rédaction… » et « Récupérer mes droits d’admin… » en petit', !(await visible(r, '#choiceNew')) && !(await visible(r, '#createBack')) && await visible(r, '#gOther') && await visible(r, '#gRecover'));
+  await r.click('#gOther');
+  check('21. « Autre rédaction… » : l’accueil ordinaire', await visible(r, '#choiceNew') && await visible(r, '#choiceJoin'));
+  await r.close();
+
+  // --- 8. Configuration d'usine : la liaison est dans « Seront effacés » ---
+  p = await open();
+  await p.click('#factoryBtn'); await settle(p, 300);
+  const fx = await text(p, '#factoryList');
+  check('8. configuration d’usine : la liaison à la rédaction est citée', fx.includes('la liaison à la rédaction « Service photo — Exemple »') || /liaison à la rédaction/.test(fx), fx);
+  await p.click('#factoryCancel');
+
+  // --- 10. Code d'invitation collé dans « Coller un code de partage » ---
+  await p.fill('#shareCodeInput', K.code); await settle(p);
+  check('10. ordinateur déjà relié : le code est reconnu, et la raison dite', (await text(p, '#backupMsg')).includes('déjà relié'), await text(p, '#backupMsg'));
+  await p.click('#redactionUnlink'); await settle(p);
+  await p.fill('#shareCodeInput', message); await settle(p, 500);
+  check('10. pas relié : le code (même dans le message entier) passe dans l’encart de la rédaction, qui le reconnaît ; la ligne le dit',
+    (await text(p, '#redactionCodeState')) === '✓ Service photo — Exemple' && (await text(p, '#backupMsg')).startsWith("C'est le code d'invitation de votre rédaction") && (await p.inputValue('#shareCodeInput')) === '', await text(p, '#backupMsg'));
+
+  // --- 15. Fenêtre fermée en cours de route : le code collé et le fichier choisi restent ---
+  await p.close();
+  p = await open();
+  check('15. fenêtre rouverte : le code collé est toujours là, reconnu', (await text(p, '#redactionCodeState')) === '✓ Service photo — Exemple' && (await p.inputValue('#redactionCode')).includes(K.code),
+    JSON.stringify([await text(p, '#redactionCodeState'), (await p.inputValue('#redactionCode')).slice(0, 30), await sw.evaluate(() => chrome.storage.session.get('redactionStepsDraft').then((d) => d.redactionStepsDraft && Object.keys(d.redactionStepsDraft)))]));
+  await p.click('#redactionStepsCancel').catch(() => {});
+  await p.fill('#redactionCode', ''); await settle(p, 200);
+  await dbl(p, { text: f2 });
+  await p.click('#redactionPick'); await settle(p);
+  check('15. fichier choisi d’abord : « ✓ Fichier reçu »', (await text(p, '#redactionFileState')).startsWith('✓ Fichier reçu'), await text(p, '#redactionFileState'));
+  await p.close();
+  p = await open();
+  check('15. fenêtre rouverte : le fichier reçu est toujours là', (await text(p, '#redactionFileState')).startsWith('✓ Fichier reçu'), await text(p, '#redactionFileState'));
+  await p.fill('#redactionCode', K.code);
+  await p.waitForSelector('#redactionApply:not([hidden])', { timeout: 15000 });
+  check('15. le code collé ensuite relie avec le fichier gardé', Boolean(await store('redactionTrust')));
+  await p.click('#redactionApplyOk'); await p.waitForSelector('#redactionApply', { state: 'hidden' });
+  check('15. relié : les étapes gardées sont effacées', (await sw.evaluate(() => chrome.storage.session.get('redactionStepsDraft').then((d) => d.redactionStepsDraft))) === undefined);
   await p.close();
 
   check('aucune erreur de page', !errs.length, JSON.stringify(errs));

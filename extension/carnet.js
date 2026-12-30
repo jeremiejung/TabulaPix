@@ -849,7 +849,8 @@ function row(p) {
     // Fiche liée : rien à prendre si elle est identique à celle de la rédaction ; sinon, une ligne dit pourquoi et
     // mène à la comparaison (qui propose de prendre la version de la rédaction), jamais un « Prendre » sans raison.
     if (p.origin.kind === "link") {
-      if (!update && fieldDiffs(p, Carnet.redactionEntry(p.origin.id)).length) {
+      // Les notes ne comptent pas : elles sont personnelles (gardées en prenant la version de la rédaction).
+      if (!update && fieldDiffs(p, Carnet.redactionEntry(p.origin.id)).some((f) => f !== "notes")) {
         const other = document.createElement("p");
         other.className = "red-update";
         other.append(t("carnet.redaction.other") + " · ", link(t("carnet.redaction.see"), t("carnet.redaction.other.aria", { name: n }), openCompare));
@@ -2012,7 +2013,17 @@ function openCompare(personalId, opener) {
     const th = document.createElement("th");
     th.scope = "row"; th.textContent = t("carnet.redaction.field." + f);
     const a = document.createElement("td"), b = document.createElement("td");
-    a.textContent = shown(fieldText(mine, f)); b.textContent = shown(fieldText(theirs, f));
+    a.textContent = shown(fieldText(mine, f));
+    // Une case par ligne : ce que « Prendre la version de la rédaction » reprend. Cochée, sauf les notes (personnelles).
+    const pick = document.createElement("label");
+    pick.className = "red-pick";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.dataset.f = f;
+    box.checked = f !== "notes";
+    box.setAttribute("aria-label", t("carnet.redaction.pickAria", { field: t("carnet.redaction.field." + f) }));
+    pick.append(box, " ", shown(fieldText(theirs, f)));
+    b.append(pick);
     tr.append(th, a, b);
     body.append(tr);
   }
@@ -2030,8 +2041,14 @@ async function compareChoice(take) {
   const { personalId } = comparing;
   const mine = people.find((x) => x.id === personalId);
   const rid = mine && mine.origin ? mine.origin.id : null;
+  // Prendre : les lignes cochées seulement. Toutes les différences cochées : retour à la fiche de la rédaction ; sinon la
+  // version d'ici reste avec ces champs repris (les notes, décochées d'office, restent les siennes).
+  const all = [...$("rcBody").querySelectorAll("input[data-f]")];
+  const fields = all.filter((b) => b.checked).map((b) => b.dataset.f);
+  const whole = take && fields.length === all.length;
+  const op = !take || !fields.length ? Carnet.keepMine(personalId) : whole ? Carnet.takeRedaction(personalId) : Carnet.takeRedactionFields(personalId, fields);
   for (const id of ["rcKeep", "rcTake"]) $(id).disabled = true;
-  try { await writeOp(take ? Carnet.takeRedaction(personalId) : Carnet.keepMine(personalId)); } catch (err) {
+  try { await writeOp(op); } catch (err) {
     if (lockedByOther(err)) return;
     if (isLockedErr(err)) return onLocked();
     $("rcMsg").textContent = errText(err, "save");
@@ -2042,9 +2059,9 @@ async function compareChoice(take) {
   comparing = null;
   $("redCompareDialog").close();
   render();
-  const back = take ? people.find((x) => x.redaction && x.rid === rid) : null;
+  const back = whole ? people.find((x) => x.redaction && x.rid === rid) : null;
   focusRow(back ? back.id : personalId);
-  if (take) say(t("carnet.redaction.taken"), "ok");
+  if (take && fields.length) say(t(whole ? "carnet.redaction.taken" : "carnet.redaction.takenSome"), "ok");
 }
 
 // « Prendre la fiche de la rédaction » (copie modifiée, ou fiche à soi liée : le texte de la confirmation diffère), après

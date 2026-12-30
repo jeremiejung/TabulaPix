@@ -246,6 +246,15 @@ function redactionInviteDecode(text) {
     const res = redactionInviteDecodeOne(cand);
     if (res.ok) return res;
   }
+  // Message collé dans un champ d'une ligne : les retours à la ligne disparaissent et le mot suivant se colle au code
+  // (« …XyZ3. Choisissez »). Le code est cherché en retirant jusqu'à 16 signes à la fin du morceau qui le porte.
+  const m = String(text ?? "").match(/tabulapix-redaction:\d+:[A-Za-z0-9_-]+/i);
+  if (m) {
+    for (let k = 1; k <= 16 && k < m[0].length; k++) {
+      const res = redactionInviteDecodeOne(m[0].slice(0, -k));
+      if (res.ok) return res;
+    }
+  }
   return { ok: false, reason: "format" };
 }
 // Candidats : le texte entier sans blancs (code coupé par des retours à la ligne), puis, depuis chaque préfixe trouvé,

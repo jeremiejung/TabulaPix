@@ -27,6 +27,10 @@ const REDACTION_ON_KEY = "redactionEnabled", REDACTION_TRUST_KEY = "redactionTru
 const REDACTION_BASE_KEY = "redactionBase", REDACTION_PENDING_CARNET_KEY = "redactionPendingCarnet";
 const REDACTION_DAY_MS = 86_400_000; // lecture automatique : une fois par 24 h au plus
 const REDACTION_READ_KEY = "redactionReadKey"; // chrome.storage.session : clé de lecture du code d'invitation
+// chrome.storage.session : les étapes en cours d'un poste pas encore relié ({ code, held }), pour que fermer la fenêtre
+// (popup refermée par un clic ailleurs, ou par le sélecteur de fichier) ne perde ni le code collé ni le fichier choisi.
+// En mémoire seulement (jamais sur le disque) ; effacées une fois relié, à Annuler, à Délier ou case décochée.
+const REDACTION_STEPS_KEY = "redactionStepsDraft";
 const redactionOn = document.getElementById("redactionOn");
 const redactionBox = document.getElementById("redactionBox");
 const redactionMsg = document.getElementById("redactionMsg");
@@ -112,6 +116,8 @@ async function renderRedaction() {
     meta.textContent = bits.join(" · ");
     state.replaceChildren(head, meta);
   }
+  // Étapes en cours gardées en session : reprises une fois, après tout le reste (rien n'est réécrit sans brouillon).
+  if (!trust && !ownAdmin) await redactionRestoreSteps();
 }
 
 // Problème de fichier d'un poste relié par le sélecteur (dernière lecture) : « Vérifier maintenant » devient
@@ -123,9 +129,11 @@ const REDACTION_REPICK = ["missing", "offline", "denied", "none", "foreign", "ne
 function redactionSyncFix(linkedByPicker) {
   const check = document.getElementById("redactionCheck");
   const key = linkedByPicker && REDACTION_RETRY[redactionProblem] || "opt.redaction.check";
-  check.dataset.i18n = key;
-  check.textContent = t(key);
-  document.getElementById("redactionRepick").hidden = !(linkedByPicker && REDACTION_REPICK.includes(redactionProblem));
+  // Écrit seulement s'il change : réécrire le texte d'un bouton à chaque rendu fait sauter le défilement des Options
+  // (ancrage du défilement de Chromium) juste après l'ouverture sur « Photographes ».
+  if (check.dataset.i18n !== key) { check.dataset.i18n = key; check.textContent = t(key); }
+  const repick = !(linkedByPicker && REDACTION_REPICK.includes(redactionProblem));
+  if (document.getElementById("redactionRepick").hidden !== repick) document.getElementById("redactionRepick").hidden = repick;
 }
 const redactionNoteProblem = (ev) => {
   redactionProblem = ev && (ev.status === "missing" || ev.status === "refused") ? (ev.status === "missing" ? (ev.reason === "offline" ? "offline" : "missing") : ev.reason) : null;
@@ -135,8 +143,32 @@ const redactionNoteProblem = (ev) => {
 function redactionSay(text, kind) { if (kind === "err") holdError(redactionMsg, text); else flash(text, redactionMsg, kind); }
 const redactionRefused = (reason) => t("opt.redaction.refused." + reason);
 
+// Étapes en cours gardées en session (code collé, fichier reçu), reprises à la réouverture de la fenêtre.
+function redactionSaveSteps() {
+  const code = redactionCode.value;
+  const draft = code || redactionHeld ? { code, held: redactionHeld } : null;
+  (draft ? chrome.storage.session.set({ [REDACTION_STEPS_KEY]: draft }) : chrome.storage.session.remove(REDACTION_STEPS_KEY)).catch(() => {});
+}
+let redactionStepsRestored = false;
+async function redactionRestoreSteps() {
+  if (redactionStepsRestored) return;
+  redactionStepsRestored = true;
+  const draft = (await chrome.storage.session.get(REDACTION_STEPS_KEY).catch(() => ({})))[REDACTION_STEPS_KEY];
+  if (!draft || typeof draft !== "object" || redactionHeld || redactionCode.value) return;
+  if (draft.held && typeof draft.held.text === "string" && (draft.held.mode === "linked" || draft.held.mode === "manual")) {
+    redactionHeld = { text: draft.held.text, mode: draft.held.mode };
+    redactionStepSay("redactionFileState", t("opt.redaction.file.held"), "ok");
+    document.getElementById("redactionStepsCancel").hidden = false;
+  }
+  if (typeof draft.code === "string" && draft.code) {
+    redactionCode.value = draft.code;
+    redactionCode.dispatchEvent(new Event("input"));
+  }
+}
+
 // Étapes vidées : code, fichier en attente (son descripteur oublié s'il venait du sélecteur), messages.
 function redactionResetSteps() {
+  chrome.storage.session.remove(REDACTION_STEPS_KEY).catch(() => {});
   if (redactionHeld && redactionHeld.mode === "linked") RedactionFile.forget("read").catch(() => {});
   redactionHeld = null;
   redactionInvite = null;
@@ -208,6 +240,7 @@ function redactionDropHeld() {
   if (redactionHeld && redactionHeld.mode === "linked") RedactionFile.forget("read").catch(() => {});
   redactionHeld = null;
   document.getElementById("redactionFileState").textContent = "";
+  redactionSaveSteps();
 }
 
 // Fichier reçu (choisi, importé) sur un poste pas encore relié : vérifié d'abord sans code (format, signature), puis
@@ -221,6 +254,7 @@ async function redactionReceive(text, mode) {
     return false;
   }
   redactionHeld = { text, mode };
+  redactionSaveSteps();
   if (redactionInvite) { await redactionLinkWith(redactionInvite, redactionHeld); return true; }
   redactionStepSay("redactionFileState", t("opt.redaction.file.held"), "ok");
   document.getElementById("redactionStepsCancel").hidden = false;
@@ -354,6 +388,7 @@ document.getElementById("redactionPick").addEventListener("click", () => redacti
 // Étape 1 : le code collé est reconnu tout de suite (« ✓ nom ») ; un code abîmé se dit. Avec un fichier qui attend, le
 // poste est relié dans la foulée.
 redactionCode.addEventListener("input", () => {
+  redactionSaveSteps();
   const text = redactionCode.value.trim();
   const code = text ? redactionInviteDecode(text) : null;
   redactionInvite = code && code.ok ? code.invite : null;

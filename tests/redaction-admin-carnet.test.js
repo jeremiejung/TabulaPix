@@ -364,7 +364,9 @@ const VCF = [
   check('sauvegarde v2 téléchargée chez A', backup.v === 2 && backup.pub === adminA.myPub && Boolean(backup.sealed));
   let r = await openAdmin(R);
   await r.evaluate((t) => { __pickText = t; }, JSON.stringify(backup));
-  await r.click('#recoverBtn');
+  // Ordinateur relié (il a reçu la configuration plus haut) : « Rejoindre les admins de « … » » d'emblée, avec
+  // « Récupérer mes droits d'admin… » en petit.
+  if (await visible(r, '#gRecover')) await r.click('#gRecover'); else await r.click('#recoverBtn');
   await r.click('#restoreBtn');
   await r.waitForSelector('#restoreBox:not([hidden])');
   check('restaurer : boîte carrée à escalier', await r.evaluate(() => document.getElementById('restoreBox').classList.contains('pix-box')));

@@ -195,7 +195,7 @@ const T = { timeout: 15000 };
   const cmpText = await p.textContent('#redCompareDialog');
   check('Comparer : la comparaison s’ouvre ; « Garder la mienne » / « Prendre celle de la rédaction », sans Annuler, une ligne sous le tableau', /Notice du 12 mars/.test(cmpText)
     && JSON.stringify(await p.$$eval('#redCompareDialog .acts button', (bs) => bs.map((b) => b.textContent))) === JSON.stringify(['Garder ma version', 'Prendre la version de la rédaction'])
-    && (await p.textContent('#rcKeepNote')) === '« Garder ma version » masque cette mise à jour. « Prendre la version de la rédaction » remplace vos notes.' && !(await p.isVisible('#rcLinkedNote')), cmpText);
+    && /reprend les lignes cochées\s; vos notes restent tant que leur ligne n'est pas cochée/.test(await p.textContent('#rcKeepNote')) && !(await p.isVisible('#rcLinkedNote')), cmpText);
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/7-comparaison.png` });
   await p.keyboard.press('Escape');
   await p.waitForSelector('#redCompareDialog', { state: 'hidden', ...T });
@@ -215,6 +215,21 @@ const T = { timeout: 15000 };
   check('comparaison : fiche de la rédaction changée ailleurs, la fenêtre se ferme et le dit', !(await p.isVisible('#redCompareDialog'))
     && /comparez-les de nouveau/.test(await p.textContent('#bookMsg')) && (await ev(() => Carnet.redactionUpdates())).length === 1, await p.textContent('#bookMsg'));
   await other.close();
+  // Prendre la version de la rédaction garde mes notes : une case par ligne, cochée sauf les Notes ; seules les lignes
+  // cochées sont reprises (ici l'adresse), la fiche reste la mienne avec ses notes.
+  await setPending(await ev(async (sess) => ({ newsroomId: 'nr-test', version: 22, envelope: await redactionSealBook({ people: [
+    { id: 'R1', rev: 5, revAt: new Date(2026, 2, 14, 12).getTime(), firstName: 'Ana', lastName: 'Quillevere', email: 'ana.nouvelle@example.org', notes: 'Notice du 12 mars' },
+    { id: 'R2', rev: 1, firstName: 'Bruno', lastName: 'Vasseur', phone: '+33639980011' }, { id: 'R3', rev: 1, firstName: 'Chloé', lastName: 'Bérangier', email: 'chloe.berangier@example.org', notes: 'Sport' }] }, fromB64url(sess.keyRaw)) }), SESS));
+  await p.waitForFunction(() => /14 mars/.test(document.querySelector('#people').textContent), null, T);
+  await q.getByRole('button', { name: /^Comparer/ }).click();
+  await p.waitForSelector('#redCompareDialog[open]', T);
+  const picks = await p.$$eval('#rcBody input[data-f]', (bs) => bs.map((b) => [b.dataset.f, b.checked]));
+  check('9. comparer : une case par ligne, cochée sauf les notes', picks.some(([f]) => f === 'email') && picks.every(([f, on]) => on === (f !== 'notes')) && picks.some(([f]) => f === 'notes'), JSON.stringify(picks));
+  await p.click('#rcTake');
+  await p.waitForSelector('#redCompareDialog', { state: 'hidden', ...T });
+  const mineNow = (await ev(() => Carnet.list())).filter((x) => x.lastName === 'Quillevere');
+  check('9. prendre la version de la rédaction : la nouvelle adresse, mes notes gardées, la fiche reste la mienne', mineNow.length === 1 && !mineNow[0].redaction
+    && mineNow[0].email === 'ana.nouvelle@example.org' && mineNow[0].notes === 'Mes notes' && (await ev(() => Carnet.redactionUpdates())).length === 0, JSON.stringify(mineNow));
   // Fiche de la rédaction absente du carnet (sauvegarde complète importée ailleurs) : aucun retour proposé.
   await ev(async () => {
     const x = Carnet.list().find((e) => e.lastName === 'Roussel');

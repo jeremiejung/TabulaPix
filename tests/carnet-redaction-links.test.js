@@ -96,8 +96,8 @@ const T = { timeout: 15000 };
   await p.waitForFunction(() => /La rédaction a mis à jour cette fiche/.test([...document.querySelectorAll('#people li[data-id]')].find((l) => /Roussel/.test(l.textContent))?.textContent || ''), null, T);
   await rous.getByRole('button', { name: /^Comparer/ }).click();
   await p.waitForSelector('#redCompareDialog[open]', T);
-  check('comparaison d’une fiche liée : une seule ligne, « Prendre la version de la rédaction » supprime la fiche d’ici, notes comprises (dit)', await p.isVisible('#rcLinkedNote')
-    && (await p.textContent('#rcLinkedNote')) === '« Garder ma version » masque cette mise à jour. « Prendre la version de la rédaction » supprime votre fiche et ses notes.' && !(await p.isVisible('#rcKeepNote')), await p.textContent('#redCompareDialog'));
+  check('comparaison d’une fiche liée : une seule ligne ; les lignes cochées sont reprises, les notes restent, tout coché la fiche d’ici laisse la place (dit)', await p.isVisible('#rcLinkedNote')
+    && /vos notes restent tant que leur ligne n'est pas cochée\. Tout coché\s: votre fiche laisse la place/.test(await p.textContent('#rcLinkedNote')) && !(await p.isVisible('#rcKeepNote')), await p.textContent('#redCompareDialog'));
   await p.keyboard.press('Escape');
   await p.waitForSelector('#redCompareDialog', { state: 'hidden', ...T });
   check('fiche liée différente, mise à jour par la rédaction : une seule entrée, « … · Comparer », pas de « Prendre » sans raison', await rous.locator('.red-revert').count() === 0 && await rous.locator('.red-update').count() === 1);

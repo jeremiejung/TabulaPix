@@ -526,6 +526,7 @@ importConfirm.addEventListener("keydown", (e) => { // Échap : annule l'import (
    résultats) ou dans les options. La boîte d'import s'ouvre sous le champ. */
 async function checkShareCode(field, origin) {
   if (origin === "settings" && CARNET_CODE_HINT_RE.test(field.value)) { await passCarnetCode(field); return true; }
+  if (origin === "settings" && /tabulapix-(redaction|admin):/i.test(field.value)) { await passInviteCode(field); return true; }
   if (!SHARE_HINT_RE.test(field.value)) return false;
   const msgEl = origin === "editor" ? ed.detectMsg : backupMsg;
   if (origin === "editor" && draft && draft.editing) { flash(t("share.err.editing"), msgEl, "err"); return true; }
@@ -539,6 +540,25 @@ async function checkShareCode(field, origin) {
   if (origin === "editor") { editorView.classList.add("share-code"); ed.title.textContent = t("share.view.title"); }
   await showImportConfirm(result);
   return true;
+}
+// Code d'invitation de rédaction collé dans « Coller un code de partage » : reconnu et porté dans l'encart
+// « Configuration de la rédaction » (case cochée, étape du code), qui le reconnaît ; une ligne dit où il est allé. Un poste
+// déjà relié n'en a pas besoin (son carnet demande un nouveau code s'il change). Code d'admin : dit où il se colle.
+async function passInviteCode(field) {
+  const text = field.value;
+  field.value = "";
+  hideImportConfirm();
+  const say = (key, vars, kind) => { backupMsg.className = "status" + (kind ? " " + kind : ""); flash(t(key, vars), backupMsg, kind); };
+  if (/tabulapix-admin:/i.test(text)) return say("redaction.code.adminHere", {}, "err");
+  const st = await chrome.storage.local.get([REDACTION_ON_KEY, REDACTION_TRUST_KEY]);
+  if (st[REDACTION_TRUST_KEY]) return say("redaction.code.linkedHere", { name: st[REDACTION_TRUST_KEY].name }, "err");
+  if (st[REDACTION_ON_KEY] !== true) await chrome.storage.local.set({ [REDACTION_ON_KEY]: true });
+  await renderRedaction();
+  redactionCode.value = text;
+  redactionCode.dispatchEvent(new Event("input"));
+  say("redaction.code.movedHere", {}, "ok");
+  redactionOn.scrollIntoView({ block: "start" });
+  (redactionInvite ? document.getElementById("redactionPick") : redactionCode).focus();
 }
 // Code de fiches collé dans les Options : passé au carnet (mémoire de session), qui ouvre l'aperçu de l'import.
 async function passCarnetCode(field) {
@@ -814,6 +834,8 @@ $id("factoryBtn").addEventListener("click", async () => {
   // Le carnet de photographes part aussi (enveloppe chiffrée, activation, serveur de cartes).
   const tilesPerm = await chrome.permissions.contains({ origins: [CARNET_TILES_ORIGIN] }).catch(() => false);
   if (st[CARNET_KEY] !== undefined || st[CARNET_ON_KEY] !== undefined || st[CARNET_TILES_KEY] !== undefined || tilesPerm) items.push(t(tilesPerm ? "factory.fx.carnetAccess" : "factory.fx.carnet"));
+  // Liaison à la rédaction (iconographe) : elle part aussi ; le code d'invitation sera à coller de nouveau.
+  if (st.redactionTrust && typeof st.redactionTrust === "object") items.push(t("factory.fx.redaction", { name: st.redactionTrust.name || st.redactionTrust.newsroomId }));
   items.push(t("factory.fx.always"));
   $id("factoryList").replaceChildren(...items.map((text) => { const li = document.createElement("li"); li.textContent = text; return li; }));
   $id("factoryMsg").textContent = "";
