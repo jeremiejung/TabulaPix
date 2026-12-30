@@ -384,11 +384,9 @@ const VCF = [
   check('récupérer (première fois) : l’empreinte de la clé qui signe affichée, à comparer', takeInfo.includes('Code de vérification : ' + made.fp) && !takeInfo.includes('..'), takeInfo);
   check('reprendre : fichier lu, version, signataire et configuration affichés pour information', takeInfo.includes('version 3') && takeInfo.includes('Camille Martin')
     && takeConfig.includes('Sur cet ordinateur'), takeInfo + ' | ' + takeConfig);
-  // Première reprise (rien de publié ni repris ici) : le code d'invitation est exigé, il confirme d'où vient le fichier.
-  check('reprendre (première fois) : le code d’invitation est demandé, aucune phrase', await visible(r, '#takeCode') && !(await r.$('#takeBox input[type=password]')));
-  await r.click('#takeGo');
-  check('reprendre (première fois) : sans code → message, rien ne change', (await msgOf(r, '#takeMsg')) !== '' && (await R.store('redactionAdmin')).lastPublished === 0);
-  await r.fill('#takeCode', invite1);
+  // Première reprise (rien de publié ni repris ici), droits d'une sauvegarde récente : elle porte la clé de lecture et
+  // l'empreinte d'ancrage du code, qui vérifie d'où vient le fichier ; aucun second secret n'est demandé.
+  check('reprendre (première fois, sauvegarde récente) : ni code d’invitation ni phrase demandés', !(await visible(r, '#takeCode')) && !(await r.$('#takeBox input[type=password]')));
   await r.click('#takeGo');
   const took = await waitStorage(R.sw, 'redactionAdmin', (v) => v.lastPublished === 3, { timeout: 30000 });
   const bookA = await bookOf(A, a), bookR = await bookOf(R, r);

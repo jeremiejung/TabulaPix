@@ -78,6 +78,11 @@ const RedactionFile = (() => {
     return "picked";
   }
 
+  // Nom d'un dossier personnel courant (seul le nom du dossier choisi est connu, jamais son chemin).
+  const PERSONAL = ["telechargements", "mes telechargements", "downloads", "bureau", "desktop", "documents", "mes documents",
+    "my documents", "images", "mes images", "pictures", "my pictures"];
+  const personalFolder = (name) => PERSONAL.includes(String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase());
+
   function download(text, name) {
     const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     const a = document.createElement("a");
@@ -148,10 +153,13 @@ const RedactionFile = (() => {
     // tel quel ({ exists: { text, name } }) pour que la page dise ce que c'est (le sien : Reprendre ; un autre : un autre
     // nom, par saveIn dans le même dossier). Le descripteur créé est gardé sous « write » ; write() écrit ensuite.
     // Rend "picked", "download" (ni dossier ni enregistrement possibles : saveAs téléchargera), { exists } ou null.
+    // Un dossier dont le nom semble personnel (Téléchargements, Bureau, Documents, Images) : rien n'est créé, { personal:
+    // nom } est rendu pour que la page le dise ; saveIn(nom du fichier) continue dans ce dossier si la personne le veut.
     async pickSave(suggestedName) {
       if (typeof showDirectoryPicker !== "function" || typeof showOpenFilePicker !== "function") return "download"; // sans l'API (Brave)
       try {
         savedDir = await showDirectoryPicker({ id: "tabulapix-redaction", mode: "readwrite" });
+        if (personalFolder(savedDir.name)) return { personal: savedDir.name };
         return await createIn(savedDir, suggestedName);
       } catch (_) { return null; }
     },

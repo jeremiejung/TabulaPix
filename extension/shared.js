@@ -106,7 +106,7 @@ async function showRedactionLoss(box) {
   backup.className = "secondary";
   backup.dataset.i18n = "redaction.loss.backup";
   backup.textContent = t("redaction.loss.backup");
-  backup.addEventListener("click", () => openExtensionTab("redaction.html#equipe").catch((e) => console.error("Page Rédaction :", e)));
+  backup.addEventListener("click", () => openExtensionTab("redaction.html#sauvegarde").catch((e) => console.error("Page Rédaction :", e))); // Équipe, la sauvegarde ouverte
   box.replaceChildren(text, backup);
 }
 const OPTION_BY_ID = new Map(OPTIONS.map((o) => [o.id, o]));

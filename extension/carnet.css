@@ -27,6 +27,8 @@ button, input, textarea { font: inherit; color: inherit; }
 .brand img { width: 16px; height: 16px; }
 .mast-sep { color: var(--muted); font-weight: 400; }
 .mast-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 28px; min-height: 28px; padding: 0 10px 0 8px; font-size: 12px; }
+.back-redaction { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 16px 0; padding: 8px 12px; border: 1px solid var(--ink); font-size: 13px; font-weight: 600; }
+.back-redaction[hidden] { display: none; }
 /* Icônes dessinées (trait, bouts ronds) ; chaque règle donne sa taille et l'épaisseur du trait */
 .mast-btn svg, .icon-btn svg, .card-acts .share svg, .share-more svg, .card-acts .edit svg, .tab:not(.who) svg, .links svg:not(.brand-icon) { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
 .mast-btn svg { flex: none; width: 15px; height: 15px; stroke-width: 1.6; }

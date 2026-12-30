@@ -141,34 +141,41 @@ const AGS = [
   }, type);
   const closeViews = (pg) => pg.evaluate(() => chrome.extension.getViews().filter((w) => w !== window && w.location.pathname.endsWith('/popup.html')).forEach((w) => w.close()));
   const tabsBefore = ctx.pages().length;
-  check('carnet désactivé : bouton « Activer le carnet »', (await p.textContent('#gCarnetGo')) === 'Activer le carnet');
-  await p.click('#gCarnetGo');
+  check('carnet désactivé : bouton « Activer le carnet »', (await p.textContent('#gCarnetGo')) === 'Activer le carnet');
+  // Les Options dans TabulaPix même (popup ou colonne, jamais un onglet) : « Pour seulement recevoir… : Options », à l'accueil.
+  await p.click('#createBack');
+  await p.waitForSelector('#receiveOpts');
+  await p.click('#receiveOpts');
   let v = await viewOf(p, 'POPUP');
-  check('« Activer le carnet » (mode fenêtre) : la popup s’ouvre sur les Options, à « Photographes », sans onglet', v.photographes && !v.pending && ctx.pages().length === tabsBefore, JSON.stringify(v));
+  check('« Options » de l’accueil (mode fenêtre) : la popup s’ouvre sur les Options, à « Photographes », sans onglet', v.photographes && !v.pending && ctx.pages().length === tabsBefore, JSON.stringify(v));
   await closeViews(p);
   // Mode colonne retenu : la colonne s'ouvre sur les Options.
   await sw.evaluate(() => chrome.storage.local.set({ preferredMode: 'panel' }));
-  await p.click('#gCarnetGo');
+  await p.click('#receiveOpts');
   v = await viewOf(p, 'SIDE_PANEL');
-  check('« Activer le carnet » (mode colonne) : la colonne s’ouvre sur les Options, à « Photographes »', v.photographes && !v.pending && ctx.pages().length === tabsBefore, JSON.stringify(v));
+  check('« Options » de l’accueil (mode colonne) : la colonne s’ouvre sur les Options, à « Photographes »', v.photographes && !v.pending && ctx.pages().length === tabsBefore, JSON.stringify(v));
   // Colonne déjà ouverte, revenue à la liste : elle bascule sur les Options.
   await p.evaluate(() => chrome.extension.getViews().find((w) => w !== window && w.location.pathname.endsWith('/popup.html')).showMain());
-  await p.click('#gCarnetGo');
+  await p.click('#receiveOpts');
   v = await viewOf(p, 'SIDE_PANEL');
   check('colonne déjà ouverte : elle bascule sur les Options, à « Photographes »', v.photographes && !v.pending && ctx.pages().length === tabsBefore, JSON.stringify(v));
   await closeViews(p);
   await sw.evaluate(() => chrome.storage.local.remove('preferredMode'));
   // Ni popup ni colonne possibles : repli sur la fenêtre dans un onglet, à #settings.
   await p.evaluate(() => { chrome.action.openPopup = () => Promise.reject(new Error('refusé')); chrome.sidePanel.open = () => Promise.reject(new Error('refusé')); });
-  const [opts] = await Promise.all([ctx.waitForEvent('page'), p.click('#gCarnetGo')]);
+  const [opts] = await Promise.all([ctx.waitForEvent('page'), p.click('#receiveOpts')]);
   await opts.waitForSelector('#settingsView:not([hidden])');
   check('repli : popup refusée, les Options dans un onglet, demande en session retirée', opts.url().endsWith('popup.html#settings')
     && !(await sw.evaluate(() => chrome.storage.session.get('settingsPending'))).settingsPending, opts.url());
   await opts.close();
-  // Activé mais pas encore créé : le carnet, à créer d'abord.
-  await sw.evaluate(() => chrome.storage.local.set({ carnetEnabled: true }));
-  await p.waitForFunction(() => document.getElementById('gCarnetGo').textContent === 'Créer le carnet');
-  check('carnet activé, pas encore créé : « Créer le carnet »', await visible(p, '#gGate') && (await p.textContent('#gGateText')).includes('Créez-le'));
+  // « Activer le carnet » : ici même, sans Options ni autre onglet ; puis le carnet se crée ici même.
+  await p.click('#choiceNew');
+  await p.waitForSelector('#gCarnetGo:not([hidden])');
+  const pagesBefore = ctx.pages().length;
+  await p.click('#gCarnetGo');
+  await p.waitForSelector('#gCreate:not([hidden])', { timeout: 10000 });
+  check('« Activer le carnet » : activé ici même, sans Options ni onglet ; « Créer le carnet » ici même', (await store('carnetEnabled')) === true && ctx.pages().length === pagesBefore
+    && await visible(p, '#gGate') && (await p.textContent('#gGateText')).includes('Créez-le') && await visible(p, '#gCreatePass1') && !(await visible(p, '#gCarnetGo')));
   // Créé dans un autre onglet (avec une fiche personnelle) : la page s'ouvre avec sa clé de session.
   let cp = await carnetPage();
   await cp.evaluate(async (pass) => { await Carnet.create(pass); await Carnet.save({ firstName: 'Iris', lastName: 'Secretperso', email: 'iris.s@example.org' }); }, PERSO);
@@ -646,7 +653,7 @@ const AGS = [
   await p.waitForSelector('#restoreBox:not([hidden])');
   await p.fill('#restorePass', 'mauvaise phrase de passe');
   await p.click('#restoreGo');
-  check('restaurer : mauvaise phrase → message, rien d’écrit', (await msgOf(p, '#restoreMsg')) === 'Phrase secrète de la sauvegarde incorrecte.' && (await store('redactionAdmin')) === undefined
+  check('restaurer : mauvaise phrase → message, rien d’écrit', (await msgOf(p, '#restoreMsg')).replace(/\u00a0/g, ' ') === 'Phrase secrète de la sauvegarde incorrecte : celle choisie au moment de la sauvegarde, pas celle du carnet.' && (await store('redactionAdmin')) === undefined
     && (await secrets(p)) === null);
   await p.fill('#restorePass', BK);
   await p.click('#restoreGo');

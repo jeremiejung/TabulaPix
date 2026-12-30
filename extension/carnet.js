@@ -1846,6 +1846,16 @@ function wire() {
   watchSetting(UNDO_DELAY_KEY, (v) => { undoMs = undoDelay(v) * 1000; });
 }
 
+/* ---------- Ouvert par la page Rédaction ----------
+   carnet.html#redaction : la page Rédaction attend ce carnet (à créer ou à ouvrir) ; une ligne dit d'y revenir, son
+   bouton met l'onglet Rédaction devant (sans le recharger). */
+function renderBackToRedaction() { $("backToRedaction").hidden = location.hash !== "#redaction"; }
+addEventListener("hashchange", renderBackToRedaction);
+$("backToRedactionGo").addEventListener("click", () => {
+  openExtensionTab("redaction.html").catch((e) => console.error("Page Rédaction :", e));
+});
+renderBackToRedaction();
+
 /* ---------- Carnet de la rédaction ---------- */
 
 // Fiches de la rédaction (lecture seule) et versions personnelles : carnet-store.js. Ici, la partie Carnet en attente

@@ -157,6 +157,16 @@
             <button id="gUnlockGo" class="secondary" type="submit" data-i18n="admin.lock.go">Déverrouiller</button>
           </div>
         </form>
+        <!-- Pas encore créé : le carnet se crée ici même (sa phrase, deux fois), sans autre onglet -->
+        <form id="gCreate" novalidate hidden>
+          <p class="help small" data-i18n="carnet.lock.createHelp"></p>
+          <label for="gCreatePass1" class="lbl" data-i18n="carnet.lock.pass">Phrase secrète</label>
+          <input id="gCreatePass1" type="password" autocomplete="new-password" spellcheck="false" aria-describedby="gCreateExample">
+          <p id="gCreateExample" class="help small" data-i18n="carnet.lock.example"></p>
+          <label for="gCreatePass2" class="lbl" data-i18n="carnet.lock.confirm">Confirmer la phrase secrète</label>
+          <input id="gCreatePass2" type="password" autocomplete="new-password" spellcheck="false">
+          <div class="adm-acts"><button id="gCreateGo" class="secondary" type="submit" data-i18n="carnet.lock.create">Créer le carnet</button></div>
+        </form>
         <div class="adm-acts"><button id="gCarnetGo" type="button" class="secondary" hidden></button></div>
         <p id="gGateMsg" class="status err" role="alert"></p>
       </div>
@@ -320,6 +330,14 @@
                 <button id="pubNameCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
               </div>
             </form>
+            <!-- Premier partage, dossier qui semble personnel (Téléchargements, Bureau…) : le dire, sans jamais bloquer -->
+            <div id="pubPersonal" class="adm-sub pix-box" role="group" aria-labelledby="pubPersonalText" hidden>
+              <p id="pubPersonalText" class="adm-confirm-text" data-i18n="admin.pub.personal">Ce dossier semble personnel : l'équipe n'y aura pas accès.</p>
+              <div class="adm-acts">
+                <button id="pubPersonalOther" class="primary" type="button" data-i18n="admin.pub.personalOther">Choisir un autre dossier</button>
+                <button id="pubPersonalGo" class="secondary" type="button" data-i18n="admin.pub.personalGo">Continuer quand même</button>
+              </div>
+            </div>
             <p id="pubTakeNewerLine" hidden><button id="pubTakeNewer" type="button" class="secondary" data-i18n="admin.pub.takeNewer">Reprendre cette version</button></p>
             <!-- Fichier en place qui ne permet pas de partager : « Réessayer » d'abord quand ce peut être passager, puis le fichier
                  choisi de nouveau (rien d'autre n'est oublié), puis un autre emplacement (l'équipe devra le choisir aussi) -->
@@ -380,6 +398,7 @@
             <p class="help small" data-i18n="admin.take.help"></p>
             <!-- Carnet du fichier qui ne s'ouvre pas avec la clé de cet ordinateur (nouvel admin, code changé) : le code -->
             <div id="takeCodeRow" hidden>
+              <p id="takeCodeWhy" class="help small" data-i18n="admin.take.codeWhy" hidden></p>
               <label for="takeCode" class="lbl" data-i18n="admin.invite.title">Code d'invitation</label>
               <input id="takeCode" autocomplete="off" spellcheck="false" data-i18n-placeholder="admin.invite.ph" aria-describedby="takeCodeHelp">
               <p id="takeCodeHelp" class="help small" data-i18n="admin.take.codeHelp"></p>

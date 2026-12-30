@@ -129,7 +129,7 @@ const copyFile = async (C1, p1, C2, p2) => { const t = (await C1.disk(p1)).files
   const plan = await txt(n, '#takePlan');
   await shot(n, '01-take-plan');
   check('1. la reprise dit ce qui change sur cet ordinateur (Agences + 2)', plan.includes('Sur cet ordinateur') && plan.includes('Agences') && plan.includes('+ 2'), plan);
-  await n.fill('#takeCode', invite);
+  check('1. sauvegarde récente : aucun code d’invitation demandé (elle le porte déjà)', !(await vis(n, '#takeCode')));
   await n.click('#takeGo'); await waitIdle(n); await settle(n, 1200);
   const nAgs = (await N.store('customAgencies')) || [];
   check('1. Reprendre ramène les agences de l’équipe sur cet ordinateur', ['custom-aaaa', 'custom-cccc'].every((id) => nAgs.some((x) => x.id === id)), JSON.stringify(nAgs));

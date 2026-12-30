@@ -250,6 +250,8 @@
         <p id="exportCarnetBig" class="help export-carnet-help" data-i18n="backup.part.carnet.big" hidden>Avec le carnet, ce fichier dépasse 1 Mo : les versions plus anciennes de TabulaPix ne pourront pas l'ouvrir.</p>
         <label class="import-part"><input type="checkbox" value="settings" checked> <span><strong data-i18n="backup.part.settings">Réglages</strong></span></label>
       </fieldset>
+      <!-- Ordinateur d'admin de la rédaction : ses droits ne partent pas dans l'export (popup-backup.js) -->
+      <p id="exportAdminNote" class="help" hidden></p>
       <div class="replace-actions">
         <button type="button" id="exportOk" class="primary pix-go" data-i18n="backup.export.ok">Exporter</button>
         <button type="button" id="exportCancel" class="secondary" data-i18n="backup.replace.cancel">Annuler</button>

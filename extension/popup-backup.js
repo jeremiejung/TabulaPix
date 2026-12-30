@@ -84,6 +84,7 @@ document.getElementById("exportBtn").addEventListener("click", async () => {
   // Carnet de photographes : la ligne n'existe que s'il y a un carnet, cochée d'office (il reste chiffré).
   const hasCarnet = (await chrome.storage.local.get(CARNET_KEY))[CARNET_KEY] !== undefined;
   $id("exportCarnetRow").hidden = !hasCarnet;
+  await renderExportAdminNote();
   for (const b of exportBoxes()) b.checked = b.value === CARNET_PART || chosen.includes(b.value);
   exportBigKnown.clear(); // le carnet a pu changer depuis la dernière ouverture
   renderExportChoice();
@@ -91,6 +92,21 @@ document.getElementById("exportBtn").addEventListener("click", async () => {
   $id("exportBtn").setAttribute("aria-expanded", "true");
   exportBoxes()[0].focus();
 });
+// Droits d'admin de la rédaction : jamais dans l'export (ils restent dans le carnet personnel, chiffrés à part) ; une ligne
+// le dit, avec le chemin de leur sauvegarde (la page Rédaction, la sauvegarde ouverte).
+async function renderExportAdminNote() {
+  const box = $id("exportAdminNote");
+  const admin = (await chrome.storage.local.get(REDACTION_ADMIN_KEY))[REDACTION_ADMIN_KEY];
+  box.hidden = !admin;
+  if (!admin) { box.replaceChildren(); return; }
+  const [before, after = ""] = t("backup.export.adminNote", { button: "\u0000" }).split("\u0000");
+  const go = document.createElement("button");
+  go.type = "button";
+  go.className = "link inline";
+  go.textContent = t("backup.export.adminNoteGo");
+  go.addEventListener("click", () => openExtensionTab("redaction.html#sauvegarde").catch((e) => console.error("Page Rédaction :", e)));
+  box.replaceChildren(before, go, after);
+}
 exportBox.addEventListener("change", renderExportChoice);
 exportBox.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); hideExportBox({ focus: true }); } });
 $id("exportCancel").addEventListener("click", () => hideExportBox({ focus: true }));

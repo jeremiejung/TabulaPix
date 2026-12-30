@@ -1,5 +1,5 @@
 // Page admin de la rédaction (redaction.html) : quatre rubriques sous le bandeau (une seule affichée, hash d'URL,
-// flèches), points « à faire » (changements à partager, clé non sauvegardée), « Premiers pas » (quatre lignes cochées au
+// flèches), points « à faire » (changements à partager, clé non sauvegardée), « Premiers pas » (cinq lignes cochées au
 // fil des actions, disparues à la fin), Importer depuis mon carnet (Tout sélectionner) et Importer tout mon carnet,
 // message à l'équipe avec le code d'invitation, aucun mot de cryptographie dans Publication ni dans Carnet ; verrou
 // venu d'ailleurs sans effacer la clé de session ; modification du carnet de la rédaction jamais perdue en silence
@@ -90,7 +90,7 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
   await p.waitForSelector('#gContent:not([hidden])', { timeout: 30000 });
   await p.click('#guideQuit');
   await p.waitForSelector('#adminView:not([hidden])', { timeout: 30000 });
-  await p.waitForFunction(() => document.getElementById('stepList').children.length === 4, null, { timeout: 30000 });
+  await p.waitForFunction(() => document.getElementById('stepList').children.length === 5, null, { timeout: 30000 });
 
   // --- Rubriques ---
   let st = await rubState(p);
@@ -105,11 +105,11 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
   let d = await dots(p);
   check('points : Publication (rien de publié encore) et Clé et équipe (clé non sauvegardée), pas les autres', d.partage && d.equipe && !d.carnet && !d.contenu, JSON.stringify(d));
   let s = await steps(p);
-  check('premiers pas : quatre lignes (Créer la clé · Publier · Inviter l’équipe · Sauvegarder la clé), la clé cochée', s && s.length === 4 && JSON.stringify(s.map((x) => x[0])) === '["key","publish","invite","backup"]'
+  check('premiers pas : cinq lignes (Créer · Choisir ce qui part · Partager · Inviter l’équipe · Sauvegarder), la clé cochée', s && s.length === 5 && JSON.stringify(s.map((x) => x[0])) === '["key","content","publish","invite","backup"]'
     && s[0][1] && s.slice(1).every((x) => !x[1]) && (await p.textContent('#stepsTitle')) === 'Premiers pas'
-    && JSON.stringify(await p.$$eval('#stepList .adm-step-label', (ls) => ls.map((l) => l.textContent))) === JSON.stringify(['Créer la rédaction', 'Partager', "Inviter l'équipe", "Sauvegarder mes droits d'admin"]), JSON.stringify(s));
-  check('premiers pas : « Publier » sans action (le bouton Publier… est juste au-dessus), « Inviter l’équipe » dit « après la publication », sans fausse ellipse',
-    s[1][2] === '' && s[3][2] === 'Sauvegarder…' && (await p.textContent('#stepList li[data-step="invite"] .adm-step-wait')) === 'après le partage'
+    && JSON.stringify(await p.$$eval('#stepList .adm-step-label', (ls) => ls.map((l) => l.textContent))) === JSON.stringify(['Créer la rédaction', 'Choisir ce qui part', 'Partager', "Inviter l'équipe", "Sauvegarder mes droits d'admin"]), JSON.stringify(s));
+  check('premiers pas : « Choisir ce qui part » mène à Contenu ; « Partager » sans action (le bouton est juste au-dessus), « Inviter l’équipe » dit « après le partage », sans fausse ellipse',
+    s[1][2] === 'Ouvrir Contenu' && s[2][2] === '' && s[4][2] === 'Sauvegarder…' && (await p.textContent('#stepList li[data-step="invite"] .adm-step-wait')) === 'après le partage'
     && !(await p.$('#stepList li[data-step="invite"] .adm-step-go')));
   check('pas de message « Clé de la rédaction créée » : la liste dit où on en est', (await p.textContent('#pubMsg')) === '');
   check('premiers pas : l’action principale de la page reste Publier… (une seule pix-go)', await p.evaluate(() => [...document.querySelectorAll('.pix-go')].filter((b) => b.checkVisibility()).length === 1));
@@ -240,7 +240,7 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
   d = await dots(p);
   s = await steps(p);
   check('après la publication : plus de point sur Publication (rien de nouveau à partager), « Publier » coché ; « Inviter l’équipe » sans action en double (Copier le message est juste au-dessus)',
-    !d.partage && d.equipe && s && s[1][1] && !s[2][1] && s[2][2] === '' && !(await p.$('#stepList li[data-step="invite"] .adm-step-wait')), JSON.stringify({ d, s }));
+    !d.partage && d.equipe && s && s[1][1] && s[2][1] && !s[3][1] && s[3][2] === '' && !(await p.$('#stepList li[data-step="invite"] .adm-step-wait')), JSON.stringify({ d, s }));
   // Emplacement pour l'équipe, demandé une fois : le message le reprend.
   await p.fill('#placeAskIn', 'Lecteur P: › Photo › TabulaPix');
   await p.click('#placeAskGo');
@@ -276,7 +276,7 @@ const CRYPTO = /empreinte|signature|clé de lecture/i;
   await p.click('#pubDoneCopy');
   await waitStorage(sw, 'redactionAdmin', (v) => v.firstSteps && v.firstSteps.invite === true);
   s = await steps(p);
-  check('message copié (il contient le code et l’emplacement) : « Inviter l’équipe » coché', s && s[2][1] && (await p.evaluate(() => __copied[0])).includes(invite)
+  check('message copié (il contient le code et l’emplacement) : « Inviter l’équipe » coché', s && s[3][1] && (await p.evaluate(() => __copied[0])).includes(invite)
     && (await p.evaluate(() => __copied[0])).includes('Lecteur P:'), JSON.stringify(s));
   // Configuration changée dans la fenêtre : le point revient.
   await sw.evaluate(() => chrome.storage.local.set({ customAgencies: [{ id: 'custom-dddd', name: 'Photothèque D', url: 'https://photos-d.example.org/s?q={q}' }] }));
