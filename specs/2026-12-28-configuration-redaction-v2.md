@@ -2,7 +2,7 @@
 
 Branche : `claude/config-redaction`. Ce document complète `specs/2026-12-28-configuration-redaction.md` et remplace ses passages sur la phrase d'admin, la phrase de lecture et la confirmation de l'empreinte. Rien n'est encore publié : aucune migration n'est nécessaire.
 
-Vocabulaire : partager, pas publier. Dans l'interface, les rubriques s'appellent « Partage », « Carnet de la rédaction », « Agences et réglages » et « Admins et équipe » (adresses #partage, #carnet, #agences, #equipe ; les anciennes #publication, #configuration, #cle y mènent), et le bouton « Partager avec l'équipe… ». La clé de l'admin se dit « droits d'admin » (« Sauvegarder mes droits d'admin… », « Récupérer mes droits d'admin… ») ; reprendre le fichier partagé se dit « Reprendre la dernière version… ». Les noms internes (lastPublished, redactionAdmin…) ne changent pas.
+Vocabulaire : partager, pas publier. Dans l'interface, les rubriques s'appellent « Partage », « Carnet », « Contenu » et « Équipe » (adresses #partage, #carnet, #contenu, #equipe ; les anciennes #publication, #configuration, #agences, #cle y mènent), et le bouton « Partager avec l'équipe… ». La clé de l'admin se dit « droits d'admin » (« Sauvegarder mes droits d'admin… », « Récupérer mes droits d'admin… ») ; reprendre le fichier partagé se dit « Reprendre la dernière version… ». Les noms internes (lastPublished, redactionAdmin…) ne changent pas.
 
 ## Intention
 
@@ -23,7 +23,7 @@ But : la technique devient transparente. Chaque personne a **un seul secret, la 
 2. **Plus de phrase de lecture ni d'empreinte à comparer.** Elles sont remplacées par un **code d'invitation**, à envoyer à l'équipe séparément du fichier. Il contient la clé de lecture et l'empreinte de la clé la plus haute non retirée de la chaîne de la rédaction. Côté iconographe, le parcours devient : **Relier… → choisir le fichier → coller le code**.
    - **Sécurité :** le fichier seul ne suffit pas, le code est un secret au même titre qu'une phrase, et l'empreinte est vérifiée par la machine, ce qui est plus sûr qu'une comparaison à l'œil.
    - **Empreinte :** elle reste visible pour qui veut vérifier, mais ne fait plus partie du parcours.
-3. **Une page en sections, avec un menu en haut** : **Partage**, **Carnet de la rédaction**, **Agences et réglages**, **Admins et équipe**. Une seule section affichée à la fois.
+3. **Une page en sections, avec un menu en haut** : **Partage**, **Carnet**, **Contenu**, **Équipe**. Une seule section affichée à la fois.
 4. **« Verrouiller » verrouille toute la page** : clé et carnet de la rédaction. C'est le même déverrouillage que le carnet personnel.
 5. **Import depuis son carnet** : « Tout cocher » dans la liste, et une entrée directe « Tout mon carnet ». Les doublons sont repérés comme d'habitude.
 6. **Retour à la version de la rédaction, côté iconographe** :
@@ -49,7 +49,7 @@ But : la technique devient transparente. Chaque personne a **un seul secret, la 
   - l'empreinte devient la confiance de départ (elle remplace la confirmation à l'œil) ;
   - sans carnet activé, la configuration s'applique déjà, et la partie Carnet propose d'activer le carnet.
 - **Côté admin** :
-  - « Code d'invitation » est dans **Admins et équipe**, avec **Copier** ;
+  - « Code d'invitation » est dans **Équipe**, avec **Copier** ;
   - il est rappelé dans le message « À transmettre à l'équipe » après publication ;
   - **« Changer le code d'invitation »** tire une nouvelle clé de lecture : la publication suivante l'utilise, et chaque poste doit coller le nouveau code (message clair : « Votre rédaction a changé son code d'invitation. Collez le nouveau code. »).
 - **Ordre libre** : coller le code avant ou après le choix du fichier. Les deux étapes (code, fichier) acceptent les deux ordres.
@@ -61,7 +61,7 @@ But : la technique devient transparente. Chaque personne a **un seul secret, la 
 
 **Premier départ** : le choix actuel est gardé.
 - **« Ma rédaction ne publie pas encore »** : nom de la rédaction, puis création de la clé (sans phrase), scellée avec le carnet. Si le carnet est désactivé ou verrouillé, la page le dit et propose de l'activer ou de le déverrouiller.
-- **« Je deviens admin moi aussi »** (la rédaction publie déjà) : la clé est créée, « Mon code d'admin » s'affiche, puis **Reprendre**.
+- **« Rejoindre les admins »** (la rédaction publie déjà) : la clé est créée, « Mon code d'admin » s'affiche, puis **Reprendre**.
 
 **Menu en haut**, quatre sections :
 - **Publication** (section ouverte par défaut) :
@@ -74,14 +74,14 @@ But : la technique devient transparente. Chaque personne a **un seul secret, la 
   - doublons ;
   - tableau (lieux multiples, ajout rapide).
 - **Configuration** : les parties qui partiront, avec leurs comptes.
-- **Admins et équipe** :
+- **Équipe** :
   - sauvegarde de la clé (fichier chiffré par une phrase choisie au moment de sauvegarder, la seule phrase qui reste, et seulement pour ce fichier de secours) ;
   - code d'invitation, et « Changer le code d'invitation » ;
   - admins (mon code d'admin, ajouter, retirer) ;
   - empreinte pour qui veut vérifier ;
   - reprendre depuis le fichier publié.
 
-**Le menu indique un état** : un point près de **Partage** quand il y a des changements à partager, et près de **Admins et équipe** tant que les droits d'admin ne sont pas sauvegardés.
+**Le menu indique un état** : un point près de **Partage** quand il y a des changements à partager, et près de **Équipe** tant que les droits d'admin ne sont pas sauvegardés.
 
 ## Côté iconographe : version personnelle d'une fiche
 
@@ -117,7 +117,7 @@ But : la technique devient transparente. Chaque personne a **un seul secret, la 
    - **Changer la phrase de son carnet** rechiffre tout, sans perte.
 2. **Code collé sans carnet personnel activé ou déverrouillé** : la configuration s'applique, et la confiance (empreinte) est enregistrée comme d'habitude. La clé de lecture reste en mémoire du navigateur seulement (`chrome.storage.session`, effacée à la fermeture de Chrome), et TabulaPix propose aussitôt « Activer le carnet pour recevoir les fiches de la rédaction ».
    - **Plus tard**, à l'activation ou au déverrouillage du carnet, si la clé n'est plus en mémoire : « Collez le code d'invitation de votre rédaction pour recevoir ses fiches. »
-   - **Code perdu** : l'admin redonne le même code, toujours affiché dans « Admins et équipe ». Le code n'est pas à usage unique ; il ne change qu'avec « Changer le code d'invitation ».
+   - **Code perdu** : l'admin redonne le même code, toujours affiché dans « Équipe ». Le code n'est pas à usage unique ; il ne change qu'avec « Changer le code d'invitation ».
 3. **Fichier de sauvegarde de l'admin** : il contient la clé de signature **et** la clé de lecture, chiffrées par la phrase propre à ce fichier. Après restauration, l'admin peut publier, relire le carnet de la rédaction et redonner le même code d'invitation.
 4. **Fiche liée (choix de conception)** : pour une fiche que l'iconographe avait déjà et qu'il a liée à celle de la rédaction, l'action s'appelle « Utiliser la fiche de la rédaction », et la confirmation dit que sa fiche et ses notes seront supprimées. Pour une copie modifiée, l'action s'appelle « Revenir à la version de la rédaction ». La version personnelle retient désormais si elle vient d'une copie ou d'une liaison (`origin.kind: "copy" | "link"` ; les anciennes valent « copy »).
 5. **Rôle des clés, pour la documentation** :
@@ -135,7 +135,7 @@ But : la technique devient transparente. Chaque personne a **un seul secret, la 
 **Résultat attendu.**
 - **Côté admin :** en moins de cinq minutes la première fois, une rédaction publiée et un message prêt à envoyer à l'équipe.
 - **Côté iconographe :** coller un code, choisir un fichier, c'est fait.
-- **Partout :** aucun mot de cryptographie dans le parcours principal. Empreinte, clé de lecture et signature restent dans « Admins et équipe » (volet « Vérification »), pour qui veut vérifier.
+- **Partout :** aucun mot de cryptographie dans le parcours principal. Empreinte, clé de lecture et signature restent dans « Équipe » (volet « Vérification »), pour qui veut vérifier.
 
 **Page d'administration.**
 - **En-tête :** le bandeau habituel (filet épais, « TabulaPix · Rédaction », « Verrouiller » à droite, qui verrouille toute la page). Juste en dessous, une **ligne de rubriques** comme dans un journal : Publication · Carnet de la rédaction · Configuration · Clé et équipe. La rubrique ouverte est soulignée d'un trait d'encre ; un point discret signale ce qui demande une action (changements à publier, clé non sauvegardée). Une seule rubrique est affichée à la fois, et l'URL garde la rubrique (`#publication`…), pour qu'un rechargement y revienne.
@@ -148,7 +148,7 @@ But : la technique devient transparente. Chaque personne a **un seul secret, la 
   - puis les doublons, s'il y en a ;
   - puis le tableau (lieux multiples, ajout rapide).
 - **Configuration :** les parties qui partiront, avec leurs comptes. Les parties vides sont décochées.
-- **Admins et équipe**, dans l'ordre d'utilité :
+- **Équipe**, dans l'ordre d'utilité :
   - le code d'invitation (Copier, Changer le code d'invitation) ;
   - les admins (ajouter, retirer avec confirmation ; mon code d'admin seulement en attente d'ajout) ;
   - la sauvegarde des droits d'admin (avec son état) ;
@@ -157,7 +157,7 @@ But : la technique devient transparente. Chaque personne a **un seul secret, la 
 
 **Déverrouillage.** Page verrouillée : une seule boîte carrée à escalier, « Déverrouillez votre carnet pour administrer la rédaction », avec la phrase du carnet. Carnet désactivé : « Activez votre carnet de photographes » et le lien vers les Options.
 
-**Premier départ.** Les deux choix restent (« Première publication » / « Je deviens admin moi aussi »), dans la même boîte carrée. Il n'y a plus de phrase d'admin à choisir.
+**Premier départ.** Les deux choix restent (« Lancer le partage » / « Rejoindre les admins »), dans la même boîte carrée. Il n'y a plus de phrase d'admin à choisir.
 
 **Côté iconographe**, dans l'encart des Options, une fois la case cochée :
 1. **« Code d'invitation »** : un champ pour coller le code ; une fois reconnu, « ✓ Service photo — Exemple ».
@@ -181,7 +181,7 @@ Pour ne pas rebuter l'admin d'une rédaction, la première mise en route devient
 - **Quand :** la première fois (aucune rédaction sur cet ordinateur, ou une clé créée par le guide et jamais publiée). Il remplace l'ancien premier départ et, pour une rédaction mise en route par lui, les Premiers pas. Ensuite, la page en quatre rubriques reste la vue de tous les jours.
 - **Forme :** un écran à la fois, dans la boîte carrée à escalier. Au-dessus, l'avancement : « Rédaction · Contenu · Fichier · Équipe » (nouvel admin d'une rédaction qui publie déjà : « Votre nom · Votre code · Ensuite »). En bas, Retour et l'action de l'écran. Entrée fait avancer. L'écran est gardé : fermer la page et revenir y ramène.
 - **Écrans :**
-  1. **Accueil** : « Partagez vos agences et vos fiches avec votre équipe. », un petit dessin au trait (coins en pixels, un pixel rouge), deux choix : « Première publication » (« Personne ne publie encore pour votre rédaction. ») / « Je deviens admin moi aussi » (« Votre rédaction publie déjà : un admin vous ajoute. »), puis « Pour seulement recevoir la configuration : Options » (les Options dans TabulaPix). « Vous aviez déjà une rédaction ? Récupérer… » reste.
+  1. **Accueil** : « Partagez vos agences et vos fiches avec votre équipe. », un petit dessin au trait (coins en pixels, un pixel rouge), deux choix : « Lancer le partage » (« Personne ne publie encore pour votre rédaction. ») / « Rejoindre les admins » (« Votre rédaction publie déjà : un admin vous ajoute. »), puis « Pour seulement recevoir la configuration : Options » (les Options dans TabulaPix). « Vous aviez déjà une rédaction ? Récupérer… » reste.
   2. **Rédaction** : nom de la rédaction et « Votre nom » (« Votre nom est visible par les autres admins seulement. »). Carnet désactivé, pas créé ou verrouillé : l'écran le dit d'abord et propose « Activer le carnet » (les Options dans TabulaPix), « Créer le carnet » ou la phrase du carnet. « Suivant » crée la clé.
   3. **Contenu** : les parties avec leurs comptes, « Importer mon carnet » ou « Plus tard », avec « Inclure mes notes » décochée (cochée : « Vos notes partent aussi : toute l'équipe les lira. »), et l'aperçu des Options d'un ou une iconographe reliée, dans l'ordre des cases, qui les suit (« Les réglages arrivent décochés : chacun choisit de les prendre. »). Les parties vides tiennent en une ligne (« Rien à partager : dossiers, sélections ») ; les agences comptent ce qui diffère des agences fournies par TabulaPix.
   4. **Fichier** : « Publier ouvre une fenêtre : enregistrez le fichier dans un dossier que toute l'équipe peut ouvrir. », « Où se trouve ce dossier (facultatif) » (« Écrit dans le message pour l'équipe. »), « Publier ». La fenêtre d'enregistrement s'ouvre dans le clic ; toutes les règles de publication restent.

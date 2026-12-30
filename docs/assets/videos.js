@@ -40,7 +40,7 @@ if (list) {
     else { apply(); show(); } // téléphone : rien ne bouge, mais on fait défiler jusqu'à la vidéo lancée (« Vidéo suivante »)
   };
   const en = document.documentElement.lang === "en";
-  const sep = en ? ": " : " : ";
+  const sep = en ? ": " : "\u00a0: "; // espace insécable avant le deux-points en français
   // Fin d'une vidéo : un écran de fin sur la vidéo, avec le bouton d'installation du haut de
   // page (sur ordinateur seulement : la boutique ne s'installe pas sur téléphone), la vidéo
   // suivante et « Revoir ».
