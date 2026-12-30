@@ -321,6 +321,13 @@ body.adm { display: block; height: auto; min-height: 100%;
 .adm-confirm-text { margin: 0; font-size: var(--t-ui); overflow-wrap: anywhere; }
 .adm-sub-title { margin: 0; font-weight: 650; }
 .adm-summary { margin: 6px 0 0; padding-left: 18px; font-size: var(--t-ui); line-height: 1.5; }
+/* Ce qu'une reprise change sur cet ordinateur : parties, Réglages et conflits (une case chacun) */
+.adm-plan { margin: 8px 0 4px; }
+.adm-plan > .help { margin: 8px 0 2px; }
+.adm-plan .import-part { display: flex; align-items: flex-start; gap: 7px; min-height: 24px; box-sizing: border-box; padding: 2px 0; font-size: var(--t-ui); line-height: 1.35; cursor: pointer; }
+.adm-plan .import-part input { flex: none; margin: 2px 0 0; accent-color: var(--ink); }
+.adm-removed { margin: 4px 0 10px; }
+.adm-removed .adm-state { margin: 0; }
 .adm-parts { margin-top: 8px; }
 .adm-parts .import-part { display: flex; align-items: flex-start; gap: 8px; min-height: 28px; padding: 5px 0; border-top: 1px solid var(--line); font-size: var(--t-body); line-height: 1.35; cursor: pointer; }
 .adm-parts .import-part:first-child { border-top: 0; }

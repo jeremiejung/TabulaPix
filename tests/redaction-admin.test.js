@@ -433,23 +433,22 @@ const AGS = [
     return JSON.stringify(await redactionSign(payload, other.priv, other.pub));
   }, admin);
   await p.evaluate((t) => { __inPlace = t; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; }, v5);
+  const beforeTake = await store('redactionAdmin');
   await p.click('#publishBtn');
-  const stop = await msgOf(p, '#pubMsg');
-  check('pas d’écrasement : arrêt avec le message, rien d’écrit',
-    stop === `Adjoint a partagé une version plus récente le 3 janv.${new Date().getFullYear() === 2027 ? '' : ' 2027'}. Reprenez-la d'abord.` && !(await writes(p)).length
-    && !(await visible(p, '#publishBox')) && (await store('redactionAdmin')).lastPublished === 3, stop);
-  // « Récupérer cette version » : la récupération s'ouvre sur le fichier lu, sans rien choisir.
-  check('pas d’écrasement : le message a l’action « Reprendre cette version »', await visible(p, '#pubTakeNewer') && (await p.textContent('#pubTakeNewer')).trim() === 'Reprendre cette version');
-  await p.waitForTimeout(16000);
-  check('erreur qui reste : le message d’arrêt est toujours là après 16 s (pas de repli)', (await p.textContent('#pubMsg')) === stop && await visible(p, '#pubMsg'));
-  await p.evaluate(() => { __calls.length = 0; });
-  await p.click('#pubTakeNewer');
+  // Une version plus récente en place, d'un admin connu d'ici, sans code à coller ni conflit : elle est reprise d'elle-même
+  // (mes changements partiront par-dessus), puis le résumé s'ouvre ; rien n'est écrit avant Partager.
+  const took = await msgOf(p, '#pubMsg');
+  check('version plus récente en place : reprise d’elle-même, puis le résumé ; rien d’écrit', took.startsWith('✓ Version 5 de Adjoint reprise')
+    && !(await writes(p)).length && await visible(p, '#publishBox') && (await store('redactionAdmin')).lastPublished === 5, took);
+  await p.click('#publishCancel');
+  await sw.evaluate((a) => chrome.storage.local.set({ redactionAdmin: a }), beforeTake); // la suite repart de la version 3
+  await p.evaluate((t) => { __pickText = t; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; }, v5);
+  await p.evaluate(() => pickTake());
   await p.waitForSelector('#takeBox:not([hidden])');
-  const takeNewer = await p.evaluate(() => ({ info: document.getElementById('takeInfo').textContent, bold: [...document.querySelectorAll('#takeInfo strong')].map((b) => b.textContent),
-    weight: getComputedStyle(document.getElementById('takeInfo')).fontWeight, picked: __calls.some((c) => c[0] === 'pickText') }));
-  check('récupérer cette version : version 5 d’Adjoint, sans sélecteur ; pas d’empreinte (ce n’est pas une première récupération)', takeNewer.info.includes('version 5') && takeNewer.info.includes('Adjoint') && !takeNewer.picked
-    && !takeNewer.bold.length && !/empreinte/i.test(takeNewer.info) && (await p.textContent('#pubMsg')) === '', JSON.stringify(takeNewer));
-  check('récupérer : boîte carrée à escalier sous la ligne d’édition (Publication), une seule action principale', await p.evaluate(() => document.getElementById('takeBox').classList.contains('pix-box')
+  const takeNewer = await p.evaluate(() => ({ info: document.getElementById('takeInfo').textContent, bold: [...document.querySelectorAll('#takeInfo strong')].map((b) => b.textContent) }));
+  check('reprendre une version : version 5 d’Adjoint ; pas d’empreinte (ce n’est pas une première récupération)', takeNewer.info.includes('version 5') && takeNewer.info.includes('Adjoint')
+    && !takeNewer.bold.length && !/empreinte/i.test(takeNewer.info), JSON.stringify(takeNewer));
+  check('reprendre : boîte carrée à escalier sous la ligne d’édition (Publication), une seule action principale', await p.evaluate(() => document.getElementById('takeBox').classList.contains('pix-box')
     && [...document.querySelectorAll('.pix-go')].filter((b) => b.checkVisibility()).length === 1) && await visible(p, '#pubSec') && (await p.textContent('#takeGo')) === 'Reprendre');
   await p.click('#takeCancel');
   // Poste qui a déjà publié : la reprise vérifie avec ses clés connues ; un fichier de la rédaction signé par une clé
@@ -472,7 +471,10 @@ const AGS = [
   await p.evaluate((t) => { __inPlace = t; }, v5);
   await p.click('#publishGo');
   const stop2 = await msgOf(p, '#pubMsg');
-  check('pas d’écrasement, version arrivée pendant la confirmation : arrêt, rien d’écrit', stop2.startsWith('Adjoint a partagé une version plus récente') && !(await writes(p)).length, stop2);
+  check('pas d’écrasement, version arrivée pendant la confirmation : arrêt, rien d’écrit', stop2.startsWith('Adjoint a partagé une version plus récente') && /Reprenez-la\s:\svos changements s'y ajouteront\.$/.test(stop2) && !(await writes(p)).length, stop2);
+  check('pas d’écrasement : le message a l’action « Reprendre cette version »', await visible(p, '#pubTakeNewer') && (await p.textContent('#pubTakeNewer')).trim() === 'Reprendre cette version');
+  await p.waitForTimeout(16000);
+  check('erreur qui reste : le message d’arrêt est toujours là après 16 s (pas de repli)', (await p.textContent('#pubMsg')) === stop2 && await visible(p, '#pubMsg'));
 
   // Emplacement inconnu (nouveau poste : lastPublished 0), fichier publié choisi qui porte la version 5 : arrêt.
   await patchAdmin({ lastPublished: 0 });
@@ -480,10 +482,12 @@ const AGS = [
   await p.click('#publishBtn');
   await p.waitForSelector('#pubManual:not([hidden])');
   await p.click('#pubPickInPlace');
-  const stop4 = await msgOf(p, '#pubMsg');
-  check('emplacement inconnu, fichier publié choisi en version 5 (lastPublished 0) : arrêt, rien d’écrit ni vidé, descripteur oublié',
-    stop4.startsWith('Adjoint a partagé une version plus récente') && !(await writes(p)).length && !(await visible(p, '#publishBox'))
-    && JSON.stringify(await order(p)) === JSON.stringify(['readWritten', 'pickWrite', 'readWritten', 'forget']), stop4 + ' ' + JSON.stringify(await order(p)));
+  // Première reprise (rien de partagé ni repris d'ici) : la version 5 est à reprendre d'abord, avec le code d'invitation.
+  await p.waitForSelector('#takeBox:not([hidden])');
+  check('emplacement inconnu, fichier publié choisi en version 5 (lastPublished 0) : la reprise s’ouvre (code demandé), rien d’écrit ni vidé',
+    await visible(p, '#takeCode') && await visible(p, '#takeNewer') && !(await writes(p)).length && !(await visible(p, '#publishBox'))
+    && JSON.stringify(await order(p)) === JSON.stringify(['readWritten', 'pickWrite', 'readWritten']), JSON.stringify(await order(p)));
+  await p.click('#takeCancel');
   // Fichier choisi en version 2 (déjà publiée depuis ce poste, descripteur perdu) : résumé depuis la version 2, écriture
   // demandée dans le clic, version 3 sur ce fichier.
   await patchAdmin({ lastPublished: 2 });
@@ -577,9 +581,12 @@ const AGS = [
   check('sans API : étape « Choisir le fichier publié actuellement… » / « Première publication », sans Publier',
     (await p.textContent('#pubPickInPlace')).trim() === 'Choisir le fichier existant…' && (await p.textContent('#pubSkipInPlace')).trim() === 'Créer un nouveau fichier'
     && !(await visible(p, '#publishGo')));
+  const beforeTake3 = await store('redactionAdmin');
   await pickInPlace(v5);
   const stop3 = await msgOf(p, '#pubMsg');
-  check('sans API, fichier choisi plus récent : arrêt avec le message', stop3.startsWith('Adjoint a partagé une version plus récente') && !(await visible(p, '#publishBox')), stop3);
+  check('sans API, fichier choisi plus récent (connu d’ici) : la version est reprise d’elle-même, puis le fichier à choisir de nouveau pour partager', stop3.startsWith('✓ Version 5 de Adjoint reprise') && await visible(p, '#pubManual'), stop3);
+  await p.click('#publishCancel');
+  await sw.evaluate((a) => chrome.storage.local.set({ redactionAdmin: a }), beforeTake3);
   // Fichier choisi en version 2 : résumé depuis la version 2, téléchargement en version 4.
   await p.evaluate(() => { document.getElementById('pubMsg').textContent = ''; });
   await p.click('#publishBtn');

@@ -231,12 +231,36 @@ function redactionInviteEncode({ newsroom, fp, readKey }) {
   return `${REDACTION_INVITE_PREFIX}:${REDACTION_INVITE_VERSION}:${toB64url(redactionUtf8(JSON.stringify(obj)))}`;
 }
 
-// Texte collé → { ok: true, invite: { newsroom, fp, readKey } } ou { ok: false, reason: "format" }. Les blancs
-// (espaces, retours à la ligne d'un message coupé) sont ignorés ; tout le reste est vérifié strictement : préfixe et
+// Texte collé → { ok: true, invite: { newsroom, fp, readKey } } ou { ok: false, reason: "format" }. Le code est
+// cherché dans le texte : collé seul, coupé par des retours à la ligne, ou au milieu d'un message entier, entre
+// guillemets, suivi d'un point ; préfixe en majuscules ou minuscules. Chaque candidat est ensuite vérifié strictement :
 // version, base64url, UTF-8, JSON, forme de l'empreinte, clé de 32 octets. Un code tronqué ou abîmé échoue ici.
 function redactionInviteDecode(text) {
+  for (const cand of redactionInviteCandidates(String(text ?? ""))) {
+    const res = redactionInviteDecodeOne(cand);
+    if (res.ok) return res;
+  }
+  return { ok: false, reason: "format" };
+}
+// Candidats : le texte entier sans blancs (code coupé par des retours à la ligne), puis, depuis chaque préfixe trouvé,
+// les morceaux qui suivent ajoutés un à un (un message garde ses mots après le code), sans ponctuation autour.
+function redactionInviteCandidates(raw) {
+  const out = [raw.replace(/\s+/g, "")];
+  const re = /tabulapix-redaction:/gi;
+  let m;
+  while ((m = re.exec(raw)) && out.length < 200) {
+    const tokens = raw.slice(m.index).split(/\s+/).slice(0, 12);
+    let acc = "";
+    for (const tok of tokens) {
+      acc += tok;
+      out.push(acc.replace(/[»"'”’)\].,;:!?…]+$/u, ""));
+    }
+  }
+  return out;
+}
+function redactionInviteDecodeOne(text) {
   const bad = { ok: false, reason: "format" };
-  const m = String(text ?? "").replace(/\s+/g, "").match(/^TabulaPix-redaction:(\d+):([A-Za-z0-9_-]+)$/);
+  const m = text.match(/^TabulaPix-redaction:(\d+):([A-Za-z0-9_-]+)$/i);
   if (!m || Number(m[1]) !== REDACTION_INVITE_VERSION) return bad;
   let obj, readKey;
   try {
@@ -249,6 +273,15 @@ function redactionInviteDecode(text) {
   } catch (_) { return bad; }
   if (readKey.length !== 32 || toB64url(readKey) !== obj.readKey) return bad;
   return { ok: true, invite: { newsroom: { id: obj.newsroom.id, name: obj.newsroom.name }, fp: obj.fp, readKey } };
+}
+// Texte refusé comme code d'invitation : un autre code de TabulaPix (code d'admin, code d'agences, code de fiches) se
+// dit comme tel ; sinon la clé de message donnée (« code incomplet »…). Rend une clé de traduction.
+function redactionCodeProblem(text, fallback) {
+  const s = String(text ?? "");
+  if (/tabulapix-admin:/i.test(s)) return "redaction.code.isAdmin";
+  if (/tabulapix-carnet:\d+:/i.test(s)) return "redaction.code.isCarnet";
+  if (/tabulapix:\d+:/i.test(s)) return "redaction.code.isShare";
+  return fallback;
 }
 
 const redactionBookKey = (readKey, usage) => crypto.subtle.importKey("raw", readKey, { name: "AES-GCM" }, false, [usage]);

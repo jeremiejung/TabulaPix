@@ -74,6 +74,9 @@ let lastConfig = null; // configuration de ce TabulaPix, lue par renderParts (co
 let conflictText = null; // fichier en place plus récent, lu par Publier… : « Reprendre cette version… » le reprend
 let pageMode = null; // vue affichée : off, carnetOff, carnetNew, locked, create, admin
 let readKnown = true; // clé de lecture de l'équipe connue ici (faux : nouvel admin qui n'a pas encore repris le fichier publié)
+let lastAdmin = null; // redactionAdmin lu au dernier rendu de la ligne d'édition
+// Droits d'admin récupérés (sauvegarde), rien de repris ni de partagé d'ici encore : reprendre d'abord.
+const needsTake = (admin = lastAdmin) => Boolean(admin && admin.needsTake && !(Number(admin.lastPublished) > 0) && !admin.joining);
 
 const adminGet = async () => (await chrome.storage.local.get(REDACTION_ADMIN_KEY))[REDACTION_ADMIN_KEY] || null;
 // Écritures de redactionAdmin et des secrets depuis cette page : l'une après l'autre (carnet enregistré à chaque
@@ -242,9 +245,17 @@ function pendingCount(admin) {
 // sauvegarde de la clé.
 function renderEdition(admin) {
   if (!admin) return;
+  lastAdmin = admin;
   takeLineQuiet = soleAdminPublished(admin);
-  if ($("takeBox").hidden) $("takeLine").hidden = takeLineQuiet;
-  let text = t("admin.ed.never"), upToDate = false;
+  // Droits récupérés, rien de repris encore : « Reprendre la dernière version… » devient l'action principale.
+  const must = needsTake(admin), removed = Boolean(admin.removedAt);
+  if ($("takeBox").hidden) $("takeLine").hidden = takeLineQuiet && !must;
+  $("takeBtn").className = must ? "primary pix-go adm-go" : "link inline";
+  // Retiré des admins par un autre admin : plus de partage d'ici ; ce qui reste possible est dit.
+  $("edRemoved").hidden = !removed;
+  if (removed) $("edRemovedText").textContent = t("admin.removed.title", { name: admin.newsroom.name });
+  showPublishBtn();
+  let text = must ? t("admin.ed.needsTake") : t("admin.ed.never"), upToDate = must;
   if (Number(admin.lastPublished) > 0) {
     text = t("admin.ed.published", { n: admin.lastPublished, date: formatDay(admin.lastPublishedAt) });
     const k = pendingCount(admin);
@@ -329,7 +340,7 @@ function renderSteps(admin) {
   const all = state.every(Boolean);
   // Rédaction mise en route par le guide : pas de Premiers pas (ils restent pour une rédaction d'avant le guide, ou
   // quand on quitte le guide).
-  $("firstSteps").hidden = Boolean(admin.joining) || Boolean(fs.done) || all || Boolean(admin.guide);
+  $("firstSteps").hidden = Boolean(admin.joining) || Boolean(fs.done) || all || Boolean(admin.guide) || needsTake(admin);
   if (all && !fs.done) markStep("done");
   if ($("firstSteps").hidden) { $("stepList").replaceChildren(); return; }
   $("stepList").replaceChildren(...STEPS.map((s, i) => {
@@ -392,9 +403,9 @@ const partChoice = new Map();
 const hasBook = () => Boolean(book) && (book.people.length > 0 || Object.keys(book.published || {}).length > 0);
 async function renderParts() {
   const box = $("partList");
-  const c = await buildConfigExport([...EXPORT_PARTS]);
-  lastConfig = c;
   const admin = await adminGet();
+  const c = shareConfigOf(admin, await buildConfigExport([...EXPORT_PARTS]));
+  lastConfig = c;
   const snap = admin && admin.publishedConfig && typeof admin.publishedConfig === "object" ? admin.publishedConfig : {};
   const empty = (part) => Array.isArray(c[part]) && !c[part].length;
   const nothing = EXPORT_PARTS.filter((part) => empty(part) && !(Array.isArray(snap[part]) && snap[part].length));
@@ -758,8 +769,10 @@ $("restoreBox").addEventListener("submit", (e) => {
     // depuis le fichier publié ») ; d'ici là, la clé seule. Clé restaurée depuis sa sauvegarde : la sauvegarde existe.
     const { newsroom, pub } = restoreFile;
     await Carnet.adminSet({ pub, priv: opened.priv, ...(readKey ? { readKey: opened.readKey } : {}), book: { people: [] } });
+    // Rédaction déjà partagée : la dernière version est à reprendre d'abord (needsTake : « Reprendre » en action
+    // principale), ce qui ramène aussi sa configuration sur cet ordinateur ; pas de Premiers pas.
     await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: { newsroom, keys: [{ pub, label: "Admin", addedAt: Date.now() }], myPub: pub, lastPublished: 0,
-      backupAt: Date.now() } });
+      backupAt: Date.now(), needsTake: true, firstSteps: { done: true } } });
     await chrome.storage.local.remove(GUIDE_KEY);
     if (readKey) readKey.fill(0);
     book = null;
@@ -773,7 +786,7 @@ $("restoreBox").addEventListener("submit", (e) => {
 
 /* ---------- Repartir du fichier publié (seul admin, clé perdue sans sauvegarde) ---------- */
 let restartFile = null; // { file, payload } : fichier lu (forme seulement), en attente du code qui le vérifie
-function closeRestart() { restartFile = null; $("restartBox").reset(); $("restartBox").hidden = true; }
+function closeRestart() { restartFile = null; $("restartBox").reset(); $("restartBox").hidden = true; $("restartPlan").replaceChildren(); $("restartPlan").hidden = true; }
 $("restartBtn").addEventListener("click", () => adminRun($("restartMsg"), "admin.err.generic", async () => {
   $("restartMsg").textContent = "";
   restoreFile = null;
@@ -817,14 +830,30 @@ $("restartBox").addEventListener("submit", (e) => {
       people = takenEntries(data);
     }
     if (await secretsOf(await adminGet())) { await render(); return; }
+    const config = redactionObj(p.config);
+    // D'abord ce qui change sur cet ordinateur (configuration du fichier, appliquée comme une première reprise) ;
+    // un second clic repart. Code changé entre-temps : la liste est refaite.
+    const codeText = $("restartCode").value.trim();
+    if (restartFile.shownFor !== codeText) {
+      renderPlan($("restartPlan"), await takePlanOf(config, { base: null }), config, { carnet: Boolean(p.carnet) });
+      $("restartPlan").hidden = false;
+      restartFile.shownFor = codeText;
+      adminSay(msg, t("admin.restart.check"), "info");
+      $("restartGo").focus();
+      return;
+    }
     adminSay(msg, t("admin.working"), "info");
-    // Parties de la configuration publiée : la base des changements à publier.
-    const config = redactionObj(p.config), contains = Array.isArray(config.contains) ? config.contains : [];
-    const fileParts = EXPORT_PARTS.filter((part) => (!Array.isArray(config.contains) || contains.includes(part)) && part in config);
+    const choices = planChoices($("restartPlan"));
+    const plan = await takePlanOf(config, { base: null, take: choices.take, settings: choices.settings });
+    // Parties de la configuration publiée : la base des changements à publier. Nouveau code d'invitation : à envoyer
+    // à toute l'équipe après le prochain partage (newCode, rappel permanent jusqu'à la copie du message).
+    const extra = takenAdminFields({}, plan, config, choices.settings);
     await writeNewKey({ id: p.newsroom.id, name: String(p.newsroom.name || "") }, $("restartLabel").value.trim() || "Admin", {
-      people, published: revsOf(people),
-      lastPublished: p.version, lastPublishedAt: Date.parse(p.publishedAt) || Date.now(), publishedConfig: publishedParts(null, config, fileParts),
+      people, published: revsOf(people), ...extra, newCode: { shared: false }, firstSteps: { done: true },
+      lastPublished: p.version, lastPublishedAt: Date.parse(p.publishedAt) || Date.now(),
     });
+    await chrome.storage.local.set(plan.write);
+    await applyNewAgencyDefaults().catch(() => {});
     closeRestart();
     showRub("partage");
     await render();
@@ -832,6 +861,12 @@ $("restartBox").addEventListener("submit", (e) => {
     $("publishBtn").focus();
   });
 });
+$("restartPlan").addEventListener("change", () => adminRun($("restartMsg"), "admin.err.generic", async () => {
+  if (!restartFile) return;
+  const config = redactionObj(restartFile.payload.config);
+  const { take, settings } = planChoices($("restartPlan"));
+  renderPlan($("restartPlan"), await takePlanOf(config, { base: null, take, settings }), config, { carnet: Boolean(restartFile.payload.carnet) });
+}));
 
 /* ---------- Publier ---------- */
 // Texte d'un fichier en place, lu sans confiance → { version, payload, label, publishedAt, text }, { version: 0 } pour
@@ -880,10 +915,14 @@ function inPlaceAllows(inPlace, admin, { elsewhere = true } = {}) {
 const pubMsg = () => (pageMode === "guide" ? $("gPubMsg") : $("pubMsg"));
 const checkedParts = () => [...$("partList").querySelectorAll("input:checked")].map((b) => b.value);
 
+// « Partager avec l'équipe… » : caché pendant qu'une boîte a sa propre action, et pour un admin retiré.
+function showPublishBtn() {
+  $("publishBtn").hidden = Boolean(adminPending) || !$("takeBox").hidden || Boolean(lastAdmin && lastAdmin.removedAt);
+}
 function closePublish() {
   adminPending = null;
   $("publishBox").hidden = true;
-  $("publishBtn").hidden = false;
+  showPublishBtn();
   $("pubManual").hidden = true;
   $("pubConfirm").hidden = true;
   $("pubShared").hidden = true;
@@ -957,8 +996,10 @@ async function startPublish() {
   const parts = checkedParts();
   if (!parts.length) { adminSay(msg, t("admin.pub.noPart"), "err"); return; }
   const inPlace = await readInPlace(admin);
+  // Un autre admin (ou un autre ordinateur) a partagé depuis : sa version d'abord, puis mes changements par-dessus.
+  if (!inPlace.error && inPlace.version > (Number(admin.lastPublished) || 0) && inPlace.text) { await startTake(inPlace.text, { thenShare: true }); return; }
   if (!inPlaceAllows(inPlace, admin)) return;
-  adminPending = { config: await buildConfigExport(parts.filter((x) => x !== "carnet")), parts, manual: false };
+  adminPending = { config: shareConfigOf(admin, await buildConfigExport(parts.filter((x) => x !== "carnet"))), parts, manual: false };
   $("publishBox").hidden = false;
   $("publishBtn").hidden = true; // une seule action principale : Publier, dans la boîte
   // Emplacement inconnu de ce poste (première publication d'ici, clé restaurée, autre emplacement, descripteur perdu) :
@@ -994,6 +1035,11 @@ $("pubPickInPlace").addEventListener("click", () => adminRun($("pubMsg"), "admin
     inPlace = await inPlaceFromText(text, await adminGet());
   }
   const admin = await adminGet();
+  // Le fichier choisi a une version plus récente : la reprendre d'abord (mes changements s'y ajoutent), puis partager.
+  if (!inPlace.error && !inPlace.first && inPlace.version > (Number(admin.lastPublished) || 0) && inPlace.text) {
+    await startTake(inPlace.text, { thenShare: true });
+    return;
+  }
   const refused = inPlace.error === "unreadable" || inPlace.first || !inPlaceAllows(inPlace, admin, { elsewhere: false });
   if (refused && api) await RedactionFile.forget("write"); // fichier refusé : son descripteur n'est pas gardé
   if (inPlace.error === "unreadable" || inPlace.first) { adminSay($("pubMsg"), t("admin.pub.pickBad"), "err"); return; }
@@ -1084,6 +1130,7 @@ async function confirmPublish() {
     const out = { ...now2, lastPublished: version, lastPublishedAt: now, keys: mergePublishedKeys(now2.keys, keys),
       publishedConfig: publishedParts(now2.publishedConfig, config, parts), fileName: writtenName || REDACTION_FILE_NAME };
     delete out.fresh;
+    delete out.needsTake;
     await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: out });
     try {
       const cur = await secretsOf(now2);
@@ -1229,7 +1276,7 @@ $("pubTakeNewer").addEventListener("click", () => adminRun($("takeMsg"), "admin.
   if (!text) return;
   $("pubMsg").textContent = "";
   clearPubLines();
-  await startTake(text);
+  await startTake(text, { thenShare: true });
 }));
 
 /* ---------- Admins : mon code, ajouter, retirer ---------- */
@@ -2283,17 +2330,118 @@ function closeTake() {
   takeFile = null;
   $("takeBox").reset();
   $("takeBox").hidden = true;
-  $("takeConfig").replaceChildren();
+  $("takePlan").replaceChildren();
+  $("takeNewer").hidden = true;
   $("joinTake").hidden = false;
-  $("takeLine").hidden = takeLineQuiet;
-  if (!adminPending) $("publishBtn").hidden = false;
+  $("takeLine").hidden = takeLineQuiet && !needsTake();
+  showPublishBtn();
 }
 
-// Fichier choisi (ou version plus récente lue par Publier…) : où figure la clé de ce poste (non retirée). Poste qui a
+/* ---------- Configuration reprise sur cet ordinateur ----------
+   Reprendre (et Repartir) applique ici la configuration du fichier, par le même chemin que l'iconographe
+   (redactionPlan, redaction-apply.js) : fusion à trois points depuis la dernière version partagée ou reprise d'ici
+   (redactionAdmin.publishedConfig), ou, la première fois, sans base (un élément touché ici qui diffère est un conflit).
+   L'état d'affichage personnel ne change jamais ; un conflit décoché garde la version d'ici, qui partira au prochain
+   partage. Réglages : personnels, décochés par défaut ; non repris, ceux d'ici sont notés (settingsMine) pour que le
+   partage suivant garde ceux de l'équipe tant qu'ils ne sont pas modifiés ici (shareSettings). */
+const fileParts = (config) => {
+  const contains = Array.isArray(config.contains) ? config.contains : null;
+  return EXPORT_PARTS.filter((part) => (!contains || contains.includes(part)) && part in config);
+};
+async function takePlanOf(config, { base, take = {}, settings = false }) {
+  const current = await chrome.storage.local.get(null);
+  const local = await buildConfigExport(EXPORT_PARTS);
+  const all = fileParts(config);
+  const parts = all.filter((part) => part !== "settings" || settings);
+  const plan = await redactionPlan({ current, local, base: base || {}, next: config, parts, take, options: redactionObj(current[OPTIONS_KEY]) });
+  return { ...plan, local, all };
+}
+// Réglages partagés : ceux de l'équipe pour chaque réglage pas modifié ici depuis la reprise (settingsMine), sinon ceux d'ici.
+function shareSettings(admin, local) {
+  const mine = admin && admin.settingsMine, team = admin && admin.publishedConfig && admin.publishedConfig.settings;
+  if (!redactionIsObj(mine) || !redactionIsObj(team) || !redactionIsObj(local)) return local;
+  const out = {};
+  for (const k of new Set([...Object.keys(local), ...Object.keys(team)])) {
+    const v = redactionStable(local[k]) === redactionStable(mine[k]) ? team[k] : local[k];
+    if (v !== undefined) out[k] = v;
+  }
+  return out;
+}
+const shareConfigOf = (admin, c) => (c && c.settings ? { ...c, settings: shareSettings(admin, c.settings) } : c);
+
+// Ce que la reprise change ici : une ligne par partie, la case des Réglages (décochée), les conflits (une case chacun,
+// décochée : la version d'ici reste), la ligne des fiches. Un clic sur une case recalcule (rien n'est écrit).
+function renderPlan(box, plan, config, { carnet = false } = {}) {
+  const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text !== undefined) x.textContent = text; return x; };
+  const prevSettings = box.querySelector("input[data-role=settings]");
+  const settingsOn = Boolean(prevSettings && prevSettings.checked);
+  const rows = [];
+  for (const part of plan.all) {
+    if (part === "settings") continue;
+    const text = part === "folders" ? redactionFolderEffectText(plan.effect.folders)
+      : redactionCountText(part, plan.local[part] || [], plan.result[part] || []);
+    if (!text || text === t("redaction.apply.none")) continue;
+    const li = el("li");
+    li.append(el("strong", "", t("redaction.apply.part." + part)), " ", text);
+    rows.push(li);
+  }
+  if (carnet) { const li = el("li"); li.append(el("strong", "", t("admin.book.title")), " ", t("redaction.apply.carnet")); rows.push(li); }
+  const out = [el("p", "adm-sub-title", t("admin.take.here"))];
+  if (rows.length) { const ul = el("ul", "adm-summary"); ul.append(...rows); out.push(ul); } else out.push(el("p", "help small", t("admin.take.nothingHere")));
+  if (plan.all.includes("settings")) {
+    const diff = redactionCountText("settings", plan.local.settings, redactionObj(config).settings);
+    if (diff !== t("redaction.apply.none") || settingsOn) {
+      const box2 = el("input"); box2.type = "checkbox"; box2.dataset.role = "settings"; box2.checked = settingsOn;
+      out.push(redactionRowAdmin(box2, t("redaction.apply.part.settings"), diff + " · " + t("admin.take.settingsHelp")));
+    }
+  }
+  if (plan.conflicts.length) {
+    const prev = new Set([...box.querySelectorAll("input[data-id]:checked")].map((b) => b.dataset.part + "\n" + b.dataset.id));
+    out.push(el("p", "help", t("admin.take.conflicts")));
+    for (const c of plan.conflicts) {
+      const b = el("input"); b.type = "checkbox"; b.dataset.part = c.part; b.dataset.id = c.id; b.checked = prev.has(c.part + "\n" + c.id);
+      out.push(redactionRowAdmin(b, redactionConflictName(c), t(c.kind === "removed" ? "admin.take.conflict.removed" : "admin.take.conflict.changed", { part: t("redaction.apply.part." + c.part) })));
+    }
+  }
+  box.replaceChildren(...out);
+}
+// Choix faits dans la liste : conflits repris (take) et Réglages.
+function planChoices(box) {
+  const take = {};
+  for (const b of box.querySelectorAll("input[data-id]:checked")) (take[b.dataset.part] = take[b.dataset.part] || new Set()).add(b.dataset.id);
+  const s = box.querySelector("input[data-role=settings]");
+  return { take, settings: Boolean(s && s.checked) };
+}
+function redactionRowAdmin(input, label, detail) {
+  const row = document.createElement("label");
+  row.className = "import-part";
+  const text = document.createElement("span");
+  const name = document.createElement("strong");
+  name.textContent = label;
+  const d = document.createElement("span");
+  d.className = "help small";
+  d.textContent = detail;
+  text.append(name, " ", d);
+  row.append(input, " ", text);
+  return row;
+}
+// Écritures d'une reprise, à ajouter à redactionAdmin : base des partages suivants, réglages d'ici gardés ou non.
+function takenAdminFields(out, plan, config, settingsTaken) {
+  out.publishedConfig = publishedParts(null, config, plan.all);
+  if (plan.all.includes("settings") && !settingsTaken) out.settingsMine = plan.local.settings;
+  else delete out.settingsMine;
+  delete out.needsTake;
+  delete out.removedAt;
+  return out;
+}
+
+// Fichier choisi (ou version plus récente lue par Partager…) : où figure la clé de ce poste (non retirée). Poste qui a
 // déjà publié ou repris : signé par une clé qu'il connaît (ou endossée par elles), de la même rédaction. Première
 // reprise (nouvel admin, clé restaurée, rien publié encore) : signé par une clé de sa propre chaîne, l'admin compare
 // l'empreinte affichée. Une version plus ancienne que la dernière publiée d'ici, jamais.
-async function startTake(text) {
+// thenShare : lancé par Partager… (un autre admin a partagé entre-temps) ; la reprise faite, le partage continue avec
+// le résumé de mes changements. Sans code à coller ni conflit, elle se fait d'elle-même.
+async function startTake(text, { thenShare = false } = {}) {
   const msg = $("takeMsg");
   closeTake();
   closePublish();
@@ -2309,18 +2457,29 @@ async function startTake(text) {
   const read = redactionRead(text);
   const res = read.ok ? await redactionVerify(read.file, trust) : read;
   if (!res.ok) {
-    const key = { newsroom: "admin.take.otherNewsroom", "unknown-key": "admin.take.unknownKey", newer: "admin.take.newer" }[res.reason] || "admin.take.bad";
+    const key = { newsroom: "admin.take.otherNewsroom", "unknown-key": "admin.take.unknownKey", newer: "admin.take.newer", foreign: "admin.take.foreign" }[res.reason] || "admin.take.bad";
     adminSay(msg, t(key), "err");
     return;
   }
   const p = res.payload;
-  if (!res.keys.includes(admin.myPub)) { adminSay(msg, t("admin.take.notInChain"), "err"); return; }
+  if (!res.keys.includes(admin.myPub)) {
+    // Retirée par un autre admin (sa révocation est dans le fichier), ou absente d'une chaîne où ce poste a déjà partagé.
+    const removed = p.keys.some((k) => k.pub === admin.myPub && k.revokedAt !== undefined && k.revokedAt !== null) || (known && p.newsroom.id === admin.newsroom.id);
+    if (removed) {
+      const next = await adminUpdate((cur) => ({ ...cur, removedAt: Date.now() }));
+      if (next) renderEdition(next);
+      adminSay(msg, t("admin.take.removed", { name: p.newsroom.name || admin.newsroom.name }), "err");
+      return;
+    }
+    adminSay(msg, t("admin.take.notInChain"), "err");
+    return;
+  }
   if (p.newsroom.id !== admin.newsroom.id && (Number(admin.lastPublished) || 0) > 0) { adminSay(msg, t("admin.take.otherNewsroom"), "err"); return; }
   if (p.version < (Number(admin.lastPublished) || 0)) { adminSay(msg, t("admin.take.older", { n: admin.lastPublished }), "err"); return; }
   const info = await inPlaceFromText(text, { newsroom: p.newsroom });
   // Première reprise (aucune clé connue ici) : le code d'invitation est exigé, et le fichier n'est repris que s'il
   // vient de la clé du code ou d'un admin endossé en dessous (redactionVerify épinglé, à la confirmation).
-  takeFile = { payload: p, keys: res.keys, file: read.file, firstTake: !known };
+  takeFile = { payload: p, keys: res.keys, file: read.file, firstTake: !known, thenShare, label: info.label };
   // Le nom, le libellé et la version viennent du fichier lui-même. Première récupération seulement : l'empreinte de la
   // clé qui signe, à comparer à celle d'un admin connu (la confiance vient aussi du code d'invitation exigé).
   const line = t("admin.take.info", { name: p.newsroom.name, n: p.version, label: info.label, date: formatDay(p.publishedAt) });
@@ -2330,17 +2489,12 @@ async function startTake(text) {
     fp.textContent = res.fingerprint;
     $("takeInfo").replaceChildren(line + " ", t("admin.key.fp") + " ", fp);
   } else $("takeInfo").replaceChildren(line);
+  $("takeNewer").hidden = !thenShare;
+  if (thenShare) $("takeNewer").textContent = t("admin.take.newerLead", { label: info.label, n: p.version });
+  // Ce qui change sur cet ordinateur (rien n'est écrit avant Reprendre).
   const config = redactionObj(p.config);
-  const contains = Array.isArray(config.contains) ? config.contains : [];
-  const parts = EXPORT_PARTS.filter((part) => contains.includes(part) || (part === "agencies" && Array.isArray(config.agencies)));
-  if (p.carnet) parts.push("carnet");
-  $("takeConfig").replaceChildren(...parts.map((part) => {
-    const li = document.createElement("li");
-    const name = document.createElement("strong");
-    name.textContent = t(part === "carnet" ? "admin.book.title" : "redaction.apply.part." + part);
-    li.append(name, " ", part === "carnet" ? t("redaction.apply.carnet") : partDetail(part, config));
-    return li;
-  }));
+  const plan = await takePlanOf(config, { base: known ? admin.publishedConfig : null });
+  renderPlan($("takePlan"), plan, config, { carnet: Boolean(p.carnet) });
   // Carnet du fichier : ouvert avec la clé de lecture de ce poste (ou celle d'avant « Changer le code d'invitation ») ;
   // sinon (nouvel admin, clé restaurée d'une autre époque) le code d'invitation est demandé. Nouvel admin qui ne connaît pas
   // encore la clé de lecture de l'équipe : le code est demandé même sans carnet dans le fichier (il l'apprend ici).
@@ -2348,12 +2502,22 @@ async function startTake(text) {
   takeFile.noRead = !(sec && sec.readKey);
   if (p.carnet) takeFile.data = await openWithMine(p.carnet, sec);
   $("takeCodeRow").hidden = !takeFile.firstTake && !takeFile.noRead && (!p.carnet || Boolean(takeFile.data));
+  $("takeGo").textContent = t(thenShare ? "admin.take.goShare" : "admin.take.go");
+  // Partage interrompu par une version plus récente, sans rien à demander : la reprise se fait d'elle-même, puis le résumé.
+  if (thenShare && $("takeCodeRow").hidden && !plan.conflicts.length) { await confirmTake(); return; }
   $("takeBox").hidden = false;
   $("publishBtn").hidden = true; // une seule action principale : Reprendre
   $("joinTake").hidden = true;
   $("takeLine").hidden = true;
   ($("takeCodeRow").hidden ? $("takeGo") : $("takeCode")).focus();
 }
+$("takePlan").addEventListener("change", () => adminRun($("takeMsg"), "admin.err.generic", async () => {
+  if (!takeFile) return;
+  const admin = await adminGet();
+  const config = redactionObj(takeFile.payload.config);
+  const { take, settings } = planChoices($("takePlan"));
+  renderPlan($("takePlan"), await takePlanOf(config, { base: takeFile.firstTake ? null : admin.publishedConfig, take, settings }), config, { carnet: Boolean(takeFile.payload.carnet) });
+}));
 // Carnet d'un fichier publié ouvert avec une clé de lecture des secrets : ses données, ou null.
 async function openWithMine(env, sec) {
   for (const k of sec ? [sec.readKey, sec.prevReadKey] : []) {
@@ -2373,7 +2537,7 @@ $("joinTake").addEventListener("click", pickTake);
 $("takeCancel").addEventListener("click", () => {
   closeTake();
   $("takeMsg").textContent = "";
-  (adminGet().then((a) => (a && a.joining ? $("joinTake") : $("publishBtn")).focus()).catch(() => {}));
+  (adminGet().then((a) => (a && a.joining ? $("joinTake") : needsTake(a) ? $("takeBtn") : $("publishBtn")).focus()).catch(() => {}));
 });
 
 // Chaîne reprise : celle du fichier, plus ce que ce poste n'a pas encore publié (clés ajoutées en attente, retraits),
@@ -2425,102 +2589,126 @@ function takenBook(fileEntries, localEntries, since) {
   return { people, kept };
 }
 
-$("takeBox").addEventListener("submit", (e) => {
-  e.preventDefault();
+// Reprendre : la chaîne, la version, le carnet de la rédaction et la configuration, appliquée ici (renderPlan). Après
+// une reprise lancée par Partager…, le partage continue (résumé de mes changements, par-dessus la version reprise).
+async function confirmTake() {
   const msg = $("takeMsg");
-  adminRun(msg, "admin.err.generic", async () => {
-    if (!takeFile) return;
-    const p = takeFile.payload;
-    let people = null, codeKey = null, kept = 0;
-    // Le code d'invitation de la rédaction : de la même rédaction que le fichier (null : message dit, rien ne change).
-    const typedCode = () => {
-      const typed = $("takeCode").value;
-      if (!typed.trim()) { adminSay(msg, t("admin.take.codeEmpty"), "err"); $("takeCode").focus(); return null; }
-      const code = redactionInviteDecode(typed);
-      if (!code.ok) { adminSay(msg, t("admin.take.codeBad"), "err"); $("takeCode").select(); return null; }
-      if (code.invite.newsroom.id !== p.newsroom.id) { adminSay(msg, t("admin.take.codeOther"), "err"); $("takeCode").select(); return null; }
-      return code;
-    };
-    let code = null;
-    if (takeFile.firstTake || takeFile.noRead || (p.carnet && !takeFile.data)) { code = typedCode(); if (!code) return; }
-    let trusted = takeFile.keys;
-    if (takeFile.firstTake) {
-      // Première reprise : la confiance vient du code, jamais du fichier seul (une chaîne forgée n'entre pas).
-      const pinned = await redactionVerify(takeFile.file, redactionPinnedTrust(code.invite));
-      if (!pinned.ok) {
-        const other = pinned.reason === "unknown-key" || pinned.reason === "newsroom";
-        adminSay(msg, t(other ? "admin.take.codeOther" : "admin.take.bad"), "err");
-        if (other) $("takeCode").select();
+  if (!takeFile) return;
+  const p = takeFile.payload;
+  let people = null, codeKey = null, kept = 0;
+  // Le code d'invitation de la rédaction : de la même rédaction que le fichier (null : message dit, rien ne change).
+  const typedCode = () => {
+    const typed = $("takeCode").value;
+    if (!typed.trim()) { adminSay(msg, t("admin.take.codeEmpty"), "err"); $("takeCode").focus(); return null; }
+    const code = redactionInviteDecode(typed);
+    if (!code.ok) { adminSay(msg, t(redactionCodeProblem(typed, "admin.take.codeBad")), "err"); $("takeCode").select(); return null; }
+    if (code.invite.newsroom.id !== p.newsroom.id) { adminSay(msg, t("admin.take.codeOther"), "err"); $("takeCode").select(); return null; }
+    return code;
+  };
+  let code = null;
+  if (takeFile.firstTake || takeFile.noRead || (p.carnet && !takeFile.data)) { code = typedCode(); if (!code) return; }
+  let trusted = takeFile.keys;
+  if (takeFile.firstTake) {
+    // Première reprise : la confiance vient du code, jamais du fichier seul (une chaîne forgée n'entre pas).
+    const pinned = await redactionVerify(takeFile.file, redactionPinnedTrust(code.invite));
+    if (!pinned.ok) {
+      const other = pinned.reason === "unknown-key" || pinned.reason === "newsroom";
+      adminSay(msg, t(other ? "admin.take.codeOther" : "admin.take.bad"), "err");
+      if (other) $("takeCode").select();
+      return;
+    }
+    trusted = pinned.keys;
+    if (!trusted.includes((await adminGet() || {}).myPub)) { adminSay(msg, t("admin.take.notInChain"), "err"); return; }
+  }
+  if (!p.carnet && takeFile.noRead) {
+    // Pas de carnet pour vérifier le code : il doit au moins venir d'un admin de la chaîne vérifiée.
+    if (!(await redactionFindByFingerprint(trusted, code.invite.fp))) { adminSay(msg, t("admin.take.codeOther"), "err"); $("takeCode").select(); return; }
+    codeKey = code.invite.readKey;
+  }
+  if (p.carnet) {
+    let data = takeFile.data;
+    if (!data) {
+      // Le code doit aussi ouvrir le carnet du fichier.
+      try { data = await redactionOpenBook(p.carnet, code.invite.readKey); } catch (err) {
+        if (err && err.message === "bad-key") { adminSay(msg, t("admin.take.codeOther"), "err"); $("takeCode").select(); return; }
+        adminSay(msg, t("admin.take.bad"), "err");
         return;
       }
-      trusted = pinned.keys;
-      if (!trusted.includes((await adminGet() || {}).myPub)) { adminSay(msg, t("admin.take.notInChain"), "err"); return; }
-    }
-    if (!p.carnet && takeFile.noRead) {
-      // Pas de carnet pour vérifier le code : il doit au moins venir d'un admin de la chaîne vérifiée.
-      if (!(await redactionFindByFingerprint(trusted, code.invite.fp))) { adminSay(msg, t("admin.take.codeOther"), "err"); $("takeCode").select(); return; }
       codeKey = code.invite.readKey;
     }
-    if (p.carnet) {
-      let data = takeFile.data;
-      if (!data) {
-        // Le code doit aussi ouvrir le carnet du fichier.
-        try { data = await redactionOpenBook(p.carnet, code.invite.readKey); } catch (err) {
-          if (err && err.message === "bad-key") { adminSay(msg, t("admin.take.codeOther"), "err"); $("takeCode").select(); return; }
-          adminSay(msg, t("admin.take.bad"), "err");
-          return;
-        }
-        codeKey = code.invite.readKey;
-      }
-      try { people = takenEntries(data); } catch (_) { adminSay(msg, t("admin.take.bad"), "err"); return; }
+    try { people = takenEntries(data); } catch (_) { adminSay(msg, t("admin.take.bad"), "err"); return; }
+  }
+  adminSay(msg, t("admin.working"), "info");
+  const config = redactionObj(p.config);
+  const choices = planChoices($("takePlan"));
+  const { thenShare, label } = takeFile;
+  // Les secrets d'abord (carnet personnel ouvert, sinon rien n'est écrit), puis la configuration d'ici et redactionAdmin
+  // en une seule écriture.
+  let conflictsKept = 0;
+  const next = await adminQueue(async () => {
+    const cur = await adminGet();
+    const sec = await secretsOf(cur);
+    if (!sec) return null;
+    // Publié d'ici (ou repris) plus récent entre-temps (autre onglet) : lastPublished ne recule jamais.
+    if (p.version < (Number(cur.lastPublished) || 0)) return { older: Number(cur.lastPublished) };
+    const known = (Number(cur.lastPublished) || 0) > 0;
+    const plan = await takePlanOf(config, { base: known ? cur.publishedConfig : null, take: choices.take, settings: choices.settings });
+    conflictsKept = plan.conflicts.length;
+    const out = { ...cur, newsroom: { id: p.newsroom.id, name: String(p.newsroom.name || "") }, keys: takenKeys(p.keys, cur.keys, trusted),
+      lastPublished: p.version, lastPublishedAt: Date.parse(p.publishedAt) || Date.now() };
+    takenAdminFields(out, plan, config, choices.settings);
+    delete out.joining; // nouvel admin : la rédaction est rejointe
+    const s2 = { ...sec };
+    if (codeKey) {
+      // Clé de lecture de la rédaction, apprise par le code : c'est désormais la mienne (le code reste le même) ;
+      // une sauvegarde de la clé faite avant ne l'a pas.
+      s2.readKey = toB64url(codeKey);
+      delete s2.prevReadKey;
+      delete out.inviteChanged;
+      if (sec.readKey !== s2.readKey) delete out.backupAt;
     }
-    adminSay(msg, t("admin.working"), "info");
-    // Parties de la configuration publiée : la base des changements à publier.
-    const config = redactionObj(p.config), contains = Array.isArray(config.contains) ? config.contains : [];
-    const fileParts = EXPORT_PARTS.filter((part) => (!Array.isArray(config.contains) || contains.includes(part)) && part in config);
-    // Les secrets d'abord (carnet personnel ouvert, sinon rien n'est écrit), puis redactionAdmin.
-    const next = await adminQueue(async () => {
-      const cur = await adminGet();
-      const sec = await secretsOf(cur);
-      if (!sec) return null;
-      // Publié d'ici (ou repris) plus récent entre-temps (autre onglet) : lastPublished ne recule jamais.
-      if (p.version < (Number(cur.lastPublished) || 0)) return { older: Number(cur.lastPublished) };
-      const out = { ...cur, newsroom: { id: p.newsroom.id, name: String(p.newsroom.name || "") }, keys: takenKeys(p.keys, cur.keys, trusted),
-        lastPublished: p.version, lastPublishedAt: Date.parse(p.publishedAt) || Date.now(), publishedConfig: publishedParts(null, config, fileParts) };
-      delete out.joining; // nouvel admin : la rédaction est rejointe
-      const s2 = { ...sec };
-      if (codeKey) {
-        // Clé de lecture de la rédaction, apprise par le code : c'est désormais la mienne (le code reste le même) ;
-        // une sauvegarde de la clé faite avant ne l'a pas.
-        s2.readKey = toB64url(codeKey);
-        delete s2.prevReadKey;
-        delete out.inviteChanged;
-        if (sec.readKey !== s2.readKey) delete out.backupAt;
-      }
-      if (people) {
-        // Le carnet d'ici : celui ouvert dans la page (le plus récent), sinon celui des secrets.
-        const here = book && book.myPub === cur.myPub ? book : (sec.book || {});
-        const taken = takenBook(people, here.people, Number(cur.lastPublishedAt) || 0);
-        kept = taken.kept;
-        const rids = new Set(taken.people.map((x) => x.id));
-        const dismissed = (Array.isArray(here.dismissed) ? here.dismissed : []).filter((d) => typeof d === "string" && d.split("\n").every((rid) => rids.has(rid)));
-        s2.book = { people: taken.people, ...(dismissed.length ? { dismissed } : {}) };
-        s2.bookPublished = revsOf(people);
-        out.bookChanges = bookChanges({ people: taken.people, published: s2.bookPublished });
-      }
-      await Carnet.adminSet(s2);
-      await chrome.storage.local.set({ [REDACTION_ADMIN_KEY]: out });
-      book = null; // relu depuis les secrets au rendu
-      return out;
-    });
-    if (!next) { await render(); return; }
-    if (next.older) { closeTake(); await render(); adminSay(msg, t("admin.take.older", { n: next.older }), "err"); return; }
-    closeTake();
-    await render();
-    const done = t("admin.take.done", { n: p.version, next: p.version + 1 });
-    adminSay(msg, kept ? done + " " + t("admin.take.kept", { n: kept }) : done, "ok");
+    if (people) {
+      // Le carnet d'ici : celui ouvert dans la page (le plus récent), sinon celui des secrets.
+      const here = book && book.myPub === cur.myPub ? book : (sec.book || {});
+      const taken = takenBook(people, here.people, Number(cur.lastPublishedAt) || 0);
+      kept = taken.kept;
+      const rids = new Set(taken.people.map((x) => x.id));
+      const dismissed = (Array.isArray(here.dismissed) ? here.dismissed : []).filter((d) => typeof d === "string" && d.split("\n").every((rid) => rids.has(rid)));
+      s2.book = { people: taken.people, ...(dismissed.length ? { dismissed } : {}) };
+      s2.bookPublished = revsOf(people);
+      out.bookChanges = bookChanges({ people: taken.people, published: s2.bookPublished });
+    }
+    await Carnet.adminSet(s2);
+    await chrome.storage.local.set({ ...plan.write, [REDACTION_ADMIN_KEY]: out });
+    book = null; // relu depuis les secrets au rendu
+    return out;
   });
-});
+  if (!next) { await render(); return; }
+  if (next.older) { closeTake(); await render(); adminSay(msg, t("admin.take.older", { n: next.older }), "err"); return; }
+  await applyNewAgencyDefaults().catch(() => {});
+  closeTake();
+  await render();
+  const bits = [t(thenShare ? "admin.take.doneShare" : "admin.take.done", { n: p.version, next: p.version + 1, label })];
+  if (kept) bits.push(t("admin.take.kept", { n: kept }));
+  if (conflictsKept) bits.push(tn("admin.take.mineKept", conflictsKept, { n: conflictsKept }));
+  if (thenShare) { await startPublish(); adminSay(pubMsg(), bits.join(" "), "ok"); return; }
+  adminSay(msg, bits.join(" "), "ok");
+}
+$("takeBox").addEventListener("submit", (e) => { e.preventDefault(); adminRun($("takeMsg"), "admin.err.generic", confirmTake); });
+
+// Retiré des admins : recevoir la configuration (Options), ou redevenir admin avec de nouveaux droits (un retrait est
+// définitif pour une clé) : « Rejoindre les admins » pour la même rédaction, les fiches pas encore partagées gardées.
+$("removedOpts").addEventListener("click", () => { openSettingsInView().catch(() => {}); });
+$("removedRejoin").addEventListener("click", () => adminRun($("takeMsg"), "admin.err.generic", async () => {
+  const admin = await adminGet();
+  const sec = await secretsOf(admin);
+  if (!admin || !sec || !admin.removedAt) return;
+  const mine = admin.keys.find((k) => k.pub === admin.myPub);
+  await writeNewKey({ ...admin.newsroom }, (mine && mine.label) || "Admin", { people: (sec.book && sec.book.people) || [], joining: true, noReadKey: true });
+  await render();
+  focusLater($("copyJoinCode"));
+}));
+for (const id of ["removedOpts"]) $(id).addEventListener("pointerdown", readViewState);
 $("takeBox").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); $("takeCancel").click(); } });
 
 /* ---------- Parcours guidé ---------- */

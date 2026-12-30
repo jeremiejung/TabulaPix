@@ -110,6 +110,8 @@
               <input id="restartCode" autocomplete="off" spellcheck="false" data-i18n-placeholder="admin.invite.ph">
               <label for="restartLabel" class="lbl" data-i18n="admin.create.label">Votre nom</label>
               <input id="restartLabel" maxlength="80" autocomplete="off" data-i18n-placeholder="admin.create.labelPh">
+              <!-- Le code vérifié : ce qui change sur cet ordinateur, avant de repartir -->
+              <div id="restartPlan" class="adm-plan" hidden></div>
               <div class="adm-acts">
                 <button id="restartGo" class="secondary" type="submit" data-i18n="admin.restart.go">Repartir de ce fichier</button>
                 <button id="restartCancel" class="secondary" type="button" data-i18n="backup.replace.cancel">Annuler</button>
@@ -267,6 +269,15 @@
           <h2 id="nrTitle"></h2>
           <!-- Admin d'une rédaction qui publie : « Version N publiée le JJ/MM · K changements à publier · Publier… » -->
           <div id="edNormal">
+            <!-- Retiré des admins par un autre admin : plus de partage d'ici -->
+            <div id="edRemoved" class="adm-removed" hidden>
+              <p id="edRemovedText" class="adm-state adm-state-todo"></p>
+              <p class="help small" data-i18n="admin.removed.help"></p>
+              <div class="adm-acts">
+                <button id="removedOpts" type="button" class="secondary" data-i18n="admin.removed.opts">Recevoir dans les Options</button>
+                <button id="removedRejoin" type="button" class="link inline" data-i18n="admin.removed.rejoin">Redevenir admin…</button>
+              </div>
+            </div>
             <div class="adm-ed-line">
               <p id="pubState" class="adm-ed-state"></p>
               <button id="publishBtn" type="button" class="primary pix-go adm-go" data-i18n="admin.pub.open">Partager avec l'équipe…</button>
@@ -339,7 +350,10 @@
                nouvel admin. L'empreinte de la clé qui signe n'est montrée qu'à la première récupération. -->
           <form id="takeBox" class="adm-sub pix-box" novalidate hidden>
             <p id="takeInfo" class="adm-take-info"></p>
-            <ul id="takeConfig" class="adm-summary"></ul>
+            <!-- Lancé par Partager… : un autre admin a partagé entre-temps ; sa version d'abord, mes changements par-dessus -->
+            <p id="takeNewer" class="adm-state adm-state-todo" hidden></p>
+            <!-- Ce que la reprise change sur cet ordinateur : parties, Réglages (case), conflits (cases) -->
+            <div id="takePlan" class="adm-plan"></div>
             <p class="help small" data-i18n="admin.take.help"></p>
             <!-- Carnet du fichier qui ne s'ouvre pas avec la clé de cet ordinateur (nouvel admin, code changé) : le code -->
             <div id="takeCodeRow" hidden>

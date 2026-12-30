@@ -378,10 +378,10 @@ const VCF = [
   await r.click('#takeBtn');
   await r.waitForSelector('#takeBox:not([hidden])');
   const takeInfo = await r.textContent('#takeInfo');
-  const takeConfig = await r.textContent('#takeConfig');
+  const takeConfig = await r.textContent('#takePlan');
   check('récupérer (première fois) : l’empreinte de la clé qui signe affichée, à comparer', takeInfo.includes('Code de vérification : ' + made.fp) && !takeInfo.includes('..'), takeInfo);
   check('reprendre : fichier lu, version, signataire et configuration affichés pour information', takeInfo.includes('version 3') && takeInfo.includes('Camille Martin')
-    && takeConfig.includes('Agences'), takeInfo + ' | ' + takeConfig);
+    && takeConfig.includes('Sur cet ordinateur'), takeInfo + ' | ' + takeConfig);
   // Première reprise (rien de publié ni repris ici) : le code d'invitation est exigé, il confirme d'où vient le fichier.
   check('reprendre (première fois) : le code d’invitation est demandé, aucune phrase', await visible(r, '#takeCode') && !(await r.$('#takeBox input[type=password]')));
   await r.click('#takeGo');
@@ -565,7 +565,8 @@ const VCF = [
   await r.evaluate((t) => { __inPlace = t; document.getElementById('pubMsg').textContent = ''; }, v6.text);
   await go(r, 'partage');
   await r.click('#publishBtn');
-  check('carnet modifié ici, publication refusée : une version plus récente existe', /plus récente/.test(await msgOf(r, '#pubMsg')), await r.textContent('#pubMsg'));
+  const took6 = await msgOf(r, '#pubMsg');
+  check('carnet modifié ici, une version plus récente existe : elle est reprise d’abord (fiches d’ici gardées), puis le résumé', /^✓ Version 6 de Adjoint reprise/.test(took6) && /gardées\s:\s2\./.test(took6) && await visible(r, '#pubConfirm'), took6);
   await r.evaluate(() => closePublish());
 
   // --- reprise : un retrait pas encore publié sur ce poste n'est pas perdu ---
@@ -788,6 +789,10 @@ const VCF = [
   await a.evaluate(() => { document.getElementById('restartMsg').textContent = ''; });
   await a.fill('#restartCode', invite1);
   await a.fill('#restartLabel', 'Camille Martin');
+  await a.click('#restartGo');
+  // D'abord ce qui change sur cet ordinateur (rien d'écrit), puis un second clic repart.
+  await a.waitForSelector('#restartPlan:not([hidden])');
+  check('repartir : la liste de ce qui change ici, rien d’écrit encore', (await A.store('redactionAdmin')).myPub === adminA.myPub && (await a.textContent('#restartPlan')).includes('Sur cet ordinateur'));
   await a.click('#restartGo');
   const again = await waitStorage(A.sw, 'redactionAdmin', (v) => v.myPub !== adminA.myPub, { timeout: 30000 });
   await a.waitForSelector('#adminView:not([hidden])');
