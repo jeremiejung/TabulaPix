@@ -2991,13 +2991,26 @@ for (const id of ["removedOpts", "switchedOpts"]) $(id).addEventListener("pointe
 const REDACTION_RECEIVE_KEYS = { trust: "redactionTrust", base: "redactionBase", pending: "redactionPendingCarnet", kept: "redactionKept", read: "redactionReadKey", steps: "redactionStepsDraft" };
 // Autres admins qui partagent encore (clés publiées, pas retirées ; un retrait pas encore partagé ne compte pas).
 const otherAdmins = (admin) => admin.keys.filter((k) => k.pub !== admin.myPub && !k.pending && (!k.revokedAt || revokePending(k, admin))).length;
+// Rédaction jamais partagée d'ici, ou nouvel admin en attente : rien à recevoir, la sortie est d'abandonner.
+const abandonMode = (admin) => Boolean(admin) && !admin.removedAt && (Boolean(admin.joining) || !published(admin));
 function renderStop(admin, sec) {
-  const can = Boolean(admin && sec && sec.readKey) && published(admin) && !admin.joining && !admin.removedAt;
+  const abandon = Boolean(sec) && abandonMode(admin);
+  const can = abandon || (Boolean(admin && sec && sec.readKey) && published(admin) && !admin.joining && !admin.removedAt);
   $("stopLine").hidden = !can;
+  $("stopOpen").textContent = t(!abandon ? "admin.stop.open" : admin.joining ? "admin.abandon.openJoin" : "admin.abandon.open");
   if (!can) closeStop();
 }
 function closeStop() { $("stopBox").hidden = true; $("stopOpen").setAttribute("aria-expanded", "false"); }
 function syncStopText(admin) {
+  if (abandonMode(admin)) {
+    const join = Boolean(admin.joining);
+    $("stopText").textContent = t(join ? "admin.abandon.textJoin" : "admin.abandon.text");
+    $("stopBackupRow").hidden = true;
+    $("stopGo").textContent = t(join ? "admin.abandon.goJoin" : "admin.abandon.go");
+    $("stopGo").className = "primary";
+    return;
+  }
+  $("stopGo").textContent = t("admin.stop.go");
   const alone = !otherAdmins(admin), saved = Boolean(admin.backupAt);
   $("stopText").textContent = t(!alone ? "admin.stop.others" : saved ? "admin.stop.saved" : "admin.stop.alone");
   $("stopBackupRow").hidden = !(alone && !saved);
@@ -3020,9 +3033,29 @@ $("stopBox").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.st
 // Sauvegarder d'abord : la boîte de sauvegarde, plus haut dans Équipe, s'ouvre sous les yeux.
 $("stopBackup").addEventListener("click", () => { closeStop(); openBackup(); $("backupBox").scrollIntoView({ block: "center" }); });
 $("stopGo").addEventListener("click", () => adminRun($("stopMsg"), "admin.err.generic", async () => {
+  if (abandonMode(await adminGet())) { await abandonHere(); return; }
   const name = await switchToReceive();
   if (name !== null) await afterSwitch(name);
 }));
+
+// Abandonner (jamais partagée, ou nouvel admin en attente) : les droits préparés ici partent du carnet, puis ce qui
+// n'est pas secret (guide, premiers pas). Réglages, agences, fiches et liaison éventuelle ne changent pas.
+async function abandonHere() {
+  const admin = await adminGet();
+  if (!admin || !abandonMode(admin)) return;
+  const name = String((admin.newsroom && admin.newsroom.name) || "");
+  const join = Boolean(admin.joining);
+  await Carnet.adminSet(null);
+  await chrome.storage.local.remove([REDACTION_ADMIN_KEY, GUIDE_KEY]);
+  book = null;
+  closeStop(); closeBackup(); closePublish(); closeTake();
+  history.replaceState(null, "", location.pathname);
+  await render();
+  const text = t(join ? "admin.abandon.doneJoin" : "admin.abandon.done", { name });
+  const spot = $("gWelcome").hidden ? $("gSwitched") : $("gAbandoned");
+  showStatus(spot, text, "ok");
+  focusLater($("gWelcome").hidden ? $("createFormTitle") : $("gWelcomeTitle"));
+}
 
 // Le changement lui-même. Rend le nom de la rédaction reçue, ou null (plus de droits d'admin ici : rien à faire).
 async function switchToReceive() {

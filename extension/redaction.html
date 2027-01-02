@@ -85,6 +85,7 @@
         </svg>
         <h2 id="gWelcomeTitle" class="g-title" tabindex="-1" data-i18n="guide.welcome">Partagez vos agences et vos fiches avec votre équipe.</h2>
         <!-- Clé de la rédaction absente du carnet (carnet effacé ou remplacé) : la restaurer, ou repartir du fichier publié -->
+        <p id="gAbandoned" class="status ok" role="status"></p>
         <p id="orphanNote" class="status err" hidden></p>
         <div class="adm-choices">
           <button id="choiceNew" type="button" class="adm-choice"><strong data-i18n="guide.choice.new">Lancer le partage</strong><span class="help small" data-i18n="guide.choice.newHelp"></span></button>
@@ -619,6 +620,8 @@
 
         <!-- Ne plus administrer sur cet ordinateur : il passe à la réception (switchToReceive), sans code ni fichier à
              choisir. La boîte dit la situation en une ligne (autres admins, sauvegarde faite ou pas) et ne bloque rien. -->
+        <!-- Rédaction jamais partagée, ou nouvel admin en attente : rien à recevoir ; la même boîte propose d'abandonner
+             (abandonHere : ce qui a été préparé ici est effacé, rien de personnel ne change). -->
         <p id="stopLine" class="adm-restore"><button id="stopOpen" type="button" class="link inline" aria-expanded="false" aria-controls="stopBox" data-i18n="admin.stop.open">Ne plus administrer sur cet ordinateur…</button></p>
         <div id="stopBox" class="adm-sub pix-box" role="group" aria-labelledby="stopText" hidden>
           <p id="stopText" class="adm-confirm-text"></p>
