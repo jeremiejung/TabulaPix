@@ -81,7 +81,7 @@ Date : 2 janvier 2027 · Branche : claude/config-redaction · Statut : à approu
   Phrase secrète
   Protège vos fiches et vos droits d'admin sur cet ordinateur.   ← la ligne nomme les parties présentes
   ✓ Créée · Verrouillé                         [ Déverrouiller ]   (ou « Déverrouillé » · [ Verrouiller ])
-  Verrouiller après 1 h sans activité : [ 1 h ▾ ]
+  Verrouiller sans activité depuis : [ 1 h ▾ ]
   Changer la phrase secrète…
   Phrase oubliée ? Tout effacer…
   ```
