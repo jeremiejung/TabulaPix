@@ -254,3 +254,38 @@ Décision de l'auteur : deux termes seulement, partout (FR et EN).
 - Rien d'autre ne change dans le chiffrement ; rien de secret dans `storage.local`.
 - **Bruit textuel** : une ligne par écran qui dit ce qui se passe et quoi faire ; les parenthèses qui redisent et les phrases qui répètent les boutons sont retirées (« Un autre admin vous a retiré » ne liste plus les deux boutons placés dessous ; la comparaison du carnet ne redit plus le nom des boutons). Termes unifiés : « Hors du bureau ? Réessayez une fois sur le réseau. » pour tout fichier ou dossier inaccessible, côté admin et côté équipe ; « fichier nommé dans le message » ; « fichier de rédaction TabulaPix ».
 - **Options** : pendant que « Nouveautés de votre rédaction » est ouvert, la ligne d'état ne répète plus « · Appliquer… ».
+
+## Ne plus administrer sur cet ordinateur (2 janvier, vague 6)
+
+Constat : un ordinateur d'admin ne pouvait jamais redevenir un simple poste relié. Les Options cachaient les étapes dès que `redactionAdmin` existait ; un admin retiré lisait « Recevoir dans les Options », mais les Options ne montraient que « Administrer la rédaction » (impasse, vérifiée par test) ; seule la configuration d'usine en sortait.
+
+- **Où** : en bas de la rubrique Équipe, le lien « Ne plus administrer sur cet ordinateur… » (EN « Stop administering on this computer… »). Il ouvre une boîte de confirmation du même modèle que « Changer le code d'invitation… ». Il est caché pour un nouvel admin en attente, un admin retiré (il a « Recevoir dans les Options ») et une rédaction jamais partagée (rien à recevoir).
+- **La boîte dit la situation en une ligne et ne bloque rien** : d'autres admins actifs, « Les autres admins continuent de partager. » ; seul admin sans sauvegarde, « Personne ne pourra plus partager de nouvelle version. Sauvegardez d'abord vos droits d'admin pour pouvoir revenir. », avec « Sauvegarder mes droits d'admin… » (ouvre la sauvegarde, plus haut) ; sauvegarde faite, « Vous pourrez redevenir admin avec votre sauvegarde. ». Boutons : « Ne plus administrer » (principal) et « Annuler ».
+- **Le changement** (`switchToReceive`, redaction.js), sans code ni fichier à choisir :
+  - le fichier partagé d'ici devient le fichier suivi (`RedactionFile.adoptWritten`, « write » → « read ») ; sans sélecteur, mode manuel, comme l'équipe ;
+  - il est lu et vérifié avec la confiance que donnerait le code d'invitation de la rédaction (empreinte de la clé d'ancrage, `redactionPinnedTrust`) ; illisible, la confiance part des clés connues d'ici ;
+  - `redactionTrust` : version appliquée = la dernière partagée ou reprise d'ici (`lastPublished`, ou une plus récente déjà appliquée comme poste relié) ; `redactionBase` = la configuration de cette version (celle du fichier, sinon `publishedConfig`) : rien « à appliquer », aucun conflit pour ce que cet ordinateur a partagé. Une version plus récente d'un autre admin reste « à appliquer », par le dialogue habituel ;
+  - clé de lecture : celle du dernier fichier partagé (l'ancienne tant qu'un nouveau code n'est pas partagé), dans `chrome.storage.session` comme pour l'équipe ; la partie Carnet de la version appliquée est reprise tout de suite par `Carnet.applyRedaction` (le carnet garde alors la clé, chiffrée). Fichier illisible : `carnetLost`, la partie Carnet sera proposée seule à la prochaine lecture ;
+  - puis `meta.admin` est retiré du carnet, et `redactionAdmin` (guide, premiers pas, rappels compris) et `redactionGuide` de `storage.local`.
+  - Agences, dossiers, sélections, réglages et fiches personnelles ne changent pas. Rien n'est partagé : la clé reste dans la liste des admins du fichier, un autre admin pourra la retirer.
+- **Fichier inaccessible** au moment du changement : le changement se fait ; les Options disent le problème avec leur action habituelle (« Réessayer », « Autoriser de nouveau », « Choisir de nouveau le fichier… »).
+- **Après** : la page montre l'état d'un ordinateur relié (« Rejoindre les admins de « X » », « Autre rédaction… · Récupérer mes droits d'admin… ») avec « ✓ Cet ordinateur reçoit maintenant la configuration de « X ». » ; les Options, « ✓ Relié à « X » », « Vérifier maintenant », « Devenir admin… ». Le menu de l'icône ne dépend que de la case : il ne change pas.
+- **Admin retiré** : « Recevoir dans les Options » fait le même changement, sans confirmation, puis ouvre les Options.
+- **Revenir** : « Devenir admin… », puis « Récupérer mes droits d'admin… » (sauvegarde, puis Reprendre) ou « Rejoindre les admins de « X » » (un admin ajoute le nouveau code). Vérifié par test après le changement.
+
+### Code collé dans « Coller un code de partage » selon l'état de l'ordinateur
+
+Rien n'est porté ni ouvert hors du poste neuf ; le champ est toujours vidé.
+
+| État | Code collé | Ligne |
+|---|---|---|
+| admin | invitation de sa rédaction | « C'est le code d'invitation de « X », à envoyer à l'équipe. Cet ordinateur l'administre déjà : rien à faire ici. » |
+| admin | invitation d'une autre | « C'est le code d'invitation d'une autre rédaction. Cet ordinateur administre « X » : pour la recevoir, choisissez d'abord « Ne plus administrer sur cet ordinateur… » dans la page Rédaction. » (le texte entre guillemets ouvre Équipe) |
+| admin retiré | invitation | « Cet ordinateur n'est plus admin de « X » : choisissez d'abord « Recevoir dans les Options » dans la page Rédaction. » (lien) |
+| nouvel admin en attente | invitation | « C'est un code d'invitation. Cet ordinateur attend d'être ajouté aux admins : la page Rédaction le demandera ensuite. » |
+| relié | la même rédaction | « Cet ordinateur reçoit déjà « X » : rien à faire ici. » |
+| relié | une autre | « C'est le code d'invitation de « Y ». Cet ordinateur reçoit « X » : pour recevoir « Y », choisissez d'abord « Délier » dans « Configuration de la rédaction », plus bas. » |
+| ni admin ni relié | invitation | porté dans « Configuration de la rédaction » (inchangé) |
+| admin | son code d'admin | « C'est votre code d'admin, à envoyer à un admin de la rédaction : rien à faire ici. » |
+| admin (qui peut ajouter) | code d'admin d'un autre | « C'est un code d'admin : il se colle dans Équipe › Ajouter un admin. » (lien) |
+| autre | code d'admin | « C'est un code d'admin : il se colle dans la page Rédaction de l'admin (Équipe › Ajouter un admin), pas ici. » (inchangé) |
