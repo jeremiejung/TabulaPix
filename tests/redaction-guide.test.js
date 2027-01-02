@@ -154,6 +154,16 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
   check('Oui, les partager : 2 fiches dans le carnet de la rédaction, sans les notes personnelles ; la partie et l’aperçu suivent, la question part',
     (await msgOf(p, '#gBookMsg')).startsWith('✓ 2 fiches ajoutées') && !(await visible(p, '#gBookOffer')) && (await p.textContent('#gMini')).includes('Fiches de la rédaction')
     && await p.evaluate(() => Carnet.adminGet().then((s) => s.book.people.length === 2 && s.book.people.every((x) => !x.notes))));
+  // On revient sur sa décision : Carnet décoché, les fiches ajoutées depuis mon carnet partent, la question revient (notes comprises).
+  await p.uncheck('#gParts input[value="carnet"]');
+  await p.waitForSelector('#gBookOffer:not([hidden])', { timeout: 15000 });
+  check('Carnet décoché avant le premier partage : fiches retirées, la question revient avec « Inclure mes notes »', (await msgOf(p, '#gBookMsg')) === "Fiches retirées\u00a0: rien n'est partagé pour l'instant. Vous pouvez refaire le choix."
+    && await visible(p, '#gBookNotes') && await p.evaluate(() => Carnet.adminGet().then((s) => s.book.people.length === 0)), await msgOf(p, '#gBookMsg'));
+  await p.check('#gBookNotes');
+  await p.click('#gBookGo');
+  await p.waitForFunction(() => document.querySelectorAll('#gParts input').length === 3, null, { timeout: 15000 });
+  check('nouveau choix, notes comprises : 2 fiches, la partie Carnet revient cochée', await p.isChecked('#gParts input[value="carnet"]')
+    && await p.evaluate(() => Carnet.adminGet().then((s) => s.book.people.length === 2)));
   // Retour : l'écran Rédaction, ses champs remplis ; un nom corrigé ne crée pas d'autre clé.
   await p.click('#gContentBack');
   await at(p, 'name');

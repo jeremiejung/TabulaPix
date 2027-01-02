@@ -3500,7 +3500,24 @@ function renderMini(admin) {
   $("gMini").replaceChildren(el("span", "g-mini-sec", t("backup.title")), on,
     el("span", "g-mini-state", t("opt.redaction.linked", { name: admin.newsroom.name })), dialog);
 }
-$("gParts").addEventListener("change", () => { if (guideAdmin) renderMini(guideAdmin); });
+// Carnet décoché dans le guide, avant le premier partage : on revient sur sa décision. Les fiches ajoutées depuis mon
+// carnet (from "mine", rien n'est encore partagé) sont retirées et la question revient, avec « Inclure mes notes ».
+$("gParts").addEventListener("change", (e) => adminRun($("gBookMsg"), "admin.err.generic", async () => {
+  if (!guideAdmin) return;
+  const box = e.target;
+  if (box && box.value === "carnet" && !box.checked && book && !published(guideAdmin) && book.people.some((p) => p.from === "mine")) {
+    book.people = book.people.filter((p) => p.from !== "mine");
+    renderBook();
+    await persistBook();
+    const next = await adminUpdate((cur) => (guideOn(cur) && cur.guide.bookLater ? { ...cur, guide: { ...cur.guide, bookLater: false } } : null));
+    if (next) guideAdmin = next;
+    partChoice.delete("carnet"); // un nouvel ajout remet la partie cochée
+    await renderParts();
+    renderBookOffer(guideAdmin);
+    adminSay($("gBookMsg"), t("guide.content.bookUndone"), "info");
+  }
+  renderMini(guideAdmin);
+}));
 $("gContentBack").addEventListener("click", () => adminRun($("gBookMsg"), "admin.err.generic", () => guideStep("name")));
 $("gContentGo").addEventListener("click", () => adminRun($("gBookMsg"), "admin.err.generic", async () => {
   if (!checkedParts().length) { adminSay($("gBookMsg"), t("admin.pub.noPart"), "err"); return; }
