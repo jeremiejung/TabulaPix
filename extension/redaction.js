@@ -1187,7 +1187,9 @@ async function confirmPublish({ picked = null } = {}) {
     if (target && target.personal) { showPersonal(); return; }
     // Un fichier de ce nom existe déjà dans le dossier : jamais écrasé ; ce qu'il est se dit, et la suite est proposée.
     if (target && target.exists) { await existsAtFirst(target.exists); return; }
-    if (!target) { adminSay(msg, t("admin.pub.notSaved"), "err"); return; }
+    // Fermé sans dossier (Chrome refuse Bureau, Documents, Téléchargements) : la ligne au-dessus dit quoi choisir.
+    if (!target) { adminSay(msg, t("admin.pub.noFolder"), "info"); return; }
+    if (target.failed) { adminSay(msg, t("admin.pub.notSaved"), "err"); return; }
   } else {
     const allowed = await RedactionFile.askWrite();
     if (!allowed.ok) {

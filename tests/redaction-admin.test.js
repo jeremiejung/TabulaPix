@@ -334,7 +334,7 @@ const AGS = [
   check('première publication d’une rédaction créée ici : droit au résumé, pas de « Premier fichier », aucun sélecteur ouvert avant Publier',
     !(await visible(p, '#pubManual')) && await visible(p, '#publishGo') && !(await p.evaluate(() => __calls.some((c) => c[0] === 'pickSave' || c[0] === 'pickWrite'))));
   check('première publication : « Enregistrez le fichier dans un dossier partagé que toute l’équipe peut ouvrir. » avant la fenêtre d’enregistrement',
-    await visible(p, '#pubShared') && (await p.textContent('#pubShared')) === "Choisissez un dossier partagé que toute l'équipe peut ouvrir\u00a0: le fichier y sera créé.");
+    await visible(p, '#pubShared') && (await p.textContent('#pubShared')) === "Choisissez le dossier partagé de l'équipe. Chrome refuse le Bureau, Documents et Téléchargements\u00a0: au besoin, créez-y un sous-dossier.");
   const summary = await p.textContent('#pubSummary');
   check('publier… : résumé avant d’écrire (ce que l’équipe recevra, agences comptées ; parties vides absentes, pas de « aucun changement »)', summary.includes('Agences') && /Agences \+ \d+/.test(summary) && /Réglages Langue\s: français/.test(summary)
     && (await p.textContent('#pubSummaryTitle')) === "Ce que l'équipe recevra" && !summary.includes('aucun changement') && !summary.includes('Sélections'), summary);
@@ -436,8 +436,14 @@ const AGS = [
   await p.click('#pubSkipInPlace');
   await p.click('#publishGo');
   const saveMsg = await msgOf(p, '#pubMsg');
-  check('emplacement annulé : message, lastPublished inchangé', saveMsg === "Le fichier n'a pas été enregistré (annulé ou impossible à écrire). Rien n'a été partagé."
-    && (await store('redactionAdmin')).lastPublished === 2 && JSON.stringify(await order(p)) === '["readWritten","pickSave"]', saveMsg + ' ' + JSON.stringify(await order(p)));
+  check('dossier non choisi (fermé, ou refusé par Chrome) : « Aucun dossier choisi », la ligne sur le dossier reste, lastPublished inchangé', saveMsg === "Aucun dossier choisi\u00a0: rien n'a été partagé."
+    && await visible(p, '#pubShared') && (await store('redactionAdmin')).lastPublished === 2 && JSON.stringify(await order(p)) === '["readWritten","pickSave"]', saveMsg + ' ' + JSON.stringify(await order(p)));
+  // Dossier choisi mais fichier impossible à créer : l'erreur d'écriture.
+  await p.evaluate(() => { __pickSaveRes = { failed: true }; __calls.length = 0; document.getElementById('pubMsg').textContent = ''; });
+  await p.click('#publishGo');
+  const createFailMsg = await msgOf(p, '#pubMsg');
+  check('fichier impossible à créer dans le dossier : « n’a pas été enregistré »', createFailMsg === "Le fichier n'a pas été enregistré (annulé ou impossible à écrire). Rien n'a été partagé."
+    && (await store('redactionAdmin')).lastPublished === 2, createFailMsg);
   await p.evaluate(() => { __pickSaveRes = 'picked'; });
   await p.click('#publishCancel');
 

@@ -152,7 +152,8 @@ const RedactionFile = (() => {
     // « Remplacer », ce qui écraserait le fichier d'une rédaction. Un fichier non vide de ce nom n'est pas touché : rendu
     // tel quel ({ exists: { text, name } }) pour que la page dise ce que c'est (le sien : Reprendre ; un autre : un autre
     // nom, par saveIn dans le même dossier). Le descripteur créé est gardé sous « write » ; write() écrit ensuite.
-    // Rend "picked", "download" (ni dossier ni enregistrement possibles : saveAs téléchargera), { exists } ou null.
+    // Rend "picked", "download" (ni dossier ni enregistrement possibles : saveAs téléchargera), { exists }, { failed }
+    // (dossier choisi, fichier impossible à créer) ou null (sélecteur fermé sans dossier, refus de Chrome compris).
     // Un dossier dont le nom semble personnel (Téléchargements, Bureau, Documents, Images) : rien n'est créé, { personal:
     // nom } est rendu pour que la page le dise ; saveIn(nom du fichier) continue dans ce dossier si la personne le veut.
     async pickSave(suggestedName) {
@@ -161,7 +162,7 @@ const RedactionFile = (() => {
         savedDir = await showDirectoryPicker({ id: "tabulapix-redaction", mode: "readwrite" });
         if (personalFolder(savedDir.name)) return { personal: savedDir.name };
         return await createIn(savedDir, suggestedName);
-      } catch (_) { return null; }
+      } catch (err) { return err && err.name === "AbortError" ? null : { failed: true }; } // fermé sans dossier : null
     },
     // Le fichier trouvé par pickSave est celui de la rédaction : gardé comme fichier de publication (rien n'est écrit).
     async keepExisting() { if (existing) await putHandle("write", existing).catch(() => {}); },
