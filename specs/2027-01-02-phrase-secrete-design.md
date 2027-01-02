@@ -56,7 +56,8 @@ Date : 2 janvier 2027 · Branche : claude/config-redaction · Statut : à approu
 
 - **Apparition au premier besoin, sans case à cocher.** La phrase est proposée quand une fonction en a besoin : activer le carnet, devenir admin (créer ou rejoindre une rédaction), récupérer des droits d'admin. Annuler ne change rien : la fonction ne démarre pas. *Choix du concepteur :* recevoir des fiches de la rédaction n'est pas un déclencheur à lui seul (voir « Fiches reçues »).
 - **La section « Phrase secrète » des Options** n'apparaît qu'une fois la phrase créée.
-- **Délai de verrouillage :** un seul pour tout, 4 h par défaut. Les choix restent 15 min, 1 h, 4 h, « à la fermeture de l'onglet ».
+- **Délai de verrouillage :** un seul pour tout, 1 h par défaut (comme aujourd'hui). Les choix restent 15 min, 1 h, 4 h, « à la fermeture de l'onglet ».
+- **Délai glissant sur tout TabulaPix :** le délai compte depuis la dernière activité dans TabulaPix, pas depuis la saisie de la phrase. Chaque usage repousse l'échéance, quelle que soit la page.
 - **Désactiver n'efface jamais.** Seul « Tout effacer… » supprime, en listant ce qui sera perdu.
 - **Piste future :** gestion des mots de passe d'agence, comme une partie de plus de l'espace chiffré.
 
@@ -80,7 +81,7 @@ Date : 2 janvier 2027 · Branche : claude/config-redaction · Statut : à approu
   Phrase secrète
   Protège vos fiches et vos droits d'admin sur cet ordinateur.   ← la ligne nomme les parties présentes
   ✓ Créée · Verrouillé                         [ Déverrouiller ]   (ou « Déverrouillé » · [ Verrouiller ])
-  Verrouiller après : [ 4 h ▾ ]
+  Verrouiller après 1 h sans activité : [ 1 h ▾ ]
   Changer la phrase secrète…
   Phrase oubliée ? Tout effacer…
   ```
@@ -89,6 +90,11 @@ Date : 2 janvier 2027 · Branche : claude/config-redaction · Statut : à approu
 - **« Tout effacer… »** demande de taper le mot du bouton, comme aujourd'hui. La fenêtre liste ce qui sera perdu (« 12 fiches, vos droits d'admin de « Service photo » ») et propose d'abord d'exporter ou de sauvegarder.
 - **Verrouiller :**
   - les boutons « Verrouiller » du carnet et de la page Rédaction restent, et verrouillent tout ;
+  - **délai glissant** (décision de l'auteur) :
+    - compte comme activité : ouvrir la popup, le panneau latéral, les Options, le carnet ou la page Rédaction, et tout clic, frappe ou défilement dans l'une de ces pages. La navigation sur les sites d'agence ne compte pas ;
+    - l'échéance gardée avec la clé dans chrome.storage.session (aujourd'hui l'heure d'expiration de la session du carnet) est repoussée à chaque activité, au plus une écriture par minute, pour ne pas écrire à chaque frappe ;
+    - chaque page qui tient l'espace ouvert la relit et verrouille à l'échéance. Une activité dans une page repousse donc le verrou des autres ;
+    - aujourd'hui, l'inactivité n'est mesurée que dans la page qui a l'espace ouvert (`lastActivity`, `touch`, `checkIdle` dans carnet-store.js) : c'est ce qui change ;
   - *choix du concepteur :* « à la fermeture de l'onglet » (valeur 0) garde le comportement actuel. La clé ne va jamais dans chrome.storage.session, chaque page la demande et l'oublie en se fermant. Aucun suivi des onglets n'est ajouté ;
   - *choix du concepteur :* désactiver le carnet ne verrouille plus l'espace et ne retire ni la clé de session, ni les fiches ou la clé de lecture en attente (aujourd'hui `clearCarnetSession` dans background.js). Seuls le verrou, le délai, « Tout effacer… » et la configuration d'usine les retirent. Sinon, un admin serait mis dehors de la page Rédaction, ou des fiches reçues perdues ;
   - le verrou d'inactivité ne dépend plus d'un onglet du carnet ouvert. C'est à vérifier et ajuster par l'équipe : aujourd'hui, le minuteur vit dans la page.
@@ -115,7 +121,7 @@ Date : 2 janvier 2027 · Branche : claude/config-redaction · Statut : à approu
   - lecture et écriture par partie, derrière la file unique d'écriture et la garde anti-écrasement entre onglets, qui existent déjà.
 - **`Carnet`** devient un client de cette API pour la partie fiches (liste, fiches, import, partage, fiches de la rédaction). La page Rédaction lit et écrit la partie admin.
 - **Réglages non secrets :**
-  - délai de verrouillage : nouvelle clé commune. *Choix du concepteur :* 15 min et « à la fermeture de l'onglet » sont repris tels quels depuis `carnetLockMinutes`. Une valeur absente, ou 60, prend le nouveau défaut de 4 h : 60 était l'ancien défaut, et les sauvegardes l'écrivaient sans choix de la personne, donc on ne peut pas le distinguer d'un vrai choix. 240 reste 240. Le CHANGELOG le dit ;
+  - délai de verrouillage : nouvelle clé commune, reprise telle quelle depuis `carnetLockMinutes`. Une valeur absente prend le défaut, inchangé : 1 h ;
   - `carnetEnabled` garde son sens (affichage du carnet).
 
 ### Conversion (une fois, sans perte)
