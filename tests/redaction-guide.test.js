@@ -149,6 +149,18 @@ const AGS = [{ id: 'custom-aaaa', name: 'Photothèque A', url: 'https://photos-a
   check('décochée de nouveau : l’avertissement part', !(await visible(p, '#gBookNotesWarn')));
   check('la question a sa réponse : « Oui, les partager » / « Plus tard »', (await p.textContent('#gBookGo')) === 'Oui, les partager' && (await p.textContent('#gBookLater')) === 'Plus tard');
   check('« Inclure mes notes » : une cible de 24 px au moins', await p.evaluate(() => document.querySelector('.g-notes').getBoundingClientRect().height >= 24));
+  // « Plus tard » : la question se tait sur cet écran, et revient dès qu'on y revient (Retour puis Suivant), rien n'est gardé.
+  await p.click('#gBookLater');
+  check('Plus tard : la question part', !(await visible(p, '#gBookOffer')));
+  await p.click('#gContentBack');
+  await at(p, 'name');
+  await p.click('#createGo');
+  await at(p, 'content');
+  check('Plus tard, puis Retour et Suivant : la question revient', await visible(p, '#gBookOffer') && !('bookLater' in (await A.store('redactionAdmin')).guide));
+  await p.click('#gBookLater');
+  await p.reload(); await p.waitForFunction(() => document.body.dataset.ready === '1');
+  await at(p, 'content');
+  check('Plus tard, puis page rechargée : la question revient', await visible(p, '#gBookOffer'));
   await p.click('#gBookGo');
   await p.waitForFunction(() => document.querySelectorAll('#gParts input').length === 3, null, { timeout: 15000 });
   check('Oui, les partager : 2 fiches dans le carnet de la rédaction, sans les notes personnelles ; la partie et l’aperçu suivent, la question part',

@@ -133,6 +133,7 @@ async function adminRun(msgEl, failKey, task) {
 // (le guide, avec la clé à restaurer) ; le guide pas encore terminé (clé créée par lui) ; ou l'administration.
 // carnetState : l'état du carnet pour le guide avant la clé (off, new, locked, open).
 let carnetState = "open";
+let bookLaterHere = false; // « Plus tard » à la question des fiches de mon carnet, le temps de l'écran Contenu
 let switchedTo = null; // nom de la rédaction reçue juste après « Ne plus administrer » (écran switchedView)
 async function render() {
   const d = await chrome.storage.local.get([REDACTION_ENABLED_KEY, REDACTION_ADMIN_KEY, CARNET_ON_KEY, GUIDE_KEY, "redactionTrust"]);
@@ -3165,7 +3166,7 @@ $("takeBox").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.st
 /* ---------- Parcours guidé ---------- */
 // La première fois, un écran à la fois. Nouvelle rédaction : Accueil, puis Rédaction · Contenu · Fichier · Équipe ;
 // nouvel admin : Accueil, puis Votre nom · Votre code · Ensuite. Avant la clé, l'écran est gardé dans redactionGuide
-// (chrome.storage.local, rien de secret) ; ensuite dans redactionAdmin.guide = { step, bookLater? }, puis { done: true }
+// (chrome.storage.local, rien de secret) ; ensuite dans redactionAdmin.guide = { step }, puis { done: true }
 // avec « Terminer » (ou une récupération lancée par un nouvel admin). « Quitter le guide » retire redactionAdmin.guide : la
 // page en rubriques et ses Premiers pas prennent le relais. Une rédaction d'avant le guide n'a pas de guide.
 // Le carnet de photographes doit être ouvert pour créer la clé : désactivé, pas créé ou verrouillé, l'écran Rédaction
@@ -3348,10 +3349,12 @@ function renderGuideBackup(admin) {
 
 // Passe à un écran (clé créée) : noté dans redactionAdmin.guide, puis affiché, le focus sur son premier champ.
 async function guideStep(step) {
+  bookLaterHere = false; // changer d'écran : « Plus tard » ne vaut plus, la question reviendra à Contenu
   const next = await adminUpdate((cur) => {
     if (!guideOn(cur)) return null;
     const guide = { ...cur.guide, step };
     delete guide.draft; // noms tapés à l'écran Rédaction puis quittés : validés ou abandonnés en changeant d'écran
+    delete guide.bookLater; // ancien « Plus tard » gardé : plus utilisé
     return { ...cur, guide };
   });
   if (!next) { await render(); return; }
@@ -3454,9 +3457,11 @@ async function guideRename(msg) {
 }
 
 // Contenu : les fiches de mon carnet à partager (une fois, si le carnet de la rédaction est vide), l'aperçu.
+// « Plus tard » : la question se tait le temps de cet écran seulement ; elle revient en revenant à Contenu (Retour,
+// Suivant puis Retour, guide quitté puis repris, page rechargée). Rien n'est gardé (bookLaterHere, en tête).
 function renderBookOffer(admin) {
   const mine = Carnet.isUnlocked() ? minePeople().length : 0;
-  const show = Boolean(book) && !book.people.length && mine > 0 && !admin.guide.bookLater;
+  const show = Boolean(book) && !book.people.length && mine > 0 && !bookLaterHere;
   $("gBookOffer").hidden = !show;
   if (!show) return;
   $("gBookAsk").textContent = tn("guide.content.book", mine, { n: mine });
@@ -3472,8 +3477,8 @@ $("gBookGo").addEventListener("click", () => adminRun($("gBookMsg"), "admin.err.
   focusLater($("gContentGo"));
 }));
 $("gBookLater").addEventListener("click", () => adminRun($("gBookMsg"), "admin.err.generic", async () => {
-  const next = await adminUpdate((cur) => (guideOn(cur) ? { ...cur, guide: { ...cur.guide, bookLater: true } } : null));
-  if (next) { guideAdmin = next; renderBookOffer(next); }
+  bookLaterHere = true;
+  if (guideAdmin) renderBookOffer(guideAdmin);
   focusLater($("gContentGo"));
 }));
 // Aperçu (inerte) de l'encart des Options chez un ou une iconographe reliée, avec la fenêtre « Nouveautés de votre
@@ -3509,8 +3514,7 @@ $("gParts").addEventListener("change", (e) => adminRun($("gBookMsg"), "admin.err
     book.people = book.people.filter((p) => p.from !== "mine");
     renderBook();
     await persistBook();
-    const next = await adminUpdate((cur) => (guideOn(cur) && cur.guide.bookLater ? { ...cur, guide: { ...cur.guide, bookLater: false } } : null));
-    if (next) guideAdmin = next;
+    bookLaterHere = false;
     partChoice.delete("carnet"); // un nouvel ajout remet la partie cochée
     await renderParts();
     renderBookOffer(guideAdmin);
@@ -3565,6 +3569,7 @@ $("guideQuit").addEventListener("click", () => adminRun($("gBookMsg"), "admin.er
 
 // Guide quitté en cours : « Reprendre le guide » (sous la ligne d'édition) le rouvre au même écran.
 $("guideResume").addEventListener("click", () => adminRun($("takeMsg"), "admin.err.generic", async () => {
+  bookLaterHere = false;
   const next = await adminUpdate((cur) => {
     if (!guideResumable(cur)) return null;
     const guide = { ...cur.guide };
