@@ -135,8 +135,8 @@ const openStop = async (p) => { await equipe(p); await p.click('#stopOpen'); awa
   // ---------- Seul admin, sans sauvegarde ----------
   await openStop(a);
   check('seul admin sans sauvegarde : la ligne le dit', (await txt(a, '#stopText')) === "Personne ne pourra plus partager de nouvelle version. Sauvegardez d'abord vos droits d'admin pour pouvoir revenir.", await txt(a, '#stopText'));
-  check('seul admin sans sauvegarde : « Sauvegarder mes droits d’admin… » dans la boîte, « Ne plus administrer » principal et « Annuler »',
-    (await vis(a, '#stopBackup')) && (await txt(a, '#stopGo')) === 'Ne plus administrer' && await a.evaluate(() => document.getElementById('stopGo').classList.contains('primary')) && (await txt(a, '#stopCancel')) === 'Annuler');
+  check('seul admin sans sauvegarde : « Sauvegarder mes droits d’admin… » dans la boîte, « Sauvegarder » principal, « Ne plus administrer » secondaire et « Annuler »',
+    (await vis(a, '#stopBackup')) && (await txt(a, '#stopGo')) === 'Ne plus administrer' && await a.evaluate(() => document.getElementById('stopBackup').classList.contains('primary') && document.getElementById('stopGo').classList.contains('secondary')) && (await txt(a, '#stopCancel')) === 'Annuler');
   check('la boîte ne bloque rien : « Ne plus administrer » est actif', await a.evaluate(() => !document.getElementById('stopGo').disabled));
   await shot(a, 'owner-1-stop-alone', '#verifyBox .. #stopBox');
   await a.click('#stopBackup'); await settle(a, 400);
@@ -195,9 +195,13 @@ const openStop = async (p) => { await equipe(p); await p.click('#stopOpen'); awa
   check('fiches personnelles inchangées', JSON.stringify(personalAfter) === JSON.stringify(personalBefore), JSON.stringify([personalBefore, personalAfter]));
   check('agences inchangées', JSON.stringify(await A.store('customAgencies')) === JSON.stringify(agsBefore));
   check('clé de lecture : plus en session une fois le carnet appliqué (le carnet la garde, chiffrée)', !(await A.session('redactionReadKey')));
-  check('la page : « ✓ Cet ordinateur reçoit maintenant la configuration de « … » ».', (await txt(a, '#gSwitched')) === `✓ Cet ordinateur reçoit maintenant la configuration de « ${NAME} ».`, await txt(a, '#gSwitched'));
-  check('la page : l’état d’un ordinateur relié (« Rejoindre les admins de « … » »)', (await txt(a, '#createFormTitle')) === `Rejoindre les admins de « ${NAME} »` && (await vis(a, '#gOtherLine')) && !(await vis(a, '#adminView')), await txt(a, '#guide'));
+  check('la page : « ✓ Cet ordinateur reçoit maintenant la configuration de « … » », en titre, le focus dessus', (await txt(a, '#switchedTitle')) === `✓ Cet ordinateur reçoit maintenant la configuration de « ${NAME} ».`
+    && (await vis(a, '#switchedView')) && (await a.evaluate(() => document.activeElement.id)) === 'switchedTitle', await txt(a, '#switchedView'));
+  check('la page : pas de formulaire « Rejoindre les admins » d’emblée ; « Ouvrir les Options » et « Devenir admin… »', !(await vis(a, '#guide')) && !(await vis(a, '#adminView'))
+    && (await txt(a, '#switchedOpts')) === 'Ouvrir les Options' && (await txt(a, '#switchedAdmin')) === 'Devenir admin…', await txt(a, '#switchedView'));
   await shot(a, 'owner-4-after-page');
+  await a.click('#switchedAdmin'); await settle(a, 300);
+  check('« Devenir admin… » : l’état d’un ordinateur relié (« Rejoindre les admins de « … » »)', (await txt(a, '#createFormTitle')) === `Rejoindre les admins de « ${NAME} »` && (await vis(a, '#gOtherLine')) && !(await vis(a, '#switchedView')), await txt(a, '#guide'));
   o = await A.opts();
   const state = await txt(o, '#redactionState');
   check('Options : « ✓ Relié à « … » », version 2, rien à appliquer', state.includes(`✓ Relié à « ${NAME} »`) && state.includes('version 2') && !state.includes('à appliquer'), state);

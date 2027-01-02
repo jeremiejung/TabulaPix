@@ -133,6 +133,7 @@ async function adminRun(msgEl, failKey, task) {
 // (le guide, avec la clé à restaurer) ; le guide pas encore terminé (clé créée par lui) ; ou l'administration.
 // carnetState : l'état du carnet pour le guide avant la clé (off, new, locked, open).
 let carnetState = "open";
+let switchedTo = null; // nom de la rédaction reçue juste après « Ne plus administrer » (écran switchedView)
 async function render() {
   const d = await chrome.storage.local.get([REDACTION_ENABLED_KEY, REDACTION_ADMIN_KEY, CARNET_ON_KEY, GUIDE_KEY, "redactionTrust"]);
   const admin = d[REDACTION_ADMIN_KEY] || null;
@@ -159,6 +160,10 @@ async function render() {
   $("guide").hidden = mode !== "create" && mode !== "guide";
   $("adminView").hidden = mode !== "admin";
   $("rubs").hidden = mode !== "admin";
+  // Juste après « Ne plus administrer » (switchedTo) : l'écran qui le dit, à la place de « Rejoindre les admins ».
+  const switched = switchedTo !== null && mode === "create" && linkedTo !== null;
+  $("switchedView").hidden = !switched;
+  if (switched) { $("guide").hidden = true; $("switchedTitle").textContent = t("admin.stop.done", { name: switchedTo }); }
   renderLock();
   // Arrivée par « Sauvegarder mes droits d'admin d'abord » (#equipe, ou l'ancien #cle) sans page ouverte : pourquoi déverrouiller, ou activer le carnet.
   // Seulement l'arrivée pour sauvegarder (#sauvegarde, l'ancien #cle), pas la rubrique Équipe ouverte au moment de
@@ -2962,7 +2967,7 @@ $("removedRejoin").addEventListener("click", () => adminRun($("takeMsg"), "admin
   await render();
   focusLater($("copyJoinCode"));
 }));
-for (const id of ["removedOpts"]) $(id).addEventListener("pointerdown", readViewState);
+for (const id of ["removedOpts", "switchedOpts"]) $(id).addEventListener("pointerdown", readViewState);
 
 /* ---------- Ne plus administrer sur cet ordinateur ----------
    En bas de Équipe : une boîte dit la situation en une ligne (d'autres admins continuent ; seul admin sans sauvegarde,
@@ -2996,6 +3001,9 @@ function syncStopText(admin) {
   const alone = !otherAdmins(admin), saved = Boolean(admin.backupAt);
   $("stopText").textContent = t(!alone ? "admin.stop.others" : saved ? "admin.stop.saved" : "admin.stop.alone");
   $("stopBackupRow").hidden = !(alone && !saved);
+  // Seul admin sans sauvegarde : sauvegarder est l'action conseillée, « Ne plus administrer » passe au second plan.
+  $("stopBackup").className = alone && !saved ? "primary" : "secondary";
+  $("stopGo").className = alone && !saved ? "secondary" : "primary";
 }
 $("stopOpen").addEventListener("click", async () => {
   if (!$("stopBox").hidden) { closeStop(); return; }
@@ -3103,15 +3111,22 @@ async function switchToReceive() {
   book = null;
   return trust.name;
 }
-// Après le changement : la page d'un ordinateur relié (« Rejoindre les admins de « X » »), avec la ligne qui le dit.
+// Après le changement : un écran qui le dit (les Options, ou « Devenir admin… ») ; « Rejoindre les admins de « X » »
+// seulement si la personne le demande. Un rechargement de l'onglet montre la page d'un ordinateur relié.
 async function afterSwitch(name) {
   closeStop(); closeBackup(); closePublish(); closeTake();
   guideOther = false;
   history.replaceState(null, "", location.pathname); // plus de rubrique : l'adresse de la page seule
+  switchedTo = name;
   await render();
-  showStatus($("gSwitched"), t("admin.stop.done", { name }), "ok");
-  focusLater($("createFormTitle"));
+  focusLater($("switchedTitle"));
 }
+$("switchedOpts").addEventListener("click", () => { openSettingsInView().catch(() => {}); });
+$("switchedAdmin").addEventListener("click", async () => {
+  switchedTo = null;
+  await render();
+  focusLater($("createFormTitle"));
+});
 $("takeBox").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); $("takeCancel").click(); } });
 
 /* ---------- Parcours guidé ---------- */

@@ -33,6 +33,16 @@
       <p class="help" data-i18n="admin.off.text"></p>
     </section>
 
+    <!-- Juste après « Ne plus administrer » : ce qui a changé, et la suite (les Options, ou redevenir admin) -->
+    <section id="switchedView" class="adm-box pix-box" aria-labelledby="switchedTitle" hidden>
+      <h2 id="switchedTitle" tabindex="-1"></h2>
+      <p class="help" data-i18n="admin.stop.doneHelp">Les nouvelles versions arrivent dans les Options, comme pour l'équipe. Vous pouvez fermer cet onglet.</p>
+      <div class="adm-acts">
+        <button id="switchedOpts" type="button" class="secondary" data-i18n="admin.stop.doneOpts">Ouvrir les Options</button>
+      </div>
+      <p class="adm-restore"><button id="switchedAdmin" type="button" class="link inline" data-i18n="opt.redaction.becomeAdmin">Devenir admin…</button></p>
+    </section>
+
     <!-- Carnet de photographes désactivé (ou pas encore créé) : la clé de la rédaction y est rangée, il faut l'activer -->
     <section id="carnetOffView" class="adm-box pix-box" aria-labelledby="carnetOffTitle" hidden>
       <h2 id="carnetOffTitle" data-i18n="admin.carnetOff.title">Activez votre carnet de photographes</h2>
