@@ -184,11 +184,19 @@ const RedactionFile = (() => {
     async forget(which) {
       try { await idb("readwrite", (s) => s.delete(which)); } catch (_) {}
     },
+
+    // « Ne plus administrer sur cet ordinateur » : le fichier partagé d'ici devient le fichier suivi (« write » → « read »),
+    // sans nouveau sélecteur. Sans fichier partagé connu, le fichier suivi reste tel quel. Rend true si un fichier a été repris.
+    async adoptWritten() {
+      const handle = await getHandle("write");
+      if (!handle) return false;
+      try { await putHandle("read", handle); await idb("readwrite", (s) => s.delete("write")); return true; } catch (_) { return false; }
+    },
   };
 
-  // La doublure est cherchée à chaque appel.
+  // La doublure est cherchée à chaque appel (une méthode qu'elle n'a pas reste la vraie).
   return Object.fromEntries(Object.keys(real).map((name) => [name, (...args) => {
     const double = globalThis.__redactionFileDouble;
-    return double ? double[name](...args) : real[name](...args);
+    return double && double[name] ? double[name](...args) : real[name](...args);
   }]));
 })();

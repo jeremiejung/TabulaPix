@@ -123,6 +123,8 @@
 
       <!-- Rédaction (ou « Votre nom » pour un nouvel admin) : le carnet d'abord s'il n'est pas ouvert, puis les noms -->
       <div id="gName" class="g-screen" data-step="name" hidden>
+        <!-- Juste après « Ne plus administrer » : « ✓ Cet ordinateur reçoit maintenant la configuration de « X ». » -->
+        <p id="gSwitched" class="status ok" role="status"></p>
         <h2 id="createFormTitle" class="g-title" tabindex="-1"></h2>
         <p class="g-lead" data-i18n="guide.name.lead">Votre nom est visible par les autres admins seulement.</p>
         <div id="gGateName" class="g-gate-slot"></div>
@@ -604,6 +606,19 @@
           <p class="adm-fp"><span data-i18n="admin.key.fp">Code de vérification :</span> <code id="keyFp"></code></p>
           <p id="keyNote" class="help small" data-i18n="admin.key.note"></p>
         </details>
+
+        <!-- Ne plus administrer sur cet ordinateur : il passe à la réception (switchToReceive), sans code ni fichier à
+             choisir. La boîte dit la situation en une ligne (autres admins, sauvegarde faite ou pas) et ne bloque rien. -->
+        <p id="stopLine" class="adm-restore"><button id="stopOpen" type="button" class="link inline" aria-expanded="false" aria-controls="stopBox" data-i18n="admin.stop.open">Ne plus administrer sur cet ordinateur…</button></p>
+        <div id="stopBox" class="adm-sub pix-box" role="group" aria-labelledby="stopText" hidden>
+          <p id="stopText" class="adm-confirm-text"></p>
+          <div id="stopBackupRow" class="adm-acts" hidden><button id="stopBackup" type="button" class="secondary" data-i18n="admin.key.backup">Sauvegarder mes droits d'admin…</button></div>
+          <div class="adm-acts">
+            <button id="stopGo" type="button" class="primary" data-i18n="admin.stop.go">Ne plus administrer</button>
+            <button id="stopCancel" type="button" class="secondary" data-i18n="backup.replace.cancel">Annuler</button>
+          </div>
+        </div>
+        <p id="stopMsg" class="status" role="status"></p>
       </section>
     </div>
   </main>

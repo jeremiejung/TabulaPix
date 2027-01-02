@@ -557,17 +557,55 @@ async function checkShareCode(field, origin) {
   await showImportConfirm(result);
   return true;
 }
-// Code d'invitation de rédaction collé dans « Coller un code de partage » : reconnu et porté dans l'encart
-// « Configuration de la rédaction » (case cochée, étape du code), qui le reconnaît ; une ligne dit où il est allé. Un poste
-// déjà relié n'en a pas besoin (son carnet demande un nouveau code s'il change). Code d'admin : dit où il se colle.
+// Code d'invitation de rédaction (ou code d'admin) collé dans « Coller un code de partage » : l'état de cet ordinateur
+// décide. Pas relié, pas admin : le code est porté dans l'encart « Configuration de la rédaction » (case cochée, étape
+// du code), qui le reconnaît ; une ligne dit où il est allé. Ailleurs, rien n'est porté ni ouvert, le champ est vidé et
+// une ligne dit la situation : ordinateur d'admin (le code de sa rédaction : rien à faire ; d'une autre : « Ne plus
+// administrer sur cet ordinateur… » d'abord, avec un lien vers Équipe), admin retiré (« Recevoir dans les Options »),
+// nouvel admin en attente (la page Rédaction demandera le code), poste relié (la même rédaction : rien à faire ; une
+// autre : « Délier » d'abord). Code d'admin : le sien (à envoyer), celui d'un autre (Équipe › Ajouter un admin, chez
+// un admin), ou « pas ici ».
 async function passInviteCode(field) {
   const text = field.value;
   field.value = "";
   hideImportConfirm();
   const say = (key, vars, kind) => { backupMsg.className = "status" + (kind ? " " + kind : ""); flash(t(key, vars), backupMsg, kind); };
-  if (/tabulapix-admin:/i.test(text)) return say("redaction.code.adminHere", {}, "err");
-  const st = await chrome.storage.local.get([REDACTION_ON_KEY, REDACTION_TRUST_KEY]);
-  if (st[REDACTION_TRUST_KEY]) return say("redaction.code.linkedHere", { name: st[REDACTION_TRUST_KEY].name }, "err");
+  // Une ligne qui reste, avec un lien vers la page Rédaction (le texte entre guillemets, comme à l'export).
+  const sayGo = (key, vars, goKey, hash) => {
+    const [before, after = ""] = t(key, { ...vars, button: "\u0000" }).split("\u0000");
+    const go = document.createElement("button");
+    go.type = "button";
+    go.className = "link inline";
+    go.textContent = t(goKey);
+    go.addEventListener("click", () => openExtensionTab("redaction.html" + hash).catch((e) => console.error("Page Rédaction :", e)));
+    holdError(backupMsg, before + after);
+    backupMsg.replaceChildren(before, go, after);
+  };
+  const st = await chrome.storage.local.get([REDACTION_ON_KEY, REDACTION_TRUST_KEY, REDACTION_ADMIN_KEY]);
+  const admin = st[REDACTION_ADMIN_KEY] && typeof st[REDACTION_ADMIN_KEY] === "object" ? st[REDACTION_ADMIN_KEY] : null;
+  const trust = st[REDACTION_TRUST_KEY] && typeof st[REDACTION_TRUST_KEY] === "object" ? st[REDACTION_TRUST_KEY] : null;
+  const adminName = admin && admin.newsroom ? admin.newsroom.name || admin.newsroom.id : "";
+  const canAdd = admin && !admin.joining && !admin.removedAt; // peut ajouter un admin d'ici
+  if (/tabulapix-admin:/i.test(text)) {
+    const pub = (text.match(/tabulapix-admin:(?:\d+:)?([A-Za-z0-9+/]{43}=)/i) || [])[1];
+    if (admin && pub && pub === admin.myPub) return say("redaction.code.adminMine", {}, "");
+    if (canAdd) return sayGo("redaction.code.adminAdd", {}, "redaction.code.adminAddGo", "#equipe");
+    return say("redaction.code.adminHere", {}, "err");
+  }
+  const code = redactionInviteDecode(text);
+  const codeName = code.ok ? code.invite.newsroom.name || code.invite.newsroom.id : "";
+  if (admin) {
+    if (admin.removedAt) return sayGo("redaction.code.removed", { name: adminName }, "redaction.code.removedGo", "#partage");
+    if (admin.joining) return say("redaction.code.joining", {}, "");
+    if (!code.ok) return say("opt.redaction.code.bad", {}, "err");
+    if (code.invite.newsroom.id === admin.newsroom.id) return say("redaction.code.adminOwn", { name: adminName }, "");
+    return sayGo("redaction.code.adminOther", { name: adminName }, "redaction.code.adminOtherGo", "#equipe");
+  }
+  if (trust) {
+    if (!code.ok) return say("opt.redaction.code.bad", {}, "err");
+    if (code.invite.newsroom.id === trust.newsroomId) return say("redaction.code.linkedSame", { name: trust.name }, "");
+    return say("redaction.code.linkedOther", { name: trust.name, code: codeName }, "err");
+  }
   if (st[REDACTION_ON_KEY] !== true) await chrome.storage.local.set({ [REDACTION_ON_KEY]: true });
   await renderRedaction();
   redactionCode.value = text;

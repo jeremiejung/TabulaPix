@@ -187,7 +187,7 @@ const DOUBLE = () => {
 
   // --- 10. Code d'invitation collé dans « Coller un code de partage » ---
   await p.fill('#shareCodeInput', K.code); await settle(p);
-  check('10. ordinateur déjà relié : le code est reconnu, et la raison dite', (await text(p, '#backupMsg')).includes('déjà relié'), await text(p, '#backupMsg'));
+  check('10. ordinateur déjà relié : le code est reconnu, et la raison dite', (await text(p, '#backupMsg')).replace(/[\u00a0\u202f]/g, ' ').includes('reçoit déjà « Service photo — Exemple »'), await text(p, '#backupMsg'));
   await p.click('#redactionUnlink'); await settle(p);
   await p.fill('#shareCodeInput', message); await settle(p, 500);
   check('10. pas relié : le code (même dans le message entier) passe dans l’encart de la rédaction, qui le reconnaît ; la ligne le dit',

@@ -166,7 +166,7 @@ async function render() {
   const forKey = ["#sauvegarde", "#cle"].includes(location.hash);
   $("lockForKey").hidden = !(mode === "locked" && forKey);
   $("carnetOffForKey").hidden = !(mode === "carnetOff" && forKey);
-  if (!open) { closePublish(); closeTake(); closeBook(); closeBackup(); closeInviteChange(); clearTeam(); }
+  if (!open) { closePublish(); closeTake(); closeBook(); closeBackup(); closeInviteChange(); closeStop(); clearTeam(); }
   if (mode !== "create") { closeRestart(); }
   if (mode !== "guide") guideReturn(mode === "create" ? [$("gGate")] : []); // le carnet à ouvrir reste à sa place
   if (mode === "carnetOff" || mode === "carnetNew") {
@@ -204,6 +204,7 @@ async function render() {
   if (mode === "admin") showRubFromHash();
   if (!book || book.myPub !== admin.myPub) openBook(admin, sec);
   await renderAdmins(admin);
+  renderStop(admin, sec);
   renderBookView(admin);
   await renderParts();
   if (mode === "guide") renderGuide(admin);
@@ -2945,7 +2946,13 @@ $("takeBox").addEventListener("submit", (e) => { e.preventDefault(); adminRun($(
 
 // Retiré des admins : recevoir la configuration (Options), ou redevenir admin avec de nouveaux droits (un retrait est
 // définitif pour une clé) : « Rejoindre les admins » pour la même rédaction, les fiches pas encore partagées gardées.
-$("removedOpts").addEventListener("click", () => { openSettingsInView().catch(() => {}); });
+// Retiré : l'ordinateur passe à la réception (le même changement que « Ne plus administrer », sans confirmation : il ne
+// peut plus partager de toute façon), puis les Options s'ouvrent sur la rédaction reçue.
+$("removedOpts").addEventListener("click", () => adminRun($("takeMsg"), "admin.err.generic", async () => {
+  const name = await switchToReceive();
+  if (name !== null) await afterSwitch(name);
+  openSettingsInView().catch(() => {});
+}));
 $("removedRejoin").addEventListener("click", () => adminRun($("takeMsg"), "admin.err.generic", async () => {
   const admin = await adminGet();
   const sec = await secretsOf(admin);
@@ -2956,6 +2963,155 @@ $("removedRejoin").addEventListener("click", () => adminRun($("takeMsg"), "admin
   focusLater($("copyJoinCode"));
 }));
 for (const id of ["removedOpts"]) $(id).addEventListener("pointerdown", readViewState);
+
+/* ---------- Ne plus administrer sur cet ordinateur ----------
+   En bas de Équipe : une boîte dit la situation en une ligne (d'autres admins continuent ; seul admin sans sauvegarde,
+   avec « Sauvegarder mes droits d'admin… » ; sauvegarde faite) et ne bloque rien. « Ne plus administrer » fait de cet
+   ordinateur un poste relié, comme s'il avait collé le code d'invitation et choisi le fichier (popup-redaction.js) :
+   - le fichier partagé d'ici devient le fichier suivi (RedactionFile.adoptWritten) ; sans sélecteur (manual), la
+     configuration s'importe ensuite à la main, comme chez l'équipe ;
+   - le fichier est lu et vérifié avec la confiance qu'un code d'invitation de cette rédaction donnerait (empreinte de la
+     clé d'ancrage, redactionPinnedTrust) ; illisible (hors du bureau, autorisation) : les clés connues d'ici, et les
+     Options diront le problème avec leur action habituelle (Réessayer, Autoriser de nouveau, Choisir de nouveau…) ;
+   - la dernière version partagée ou reprise d'ici est la version appliquée (lastVersion) et sa configuration la base
+     de la fusion (redactionBase) : rien n'est « à appliquer », aucun conflit pour ce que cet ordinateur a partagé. Une
+     version plus récente d'un autre admin reste à appliquer, par le dialogue habituel ;
+   - la clé de lecture du code va où l'équipe la garde (chrome.storage.session, puis le carnet à la première application
+     de la partie Carnet) ; la partie Carnet de la version lue est appliquée tout de suite (Carnet.applyRedaction, le
+     chemin de l'équipe) ; fichier illisible : carnetLost, elle sera proposée seule à la prochaine lecture ;
+   - puis les secrets d'admin (meta.admin du carnet) et redactionAdmin (guide, premiers pas, rappels compris) partent.
+   Agences, dossiers, sélections, réglages et fiches personnelles ne changent pas. Rien n'est partagé : la clé reste dans
+   la liste des admins du fichier, un autre admin pourra la retirer. Revenir : « Devenir admin… » (rejoindre, ou
+   récupérer les droits avec la sauvegarde). */
+const REDACTION_RECEIVE_KEYS = { trust: "redactionTrust", base: "redactionBase", pending: "redactionPendingCarnet", kept: "redactionKept", read: "redactionReadKey", steps: "redactionStepsDraft" };
+// Autres admins qui partagent encore (clés publiées, pas retirées ; un retrait pas encore partagé ne compte pas).
+const otherAdmins = (admin) => admin.keys.filter((k) => k.pub !== admin.myPub && !k.pending && (!k.revokedAt || revokePending(k, admin))).length;
+function renderStop(admin, sec) {
+  const can = Boolean(admin && sec && sec.readKey) && published(admin) && !admin.joining && !admin.removedAt;
+  $("stopLine").hidden = !can;
+  if (!can) closeStop();
+}
+function closeStop() { $("stopBox").hidden = true; $("stopOpen").setAttribute("aria-expanded", "false"); }
+function syncStopText(admin) {
+  const alone = !otherAdmins(admin), saved = Boolean(admin.backupAt);
+  $("stopText").textContent = t(!alone ? "admin.stop.others" : saved ? "admin.stop.saved" : "admin.stop.alone");
+  $("stopBackupRow").hidden = !(alone && !saved);
+}
+$("stopOpen").addEventListener("click", async () => {
+  if (!$("stopBox").hidden) { closeStop(); return; }
+  const admin = await adminGet();
+  if (!admin) return;
+  $("stopMsg").textContent = "";
+  syncStopText(admin);
+  $("stopBox").hidden = false;
+  $("stopOpen").setAttribute("aria-expanded", "true");
+  $("stopCancel").focus();
+});
+$("stopCancel").addEventListener("click", () => { closeStop(); $("stopOpen").focus(); });
+$("stopBox").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); $("stopCancel").click(); } });
+// Sauvegarder d'abord : la boîte de sauvegarde, plus haut dans Équipe, s'ouvre sous les yeux.
+$("stopBackup").addEventListener("click", () => { closeStop(); openBackup(); $("backupBox").scrollIntoView({ block: "center" }); });
+$("stopGo").addEventListener("click", () => adminRun($("stopMsg"), "admin.err.generic", async () => {
+  const name = await switchToReceive();
+  if (name !== null) await afterSwitch(name);
+}));
+
+// Le changement lui-même. Rend le nom de la rédaction reçue, ou null (plus de droits d'admin ici : rien à faire).
+async function switchToReceive() {
+  const admin = await adminGet();
+  const sec = admin ? await secretsOf(admin) : null;
+  if (!admin || !sec || !sec.readKey) return null;
+  const K = REDACTION_RECEIVE_KEYS, newsroom = admin.newsroom;
+  const picker = RedactionFile.supported();
+  // Lu d'abord, dans le geste du clic (une autorisation peut être demandée) : le fichier partagé d'ici, sinon le fichier
+  // déjà suivi par cet ordinateur.
+  let read = null;
+  if (picker) {
+    read = await RedactionFile.readWritten({ ask: true });
+    if (!read.ok && read.reason === "none") read = await RedactionFile.read({ ask: true });
+  }
+  const pinned = redactionPinnedTrust({ newsroom, fp: await redactionFingerprint(inviteAnchor(admin)) });
+  const file = read && read.ok ? redactionRead(read.text) : null;
+  const res = file && file.ok ? await redactionVerify(file.file, pinned) : null;
+  const p = res && res.ok ? res.payload : null;
+  const mine = Number(admin.lastPublished) || 0;
+  const prev = (await chrome.storage.local.get(K.trust))[K.trust];
+  const same = prev && typeof prev === "object" && prev.newsroomId === newsroom.id ? prev : null;
+  // Version appliquée : la dernière partagée ou reprise d'ici, ou une plus récente déjà appliquée comme poste relié.
+  const keepPrev = same && (Number(same.lastVersion) || 0) >= mine;
+  const applied = keepPrev ? Number(same.lastVersion) || 0 : mine;
+  const seen = Math.max(applied, p ? p.version : 0, same ? Number(same.lastSeenVersion) || 0 : 0);
+  const known = admin.keys.filter((k) => !k.pending && (!k.revokedAt || revokePending(k, admin))).map((k) => k.pub);
+  const gone = admin.keys.filter((k) => !k.pending && k.revokedAt && !revokePending(k, admin)).map((k) => k.pub);
+  const revoked = [...new Set([...(same && Array.isArray(same.revoked) ? same.revoked : []), ...(p ? res.revoked : gone)])];
+  // Base de la fusion : la configuration de la version appliquée (celle du fichier s'il est cette version, sinon celle
+  // gardée au dernier partage ou à la dernière reprise).
+  const stored = await chrome.storage.local.get([K.base]);
+  let base;
+  if (keepPrev && same.lastVersion > mine) base = redactionObj(stored[K.base]);
+  else if (p && p.version === applied) {
+    const c = redactionObj(p.config), listed = Array.isArray(c.contains) ? c.contains : REDACTION_PARTS;
+    base = Object.fromEntries(REDACTION_PARTS.filter((part) => listed.includes(part) && c[part] !== undefined).map((part) => [part, c[part]]));
+  } else base = { ...redactionObj(admin.publishedConfig) };
+  const at = p && p.version === seen ? p.publishedAt : same && Number(same.lastSeenVersion) === seen && same.publishedAt ? same.publishedAt : new Date(Number(admin.lastPublishedAt) || Date.now()).toISOString();
+  const trust = {
+    ...(same ? { carnetApplied: same.carnetApplied } : {}),
+    newsroomId: newsroom.id, name: (p && p.newsroom.name) || newsroom.name || newsroom.id,
+    keys: p ? res.keys : [...new Set([...(same && Array.isArray(same.keys) ? same.keys : []), ...known])].filter((pub) => !revoked.includes(pub)),
+    revoked, lastVersion: applied, appliedAt: Date.now(), lastSeenVersion: seen, publishedAt: at, mode: picker ? "linked" : "manual",
+    // Lu et vérifié : noté comme une lecture ; une version plus récente que celle appliquée se relit à l'ouverture des
+    // Options (le dialogue d'application s'ouvre alors).
+    ...(p ? { lastCheck: Date.now() } : {}),
+    ...(p && p.version === applied && Number.isFinite(read.modified) ? { fileModified: read.modified } : {}),
+  };
+  if (!trust.carnetApplied) delete trust.carnetApplied;
+  // Clé de lecture : celle du dernier fichier partagé (l'ancienne tant qu'un nouveau code n'est pas partagé).
+  let keyRaw = sec.prevReadKey || sec.readKey;
+  if (p && p.carnet && typeof p.carnet.keyId === "string") {
+    for (const k of [sec.readKey, sec.prevReadKey].filter(Boolean)) {
+      const bytes = redactionReadKeyFrom(k);
+      if (bytes && (await redactionReadKeyId(bytes)) === p.carnet.keyId) { keyRaw = k; break; }
+    }
+  }
+  const keyBytes = redactionReadKeyFrom(keyRaw);
+  const keyId = await redactionReadKeyId(keyBytes);
+  if (picker) await RedactionFile.adoptWritten();
+  await chrome.storage.session.set({ [K.read]: { newsroomId: newsroom.id, keyId, keyRaw } });
+  await chrome.storage.session.remove(K.steps).catch(() => {});
+  await chrome.storage.local.set({ [K.trust]: trust, [K.base]: base });
+  if (!same) await chrome.storage.local.remove([K.pending, K.kept]);
+  // Partie Carnet de la version appliquée : reprise tout de suite par le carnet ouvert (chemin de l'équipe). Pas lue :
+  // proposée seule à la prochaine lecture (carnetLost ; effacé si cette version n'a pas de carnet).
+  let carnetDone = false;
+  if (p && p.version === applied && p.carnet) {
+    const r = await Carnet.applyRedaction({ newsroomId: newsroom.id, version: p.version, envelope: p.carnet }, keyBytes).catch(() => ({ ok: false }));
+    carnetDone = Boolean(r && r.ok);
+  }
+  keyBytes.fill(0);
+  const needCarnet = !carnetDone && (!p || (p.version === applied && p.carnet));
+  if (carnetDone || needCarnet) {
+    const cur = (await chrome.storage.local.get(K.trust))[K.trust];
+    if (cur && cur.newsroomId === newsroom.id) {
+      const next = { ...cur };
+      if (carnetDone) { next.carnetApplied = true; delete next.carnetLost; } else if (applied > 0) next.carnetLost = true;
+      await chrome.storage.local.set({ [K.trust]: next });
+    }
+  }
+  // Les secrets d'admin partent du carnet, puis ce qui n'est pas secret (guide, premiers pas, rappels compris).
+  await Carnet.adminSet(null);
+  await chrome.storage.local.remove([REDACTION_ADMIN_KEY, GUIDE_KEY]);
+  book = null;
+  return trust.name;
+}
+// Après le changement : la page d'un ordinateur relié (« Rejoindre les admins de « X » »), avec la ligne qui le dit.
+async function afterSwitch(name) {
+  closeStop(); closeBackup(); closePublish(); closeTake();
+  guideOther = false;
+  history.replaceState(null, "", location.pathname); // plus de rubrique : l'adresse de la page seule
+  await render();
+  showStatus($("gSwitched"), t("admin.stop.done", { name }), "ok");
+  focusLater($("createFormTitle"));
+}
 $("takeBox").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); $("takeCancel").click(); } });
 
 /* ---------- Parcours guidé ---------- */
